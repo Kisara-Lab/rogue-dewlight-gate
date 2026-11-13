@@ -249,3 +249,38 @@ test("a held input survives a dash; the sword combo runs three swings then resta
   assert.equal(nextAttack(true, "slash1", 1), "slash1");
   assert.equal(nextAttack(false, "slash1", 0.1), "air");
 });
+test("a second stage is free, works once inside its window, and blinks the same distance at any frame rate", () => {
+  const ground = { ...input, grounded: true };
+  const s = new SkillRuntime(MOVES);
+  assert.equal(s.reason("branch2", ground), "no-opener");
+  s.request("branch", ground);
+  s.tick(0.02, ground);
+  const cooldown = s.cooldowns.branch;
+  s.request("branch2", ground);
+  s.tick(0.04, ground);
+  assert.equal(s.active?.skill, "branch");
+  const step = s.tick(0.1, ground);
+  assert.equal(s.active?.skill, "branch2");
+  assert.equal(step.cost, 0);
+  assert.ok(s.cooldowns.branch < cooldown);
+  assert.equal(step.blink?.dx, MOVES.branch2.blink!.dx);
+  assert.equal(s.reason("branch2", ground), "no-opener");
+  const late = new SkillRuntime(MOVES);
+  late.request("rise", ground);
+  late.tick(1.3, ground);
+  assert.equal(late.reason("rise2", ground), "no-opener");
+  for (const fps of [10, 30, 120]) {
+    const r = new SkillRuntime(MOVES);
+    r.request("rise", ground);
+    r.tick(0.2, ground);
+    r.request("rise2", ground);
+    let dx = 0,
+      dy = 0;
+    for (let n = 0; n < fps; n++) {
+      const out = r.tick(1 / fps, ground);
+      dx += out.blink?.dx ?? 0;
+      dy += out.blink?.dy ?? 0;
+    }
+    assert.deepEqual([dx, dy], [90, -150]);
+  }
+});

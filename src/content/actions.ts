@@ -9,6 +9,8 @@ export const ACTIONS = [
   "skill-branch",
   "skill-rise",
   "skill-bloom",
+  "skill-branch2",
+  "skill-rise2",
   "crystal-warn",
   "crystal",
   "garden-warn",
@@ -55,6 +57,8 @@ export const COMBAT_ACTIONS = group(
   "skill-branch",
   "skill-rise",
   "skill-bloom",
+  "skill-branch2",
+  "skill-rise2",
   "crystal-warn",
   "crystal",
   "garden-warn",
@@ -97,11 +101,18 @@ export const UPPER_BODY_COMBAT = group(
   "bind",
 );
 /** The root carries the body; feet neither plant nor step. */
-export const UNPLANTED = group("dash", "skill-branch", "defeat", "hop");
+export const UNPLANTED = group(
+  "dash",
+  "skill-branch",
+  "skill-branch2",
+  "defeat",
+  "hop",
+);
 /** Travel does not advance the gait cycle. */
 export const GAIT_FROZEN = group(
   "dash",
   "skill-branch",
+  "skill-branch2",
   "defeat",
   "hurt",
   "hop",
@@ -110,6 +121,7 @@ export const GAIT_FROZEN = group(
 export const STEP_BLOCKED = group(
   "dash",
   "skill-branch",
+  "skill-branch2",
   "defeat",
   "hurt",
   "bound",
@@ -120,6 +132,8 @@ export const IMPULSIVE = group(
   "skill-branch",
   "skill-rise",
   "skill-bloom",
+  "skill-branch2",
+  "skill-rise2",
   "crystal",
   "garden",
   "radiance",

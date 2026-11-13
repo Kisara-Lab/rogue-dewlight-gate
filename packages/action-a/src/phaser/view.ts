@@ -153,7 +153,7 @@ export class PhaserActorView implements ActorView {
           Math.hypot(b.tip.x - a.tip.x, b.tip.y - a.tip.y) /
           Math.max(0.001, b.time - a.time);
         const force = clamp(speed / 900, 0.15, 1);
-        const alpha = clamp(1 - (input.clock - b.time) / 0.13) * 0.34 * force;
+        const alpha = clamp(1 - (input.clock - b.time) / 0.2) * 0.5 * force;
         g.fillStyle(0xc9eee0, alpha);
         g.fillTriangle(a.tip.x, a.tip.y, b.tip.x, b.tip.y, b.base.x, b.base.y);
         g.fillTriangle(
@@ -164,7 +164,7 @@ export class PhaserActorView implements ActorView {
           a.base.x,
           a.base.y,
         );
-        g.lineStyle(0.7 + force * 1.5, 0xfff4ce, alpha * 2);
+        g.lineStyle(1 + force * 2.6, 0xfff4ce, alpha * 2);
         g.lineBetween(a.tip.x, a.tip.y, b.tip.x, b.tip.y);
       }
     const a = this.accents;

@@ -1,6 +1,6 @@
 import type { Clip, Track } from "@dewlight/action-a";
 import { SKILL_DURATION } from "./actions.ts";
-import { SKILLS } from "./skills.ts";
+import { BLINKS, SKILLS } from "./skills.ts";
 
 const { branch: BRANCH, rise: RISE, bloom: BLOOM } = SKILLS;
 /** Authored force chains. Weapon targets are separately constrained by CONTACT. */
@@ -9,6 +9,8 @@ export function skillClip(action: string, kind: string): Clip | undefined {
     "skill-branch": SKILL_DURATION.branch,
     "skill-rise": SKILL_DURATION.rise,
     "skill-bloom": SKILL_DURATION.bloom,
+    "skill-branch2": BLINKS.branch2.duration,
+    "skill-rise2": BLINKS.rise2.duration,
     "crystal-warn": 1,
     crystal: 2.2,
     "garden-warn": 1.1,
@@ -41,7 +43,28 @@ export function skillClip(action: string, kind: string): Clip | undefined {
       }),
     });
   };
-  if (action === "skill-branch") {
+  if (action === "skill-branch2") {
+    // Already past the target: a low, long lunge held with the blade out.
+    const t = [0, 0.04, 0.08, 0.16, 0.26, BLINKS.branch2.duration];
+    add("hip", "y", [-30, -27, -22, -22, -26, -30], t);
+    add("hip", "x", [0, 2, 10, 10, 5, 0], t);
+    add("hip", "rotation", [0, 0.1, 0.35, 0.3, 0.1, 0], t);
+    add("torso", "rotation", [0, 0.2, 0.75, 0.65, 0.25, 0], t);
+    add("armBack", "rotation", [0, 1.2, 2.2, 2, 0.8, 0], t);
+    add("foreBack", "rotation", [0, -1, -0.4, -0.4, -0.3, 0], t);
+    add("head", "rotation", [0, -0.1, -0.35, -0.3, -0.1, 0], t);
+    add("torso", "scaleX", [1, 1.1, 1.12, 1.06, 1.02, 1], t);
+  } else if (action === "skill-rise2") {
+    // Blade raised overhead in the air, then the whole body comes down on it.
+    const t = [0, 0.05, 0.12, 0.22, 0.34, BLINKS.rise2.duration];
+    add("hip", "y", [-30, -34, -31, -22, -24, -30], t);
+    add("hip", "rotation", [0, -0.3, 0.2, 0.4, 0.15, 0], t);
+    add("torso", "rotation", [0, -0.6, 0.3, 0.85, 0.4, 0], t);
+    add("armBack", "rotation", [0, 2.4, 1, -0.8, -0.3, 0], t);
+    add("foreBack", "rotation", [0, -1.2, -0.6, -0.3, -0.3, 0], t);
+    add("head", "rotation", [0, 0.3, -0.1, -0.3, -0.1, 0], t);
+    add("torso", "scaleY", [1, 1.1, 0.98, 0.88, 0.96, 1], t);
+  } else if (action === "skill-branch") {
     const t = [0, 0.07, BRANCH.release, 0.17, BRANCH.recovery, BRANCH.duration];
     add("hip", "y", [-30, -26, -28, -33, -29, -30], t);
     add("hip", "rotation", [0, -0.2, 0.1, 0.3, 0.1, 0], t);

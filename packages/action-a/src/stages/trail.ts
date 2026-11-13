@@ -133,7 +133,7 @@ export class WeaponTrail {
     }
     this.shoulder.x = world[slots.front.upper].x;
     this.shoulder.y = world[slots.front.upper].y;
-    while (history.length && input.clock - history[0].time >= 0.13)
+    while (history.length && input.clock - history[0].time >= 0.2)
       history.shift();
   }
 }

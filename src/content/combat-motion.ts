@@ -1,7 +1,7 @@
 import { clamp, type Track, type BoneMask } from "@dewlight/action-a";
 import type { CombatMotionDefinition } from "@dewlight/action-a";
 import { SKILL_DURATION, TIMING } from "./actions.ts";
-import { SKILLS, SWORD_ATTACKS } from "./skills.ts";
+import { BLINKS, SKILLS, SWORD_ATTACKS } from "./skills.ts";
 
 const SLASH3 = SWORD_ATTACKS.slash3;
 
@@ -63,6 +63,21 @@ export const COMBAT_MOTIONS = {
     [6, -4, 22, 27, 16, 6],
     [19, -14, -6, 22, 25, 19],
     [0.4, -1, 0.6, 2.7, 1.6, 0.4],
+  ),
+  // Second stages: a flat cut through the line, and an overhead chop.
+  "skill-branch2": skillMotion(
+    [0, 0.04, 0.08, 0.16, 0.26, BLINKS.branch2.duration],
+    [0.03, 0.22],
+    [6, 18, 30, 28, 14, 6],
+    [19, 6, 8, 12, 20, 19],
+    [0.4, 1.2, 1.75, 1.9, 1, 0.4],
+  ),
+  "skill-rise2": skillMotion(
+    [0, 0.05, 0.12, 0.22, 0.34, BLINKS.rise2.duration],
+    [0.04, 0.36],
+    [6, -6, 16, 26, 18, 6],
+    [19, -22, -10, 22, 26, 19],
+    [0.4, -1.2, 0.3, 2.8, 2, 0.4],
   ),
   "skill-branch": skillMotion(
     [0, 0.07, BRANCH.release, 0.17, BRANCH.recovery, BRANCH.duration],

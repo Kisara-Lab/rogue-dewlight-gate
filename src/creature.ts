@@ -68,6 +68,8 @@ export interface Enemy {
   corpse?: Corpse;
   /** Remaining knock-back speed. */
   shove?: number;
+  /** Slammed while airborne: bounces once on landing. */
+  rebound?: boolean;
   /** When it last saw the player. */
   seenAt?: number;
   /** Since when the player has been inside its strike box. */
@@ -146,6 +148,8 @@ export function hurtCreature(
   e.x = clamp(e.x + direction * 12, roamMin(e, t), roamMax(e, t));
   // The rest of a heavy shove plays out over the next moments.
   e.shove = direction * Math.max(0, push - 12) * SHOVE_RATE;
+  // Hit again in the air: held up for the next blow.
+  if (e.liftVy !== undefined) e.liftVy = Math.min(e.liftVy, -250);
   if (e.hp <= 0) {
     e.diedAt = time;
     e.liftVy = undefined;
@@ -173,6 +177,42 @@ export function hurtCreature(
   }
 }
 
+/** Drive a creature down: one in the air is thrown at the ground and
+ *  rebounds; one on the ground is popped up. */
+export function slamCreature(e: Enemy) {
+  if (e.hp <= 0) return;
+  if (e.liftVy !== undefined && (e.liftOffset ?? 0) < -12) {
+    e.liftVy = 760;
+    e.rebound = true;
+  } else {
+    e.liftVy = -240;
+    e.liftOffset = Math.min(0, e.liftOffset ?? 0);
+  }
+  e.phase = "recover";
+  e.warn = 0;
+  e.token = false;
+}
+/** Hit a body that has not come to rest yet: it is thrown again. Visual
+ *  only. Returns false once the body has settled. */
+export function juggleCorpse(
+  e: Enemy,
+  direction: number,
+  power: number,
+  slam = false,
+) {
+  const c = e.corpse;
+  if (!c || c.restAt !== undefined) return false;
+  const doll = c.doll.state;
+  c.vx = direction * (240 + power * 2.2);
+  c.vy = slam ? 720 : -(300 + power * 1.3);
+  if (!slam) e.y = Math.min(e.y, e.floor - 2);
+  doll.phase = "air";
+  doll.phaseAge = 0;
+  doll.turnTotal = 0;
+  doll.bounces = 0;
+  doll.spin = direction * 17;
+  return true;
+}
 const GRAVITY = 1350;
 /** A shove decays at this rate per second; its travel is speed / rate. */
 const SHOVE_RATE = 10;
@@ -191,8 +231,8 @@ function stepCorpse(e: Enemy, time: number, dt: number) {
     c.vy += GRAVITY * h;
     const x = e.x + c.vx * h;
     e.x = clamp(x, min, max);
-    // The platform edge stops the body; it never slides off into the air.
-    if (e.x !== x) c.vx = 0;
+    // The platform edge throws the body back; it never slides off.
+    if (e.x !== x) c.vx = c.doll.wall(c.vx);
     e.y += c.vy * h;
     if (e.y >= e.floor && c.vy >= 0) {
       e.y = e.floor;
@@ -337,7 +377,12 @@ export function stepCreature(
     e.phaseAt = time;
     e.warn = 0;
     e.cool = time + 0.65;
-    if (e.liftOffset >= 0 && e.liftVy > 0) {
+    if (e.liftOffset >= 0 && e.liftVy > 0 && e.rebound) {
+      // Driven into the ground: it comes back up once.
+      e.rebound = false;
+      e.liftVy = -320;
+      e.liftOffset = 0;
+    } else if (e.liftOffset >= 0 && e.liftVy > 0) {
       e.liftVy = undefined;
       e.liftOffset = 0;
       e.y = e.floor - t.hover;

@@ -161,6 +161,7 @@ export interface DewGuardian {
   /** When and from which side a blade last landed; visual recoil only. */
   flinchAt: number;
   flinchDir: number;
+  flinchPower: number;
   boundUntil: number;
   bindReadyAt: number;
   phaseAt: number;
@@ -202,6 +203,7 @@ export function createGuardian(
     hurtUntil: -1,
     flinchAt: -999,
     flinchDir: 1,
+    flinchPower: 1,
     boundUntil: -1,
     bindReadyAt: -1,
     phaseAt: 0,

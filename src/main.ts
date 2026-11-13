@@ -4,6 +4,7 @@ import {
   MOVES,
   SKILLS,
   SKILL_IDS,
+  SECOND_STAGE,
   isSkill,
   nextAttack,
   skillBlockText,
@@ -43,7 +44,9 @@ import { CreatureDirector } from "./creature-art";
 import {
   coordinateCreatures,
   hurtCreature,
+  juggleCorpse,
   liftCreature,
+  slamCreature,
   type PlayerView,
   stepCreature,
   type Enemy,
@@ -325,8 +328,12 @@ function render() {
           reason = skillBlockText(
             scene.skills.reason(id, scene.skillInput()),
             scene.skills.cooldowns[id],
-          );
-        return `<div class="skill-slot ${reason ? "unavailable" : "ready"}" data-skill="${id}"><kbd>${d.key}</kbd><strong>${d.name}</strong><small>${d.cost} 光 · ${reason || "就绪"}</small><i style="--cool:${(100 * scene.skills.cooldowns[id]) / d.cooldown}%"></i></div>`;
+          ),
+          second = SECOND_STAGE[id],
+          again =
+            !!second &&
+            scene.skills.reason(second, scene.skillInput()) === null;
+        return `<div class="skill-slot ${again ? "again" : reason ? "unavailable" : "ready"}" data-skill="${id}"><kbd>${d.key}</kbd><strong>${d.name}</strong><small>${again ? "再按一次 · 瞬" : `${d.cost} 光 · ${reason || "就绪"}`}</small><i style="--cool:${(100 * scene.skills.cooldowns[id]) / d.cooldown}%"></i></div>`;
       }).join("")}</aside>`
     : "";
   if (panel && mode !== "end")
@@ -491,6 +498,20 @@ class Journey extends Phaser.Scene {
   private lastMoveAt = -999;
   /** When a hit last landed; the camera and the light lean into it. */
   strikeAt = -999;
+  /** When and from where the hero last blinked. */
+  private blinkAt = -999;
+  private blinkFrom = { x: 0, y: 0 };
+  private slamFor = -1;
+  /** Real seconds of slow motion left. */
+  private slowLeft = 0;
+  private punchAt = -999;
+  private punchPower = 0;
+  /** The camera jolts in toward the hero. */
+  punch(power: number) {
+    if (reduced) return;
+    this.punchAt = this.clock;
+    this.punchPower = power;
+  }
   private bindInputAt = -999;
   skillArt!: SkillArt;
   skillSpentAt = -999;
@@ -548,13 +569,23 @@ class Journey extends Phaser.Scene {
       attack = move.kind === "attack";
     let landed = 0,
       heavy = false;
+    // The through-cut hits everything between where the hero vanished and
+    // where they stand now.
+    const path = hit.skill === "branch2";
+    const from = Math.min(this.blinkFrom.x, this.x) - 45,
+      to = Math.max(this.blinkFrom.x, this.x) + 45;
+    let bodies = 0;
     const inRange = (x: number, y: number, boss = false) =>
-      skillContains(hit, this, {
-        id: "query",
-        x,
-        y,
-        padding: boss ? (attack ? 30 : 25) : 0,
-      });
+      path
+        ? x > from - (boss ? 30 : 0) &&
+          x < to + (boss ? 30 : 0) &&
+          Math.abs(y - this.y) < hit.height
+        : skillContains(hit, this, {
+            id: "query",
+            x,
+            y,
+            padding: boss ? (attack ? 30 : 25) : 0,
+          });
     const spark = (x: number, y: number) => {
       this.effects.burst(x, y, now, "hit", reduced, hit.facing);
       this.skillArt.impact(x, y, now, hit.facing, feel.spark);
@@ -569,6 +600,7 @@ class Journey extends Phaser.Scene {
       spark(b.x, b.y - 45);
       b.flinchAt = now;
       b.flinchDir = hit.facing;
+      b.flinchPower = move.kind === "blink" || hit.skill === "slash3" ? 2.4 : 1;
       landed++;
       heavy = b.lastDamage === 2;
       // Sword hits on the guardian have always returned a little light.
@@ -576,8 +608,27 @@ class Journey extends Phaser.Scene {
       this.finishGuardian(attack);
     }
     for (const e of this.enemies) {
-      if (e.hp <= 0 || !inRange(e.x, e.y) || !this.skills.claim(hit, e.id))
+      if (!inRange(e.x, e.y)) continue;
+      if (e.hp <= 0) {
+        // A body still tumbling can be hit again, and again.
+        if (
+          !reduced &&
+          e.corpse &&
+          e.corpse.restAt === undefined &&
+          this.skills.claim(hit, e.id) &&
+          juggleCorpse(
+            e,
+            hit.bothSides ? Math.sign(e.x - this.x) || hit.facing : hit.facing,
+            feel.push,
+            !!feel.slam,
+          )
+        ) {
+          spark(e.x, e.y - 20);
+          bodies++;
+        }
         continue;
+      }
+      if (!this.skills.claim(hit, e.id)) continue;
       const fling =
         !feel.pull || e.hp <= 1 || hit.section === move.hits.length - 1;
       const away = Math.sign(e.x - this.x) || hit.facing;
@@ -588,13 +639,18 @@ class Journey extends Phaser.Scene {
         feel.pull && fling ? feel.push * 2.5 : feel.push,
       );
       if (feel.lift) liftCreature(e);
+      if (feel.slam) slamCreature(e);
       spark(e.x, e.y - 20);
       landed++;
       if (e.hp <= 0) {
         this.effects.burst(e.x, e.y - 20, now, "defeat", reduced);
         sound(800);
         // A kill lands with its own beat.
-        if (!reduced) this.hitPause = Math.max(this.hitPause, 0.12);
+        if (!reduced) {
+          this.hitPause = Math.max(this.hitPause, 0.12);
+          this.slowLeft = 0.25;
+          this.skillArt.wave(e.x, e.y - 20, now, 0.9, false);
+        }
         if (collect(save, e.id)) persist();
       }
     }
@@ -614,6 +670,11 @@ class Journey extends Phaser.Scene {
         toast("剑舞练习完成！光影不提供奖励，可随时重复练习。");
       }
     }
+    if (!landed && bodies && !reduced) {
+      // Hitting a body is pure spectacle: a short beat, no reward.
+      this.hitPause = Math.max(this.hitPause, 0.05);
+      sound(feel.sound * 0.8);
+    }
     if (!landed) return;
     // Everything a hit feels like hangs off real contact, never the timeline.
     this.skills.confirm(hit.instance);
@@ -622,10 +683,14 @@ class Journey extends Phaser.Scene {
     this.energy = Math.min(100, this.energy + feel.energy * landed);
     if (!reduced) {
       this.hitPause = Math.min(
-        0.16,
+        0.2,
         Math.max(this.hitPause, feel.hitstop * (heavy ? 1.3 : 1)),
       );
       if (preferences.shake) this.cameras.main.shake(110, feel.shake);
+      if (move.kind === "blink" || hit.skill === "slash3") {
+        this.punch(0.075);
+        this.skillArt.flash(now, 1);
+      }
     }
   }
 
@@ -1306,7 +1371,10 @@ class Journey extends Phaser.Scene {
       const frameTime = Math.min(delta, 250) / 1000;
       const held = Math.min(frameTime, this.hitPause);
       this.hitPause -= held;
-      const elapsed = frameTime - held;
+      const real = frameTime - held;
+      // A kill plays out in slow motion for a moment.
+      const elapsed = this.slowLeft > 0 ? real * 0.3 : real;
+      this.slowLeft = Math.max(0, this.slowLeft - real);
       this.accumulator += elapsed;
       save.elapsed += elapsed * 1000;
       this.saveClock += elapsed;
@@ -1347,15 +1415,18 @@ class Journey extends Phaser.Scene {
     const dashing = now - this.dashAt < 0.19;
     // Every press is handed to the runtime, which holds it until it can start:
     // through a swing, a dash or the tail of a stagger.
-    for (const id of SKILL_IDS)
-      if (
-        this.pressed(SKILLS[id].key) &&
-        !locked &&
-        !this.skills.request(id, this.skillInput())
-      )
+    for (const id of SKILL_IDS) {
+      if (!this.pressed(SKILLS[id].key) || locked) continue;
+      const input = this.skillInput(),
+        second = SECOND_STAGE[id];
+      // Inside its window the same key performs the second stage.
+      if (second && this.skills.reason(second, input) === null)
+        this.skills.request(second, input);
+      else if (!this.skills.request(id, input))
         toast(
-          `${SKILLS[id].name} · ${skillBlockText(this.skills.reason(id, this.skillInput()), this.skills.cooldowns[id])}`,
+          `${SKILLS[id].name} · ${skillBlockText(this.skills.reason(id, input), this.skills.cooldowns[id])}`,
         );
+    }
     if (
       !locked &&
       (this.pressed("ATTACK") ||
@@ -1375,6 +1446,13 @@ class Journey extends Phaser.Scene {
     }
     for (const event of skillStep.events) {
       const move = MOVES[event.skill];
+      if (event.type === "hit" && !reduced) {
+        // A heavy blow shakes the place whether or not it lands.
+        if (event.skill === "slash3" && this.onGround)
+          this.skillArt.wave(this.x + this.facing * 70, this.y, now, 0.7, true);
+        if (event.skill === "bloom")
+          this.skillArt.wave(this.x, this.y - 28, now, 0.8, false);
+      }
       if (event.type === "prepare") {
         this.lastMove = event.skill;
         this.lastMoveAt = now;
@@ -1397,6 +1475,47 @@ class Journey extends Phaser.Scene {
       );
       if (event.type === "release") sound(720);
       if (event.type === "recovery") sound(370);
+    }
+    if (skillStep.blink) {
+      const fromX = this.x,
+        fromY = this.y;
+      let x = Phaser.Math.Clamp(
+        this.x + skillStep.blink.dx,
+        35,
+        WORLD_WIDTH - 40,
+      );
+      if (this.arena)
+        x = Phaser.Math.Clamp(x, GUARDIAN.left + 15, GUARDIAN.right - 15);
+      // A closed gate stops a blink like any other step.
+      for (const room of rooms) {
+        const gate = room.gate - 15;
+        if (!gateOpen(rooms.indexOf(room)) && fromX <= gate && x > gate)
+          x = gate;
+      }
+      this.x = x;
+      if (skillStep.blink.dy) {
+        this.y += skillStep.blink.dy;
+        this.onGround = false;
+        this.groundIndex = -1;
+        this.lastGround = -999;
+      }
+      this.vx = 0;
+      this.vy = 0;
+      this.blinkAt = now;
+      this.blinkFrom.x = fromX;
+      this.blinkFrom.y = fromY;
+      this.skillArt.blink(
+        fromX,
+        fromY,
+        this.x,
+        this.y,
+        now,
+        this.skills.active?.skill === "branch2",
+      );
+      this.skillArt.flash(now, 0.8);
+      this.effects.burst(fromX, fromY - 25, now, "dash", reduced);
+      this.punch(0.05);
+      sound(980);
     }
     if (this.skills.active) this.facing = this.skills.active.facing;
     platforms.forEach((p) => {
@@ -1686,6 +1805,20 @@ class Journey extends Phaser.Scene {
         )
           this.safe = { x: this.x, y: this.y };
       }
+    }
+    const falling = this.skills.active;
+    if (
+      falling?.skill === "rise2" &&
+      this.onGround &&
+      this.slamFor !== falling.id
+    ) {
+      // The falling cut reaches the ground.
+      this.slamFor = falling.id;
+      this.skillArt.wave(this.x + this.facing * 20, this.y, now, 1, true);
+      this.effects.burst(this.x, this.y, now, "land", reduced);
+      sound(140);
+      if (!reduced && preferences.shake) this.cameras.main.shake(140, 0.01);
+      this.punch(0.05);
     }
     for (const hit of skillStep.hits) this.resolveSkillHit(hit);
     if (this.y > GROUND_Y + 280) this.damage(true);
@@ -1982,6 +2115,8 @@ class Journey extends Phaser.Scene {
       (this.doll.state.active ||
         this.clock - this.hurtAt < 1.5 ||
         this.clock - this.dashAt < 0.22 ||
+        // Gone for an instant: nothing can touch a blink.
+        this.clock - this.blinkAt < 0.12 ||
         (hit && hit.instance === this.doll.state.instance))
     )
       return;
@@ -2087,9 +2222,18 @@ class Journey extends Phaser.Scene {
       GROUND_Y,
       reduced,
     );
-    cam.setZoom(frame.zoom);
-    cam.scrollX = frame.x;
-    cam.scrollY = frame.y;
+    const jolt = (this.clock - this.punchAt) / 0.24;
+    const zoom =
+      frame.zoom *
+      (1 +
+        (reduced || jolt < 0 || jolt >= 1
+          ? 0
+          : this.punchPower * (1 - jolt) ** 2));
+    cam.setZoom(zoom);
+    // Push in toward the hero rather than the corner of the view.
+    const pull = 1 - frame.zoom / zoom;
+    cam.scrollX = frame.x + (this.x - frame.x) * pull;
+    cam.scrollY = frame.y + (this.y - 30 - frame.y) * pull;
     const viewW = vw / cam.zoom;
     const bg = this.bg;
     bg.setPosition(cam.scrollX, cam.scrollY).setScale(1 / cam.zoom);

@@ -859,6 +859,16 @@ input[type="checkbox"] {
   box-shadow: 0 6px 24px #0b262d30;
   color: #f2efce;
 }
+.skill-slot.again {
+  border-color: #fff1c4;
+  background: #2a5f58e6;
+  box-shadow:
+    0 0 0 1px #fff1c488,
+    0 0 22px #bff3e6aa;
+}
+.skill-slot.again small {
+  color: #fff1c4;
+}
 .skill-slot kbd {
   grid-row: span 2;
   align-self: center;

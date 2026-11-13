@@ -27,12 +27,178 @@ export class SkillArt {
     angle: 0,
   }));
   private markCursor = 0;
+  /** Behind the actors: darkens the world for a beat. */
+  private dim: Phaser.GameObjects.Graphics;
+  private flashAt = -999;
+  private flashPower = 0;
+  private blinks = Array.from({ length: 4 }, () => ({
+    fromX: 0,
+    fromY: 0,
+    toX: 0,
+    toY: 0,
+    at: -999,
+    line: false,
+    seed: 0,
+  }));
+  private blinkCursor = 0;
+  private waves = Array.from({ length: 10 }, () => ({
+    x: 0,
+    y: 0,
+    at: -999,
+    power: 0,
+    ground: true,
+  }));
+  private waveCursor = 0;
+  /** Darken the world and flash its edges; `power` 0..1. */
+  flash(now: number, power: number) {
+    this.flashAt = now;
+    this.flashPower = power;
+  }
+  /** The hero vanished at one place and appeared at another. `line` draws
+   *  the cut that runs through everything in between. */
+  blink(
+    fromX: number,
+    fromY: number,
+    toX: number,
+    toY: number,
+    now: number,
+    line: boolean,
+  ) {
+    const b = this.blinks[this.blinkCursor++ % this.blinks.length];
+    b.fromX = fromX;
+    b.fromY = fromY;
+    b.toX = toX;
+    b.toY = toY;
+    b.at = now;
+    b.line = line;
+    b.seed = this.blinkCursor * 1.7;
+  }
+  /** A shock wave: along the ground, or a ring in the air. */
+  wave(x: number, y: number, now: number, power: number, ground: boolean) {
+    const w = this.waves[this.waveCursor++ % this.waves.length];
+    w.x = x;
+    w.y = y;
+    w.at = now;
+    w.power = power;
+    w.ground = ground;
+  }
+  private drawRogue(now: number, reduced: boolean) {
+    const g = this.g;
+    const view = g.scene.cameras.main.worldView;
+    const flash = (now - this.flashAt) / 0.22;
+    if (!reduced && flash >= 0 && flash < 1) {
+      const k = (1 - flash) ** 2 * this.flashPower;
+      this.dim.fillStyle(0x061417, 0.55 * k);
+      this.dim.fillRect(
+        view.x - 20,
+        view.y - 20,
+        view.width + 40,
+        view.height + 40,
+      );
+      g.lineStyle(10 * k + 2, 0xeafff6, 0.5 * k);
+      g.strokeRect(view.x + 4, view.y + 4, view.width - 8, view.height - 8);
+    }
+    for (const b of this.blinks) {
+      const age = now - b.at;
+      if (age < 0 || age > 0.36) continue;
+      const t = age / 0.36,
+        fade = (1 - t) ** 2;
+      const y0 = b.fromY - 28,
+        y1 = b.toY - 28;
+      // The afterimage left where the hero stood.
+      g.fillStyle(0xbff3e6, 0.42 * fade);
+      g.fillEllipse(b.fromX, b.fromY - 22, 22, 40);
+      g.fillCircle(b.fromX, b.fromY - 52, 12);
+      // Lightning between the two places.
+      if (!reduced)
+        for (let pass = 0; pass < 2; pass++) {
+          g.lineStyle(
+            pass ? 2 : 9,
+            pass ? 0xffffff : 0x8fe9ff,
+            (pass ? 0.95 : 0.3) * fade,
+          );
+          g.beginPath();
+          for (let i = 0; i <= 10; i++) {
+            const u = i / 10;
+            const jag =
+              i === 0 || i === 10 ? 0 : Math.sin(i * 12.9898 + b.seed) * 14;
+            const px = b.fromX + (b.toX - b.fromX) * u,
+              py = y0 + (y1 - y0) * u + jag;
+            if (i) g.lineTo(px, py);
+            else g.moveTo(px, py);
+          }
+          g.strokePath();
+        }
+      if (b.line) {
+        // The cut: one hard line that holds for a beat, then splits apart.
+        const split = Math.max(0, t - 0.3) * 46;
+        g.lineStyle(22 * (1 - t), 0x9fe9ff, 0.25 * fade);
+        g.lineBetween(b.fromX, y0, b.toX, y1);
+        g.lineStyle(6 * (1 - t) + 1, 0xffffff, Math.min(1, fade * 1.6));
+        g.lineBetween(b.fromX, y0 - split, b.toX, y1 - split * 0.4);
+        g.lineBetween(b.fromX, y0 + split, b.toX, y1 + split * 0.4);
+      }
+      // Arrival burst.
+      const r = 14 + t * 70;
+      g.lineStyle(3 * (1 - t) + 0.5, 0xffffff, fade);
+      g.strokeCircle(b.toX, y1, r);
+      if (!reduced)
+        for (let i = 0; i < 8; i++) {
+          const a = (i * Math.PI) / 4 + b.seed;
+          g.lineBetween(
+            b.toX + Math.cos(a) * r * 0.6,
+            y1 + Math.sin(a) * r * 0.6,
+            b.toX + Math.cos(a) * (r + 16),
+            y1 + Math.sin(a) * (r + 16),
+          );
+        }
+    }
+    for (const w of this.waves) {
+      const age = now - w.at;
+      if (age < 0 || age > 0.42) continue;
+      const t = age / 0.42,
+        fade = (1 - t) ** 2,
+        e = 1 - (1 - t) ** 3;
+      const r = (40 + w.power * 120) * e;
+      g.lineStyle(4 * (1 - t) + 1, 0xfffbe6, fade);
+      if (!w.ground) {
+        g.strokeCircle(w.x, w.y, r);
+        g.lineStyle(12 * (1 - t), 0xffe7b8, 0.25 * fade);
+        g.strokeCircle(w.x, w.y, r * 0.8);
+        continue;
+      }
+      g.strokeEllipse(w.x, w.y, r * 2, r * 0.36);
+      g.lineStyle(10 * (1 - t), 0x9fe9ff, 0.3 * fade);
+      g.strokeEllipse(w.x, w.y, r * 1.6, r * 0.28);
+      if (reduced) continue;
+      for (let i = 0; i < 9; i++) {
+        // Cracks along the ground, and shards thrown up from it.
+        const side = (i - 4) / 4;
+        g.lineStyle(2, 0xffffff, fade);
+        g.lineBetween(
+          w.x + side * r * 0.2,
+          w.y,
+          w.x + side * r,
+          w.y - Math.abs(Math.sin(i * 2.3)) * 6,
+        );
+        const sx = w.x + side * r * 0.8,
+          sy = w.y - e * (30 + (i % 3) * 26) * w.power;
+        g.fillStyle(0xeafff6, fade);
+        g.fillTriangle(sx, sy - 7, sx + 4, sy, sx - 4, sy + 5);
+      }
+    }
+  }
   constructor(scene: Phaser.Scene) {
     this.g = scene.add.graphics().setDepth(6.2);
+    this.dim = scene.add.graphics().setDepth(3.6);
   }
   reset() {
     for (const r of this.rings) r.at = -999;
     for (const m of this.marks) m.at = -999;
+    for (const b of this.blinks) b.at = -999;
+    for (const w of this.waves) w.at = -999;
+    this.flashAt = -999;
+    this.dim.clear();
     this.g.clear();
   }
   /** A blade connected at (x, y). `power` 0..1 scales the mark. */
@@ -68,6 +234,7 @@ export class SkillArt {
   ) {
     const g = this.g;
     g.clear().setVisible(visible);
+    this.dim.clear();
     if (!visible) return;
     if (training) {
       g.lineStyle(2, 0xc5f2de, 0.65);
@@ -145,6 +312,7 @@ export class SkillArt {
         );
       }
     }
+    this.drawRogue(now, reduced);
     if (!pose) return;
     const skill = SKILLS[pose.id];
     const { x, y } = hero,

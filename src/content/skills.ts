@@ -6,7 +6,8 @@ import type {
 
 export type AttackId = "slash1" | "slash2" | "slash3" | "air";
 export type SkillId = "branch" | "rise" | "bloom";
-export type MoveId = AttackId | SkillId;
+export type BlinkId = "branch2" | "rise2";
+export type MoveId = AttackId | SkillId | BlinkId;
 export type MovePose = Pose<MoveId>;
 export type SkillPose = Pose<SkillId>;
 
@@ -23,6 +24,8 @@ export interface HitFeel {
   /** Draws creatures toward the caster until the last or killing hit,
    *  which flings them away. */
   pull?: boolean;
+  /** Drives airborne creatures into the ground. */
+  slam?: boolean;
   /** Tosses creatures into the air. */
   lift?: boolean;
   /** Pitch of the contact sound. */
@@ -34,7 +37,7 @@ export interface HitFeel {
  *  one runtime, so they buffer, chain and cancel into each other. */
 export interface GameMove extends SkillDefinition {
   id: MoveId;
-  kind: "attack" | "skill";
+  kind: "attack" | "skill" | "blink";
   /** The animation action that plays it. */
   action: string;
   feel: HitFeel;
@@ -62,12 +65,12 @@ const SWING = {
   hitCancel: { after: 0.11, into: ["*", "dash", "jump"] },
 } as const;
 const light: HitFeel = {
-  hitstop: 0.07,
-  shake: 0.003,
+  hitstop: 0.08,
+  shake: 0.004,
   energy: 2,
-  push: 34,
+  push: 44,
   sound: 96,
-  spark: 0.75,
+  spark: 0.85,
 };
 
 export const SWORD_ATTACKS: Record<AttackId, GameMove> = {
@@ -100,10 +103,10 @@ export const SWORD_ATTACKS: Record<AttackId, GameMove> = {
     hits: [{ at: 0.1, end: 0.1, reach: 146, height: 110 }],
     movement: { start: 0.03, end: 0.13, distance: 78 },
     feel: {
-      hitstop: 0.13,
-      shake: 0.007,
+      hitstop: 0.15,
+      shake: 0.009,
       energy: 4,
-      push: 120,
+      push: 150,
       sound: 70,
       spark: 1,
     },
@@ -199,13 +202,13 @@ export const SKILLS: Record<SkillId, GameSkill> = {
     })),
     gravity: { end: 0.48, scale: 0.2 },
     feel: {
-      hitstop: 0.055,
-      shake: 0.003,
+      hitstop: 0.07,
+      shake: 0.0045,
       energy: 6,
-      push: 40,
+      push: 60,
       pull: true,
       sound: 700,
-      spark: 0.85,
+      spark: 1,
     },
     color: 0xffe7b8,
     radius: 78,
@@ -213,7 +216,71 @@ export const SKILLS: Record<SkillId, GameSkill> = {
     turns: 6,
   },
 };
-export const MOVES: Record<MoveId, GameMove> = { ...SWORD_ATTACKS, ...SKILLS };
+/** Second stages: press the same key again shortly after the first cast to
+ *  flash to a new place and cut. Free, and usable once per cast. */
+export const BLINKS: Record<BlinkId, GameMove> = {
+  /** Vanish and reappear far ahead; everything on the line is cut. */
+  branch2: {
+    id: "branch2",
+    kind: "blink",
+    action: "skill-branch2",
+    cost: 0,
+    cooldown: 0,
+    duration: 0.36,
+    release: 0.04,
+    recovery: 0.2,
+    follows: { skill: "branch", window: 1.2 },
+    cancelInto: ["dash", "jump"],
+    hitCancel: { after: 0.12, into: ["*", "dash", "jump"] },
+    blink: { at: 0.04, dx: 260, dy: 0 },
+    hits: [{ at: 0.07, end: 0.07, reach: 300, height: 110 }],
+    feel: {
+      hitstop: 0.16,
+      shake: 0.011,
+      energy: 6,
+      push: 170,
+      sound: 380,
+      spark: 1,
+    },
+  },
+  /** Flash above and ahead, then come down like a blade. */
+  rise2: {
+    id: "rise2",
+    kind: "blink",
+    action: "skill-rise2",
+    cost: 0,
+    cooldown: 0,
+    duration: 0.46,
+    release: 0.05,
+    recovery: 0.3,
+    follows: { skill: "rise", window: 1.2 },
+    cancelInto: ["dash", "jump"],
+    hitCancel: { after: 0.16, into: ["*", "dash", "jump"] },
+    bothSides: true,
+    blink: { at: 0.04, dx: 90, dy: -150 },
+    launch: { at: 0.06, speed: 980 },
+    hits: [{ at: 0.08, end: 0.34, reach: 125, height: 165 }],
+    feel: {
+      hitstop: 0.15,
+      shake: 0.012,
+      energy: 6,
+      push: 90,
+      slam: true,
+      sound: 300,
+      spark: 1,
+    },
+  },
+};
+/** Which second stage each skill key performs. */
+export const SECOND_STAGE: Partial<Record<SkillId, BlinkId>> = {
+  branch: "branch2",
+  rise: "rise2",
+};
+export const MOVES: Record<MoveId, GameMove> = {
+  ...SWORD_ATTACKS,
+  ...SKILLS,
+  ...BLINKS,
+};
 export const SKILL_IDS: readonly SkillId[] = ["branch", "rise", "bloom"];
 export const isSkill = (id: MoveId): id is SkillId =>
   MOVES[id].kind === "skill";

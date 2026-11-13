@@ -158,7 +158,7 @@ export function guardianAction(
   const flinch =
     reduced || u < 0 || u >= 1
       ? 0
-      : b.flinchDir * 9 * Math.sin(Math.PI * u) * (1 - u);
+      : b.flinchDir * 9 * b.flinchPower * Math.sin(Math.PI * u) * (1 - u);
   return {
     intentTarget: !["sleep", "defeated", "intro"].includes(b.phase)
       ? target

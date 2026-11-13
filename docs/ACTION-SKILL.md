@@ -80,3 +80,11 @@ npm.cmd run dev
 ## 键位
 
 键盘加鼠标：鼠标左键普攻，右键藤蔓束缚；Q 折光穿枝、E 藤芽升锋、R 露华回旋；F 交互。技能键位在 `src/content/skills.ts` 每个技能的 `key` 字段，鼠标两个键在 `main.ts` 里映射为 `ATTACK` 和 `BIND`。
+
+## 二段（rogue 分支）
+
+`src/content/skills.ts` 的 `BLINKS` 定义了两个二段招式 `branch2`、`rise2`，`SECOND_STAGE` 声明哪个技能键对应哪个二段。运行时新增两个字段：
+
+- `follows: { skill, window, after? }`：只能在 `skill` 开始后的 `window` 秒内施放一次，并可从 `after`（默认该技能的发力时刻）起打断它。
+- `blink: { at, dx, dy }`：在 `at` 时刻给出一次性位移，由游戏侧应用并处理边界。
+
