@@ -141,7 +141,7 @@ export class Effects {
       : kind === "awaken"
         ? 54
         : kind === "hit"
-          ? 24
+          ? 40
           : kind === "bind"
             ? 26
             : kind === "collect"
@@ -151,7 +151,7 @@ export class Effects {
       kind === "awaken"
         ? 180
         : kind === "hit"
-          ? 150
+          ? 230
           : kind === "collect"
             ? 40
             : 65;
@@ -198,7 +198,7 @@ export class Effects {
             : kind === "bind"
               ? 90
               : kind === "hit"
-                ? 65
+                ? 95
                 : 35,
         color: PALETTE[kind],
       });

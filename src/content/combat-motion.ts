@@ -31,7 +31,7 @@ const definition = (up: boolean): CombatMotionDefinition => ({
   duration: TIMING.attack,
   trail: [0.06, 0.24],
   gripX: curve(
-    up ? [6, 2, 23, 13, 8, 6] : [6, -2, 25, 25, 13, 6],
+    up ? [6.0, 0.8, 28.1, 15.1, 8.6, 6.0] : [6.0, -4.4, 30.7, 30.7, 15.1, 6.0],
     "weapon",
     "x",
   ),

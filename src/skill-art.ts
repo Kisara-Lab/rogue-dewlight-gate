@@ -108,14 +108,14 @@ export class SkillArt {
     }
     for (const m of this.marks) {
       const age = now - m.at;
-      if (age < 0 || age > 0.22) continue;
-      const t = age / 0.22,
+      if (age < 0 || age > 0.3) continue;
+      const t = age / 0.3,
         fade = (1 - t) ** 2;
-      const reach = (22 + m.power * 30) * (0.55 + 0.45 * t);
+      const reach = (34 + m.power * 52) * (0.55 + 0.45 * t);
       const cx = Math.cos(m.angle) * m.facing,
         cy = Math.sin(m.angle);
       // The cut itself: a bright core inside a softer, wider stroke.
-      g.lineStyle(5 + m.power * 5, 0xb9efe0, fade * 0.3);
+      g.lineStyle(8 + m.power * 9, 0xb9efe0, fade * 0.34);
       g.lineBetween(
         m.x - cx * reach,
         m.y - cy * reach,
@@ -131,10 +131,10 @@ export class SkillArt {
       );
       if (reduced) continue;
       g.lineStyle(1.5, 0xfff1c4, fade * 0.6);
-      g.strokeCircle(m.x, m.y, 6 + t * (18 + m.power * 26));
-      for (let i = 0; i < 5; i++) {
-        const a = m.angle + (i - 2) * 0.42,
-          near = 10 + t * (26 + m.power * 34),
+      g.strokeCircle(m.x, m.y, 8 + t * (30 + m.power * 46));
+      for (let i = 0; i < 9; i++) {
+        const a = m.angle + (i - 4) * 0.36,
+          near = 12 + t * (40 + m.power * 58),
           far = near + 9 * (1 - t);
         g.lineStyle(1, 0xfff6d8, fade * 0.8);
         g.lineBetween(

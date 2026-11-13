@@ -65,7 +65,7 @@ test("a creature notices, closes in, stays on its leash, and goes home when the 
   assert.ok(Math.abs(e.x - 1000) <= 90);
 });
 
-test("a squad takes turns: limited attackers, spaced telegraphs, one at a time on a hurt player", () => {
+test("a squad takes turns: limited attackers, spaced telegraphs, fewer on a hurt player", () => {
   for (const hp of [5, 2]) {
     const enemies = [spawn(900, "a"), spawn(1100, "b"), spawn(1040, "c", 1)];
     const player = { x: 1000, y: 1100, hp };
@@ -83,9 +83,9 @@ test("a squad takes turns: limited attackers, spaced telegraphs, one at a time o
       most = Math.max(most, attacking);
     });
     assert.ok(warnings.length >= 4, "they do attack");
-    assert.ok(most <= (hp <= 2 ? 1 : 2));
+    assert.ok(most <= (hp <= 2 ? 2 : 3));
     for (let i = 1; i < warnings.length; i++)
-      assert.ok(warnings[i] - warnings[i - 1] >= 0.6 - DT - 1e-9);
+      assert.ok(warnings[i] - warnings[i - 1] >= 0.35 - DT - 1e-9);
   }
 });
 
@@ -110,12 +110,21 @@ test("a read skill makes a walker hop back, harmlessly and not again before its 
       },
       1.2,
     );
-    // One that hopped cannot hop again at once, however tempting.
-    if (last === "hop" || e.hopAt !== undefined) {
-      const count = hops.length;
+    // One that hopped cannot hop again before its cooldown, however tempting.
+    if (e.hopAt !== undefined) {
+      const landed = e.hopAt;
       player.casting = 2;
-      run([e], player, 1, () => assert.notEqual(e.phase, "hop"), 2.2);
-      assert.equal(hops.length, count);
+      run(
+        [e],
+        player,
+        1.5,
+        (time) => {
+          if (e.phase === "hop" && last !== "hop")
+            assert.ok(time - landed >= CREATURES.moss.hop!.cooldown - DT);
+          last = e.phase;
+        },
+        2.2,
+      );
     }
   }
   assert.ok(hops.length >= 3 && hops.length < 12);

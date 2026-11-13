@@ -8,6 +8,7 @@ import {
   bindGuardian,
   hitGuardian,
   GUARDIAN,
+  WARN_FLOOR,
 } from "../src/boss.ts";
 import { fresh, parseSave } from "../src/state.ts";
 import { combatMask, combatMotion } from "../src/content/combat-motion.ts";
@@ -59,7 +60,11 @@ test("complete crossed intervals retain all hits, exact displacement and stable 
     results.forEach((r) => assert.deepEqual(r, results[0]));
     assert.equal(results[0].cost, SKILLS[id].cost);
     assert.equal(results[0].hits.length, id === "bloom" ? 3 : 1);
-    if (id === "branch") assert.equal(Math.abs(results[0].dx), 160000000);
+    if (id === "branch")
+      assert.equal(
+        Math.abs(results[0].dx),
+        SKILLS.branch.movement!.distance * 1e6,
+      );
   }
 });
 test("latest valid buffered skill links after release; cancellation keeps cost and cooldown", () => {
@@ -120,19 +125,7 @@ test("normal and challenge telegraphs lock positions, preserve a safe floor lane
       stepGuardian(b, 1, 1 / 120, { x: 2600, y: 1100 });
       assert.ok(b.hazards.length > 0);
       const targets = b.hazards.map((h) => ({ x: h.x, y: h.y }));
-      assert.ok(b.until - 1 >= 0.8 - 1e-9);
-      if (difficulty === "normal")
-        assert.ok(
-          b.until - 1 >=
-            (
-              {
-                "crystal-warn": 1,
-                "garden-warn": 1.1,
-                "radiance-warn": 1.25,
-              } as Record<string, number>
-            )[b.phase] -
-              1e-9,
-        );
+      assert.ok(b.until - 1 >= WARN_FLOOR - 1e-9);
       stepGuardian(b, 1.2, 1 / 120, { x: 3100, y: 1100 });
       assert.deepEqual(
         b.hazards.map((h) => ({ x: h.x, y: h.y })),

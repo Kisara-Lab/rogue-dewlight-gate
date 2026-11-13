@@ -207,7 +207,7 @@ function stepCorpse(e: Enemy, time: number, dt: number) {
 }
 
 /** Seconds between two telegraphs of one squad, so each can be read. */
-const WARN_GAP = 0.6;
+const WARN_GAP = 0.35;
 /** Creatures this close to the player take part in the same fight. */
 const FIGHT_RANGE = 460;
 const FIGHT_HEIGHT = 220;
@@ -240,7 +240,8 @@ export function coordinateCreatures(
             Math.abs(other.x - e.x) < SCARE_RANGE &&
             Math.abs(other.floor - e.floor) < FIGHT_HEIGHT
           )
-            other.scareAt = time;
+            // A fallen companion makes the rest press harder, not back off.
+            other.cool = Math.min(other.cool, time + 0.2);
       }
       continue;
     }
@@ -290,7 +291,7 @@ export function coordinateCreatures(
     }
   }
   // A player in trouble faces one attacker at a time.
-  const slots = (player.hp ?? 5) <= 2 ? 1 : 2;
+  const slots = (player.hp ?? 5) <= 2 ? 2 : 3;
   if (holders > slots && newest) {
     // The limit just dropped with two already committed: the later telegraph
     // is called off before it can strike.
@@ -401,7 +402,7 @@ export function stepCreature(
     if (age >= t.alert) {
       enter("engage");
       // Sizing the player up: no attack in the first moments.
-      e.cool = Math.max(e.cool, time + 0.7);
+      e.cool = Math.max(e.cool, time + 0.25);
     }
   } else if (e.phase === "hop") {
     move(e.hopDir ?? -toward, t.hop!.speed);

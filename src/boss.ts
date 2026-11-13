@@ -18,20 +18,20 @@ export const DIFFICULTIES: Record<string, DifficultyProfile> = {
   normal: {
     id: "normal",
     hp: 48,
-    warningScale: 1,
-    recovery: 1.6,
-    comboGap: 0.45,
-    read: 0.35,
-    lead: 0.1,
+    warningScale: 0.8,
+    recovery: 1.05,
+    comboGap: 0.32,
+    read: 0.8,
+    lead: 0.22,
   },
   challenge: {
     id: "challenge",
     hp: 64,
-    warningScale: 0.8,
-    recovery: 1.2,
-    comboGap: 0.45,
+    warningScale: 0.68,
+    recovery: 0.8,
+    comboGap: 0.28,
     read: 1,
-    lead: 0.28,
+    lead: 0.36,
   },
 };
 /** How far a telegraph has progressed, 0..1. */
@@ -43,6 +43,8 @@ export function warningProgress(now: number, start: number, at: number) {
 export function projectileAngle(vx: number, vy: number) {
   return Math.atan2(vy, vx);
 }
+/** No telegraph is ever shorter than this, however hard the fight. */
+export const WARN_FLOOR = 0.6;
 export type BossPhase =
   | "sleep"
   | "intro"
@@ -294,7 +296,7 @@ export function stepGuardian(
   const prepare = (kind: "crystal" | "garden" | "radiance") => {
     b.facing = player.x < b.x ? -1 : 1;
     const warning = Math.max(
-      0.8,
+      WARN_FLOOR,
       { crystal: 1, garden: 1.1, radiance: 1.25 }[kind] * profile.warningScale,
     );
     change(`${kind}-warn`, warning);
@@ -428,7 +430,7 @@ export function stepGuardian(
   );
   if (b.phase === "charge") {
     const before = b.x;
-    b.x += b.facing * Math.min(Math.abs(b.chargeEnd - b.x), 460 * dt);
+    b.x += b.facing * Math.min(Math.abs(b.chargeEnd - b.x), 600 * dt);
     if (
       !b.struck &&
       player.x >= Math.min(before, b.x) - 48 &&
@@ -452,13 +454,13 @@ export function stepGuardian(
     // Close in, or give ground, toward the distance the planned move wants.
     const ideal = IDEAL[b.plan ?? "slam"],
       gap = Math.abs(player.x - b.x);
-    if (gap > ideal + 20) b.x += b.facing * 65 * dt;
-    else if (gap < ideal - 60) b.x -= b.facing * 40 * dt;
+    if (gap > ideal + 20) b.x += b.facing * 115 * dt;
+    else if (gap < ideal - 60) b.x -= b.facing * 60 * dt;
     b.x = Math.max(GUARDIAN.left + 45, Math.min(GUARDIAN.right - 45, b.x));
   }
   if (now >= b.until) {
     if (["intro", "recover", "bound"].includes(b.phase)) {
-      change("stalk", 0.85);
+      change("stalk", 0.5);
     } else if (b.phase === "stalk") {
       b.facing = player.x < b.x ? -1 : 1;
       const next = b.plan ?? chooseMove(b, player);
@@ -466,17 +468,18 @@ export function stepGuardian(
       b.recent.push(next);
       if (b.recent.length > 4) b.recent.shift();
       if (["crystal", "garden", "radiance"].includes(next)) {
-        if (b.difficulty === "challenge" && b.hp <= b.maxHp / 2)
+        // Every guardian chains moves; the challenge one from the start.
+        if (b.difficulty === "challenge" || b.hp <= b.maxHp / 2)
           b.nextCombo = next === "garden" ? "crystal" : "garden";
         prepare(next as "crystal" | "garden" | "radiance");
       } else if (next === "slam")
-        change("slam-warn", Math.max(0.8, 1.05 * profile.warningScale));
+        change("slam-warn", Math.max(WARN_FLOOR, 1.05 * profile.warningScale));
       else {
         b.chargeEnd = Math.max(
           GUARDIAN.left + 55,
           Math.min(GUARDIAN.right - 55, aim + b.facing * 95),
         );
-        change("warn", Math.max(0.8, 0.95 * profile.warningScale));
+        change("warn", Math.max(WARN_FLOOR, 0.95 * profile.warningScale));
       }
     } else if (b.phase === "warn") {
       learn();

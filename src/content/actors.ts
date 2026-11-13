@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 import { createPhaserActor } from "@dewlight/action-a/phaser";
-import type { RigDefinition } from "@dewlight/action-a";
+import type { Clip, RigDefinition } from "@dewlight/action-a";
 import { ACTION_TRAITS, type SkillPose } from "./actions.ts";
 import { swordBody, walkerBody, wingBody } from "./body-motion.ts";
 import { combatMask, combatMotion } from "./combat-motion.ts";
@@ -10,6 +10,52 @@ import { ensureSkin } from "./skin.ts";
 
 const definitions = new Map<ActorKind, RigDefinition>();
 
+/** Rogue: every authored pose is pushed further from rest. The weapon arm is
+ *  left alone (its hand is solved to the blade path) and so are the root and
+ *  opacity tracks. */
+const BIG: Record<string, number> = {
+  torso: 1.45,
+  hip: 1.4,
+  head: 1.5,
+  armBack: 1.35,
+  foreBack: 1.3,
+  crown: 1.5,
+  cape: 1.4,
+  wingBack: 1.3,
+  wingFront: 1.3,
+  abdomen: 1.4,
+};
+const exaggerated = new Map<Clip, Clip>();
+function exaggerate(rig: ReturnType<typeof createRig>, action: string): Clip {
+  const clip = getClip(rig, action);
+  let big = exaggerated.get(clip);
+  if (!big) {
+    big = {
+      ...clip,
+      tracks: clip.tracks.map((track) => {
+        const gain = BIG[track.bone];
+        if (!gain || track.channel === "alpha") return track;
+        const rest =
+          rig.bones.find((b) => b.name === track.bone)?.rest[track.channel] ??
+          (track.channel === "scaleX" || track.channel === "scaleY" ? 1 : 0);
+        return {
+          ...track,
+          keys: track.keys.map((key) => ({
+            ...key,
+            value: rest + (key.value - rest) * gain,
+            tangentIn:
+              key.tangentIn === undefined ? undefined : key.tangentIn * gain,
+            tangentOut:
+              key.tangentOut === undefined ? undefined : key.tangentOut * gain,
+          })),
+        };
+      }),
+    };
+    exaggerated.set(clip, big);
+  }
+  return big;
+}
+
 /** The game's four characters as animation-engine definitions. */
 export function actorDefinition(kind: ActorKind): RigDefinition {
   let definition = definitions.get(kind);
@@ -18,7 +64,7 @@ export function actorDefinition(kind: ActorKind): RigDefinition {
     definition = {
       ...rig,
       actions: ACTION_TRAITS,
-      clip: (action) => getClip(rig, action),
+      clip: (action) => exaggerate(rig, action),
       combat: rig.armed
         ? { motion: combatMotion, mask: combatMask }
         : undefined,
