@@ -113,13 +113,14 @@ test("normal and challenge telegraphs lock positions, preserve a safe floor lane
   for (const difficulty of ["normal", "challenge"] as const) {
     for (const index of [2, 3, 4]) {
       const b = createGuardian(false, difficulty);
-      assert.equal(b.hp, difficulty === "normal" ? 48 : 64);
+      assert.equal(b.hp, difficulty === "normal" ? 60 : 80);
       b.phase = "stalk";
       b.until = 1;
       b.attacks = index;
       b.plan = index === 2 ? "crystal" : index === 3 ? "garden" : "radiance";
       if (index === 4) {
         b.hp /= 2;
+        b.enraged = true;
         b.attacks = 3;
       }
       stepGuardian(b, 1, 1 / 120, { x: 2600, y: 1100 });

@@ -2,6 +2,9 @@ import { SkillRuntime } from "@dewlight/action-skill";
 import { skillContains } from "@dewlight/action-skill";
 import {
   MOVES,
+  PARRY,
+  PARRY_ENERGY,
+  PARRY_WINDOW,
   SKILLS,
   SKILL_IDS,
   SECOND_STAGE,
@@ -34,6 +37,7 @@ import {
   stepGuardian,
   hitGuardian,
   bindGuardian,
+  parryGuardian,
   GUARDIAN,
 } from "./boss";
 import { Effects } from "./effects";
@@ -44,6 +48,7 @@ import { CreatureDirector } from "./creature-art";
 import {
   coordinateCreatures,
   hurtCreature,
+  staggerCreature,
   juggleCorpse,
   liftCreature,
   slamCreature,
@@ -301,12 +306,12 @@ function render() {
   if (mode === "pause") {
     const content =
       tab === "旅程"
-        ? `<div class="current-quest"><small>当前目标</small><h3>${escapeHtml(scene.guideObjective.title)}</h3><p>${escapeHtml(scene.guideObjective.detail)} · ${escapeHtml(scene.nextGuideStep.action)}</p><small>光箭头指向下一处落脚点；H 可显示或收起。机关提示靠近时会补充具体按键。</small></div>${journeyMap()}${trialCard()}<p>第一关沿溪向右，帮助露冠守卫苏醒后开启晨光之门；蕨叶浅溪为可选探索。后续花园沿四盏灯环探索高处、溪流与根脉。金色刻痕表示正确折光方向；叶片灯环需要右键固定平台；守卫灯环需要先束缚或击败守卫。</p><div class="cards">${names.map((n, i) => `<div class="card"><div class="eyebrow">0${i + 1} / ${save.stones.includes(i) ? "AWAKENED" : "WAITING"}</div><h3>${n}</h3><p>${["晨露庭院 · 露冠守卫", "玻璃阶地 · 让光停留", "藤冠高台 · 向彼此生长"][i]}</p><strong>${save.stones.includes(i) ? "✧ 已唤醒" : "◇ 尚在沉睡"}</strong></div>`).join("")}</div><p>旅程时间 ${formatTime(save.elapsed)} · 已唤醒 ${count}/3 座石碑</p>`
+        ? `<div class="current-quest"><small>当前目标</small><h3>${escapeHtml(scene.guideObjective.title)}</h3><p>${escapeHtml(scene.guideObjective.detail)} · ${escapeHtml(scene.nextGuideStep.action)}</p><small>光箭头指向下一处落脚点；H 可显示或收起。机关提示靠近时会补充具体按键。</small></div>${journeyMap()}${trialCard()}<p>第一关沿溪向右，帮助露冠守卫苏醒后开启晨光之门；蕨叶浅溪为可选探索。后续花园沿四盏灯环探索高处、溪流与根脉。金色刻痕表示正确折光方向；叶片灯环需要T 键固定平台；守卫灯环需要先束缚或击败守卫。</p><div class="cards">${names.map((n, i) => `<div class="card"><div class="eyebrow">0${i + 1} / ${save.stones.includes(i) ? "AWAKENED" : "WAITING"}</div><h3>${n}</h3><p>${["晨露庭院 · 露冠守卫", "玻璃阶地 · 让光停留", "藤冠高台 · 向彼此生长"][i]}</p><strong>${save.stones.includes(i) ? "✧ 已唤醒" : "◇ 尚在沉睡"}</strong></div>`).join("")}</div><p>旅程时间 ${formatTime(save.elapsed)} · 已唤醒 ${count}/3 座石碑</p>`
         : tab === "日志"
           ? `<ul class="logs">${save.logs.map((l) => `<li>${escapeHtml(l)}</li>`).join("")}</ul>`
           : tab === "背包"
             ? `<div class="cards"><div class="card"><strong>◈ ${save.beads.length} 玻璃珠</strong><p>清晨留下的碎光。收集成果会一直保留。</p></div><div class="card"><strong>✧ ${save.trials.filter((t) => t.startsWith("seal-")).length} / 6 风语玻璃签</strong><p>完成每座花园的乘风与转向邀约，收集不重复的纪念签。</p></div>${save.stones.map((i) => `<div class="card"><strong>${names[i]}印记</strong><p>${stories[i]}</p></div>`).join("")}</div>`
-            : `<p>A / D 或 ← / →：移动（按住 C 慢行）　　空格：跳跃　　S / ↓ + 空格：穿下平台<br>风场：跳起借上升风登高，顺风延长跳跃；按住 S / ↓ 抵风下降；靠近玻璃风花按 F 反转横风 8 秒<br>左键：攻击（连按三段，第三段为重斩；空中为空斩；命中后可立刻接下一招）　　Shift：冲刺（冷却 0.7 秒）<br>右键：藤蔓束缚（25 光能）　　F：交互<br>Tab：旅程页　　Esc：暂停 / 返回　　H：显示 / 收起引导</p><p>藤蔓可束缚前方敌人 3 秒，或固定标有叶片的移动平台 5 秒。靠近目标后使用。光能会自动恢复；坠落返回安全地面，倒下返回石碑，不丢失玻璃珠。已唤醒石碑可 F 休憩恢复；暂停页可回到检查点，刷新后继续最近的安全落脚处。苔甲与璃翅会先锁定方向、亮起暖金色预警，再扑向前方；可以冲刺穿过或用藤蔓打断。</p>`;
+            : `<p>A / D 或 ← / →：移动（按住 C 慢行）　　空格：跳跃　　S / ↓ + 空格：穿下平台<br>风场：跳起借上升风登高，顺风延长跳跃；按住 S / ↓ 抵风下降；靠近玻璃风花按 F 反转横风 8 秒<br>左键：攻击（连按三段，第三段为重斩；空中为空斩；命中后可立刻接下一招）　　Shift：冲刺（冷却 0.7 秒）<br>右键：招架（在被打中的瞬间按下：弹开攻击、回 15 光能；弹开冲锋会让守卫露出破绽，晶刃会被弹回去）<br>T：藤蔓束缚（25 光能）　　F：交互<br>Tab：旅程页　　Esc：暂停 / 返回　　H：显示 / 收起引导</p><p>藤蔓可束缚前方敌人 3 秒，或固定标有叶片的移动平台 5 秒。靠近目标后使用。光能会自动恢复；坠落返回安全地面，倒下返回石碑，不丢失玻璃珠。已唤醒石碑可 F 休憩恢复；暂停页可回到检查点，刷新后继续最近的安全落脚处。苔甲与璃翅会先锁定方向、亮起暖金色预警，再扑向前方；可以冲刺穿过或用藤蔓打断。</p>`;
     panel = `<div class="eyebrow">TAKE A BREATH</div><h2>暂停 · 旅程手记</h2><div class="tabs">${["旅程", "日志", "背包", "操作"].map((t) => `<button class="btn ${tab === t ? "active" : ""}" data-tab="${t}">${t}</button>`).join("")}</div><div class="page-content">${content}</div><div class="actions"><button class="btn primary" data-action="${scene.started ? "resume" : "title"}">${scene.started ? "继续探索 →" : "返回标题"}</button>${scene.started ? '<button class="btn" data-action="checkpoint" title="保留所有收集和任务进度">回到检查点</button>' : ""}<button class="btn" data-action="restart">重新开始</button><button class="btn" data-action="title">回到标题</button></div>`;
   }
   if (mode === "end")
@@ -340,7 +345,7 @@ function render() {
     panel += `<section class="skill-guide"><h3>剑舞连携 · Q → E → R</h3><p>Q ${SKILLS.branch.name}：${SKILLS.branch.cost} 光，突进斩。E ${SKILLS.rise.name}：${SKILLS.rise.cost} 光，上挑升空，每次离地一次。R ${SKILLS.bloom.name}：${SKILLS.bloom.cost} 光，仅空中三段剑舞。按键会被记住并在可用时放出；命中后可立刻接下一招、冲刺或跳跃，命中还会回复少量光能。</p><p>敌人不会因技能被自动锁定；每次施放保留当前朝向。庭院的训练光影可以反复练习，不提供资源奖励。</p><button class="btn" data-action="training">${scene?.training ? "跳过" : "重开"}训练光影</button></section>`;
   const difficultyLocked = !!scene?.arena;
   const difficultySettings = `<label>守卫难度 <select id="difficulty" aria-label="守卫难度" ${difficultyLocked ? "disabled" : ""}><option value="normal" ${(scene?.started ? save.difficulty : selectedDifficulty) !== "challenge" ? "selected" : ""}>普通 · 48 生命</option><option value="challenge" ${(scene?.started ? save.difficulty : selectedDifficulty) === "challenge" ? "selected" : ""}>挑战 · 64 生命</option></select></label>${difficultyLocked ? "<small>战斗中不可切换。先回到检查点，再选择难度。</small>" : ""}`;
-  const markup = `${skillbar}${guidance}<header class="topbar"><div class="brand">晨露之门<small>ROGUE / DEWLIGHT / GATE</small></div><div class="hud"><span class="hearts" aria-label="生命 ${hp} / 5">${Array.from({ length: 5 }, (_, i) => `<svg class="heart ${i < hp ? "full" : "empty"}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C8 17 2 13 2 7.5C2 2 9 1 12 6C15 1 22 2 22 7.5C22 13 16 17 12 21Z"/></svg>`).join("")}</span><span>光能 <strong>${Math.floor(energy)}</strong><span class="energy"><i style="width:${energy}%"></i></span></span><span>◈ <strong>${save.beads.length.toString().padStart(2, "0")}</strong></span><span>石碑 <strong>${count}/3</strong></span><button class="iconbtn" data-action="pause" aria-label="暂停旅程">Ⅱ</button></div></header><div class="location"><span>THE DEWBOUND JOURNEY</span><b>${["晨露庭院", "玻璃阶地", "藤冠高台"][scene?.region ?? 0]}</b><p>${count === 3 ? "晨光已经归来，继续寻找遗漏的微光。" : `${rooms[Math.min(rooms.length - 1, Math.floor((scene?.x ?? 0) / ROOM_WIDTH))].name} · ${scene?.lensObjective ?? "寻找高处的棱镜"}`}</p></div><footer class="bottom"><div class="keys"><span><kbd>A D</kbd>移动 / C 慢行</span><span><kbd>SPACE</kbd>跳跃 / S+空格 下落</span><span><kbd>左键</kbd>攻击</span><span><kbd class="dash-key" style="--ready:${dashReady * 100}%" title="${dashReady >= 1 ? "冲刺已就绪" : "冲刺恢复中"}">SHIFT</kbd>冲刺</span><span><kbd>右键</kbd>束缚</span><span><kbd>F</kbd>交互</span><span><kbd>TAB</kbd>旅程</span><span><kbd>H</kbd>引导</span></div><div class="chapter">${scene?.doll.state.active ? (scene.doll.state.recoverReady ? "\u7a7a\u683c / Shift \u00b7 \u53d7\u8eab" : "\u5931\u8861\u4e2d \u00b7 \u7a0d\u540e\u53ef\u53d7\u8eab") : "\u2727 \u8ba9\u5fae\u5c0f\u7684\u5149\uff0c\u5e26\u4f60\u5411\u524d"}</div></footer>${scene?.started && mode === "play" && (hp <= 2 || energy < 25) ? `<div class="resource-status" role="status">${hp <= 2 ? "生命偏低 · 石碑可休憩，Tab 可回检查点" : "光能恢复中 · 束缚需要 25 光能"}</div>` : ""}${scene?.started && mode === "play" && scene.clock - scene.pickupAt < 1.2 ? `<div class="pickup-note" aria-label="收集反馈">✧ +${scene.pickupCount} 玻璃珠</div>` : ""}${performance.now() < toastUntil ? `<div class="toast" role="status">${escapeHtml(toastText)}</div>` : ""}${panel ? `<div class="overlay"><section class="panel">${panel}<div class="settings">${difficultySettings}<label><input id="mute" type="checkbox" ${muted ? "checked" : ""}>静音</label><label>音量 <input id="volume" type="range" min="0" max="1" step=".05" value="${volume}"></label><label><input id="motion" type="checkbox" ${reduced ? "checked" : ""}>减少动态效果</label><label><input id="guidance" type="checkbox" ${scene?.guideEnabled ? "checked" : ""}>寻路引导</label><label><input id="shake" type="checkbox" ${preferences.shake ? "checked" : ""}>镜头震动</label><label><input id="contrast" type="checkbox" ${preferences.contrast ? "checked" : ""}>清晰界面</label><label>画质 <select id="quality" aria-label="画质" ${graphicsBusy ? "disabled" : ""}><option value="soft" ${quality === "soft" ? "selected" : ""}>轻盈 · 兼容</option><option value="dream" ${quality === "dream" ? "selected" : ""}>绮梦 · 推荐</option><option value="webgpu" ${quality === "webgpu" ? "selected" : ""}>绮梦 · WebGPU</option></select></label><small class="graphics-status" role="status">${graphicsBusy ? "正在准备 WebGPU 光影…" : quality === "webgpu" ? "WebGPU 光影已启用 · 多重光晕与细微折射" : quality === "soft" ? "减少飘花、悬露与雾层，保留场景完整美术" : "完整花园层次与光效 · WebGPU 档需浏览器支持"}</small></div>${storageOK ? "" : '<div class="notice">浏览器无法保存进度，本次旅程仍可正常游玩。</div>'}</section></div>` : ""}`;
+  const markup = `${skillbar}${guidance}<header class="topbar"><div class="brand">晨露之门<small>ROGUE / DEWLIGHT / GATE</small></div><div class="hud"><span class="hearts" aria-label="生命 ${hp} / 5">${Array.from({ length: 5 }, (_, i) => `<svg class="heart ${i < hp ? "full" : "empty"}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C8 17 2 13 2 7.5C2 2 9 1 12 6C15 1 22 2 22 7.5C22 13 16 17 12 21Z"/></svg>`).join("")}</span><span>光能 <strong>${Math.floor(energy)}</strong><span class="energy"><i style="width:${energy}%"></i></span></span><span>◈ <strong>${save.beads.length.toString().padStart(2, "0")}</strong></span><span>石碑 <strong>${count}/3</strong></span><button class="iconbtn" data-action="pause" aria-label="暂停旅程">Ⅱ</button></div></header><div class="location"><span>THE DEWBOUND JOURNEY</span><b>${["晨露庭院", "玻璃阶地", "藤冠高台"][scene?.region ?? 0]}</b><p>${count === 3 ? "晨光已经归来，继续寻找遗漏的微光。" : `${rooms[Math.min(rooms.length - 1, Math.floor((scene?.x ?? 0) / ROOM_WIDTH))].name} · ${scene?.lensObjective ?? "寻找高处的棱镜"}`}</p></div><footer class="bottom"><div class="keys"><span><kbd>A D</kbd>移动 / C 慢行</span><span><kbd>SPACE</kbd>跳跃 / S+空格 下落</span><span><kbd>左键</kbd>攻击</span><span><kbd class="dash-key" style="--ready:${dashReady * 100}%" title="${dashReady >= 1 ? "冲刺已就绪" : "冲刺恢复中"}">SHIFT</kbd>冲刺</span><span><kbd>右键</kbd>招架</span><span><kbd>T</kbd>束缚</span><span><kbd>F</kbd>交互</span><span><kbd>TAB</kbd>旅程</span><span><kbd>H</kbd>引导</span></div><div class="chapter">${scene?.doll.state.active ? (scene.doll.state.recoverReady ? "\u7a7a\u683c / Shift \u00b7 \u53d7\u8eab" : "\u5931\u8861\u4e2d \u00b7 \u7a0d\u540e\u53ef\u53d7\u8eab") : "\u2727 \u8ba9\u5fae\u5c0f\u7684\u5149\uff0c\u5e26\u4f60\u5411\u524d"}</div></footer>${scene?.started && mode === "play" && (hp <= 2 || energy < 25) ? `<div class="resource-status" role="status">${hp <= 2 ? "生命偏低 · 石碑可休憩，Tab 可回检查点" : "光能恢复中 · 束缚需要 25 光能"}</div>` : ""}${scene?.started && mode === "play" && scene.clock - scene.pickupAt < 1.2 ? `<div class="pickup-note" aria-label="收集反馈">✧ +${scene.pickupCount} 玻璃珠</div>` : ""}${performance.now() < toastUntil ? `<div class="toast" role="status">${escapeHtml(toastText)}</div>` : ""}${panel ? `<div class="overlay"><section class="panel">${panel}<div class="settings">${difficultySettings}<label><input id="mute" type="checkbox" ${muted ? "checked" : ""}>静音</label><label>音量 <input id="volume" type="range" min="0" max="1" step=".05" value="${volume}"></label><label><input id="motion" type="checkbox" ${reduced ? "checked" : ""}>减少动态效果</label><label><input id="guidance" type="checkbox" ${scene?.guideEnabled ? "checked" : ""}>寻路引导</label><label><input id="shake" type="checkbox" ${preferences.shake ? "checked" : ""}>镜头震动</label><label><input id="contrast" type="checkbox" ${preferences.contrast ? "checked" : ""}>清晰界面</label><label>画质 <select id="quality" aria-label="画质" ${graphicsBusy ? "disabled" : ""}><option value="soft" ${quality === "soft" ? "selected" : ""}>轻盈 · 兼容</option><option value="dream" ${quality === "dream" ? "selected" : ""}>绮梦 · 推荐</option><option value="webgpu" ${quality === "webgpu" ? "selected" : ""}>绮梦 · WebGPU</option></select></label><small class="graphics-status" role="status">${graphicsBusy ? "正在准备 WebGPU 光影…" : quality === "webgpu" ? "WebGPU 光影已启用 · 多重光晕与细微折射" : quality === "soft" ? "减少飘花、悬露与雾层，保留场景完整美术" : "完整花园层次与光效 · WebGPU 档需浏览器支持"}</small></div>${storageOK ? "" : '<div class="notice">浏览器无法保存进度，本次旅程仍可正常游玩。</div>'}</section></div>` : ""}`;
   ui.dataset.mode = mode;
   ui.dataset.motion = reduced ? "reduced" : "full";
   ui.dataset.contrast = preferences.contrast ? "high" : "normal";
@@ -464,7 +469,7 @@ ui.addEventListener("change", (e) => {
 document.addEventListener("keydown", (e) => {
   if (["Tab", "Escape"].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
-  if (e.code === "KeyT" && mode === "play" && scene.arena)
+  if (e.code === "KeyY" && mode === "play" && scene.arena)
     scene.retryGuardian();
   if (e.code === "KeyH" && mode === "play") {
     scene.guideEnabled = !scene.guideEnabled;
@@ -513,6 +518,31 @@ class Journey extends Phaser.Scene {
     this.punchPower = power;
   }
   private bindInputAt = -999;
+  /** Thrown by a blast: velocity held until the time given. */
+  private shoveVx = 0;
+  private shoveUntil = -999;
+  /** When a blow was last turned aside. */
+  parryAt = -999;
+  /** A blow landed inside the parry window: nothing is lost, and the hero
+   *  is free to answer at once. */
+  private parried() {
+    const now = this.clock,
+      x = this.x + this.facing * 26,
+      y = this.y - 34;
+    this.skills.cancel();
+    this.parryAt = this.strikeAt = now;
+    this.energy = Math.min(100, this.energy + PARRY_ENERGY);
+    this.effects.burst(x, y, now, "hit", reduced, this.facing);
+    this.skillArt.impact(x, y, now, this.facing, 1);
+    this.skillArt.wave(x, y, now, 1, false);
+    sound(PARRY.feel.sound);
+    if (reduced) return;
+    this.hitPause = Math.max(this.hitPause, PARRY.feel.hitstop);
+    this.slowLeft = Math.max(this.slowLeft, 0.2);
+    this.skillArt.flash(now, 1);
+    this.punch(0.08);
+    if (preferences.shake) this.cameras.main.shake(120, PARRY.feel.shake);
+  }
   skillArt!: SkillArt;
   skillSpentAt = -999;
   training = true;
@@ -541,6 +571,13 @@ class Journey extends Phaser.Scene {
   }
   finishGuardian(bySword = false) {
     if (this.guardian.hp > 0 || !collect(save, "boss-dew-crown")) return;
+    if (!reduced) {
+      // The last blow hangs in the air.
+      this.slowLeft = Math.max(this.slowLeft, 0.7);
+      this.skillArt.flash(this.clock, 1);
+      this.punch(0.09);
+      if (preferences.shake) this.cameras.main.shake(500, 0.012);
+    }
     save.logs.push(
       bySword
         ? "露冠守卫：荆壳碎裂，守卫认出了你的灯。它俯下身，将晨露碑后的道路交还给你。"
@@ -716,7 +753,16 @@ class Journey extends Phaser.Scene {
       id: "guardian",
       x: b.x,
       y: b.y,
-      threat: ["warn", "charge", "slam-warn", "slam"].includes(b.phase),
+      threat: [
+        "warn",
+        "charge",
+        "slam-warn",
+        "slam",
+        "leap-warn",
+        "leap",
+        "sweep-warn",
+        "sweep",
+      ].includes(b.phase),
       valid: !["sleep", "defeated", "intro"].includes(b.phase) && clear(b.x),
     });
     this.intentTarget = this.intentSelector.choose(
@@ -900,7 +946,7 @@ class Journey extends Phaser.Scene {
             : "唤醒晨露碑",
         detail:
           this.guardian.hp > 0
-            ? "按住左键连击 · 红纹躲冲锋，金纹跳根浪 · 右键打断 · T 重试"
+            ? "按住左键连击 · 红纹躲冲锋，金纹跳根浪 · 右键招架 · T 束缚 · Y 重试"
             : "F · 守卫已经让开道路",
       };
     if (room === 0 && save.stones.includes(0))
@@ -1007,8 +1053,8 @@ class Journey extends Phaser.Scene {
       )
         return "F · 叶台已固定，按下引光";
       return this.energy < 25
-        ? "等待光能恢复至 25，再右键固定叶台"
-        : "右键 · 固定叶台，再 F 引光";
+        ? "等待光能恢复至 25，再T 键固定叶台"
+        : "T 键 · 固定叶台，再 F 引光";
     }
     if (p.mechanic === "guard") {
       if (
@@ -1019,7 +1065,7 @@ class Journey extends Phaser.Scene {
         return "F · 守卫已安静，按下引光";
       return this.energy < 25
         ? "等待光能恢复，或左键击退守卫"
-        : "右键 · 束缚守卫，再 F 引光";
+        : "T 键 · 束缚守卫，再 F 引光";
     }
     return `F · 点亮${p.name}`;
   }
@@ -1038,7 +1084,7 @@ class Journey extends Phaser.Scene {
         (v) => v.receiver === p.id && (v.frozen ?? 0) > this.clock,
       )
     ) {
-      toast("露水镜需要安静的落脚处：先右键固定脚下的叶片平台，再按 F。");
+      toast("露水镜需要安静的落脚处：先T 键固定脚下的叶片平台，再按 F。");
       return;
     }
     if (
@@ -1047,7 +1093,7 @@ class Journey extends Phaser.Scene {
         (e) => e.guard === p.id && e.hp > 0 && e.bound <= this.clock,
       )
     ) {
-      toast("守卫还在扰动光线。先用右键束缚它，或用左键轻轻击退。");
+      toast("守卫还在扰动光线。先用T 键束缚它，或用左键轻轻击退。");
       return;
     }
     if (p.mechanic === "reflect") {
@@ -1070,7 +1116,7 @@ class Journey extends Phaser.Scene {
             "第一点微光亮起。沿前方矮台继续，不必返回门廊。",
             "露珠落在溪畔。顺着右侧的光继续前进。",
             "守卫的灯种就在右方，接住它会唤醒守卫。",
-            "四点微光唤醒了露冠守卫。向右进入空地，左键攻击、Shift 躲避、右键束缚。",
+            "四点微光唤醒了露冠守卫。向右进入空地，左键攻击、Shift 躲避、T 键束缚。",
           ][p.order]
         : p.order === 3
           ? "四盏灯环已相连。落回地面，沿右方继续旅程。"
@@ -1097,16 +1143,16 @@ class Journey extends Phaser.Scene {
       .setResolution(pixelRatio())
       .setDepth(5);
     this.keys = this.input.keyboard!.addKeys(
-      "A,D,LEFT,RIGHT,S,DOWN,SPACE,E,SHIFT,C,Q,R,F",
+      "A,D,LEFT,RIGHT,S,DOWN,SPACE,E,SHIFT,C,Q,R,F,T",
     ) as typeof this.keys;
-    // The mouse buttons act as two more keys: left attacks, right binds.
-    for (const name of ["ATTACK", "BIND"])
+    // The mouse buttons act as two more keys: left attacks, right parries.
+    for (const name of ["ATTACK", "PARRY"])
       this.keys[name] = {
         isDown: false,
         _justDown: false,
       } as unknown as Phaser.Input.Keyboard.Key;
     const button = (event: MouseEvent) =>
-      event.button === 0 ? "ATTACK" : event.button === 2 ? "BIND" : undefined;
+      event.button === 0 ? "ATTACK" : event.button === 2 ? "PARRY" : undefined;
     window.addEventListener("mousedown", (event) => {
       const name = button(event);
       // Clicks on the interface belong to the interface.
@@ -1225,7 +1271,7 @@ class Journey extends Phaser.Scene {
     if (manager)
       (manager as unknown as { queue: KeyboardEvent[] }).queue.length = 0;
     this.input.keyboard?.resetKeys();
-    for (const name of ["ATTACK", "BIND"]) {
+    for (const name of ["ATTACK", "PARRY"]) {
       const key = this.keys[name] as unknown as {
         isDown: boolean;
         _justDown: boolean;
@@ -1408,7 +1454,8 @@ class Journey extends Phaser.Scene {
         dash = this.pressed("SHIFT");
       if (jump || dash) this.doll.requestRecovery();
       this.pressed("ATTACK");
-      this.pressed("BIND");
+      this.pressed("PARRY");
+      this.pressed("T");
       this.pressed("F");
       this.doll.tick(dt, this.onGround, this.vx);
     }
@@ -1426,6 +1473,12 @@ class Journey extends Phaser.Scene {
         toast(
           `${SKILLS[id].name} · ${skillBlockText(this.skills.reason(id, input), this.skills.cooldowns[id])}`,
         );
+    }
+    if (!locked && this.pressed("PARRY")) {
+      // The guard cuts a sword swing short; a skill has to finish first.
+      const a = this.skills.active;
+      if (a && MOVES[a.skill].kind === "attack") this.skills.cancel();
+      this.skills.request("parry", this.skillInput());
     }
     if (
       !locked &&
@@ -1456,7 +1509,8 @@ class Journey extends Phaser.Scene {
       if (event.type === "prepare") {
         this.lastMove = event.skill;
         this.lastMoveAt = now;
-        if (move.kind === "attack") {
+        if (move.kind === "guard") sound(760);
+        else if (move.kind === "attack") {
           this.attackAt = now;
           this.attackStyle = event.skill === "slash2" ? 1 : 0;
           sound(event.skill === "slash3" ? 150 : 180);
@@ -1608,10 +1662,12 @@ class Journey extends Phaser.Scene {
     }
     this.vx = locked
       ? this.doll.drag(this.vx, dt, this.onGround)
-      : dash
-        ? this.facing * 760
-        : this.vx +
-          Phaser.Math.Clamp(targetSpeed - this.vx, -3200 * dt, 3200 * dt);
+      : now < this.shoveUntil
+        ? this.shoveVx
+        : dash
+          ? this.facing * 760
+          : this.vx +
+            Phaser.Math.Clamp(targetSpeed - this.vx, -3200 * dt, 3200 * dt);
     if (
       !locked &&
       now - this.jumpAt < 0.14 &&
@@ -1625,7 +1681,7 @@ class Journey extends Phaser.Scene {
       this.jumpAt = -999;
       sound(400);
     }
-    if (!locked && this.pressed("BIND")) this.bindInputAt = now;
+    if (!locked && this.pressed("T")) this.bindInputAt = now;
     if (
       now - this.bindInputAt < 0.2 &&
       now - this.bindAt > 0.45 &&
@@ -1832,10 +1888,38 @@ class Journey extends Phaser.Scene {
         if (prior !== this.guardian.phase) {
           if (this.guardian.phase === "warn") sound(240);
           if (this.guardian.phase === "slam-warn") sound(380);
-          if (this.guardian.phase === "slam") {
-            this.effects.burst(this.guardian.x, 1100, now, "land", reduced);
+          if (this.guardian.phase === "leap-warn") sound(200);
+          if (this.guardian.phase === "sweep-warn") sound(290);
+          if (this.guardian.phase === "leap") sound(520);
+          if (this.guardian.phase === "intro" && !reduced) {
+            sound(110);
+            this.punch(0.07);
+            if (preferences.shake) this.cameras.main.shake(500, 0.008);
+          }
+          if (this.guardian.phase === "sweep") {
+            sound(170);
+            this.skillArt.wave(this.guardian.x, 1100, now, 0.9, true);
             if (!reduced && preferences.shake)
-              this.cameras.main.shake(90, 0.0015);
+              this.cameras.main.shake(120, 0.007);
+          }
+          if (this.guardian.phase === "charge" && !reduced && preferences.shake)
+            this.cameras.main.shake(140, 0.004);
+          if (this.guardian.phase === "slam") {
+            // Heavier when it comes down from a leap.
+            const heavy = prior === "leap";
+            this.effects.burst(this.guardian.x, 1100, now, "land", reduced);
+            this.skillArt.wave(
+              this.guardian.x,
+              1100,
+              now,
+              heavy ? 1 : 0.7,
+              true,
+            );
+            sound(heavy ? 90 : 130);
+            if (!reduced && heavy)
+              this.hitPause = Math.max(this.hitPause, 0.05);
+            if (!reduced && preferences.shake)
+              this.cameras.main.shake(heavy ? 260 : 160, heavy ? 0.013 : 0.007);
           }
           if (this.guardian.phase === "recover")
             this.effects.burst(this.guardian.x, 1045, now, "collect", reduced);
@@ -1849,11 +1933,53 @@ class Journey extends Phaser.Scene {
           if (!save.logs.includes(story)) save.logs.push(story);
           persist();
           toast(
-            "露冠守卫醒来了。左键连击 · 红色箭纹躲冲锋 · 金色地纹跳根浪 · 右键打断并打开破绽",
+            "露冠守卫醒来了。左键连击 · 红色箭纹躲冲锋 · 金色地纹跳根浪 · 右键招架 · T 束缚打断",
           );
         }
-        if (result.damage)
-          this.damage(false, this.x - this.guardian.x, result.impact);
+        if (
+          result.damage &&
+          this.damage(false, this.x - this.guardian.x, result.impact)
+        ) {
+          const before = this.guardian.phase;
+          parryGuardian(this.guardian, now, result.impact);
+          if (before !== this.guardian.phase) {
+            // The charge breaks on the blade.
+            this.effects.burst(this.guardian.x, 1045, now, "collect", reduced);
+            toast("招架！守卫失衡 · 攻击造成双倍伤害");
+          }
+        }
+        if (result.returned) {
+          const b = this.guardian;
+          this.effects.burst(b.x, b.y - 55, now, "hit", reduced, b.flinchDir);
+          this.skillArt.impact(b.x, b.y - 55, now, b.flinchDir, 1);
+          sound(300);
+          if (!reduced) this.hitPause = Math.max(this.hitPause, 0.07);
+          if (!b.hp) this.finishGuardian(true);
+        }
+        if (result.enraged) {
+          // The shell bursts: the hero is thrown clear, unharmed.
+          const b = this.guardian,
+            away = this.x < b.x ? -1 : 1;
+          if (Math.abs(this.x - b.x) < 260 && !this.doll.state.active) {
+            this.skills.cancel();
+            this.shoveVx = away * 560;
+            this.shoveUntil = now + 0.32;
+            this.vy = Math.min(this.vy, -260);
+            this.onGround = false;
+          }
+          this.effects.burst(b.x, b.y - 60, now, "awaken", reduced);
+          this.skillArt.wave(b.x, b.y, now, 1, true);
+          this.skillArt.wave(b.x, b.y - 60, now, 1, false);
+          sound(120);
+          toast("荆壳炸裂 · 露冠守卫进入狂怒：更快、更密、会连冲与回身");
+          if (!reduced) {
+            this.hitPause = Math.max(this.hitPause, 0.2);
+            this.slowLeft = Math.max(this.slowLeft, 0.35);
+            this.skillArt.flash(now, 1);
+            this.punch(0.09);
+            if (preferences.shake) this.cameras.main.shake(420, 0.012);
+          }
+        }
       }
       if (this.guardian.hp > 0 && this.x > GUARDIAN.right) {
         this.x = GUARDIAN.right;
@@ -1885,14 +2011,17 @@ class Journey extends Phaser.Scene {
         return;
       }
       const before = e.phase;
-      if (stepCreature(e, now, dt, view))
+      if (
+        stepCreature(e, now, dt, view) &&
         this.damage(false, this.x - e.x, {
           kind: e.type ? "flying" : "ground",
           sourceX: e.x,
           sourceY: e.y,
           direction: e.attackDir,
           instance: `${e.id}:strike:${e.phaseAt}`,
-        });
+        })
+      )
+        staggerCreature(e, now, e.x < this.x ? -1 : 1);
       if (e.phase === "windup" && before !== "windup")
         sound(e.type ? 330 : 210);
     });
@@ -2072,7 +2201,7 @@ class Journey extends Phaser.Scene {
         const t =
           region === 1
             ? "玻璃阶地：左键攻击，Shift 冲刺；留意敌人的金红色预警。"
-            : "藤冠高台：用右键束缚影子，也能固定带叶片的平台。";
+            : "藤冠高台：用T 键束缚影子，也能固定带叶片的平台。";
         if (!save.logs.includes(t)) save.logs.push(t);
         toast(t);
       }
@@ -2110,6 +2239,16 @@ class Journey extends Phaser.Scene {
     toast("已回到检查点并恢复生命与光能。收集、灯环与邀约进度全部保留。");
   }
   damage(fall: boolean, direction = 0, hit?: HitContext) {
+    const guard = this.skills.active;
+    if (
+      !fall &&
+      !this.doll.state.active &&
+      guard?.skill === "parry" &&
+      guard.age < PARRY_WINDOW
+    ) {
+      this.parried();
+      return true;
+    }
     if (
       !fall &&
       (this.doll.state.active ||
@@ -2117,6 +2256,8 @@ class Journey extends Phaser.Scene {
         this.clock - this.dashAt < 0.22 ||
         // Gone for an instant: nothing can touch a blink.
         this.clock - this.blinkAt < 0.12 ||
+        // A parry covers the rest of the same volley.
+        this.clock - this.parryAt < 0.35 ||
         (hit && hit.instance === this.doll.state.instance))
     )
       return;

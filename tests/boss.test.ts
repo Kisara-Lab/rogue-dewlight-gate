@@ -5,6 +5,8 @@ import {
   stepGuardian,
   hitGuardian,
   bindGuardian,
+  parryGuardian,
+  WARN_FLOOR,
   GUARDIAN,
 } from "../src/boss.ts";
 test("guardian preserves safe opening, warns before a locked-direction charge, then recovers", () => {
@@ -65,4 +67,61 @@ test("guardian binding interrupts charge and repeat hits cannot duplicate defeat
   assert.equal(b.phase, "defeated");
   assert.equal(hitGuardian(b, 20), false);
   assert.equal(createGuardian(true).phase, "defeated");
+});
+test("a parried charge leaves the guardian open and a parried crystal flies back", () => {
+  const b = createGuardian();
+  b.phase = "charge";
+  parryGuardian(b, 5, {
+    kind: "charge",
+    sourceX: b.x,
+    sourceY: b.y,
+    direction: -1,
+    instance: "guardian:charge:1",
+  });
+  assert.equal(b.phase, "recover");
+  hitGuardian(b, 5.1);
+  assert.equal(b.hp, GUARDIAN.hp - 2);
+  b.phase = "stalk";
+  b.until = 6;
+  b.attacks = 2;
+  b.plan = "crystal";
+  const hero = { x: b.x - 200, y: 1100 };
+  stepGuardian(b, 6, 1 / 120, hero);
+  const shard = b.hazards[1];
+  let now = shard.at,
+    struck;
+  while (!struck && now < shard.at + 2)
+    struck = stepGuardian(b, (now += 1 / 120), 1 / 120, hero).impact;
+  assert.ok(struck);
+  parryGuardian(b, now, struck);
+  const hp = b.hp;
+  let returned = 0;
+  for (let i = 0; i < 120 && !returned; i++)
+    returned = stepGuardian(b, (now += 1 / 120), 1 / 120, hero).returned ?? 0;
+  assert.equal(returned, 1);
+  assert.equal(b.hp, hp - 1);
+});
+test("half health enrages once; new moves warn fairly and the garden keeps standing room", () => {
+  const b = createGuardian();
+  b.phase = "stalk";
+  b.until = 99;
+  b.hp = b.maxHp / 2;
+  const hero = { x: b.x - 300, y: 1100 };
+  assert.equal(stepGuardian(b, 1, 1 / 120, hero).enraged, true);
+  assert.equal(b.phase, "rage");
+  assert.equal(stepGuardian(b, 1.1, 1 / 120, hero).enraged, false);
+  for (const plan of ["leap", "sweep", "garden"] as const) {
+    b.phase = "stalk";
+    b.until = 3;
+    b.attacks = 2;
+    b.plan = plan;
+    b.hazards.length = 0;
+    stepGuardian(b, 3, 1 / 120, hero);
+    assert.ok(b.phase.endsWith("-warn"), plan);
+    assert.ok(b.until - 3 >= WARN_FLOOR - 1e-9, plan);
+  }
+  const xs = b.hazards.map((h) => h.x);
+  assert.equal(xs.length, 4);
+  for (let i = 1; i < 4; i++)
+    assert.ok(xs[i] - xs[i - 1] - 2 * b.hazards[0].radius >= 120);
 });

@@ -1,6 +1,6 @@
 import type { Clip, Track } from "@dewlight/action-a";
 import { SKILL_DURATION } from "./actions.ts";
-import { BLINKS, SKILLS } from "./skills.ts";
+import { BLINKS, PARRY, SKILLS } from "./skills.ts";
 
 const { branch: BRANCH, rise: RISE, bloom: BLOOM } = SKILLS;
 /** Authored force chains. Weapon targets are separately constrained by CONTACT. */
@@ -11,6 +11,7 @@ export function skillClip(action: string, kind: string): Clip | undefined {
     "skill-bloom": SKILL_DURATION.bloom,
     "skill-branch2": BLINKS.branch2.duration,
     "skill-rise2": BLINKS.rise2.duration,
+    parry: PARRY.duration,
     "crystal-warn": 1,
     crystal: 2.2,
     "garden-warn": 1.1,
@@ -43,7 +44,16 @@ export function skillClip(action: string, kind: string): Clip | undefined {
       }),
     });
   };
-  if (action === "skill-branch2") {
+  if (action === "parry") {
+    // Braced behind the blade, weight back, then eased out.
+    const t = [0, 0.04, 0.12, 0.2, 0.32, PARRY.duration];
+    add("hip", "rotation", [0, -0.12, -0.16, -0.12, -0.04, 0], t);
+    add("torso", "rotation", [0, -0.3, -0.36, -0.28, -0.1, 0], t);
+    add("armBack", "rotation", [0, 1.5, 1.7, 1.5, 0.6, 0], t);
+    add("foreBack", "rotation", [0, -1.5, -1.6, -1.4, -0.5, 0], t);
+    add("head", "rotation", [0, 0.12, 0.14, 0.1, 0.03, 0], t);
+    add("torso", "scaleX", [1, 0.94, 0.95, 0.97, 1, 1], t);
+  } else if (action === "skill-branch2") {
     // Already past the target: a low, long lunge held with the blade out.
     const t = [0, 0.04, 0.08, 0.16, 0.26, BLINKS.branch2.duration];
     add("hip", "y", [-30, -27, -22, -22, -26, -30], t);

@@ -213,6 +213,19 @@ export function juggleCorpse(
   doll.spin = direction * 17;
   return true;
 }
+/** Its blow was parried: thrown back and off balance, unhurt. */
+export function staggerCreature(e: Enemy, time: number, direction: number) {
+  if (e.hp <= 0) return;
+  e.hurtAt = time;
+  e.hitDirection = direction;
+  e.phase = "recover";
+  e.phaseAt = time;
+  e.warn = 0;
+  e.cool = time + 1.4;
+  e.token = false;
+  e.seenAt = time;
+  e.shove = direction * 90 * SHOVE_RATE;
+}
 const GRAVITY = 1350;
 /** A shove decays at this rate per second; its travel is speed / rate. */
 const SHOVE_RATE = 10;

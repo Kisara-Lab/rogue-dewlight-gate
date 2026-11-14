@@ -3,7 +3,7 @@ import { createActor } from "./content/actors.ts";
 import { guardianAction } from "./action-drivers";
 import Phaser from "phaser";
 import type { DewGuardian } from "./boss";
-import { GUARDIAN } from "./boss";
+import { BIND_COOLDOWN, GUARDIAN, SWEEP_REACH } from "./boss";
 import { projectileAngle, warningProgress } from "./boss";
 
 export class GuardianArt {
@@ -64,7 +64,153 @@ export class GuardianArt {
       )
       .setText(b.lastDamage === 2 ? "✧ 2" : "1");
     g.fillStyle(0x0e3037, 0.35);
-    g.fillEllipse(x, y + 2, 108, 16);
+    g.fillEllipse(x, y + 2, 108 * (1 - b.lift / 420), 16);
+    const active = !dead && b.phase !== "sleep";
+    // Enraged: embers climb off the shell and the crown burns.
+    if (b.enraged && active) {
+      const top = y - b.lift;
+      g.fillStyle(0xff7a52, 0.1 + (reduced ? 0 : 0.04 * pulse));
+      g.fillEllipse(x, top - 62, 150, 150);
+      g.lineStyle(2, 0xffb07a, 0.55);
+      g.strokeEllipse(x, top - 118, 46 + (reduced ? 0 : pulse * 4), 14);
+      if (!reduced)
+        for (let n = 0; n < 9; n++) {
+          const u = (time * 0.55 + n * 0.37) % 1,
+            ex = x + Math.sin(n * 2.4 + time * 1.3) * (34 + n * 4);
+          g.fillStyle(n % 2 ? 0xffc890 : 0xff8a5c, 0.75 * (1 - u));
+          g.fillCircle(ex, top - 20 - u * 135, 2.6 * (1 - u) + 0.6);
+        }
+    }
+    if (b.phase === "intro" || b.phase === "rage") {
+      // A roar: rings thrown outward from the crown.
+      const span = b.phase === "rage" ? 1.2 : 1.5,
+        color = b.phase === "rage" ? 0xff9a6a : 0xffe2ad;
+      for (let n = 0; n < 3; n++) {
+        const u = age / span - n * 0.18;
+        if (u <= 0 || u >= 1 || (reduced && n)) continue;
+        g.lineStyle(5 * (1 - u) + 1, color, 0.85 * (1 - u));
+        g.strokeEllipse(x, y - 60, 90 + u * 620, 60 + u * 330);
+      }
+      if (b.phase === "rage" && !reduced)
+        for (let n = 0; n < 14; n++) {
+          const a = (n / 14) * Math.PI * 2 + 0.3,
+            r0 = 40 + age * 130,
+            r1 = r0 + 26;
+          g.lineStyle(3, 0xffd0a0, Math.max(0, 0.9 - age * 0.75));
+          g.lineBetween(
+            x + Math.cos(a) * r0,
+            y - 60 + Math.sin(a) * r0 * 0.7,
+            x + Math.cos(a) * r1,
+            y - 60 + Math.sin(a) * r1 * 0.7,
+          );
+        }
+    }
+    if (b.phase === "charge" && !reduced) {
+      // Afterimages and a torn line of dust behind the charge.
+      for (let n = 1; n <= 4; n++) {
+        g.fillStyle(b.enraged ? 0xff9a6a : 0xbfe6d2, 0.2 - n * 0.04);
+        g.fillEllipse(x - b.facing * n * 34, y - 58, 92 - n * 8, 118 - n * 10);
+      }
+      g.lineStyle(2, 0xf3e3bd, 0.6);
+      for (let n = 0; n < 6; n++) {
+        const dx = x - b.facing * (50 + n * 26 + ((time * 400 + n * 13) % 20));
+        g.lineBetween(
+          dx,
+          y - 3 - (n % 3) * 5,
+          dx - b.facing * 22,
+          y - 3 - (n % 3) * 5,
+        );
+      }
+    }
+    if (b.phase === "leap-warn" || b.phase === "leap") {
+      // Where it will come down, and the roots that follow.
+      const u = b.phase === "leap" ? 1 : Math.min(1, age / 0.7),
+        tx = b.leapTo;
+      g.fillStyle(0xef9a72, 0.14 + u * 0.14);
+      g.fillEllipse(tx, y - 2, 170, 22);
+      g.lineStyle(3, 0xffc19a, 0.5 + u * 0.45);
+      g.strokeEllipse(tx, y - 2, 170, 22);
+      g.strokeEllipse(tx, y - 2, 170 * (1.6 - u * 0.6), 22 * (1.6 - u * 0.6));
+      g.lineStyle(2, 0xf3d8a3, 0.7);
+      for (const dir of [-1, 1]) {
+        g.lineBetween(tx + dir * 95, y - 5, tx + dir * 250, y - 5);
+        g.lineBetween(tx + dir * 250, y - 5, tx + dir * 238, y - 12);
+      }
+      if (b.phase === "leap-warn") {
+        g.lineStyle(1.5, 0xffc19a, 0.5);
+        for (let n = 0; n < 10; n += 2) {
+          const p = n / 10,
+            q = (n + 1) / 10;
+          g.lineBetween(
+            x + (tx - x) * p,
+            y - 60 - Math.sin(Math.PI * p) * 190,
+            x + (tx - x) * q,
+            y - 60 - Math.sin(Math.PI * q) * 190,
+          );
+        }
+      }
+    }
+    if (b.phase === "sweep-warn" || b.phase === "sweep") {
+      // The sweep takes both sides at once.
+      const live = b.phase === "sweep",
+        u = live ? 1 : Math.min(1, age / 0.6);
+      g.fillStyle(live ? 0xffd9a0 : 0xef9a72, live ? 0.3 : 0.1 + u * 0.14);
+      g.fillEllipse(x, y - 4, SWEEP_REACH * 2, 30);
+      g.lineStyle(live ? 6 : 3, live ? 0xfff1cf : 0xffc19a, 0.5 + u * 0.45);
+      g.beginPath();
+      g.arc(
+        x,
+        y - 30,
+        SWEEP_REACH * (live ? 1 : 0.55 + u * 0.45),
+        Math.PI,
+        Math.PI * (live ? 2 : 1 + u),
+      );
+      g.strokePath();
+      if (live) {
+        g.lineStyle(14, 0xfff1cf, 0.22);
+        g.beginPath();
+        g.arc(x, y - 30, SWEEP_REACH - 12, Math.PI, Math.PI * 2);
+        g.strokePath();
+      }
+    }
+    if (b.phase === "slam") {
+      // The floor cracks outward from the blow.
+      const u = Math.min(1, age / 0.22);
+      g.lineStyle(3, 0xfff0cf, 0.9 * (1 - u * 0.5));
+      for (let n = -3; n <= 3; n++) {
+        if (!n) continue;
+        const reach = (60 + Math.abs(n) * 34) * u,
+          sx = x + Math.sign(n) * 30;
+        g.lineBetween(
+          sx,
+          y - 2,
+          sx + Math.sign(n) * reach,
+          y - 2 - (Math.abs(n) % 2) * 9 * u,
+        );
+      }
+      g.strokeEllipse(x, y - 2, 120 + u * 220, 14 + u * 10);
+    }
+    if (b.phase === "recover" && !reduced) {
+      // Dazed: lights wheel over the bowed crown.
+      for (let n = 0; n < 3; n++) {
+        const a = time * 5 + (n * Math.PI * 2) / 3;
+        g.fillStyle(0xfff0c0, 0.9);
+        g.fillCircle(x + Math.cos(a) * 30, y - 132 + Math.sin(a) * 7, 3.2);
+      }
+    }
+    if (dead && age >= 0 && age < 1.1 && b.phaseAt > 0) {
+      // The shell goes in a string of bursts, not one.
+      for (let n = 0; n < 4; n++) {
+        const u = (age - n * 0.16) / 0.5;
+        if (u <= 0 || u >= 1 || (reduced && n)) continue;
+        const bx = x + [0, -38, 34, -8][n],
+          by = y - [60, 95, 40, 120][n];
+        g.fillStyle(0xfff3cf, 0.5 * (1 - u));
+        g.fillCircle(bx, by, 18 + u * 70);
+        g.lineStyle(4 * (1 - u) + 1, 0xffe1a8, 1 - u);
+        g.strokeCircle(bx, by, 26 + u * 120);
+      }
+    }
     if (warning) {
       g.fillStyle(0xef9a72, 0.2);
       const end = b.chargeEnd;
@@ -94,7 +240,7 @@ export class GuardianArt {
       g.fillTriangle(wave.x - 13, y, wave.x, y - 30, wave.x + 13, y);
     }
     for (const h of b.hazards) {
-      const waiting = time < h.at;
+      const waiting = time < h.at && !h.reflected;
       const progress = warningProgress(time, b.phaseAt, h.at);
       const alpha = waiting
         ? 0.35 +
@@ -110,9 +256,12 @@ export class GuardianArt {
           const angle = projectileAngle(h.vx, h.vy);
           const dx = Math.cos(angle),
             dy = Math.sin(angle);
-          g.lineStyle(3, 0x85b8b6, 0.25);
-          g.lineBetween(h.x - dx * 38, h.y - dy * 38, h.x, h.y);
-          g.fillStyle(0xa9d8d1, 0.82);
+          // A long tail; gold once it has been turned back on its maker.
+          g.lineStyle(7, h.reflected ? 0xffe1a0 : 0x85b8b6, 0.16);
+          g.lineBetween(h.x - dx * 86, h.y - dy * 86, h.x, h.y);
+          g.lineStyle(3, h.reflected ? 0xfff0c4 : 0x85b8b6, 0.4);
+          g.lineBetween(h.x - dx * 52, h.y - dy * 52, h.x, h.y);
+          g.fillStyle(h.reflected ? 0xfff0c4 : 0xa9d8d1, 0.9);
           g.fillTriangle(
             h.x - dx * 17 - dy * 9,
             h.y - dy * 17 + dx * 9,
@@ -191,35 +340,36 @@ export class GuardianArt {
       g.lineStyle(2, 0xffefc2, 0.7);
       g.strokeEllipse(x, y - 65, 100, 100);
     }
-    const active = !dead && b.phase !== "sleep";
     this.title
       .setPosition((GUARDIAN.left + GUARDIAN.right) / 2, y - 235)
       .setText(
         dead
           ? "露冠守卫 · 已苏醒"
           : active
-            ? `露冠守卫 · ${b.difficulty === "challenge" ? "挑战" : "普通"} · ${b.hp}/${b.maxHp}\n${warning ? "→ 冲锋将至 · 跳起或 Shift 穿过" : b.phase === "slam-warn" ? "↑ 根浪将至 · 空格跳过，右键可打断" : b.phase === "crystal-warn" ? "◇ 折冠散晶 · 穿过晶刃间隙" : b.phase === "garden-warn" ? "♧ 根庭绽刺 · 离开藤芽标记" : b.phase === "radiance-warn" ? "↓ 露冠辉落 · 离开竖直光柱" : b.phase === "recover" ? "✧ 疲惫破绽 · 左键双倍伤害" : b.phase === "bound" ? "✧ 藤蔓破绽 · 左键双倍伤害" : "Q / E / R 剑舞 · 右键打断 · T 重试"}`
+            ? `露冠守卫 · ${b.difficulty === "challenge" ? "挑战" : "普通"}${b.enraged ? " · 狂怒" : ""} · ${b.hp}/${b.maxHp}\n${warning ? "→ 冲锋将至 · 跳起、Shift 穿过或右键招架" : b.phase === "slam-warn" ? "↑ 根浪将至 · 空格跳过，T 可打断" : b.phase === "crystal-warn" ? "◇ 折冠散晶 · 穿过晶刃间隙" : b.phase === "garden-warn" ? "♧ 根庭绽刺 · 离开藤芽标记" : b.phase === "radiance-warn" ? "↓ 露冠辉落 · 离开竖直光柱" : b.phase === "leap-warn" || b.phase === "leap" ? "⤓ 跃击将至 · 离开落点，再跳过根浪" : b.phase === "sweep-warn" || b.phase === "sweep" ? "↔ 回身横扫 · 跳起、退开或右键招架" : b.phase === "rage" ? "✹ 荆壳炸裂" : b.phase === "recover" ? "✧ 疲惫破绽 · 左键双倍伤害" : b.phase === "bound" ? "✧ 藤蔓破绽 · 左键双倍伤害" : "右键招架 · T 束缚 · Y 重试"}`
             : "沉睡的露冠守卫",
       );
     if (active) {
       g.fillStyle(0x183b40, 0.9);
       const center = (GUARDIAN.left + GUARDIAN.right) / 2;
       g.fillRoundedRect(center - 150, y - 190, 300, 10, 5);
-      g.fillStyle(warning ? 0xf3bd91 : 0xc3deb0, 1);
+      g.fillStyle(b.enraged ? 0xff9468 : warning ? 0xf3bd91 : 0xc3deb0, 1);
       g.fillRoundedRect(center - 148, y - 188, (296 * b.hp) / b.maxHp, 6, 3);
       const ready = time >= b.bindReadyAt;
       g.lineStyle(2, ready ? 0xc5edb7 : 0x6c8c82, 0.85);
-      g.strokeCircle(x, y - 110, 9);
+      g.strokeCircle(x, y - 110 - b.lift, 9);
       if (!ready) {
         g.lineStyle(2, 0xf1d5a4, 1);
         g.beginPath();
         g.arc(
           x,
-          y - 110,
+          y - 110 - b.lift,
           9,
           -Math.PI / 2,
           -Math.PI / 2 +
-            Math.PI * 2 * Math.max(0, 1 - (b.bindReadyAt - time) / 5.5),
+            Math.PI *
+              2 *
+              Math.max(0, 1 - (b.bindReadyAt - time) / BIND_COOLDOWN),
         );
         g.strokePath();
       }

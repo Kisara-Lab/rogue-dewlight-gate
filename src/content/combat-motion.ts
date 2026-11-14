@@ -1,7 +1,7 @@
 import { clamp, type Track, type BoneMask } from "@dewlight/action-a";
 import type { CombatMotionDefinition } from "@dewlight/action-a";
 import { SKILL_DURATION, TIMING } from "./actions.ts";
-import { BLINKS, SKILLS, SWORD_ATTACKS } from "./skills.ts";
+import { BLINKS, PARRY, SKILLS, SWORD_ATTACKS } from "./skills.ts";
 
 const SLASH3 = SWORD_ATTACKS.slash3;
 
@@ -63,6 +63,14 @@ export const COMBAT_MOTIONS = {
     [6, -4, 22, 27, 16, 6],
     [19, -14, -6, 22, 25, 19],
     [0.4, -1, 0.6, 2.7, 1.6, 0.4],
+  ),
+  // The guard: blade snapped upright in front of the body and held there.
+  parry: skillMotion(
+    [0, 0.04, 0.12, 0.2, 0.32, PARRY.duration],
+    [0, 0.05],
+    [6, 20, 22, 21, 12, 6],
+    [19, 2, 0, 2, 12, 19],
+    [0.4, -1.25, -1.35, -1.3, -0.4, 0.4],
   ),
   // Second stages: a flat cut through the line, and an overhead chop.
   "skill-branch2": skillMotion(

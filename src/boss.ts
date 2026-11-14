@@ -17,7 +17,7 @@ export interface DifficultyProfile {
 export const DIFFICULTIES: Record<string, DifficultyProfile> = {
   normal: {
     id: "normal",
-    hp: 48,
+    hp: 60,
     warningScale: 0.8,
     recovery: 1.05,
     comboGap: 0.32,
@@ -26,7 +26,7 @@ export const DIFFICULTIES: Record<string, DifficultyProfile> = {
   },
   challenge: {
     id: "challenge",
-    hp: 64,
+    hp: 80,
     warningScale: 0.68,
     recovery: 0.8,
     comboGap: 0.28,
@@ -59,11 +59,23 @@ export type BossPhase =
   | "garden"
   | "radiance-warn"
   | "radiance"
+  | "leap-warn"
+  | "leap"
+  | "sweep-warn"
+  | "sweep"
+  | "rage"
   | "combo-gap"
   | "recover"
   | "bound"
   | "defeated";
-export type BossMove = "charge" | "slam" | "crystal" | "garden" | "radiance";
+export type BossMove =
+  "charge" | "slam" | "crystal" | "garden" | "radiance" | "leap" | "sweep";
+type Cast = "crystal" | "garden" | "radiance";
+/** Seconds before the guardian can be bound again. */
+export const BIND_COOLDOWN = 7;
+/** How far the sweep reaches to either side. */
+export const SWEEP_REACH = 165;
+const LEAP_TIME = 0.55;
 /** What the guardian can know about the player. */
 export interface GuardianTarget {
   x: number;
@@ -86,6 +98,14 @@ const IDEAL: Record<BossMove, number> = {
   crystal: 300,
   garden: 200,
   radiance: 200,
+  leap: 330,
+  sweep: 100,
+};
+/** What each cast chains into. */
+const FOLLOW: Record<Cast, Cast> = {
+  garden: "crystal",
+  crystal: "radiance",
+  radiance: "garden",
 };
 /** Repeatable 0..1 noise so equal fights do not play out identically. */
 function noise(b: DewGuardian, n: number) {
@@ -100,8 +120,8 @@ export function chooseMove(b: DewGuardian, player: GuardianTarget): BossMove {
   if (!b.attacks) return "charge";
   const moves: BossMove[] =
     b.hp <= b.maxHp / 2
-      ? ["charge", "garden", "slam", "radiance", "crystal"]
-      : ["charge", "slam", "crystal", "garden"];
+      ? ["charge", "garden", "slam", "radiance", "crystal", "leap", "sweep"]
+      : ["charge", "slam", "crystal", "garden", "leap", "sweep"];
   const d = Math.abs(player.x - b.x),
     air = player.onGround === false,
     walled =
@@ -129,6 +149,14 @@ export function chooseMove(b: DewGuardian, player: GuardianTarget): BossMove {
       score += (d > 260 ? 2 : d > 160 ? 0.8 : -0.5) + w * 0.8 * h.retreat;
     else if (move === "garden")
       score += 0.8 + (walled ? 1.2 : 0) + w * (h.stay + 0.5 * h.through);
+    else if (move === "leap")
+      // Punishes distance and standing still.
+      score +=
+        (d > 280 ? 2.2 : d > 180 ? 1 : -0.6) +
+        w * (0.8 * h.retreat + 0.6 * h.stay);
+    else if (move === "sweep")
+      // Only up close; the answer to being crossed again and again.
+      score += (d < 150 ? 2 : -3) + w * (1.2 * h.through + 0.4 * h.stay);
     else score += 0.6 + (air ? 1.5 : 0) + w * 1.2 * h.jump;
     if (score > bestScore) {
       best = move;
@@ -144,7 +172,19 @@ export interface DewGuardian {
   maxHp: number;
   difficulty: Difficulty;
   hazards: GuardianHazard[];
-  nextCombo?: "crystal" | "garden" | "radiance";
+  nextCombo?: Cast;
+  /** Casts still to chain after the current one. */
+  comboLeft: number;
+  /** Past half health: faster, with bigger patterns and longer chains. */
+  enraged: boolean;
+  /** Height above the floor while leaping. */
+  lift: number;
+  leapFrom: number;
+  leapTo: number;
+  /** The second charge of a pair has been used. */
+  recharged: boolean;
+  /** Already turned on a player behind it during this attack. */
+  countered: boolean;
   /** The move it is positioning for. */
   plan?: BossMove;
   /** Moves used so far, oldest first. */
@@ -171,7 +211,9 @@ export interface DewGuardian {
 }
 export interface GuardianHazard {
   id: string;
-  kind: "crystal" | "garden" | "radiance";
+  kind: Cast;
+  /** Parried back at the guardian. */
+  reflected?: boolean;
   x: number;
   y: number;
   vx: number;
@@ -181,7 +223,7 @@ export interface GuardianHazard {
   end: number;
   hit: boolean;
 }
-export const GUARDIAN = { left: 2380, right: 3160, x: 2940, y: 1100, hp: 48 };
+export const GUARDIAN = { left: 2380, right: 3160, x: 2940, y: 1100, hp: 60 };
 export function createGuardian(
   defeated = false,
   difficulty: Difficulty = "normal",
@@ -208,6 +250,13 @@ export function createGuardian(
     bindReadyAt: -1,
     phaseAt: 0,
     chargeEnd: GUARDIAN.x,
+    comboLeft: 0,
+    enraged: false,
+    lift: 0,
+    leapFrom: GUARDIAN.x,
+    leapTo: GUARDIAN.x,
+    recharged: false,
+    countered: false,
     wave: [],
     lastDamage: 0,
   };
@@ -217,7 +266,8 @@ export function bindGuardian(b: DewGuardian, now: number): boolean {
   if (["sleep", "intro", "defeated", "bound"].includes(b.phase)) return false;
   b.phase = "bound";
   b.boundUntil = now + 2.1;
-  b.bindReadyAt = now + 5.5;
+  b.bindReadyAt = now + BIND_COOLDOWN;
+  b.lift = 0;
   b.until = b.boundUntil;
   b.phaseAt = now;
   b.wave = [];
@@ -240,6 +290,7 @@ export function hitGuardian(
   b.hp = Math.max(0, b.hp - b.lastDamage);
   b.hurtUntil = now + 0.25;
   if (!b.hp) {
+    b.lift = 0;
     b.phase = "defeated";
     b.until = now;
     b.phaseAt = now;
@@ -249,12 +300,50 @@ export function hitGuardian(
   }
   return true;
 }
+/** The hero turned a blow aside. A parried charge or sweep leaves the
+ *  guardian open; a parried crystal flies back at it. */
+export function parryGuardian(
+  b: DewGuardian,
+  now: number,
+  impact?: HitContext,
+) {
+  if (!impact || b.phase === "defeated") return;
+  if (impact.kind === "charge") {
+    b.phase = "recover";
+    b.phaseAt = now;
+    b.until = now + DIFFICULTIES[b.difficulty].recovery + 0.5;
+    b.nextCombo = undefined;
+    b.comboLeft = 0;
+    b.lift = 0;
+    b.flinchAt = now;
+    b.flinchDir = -b.facing;
+    b.flinchPower = 3;
+    return;
+  }
+  const h = b.hazards.find((h) => h.id === impact.instance);
+  if (!h || h.kind !== "crystal") return;
+  const dx = b.x - h.x,
+    dy = b.y - 55 - h.y,
+    d = Math.hypot(dx, dy) || 1;
+  h.reflected = true;
+  h.vx = (dx / d) * 620;
+  h.vy = (dy / d) * 620;
+  h.end = now + 1.6;
+}
 export function stepGuardian(
   b: DewGuardian,
   now: number,
   dt: number,
   player: GuardianTarget,
-): { damage: boolean; started: boolean; impact?: HitContext } {
+): {
+  damage: boolean;
+  started: boolean;
+  impact?: HitContext;
+  /** It just passed half health and burst into its second form. */
+  enraged?: boolean;
+  /** Parried crystals that struck it this step. */
+  returned?: number;
+} {
   const change = (phase: BossPhase, duration: number) => {
     b.phase = phase;
     b.phaseAt = now;
@@ -288,14 +377,44 @@ export function stepGuardian(
   );
   const aim = player.x + lead;
   let damage = false,
-    started = false;
+    started = false,
+    enraged = false,
+    returned = 0;
+  const haste = b.enraged ? 1.15 : 1;
   let impact: HitContext | undefined;
   const profile = DIFFICULTIES[b.difficulty];
+  const behind = () =>
+    (player.x - b.x) * b.facing < -20 &&
+    Math.abs(player.x - b.x) < SWEEP_REACH + 20 &&
+    Math.abs(player.y - b.y) < 120;
   const recover = () => {
+    // A player who slipped behind it gets the sweep instead of a free opening.
+    if (
+      !b.countered &&
+      (b.enraged || b.difficulty === "challenge") &&
+      !b.nextCombo &&
+      behind()
+    ) {
+      b.countered = true;
+      change("sweep-warn", Math.max(WARN_FLOOR, 0.7 * profile.warningScale));
+      return;
+    }
     if (b.nextCombo) change("combo-gap", profile.comboGap);
     else change("recover", profile.recovery);
   };
-  const prepare = (kind: "crystal" | "garden" | "radiance") => {
+  /** A charge ends. Enraged (or on challenge) it turns and charges once more. */
+  const afterCharge = () => {
+    if ((b.enraged || b.difficulty === "challenge") && !b.recharged) {
+      b.recharged = true;
+      b.facing = player.x < b.x ? -1 : 1;
+      b.chargeEnd = Math.max(
+        GUARDIAN.left + 55,
+        Math.min(GUARDIAN.right - 55, aim + b.facing * 95),
+      );
+      change("warn", WARN_FLOOR);
+    } else recover();
+  };
+  const prepare = (kind: Cast) => {
     b.facing = player.x < b.x ? -1 : 1;
     const warning = Math.max(
       WARN_FLOOR,
@@ -306,14 +425,17 @@ export function stepGuardian(
     const id = `guardian:${kind}:${now}`;
     // Fixed targets from this instant. Telegraph geometry is the hit geometry.
     if (kind === "crystal") {
-      for (let i = -1; i <= 1; i++)
+      // Three blades, or a fan of five once enraged.
+      const n = b.enraged ? 2 : 1,
+        spread = b.enraged ? 0.3 : 0.4;
+      for (let i = -n; i <= n; i++)
         b.hazards.push({
           id: `${id}:${i}`,
           kind,
           x: b.x,
           y: b.y - 55,
-          vx: b.facing * 330 * Math.cos(i * 0.4),
-          vy: 330 * Math.sin(i * 0.4),
+          vx: b.facing * 330 * haste * Math.cos(i * spread),
+          vy: 330 * haste * Math.sin(i * spread),
           radius: 12,
           at,
           end: at + 2.2,
@@ -321,36 +443,50 @@ export function stepGuardian(
         });
     } else if (kind === "garden") {
       // Fixed 70px zones separated by 170px gaps, never covering the entire floor.
+      // Enraged: four zones 200px apart, still with standing room between.
+      const offsets = b.enraged ? [-300, -100, 100, 300] : [-240, 0, 240];
+      const half = -offsets[0];
       const center = Math.max(
-        GUARDIAN.left + 240,
-        Math.min(GUARDIAN.right - 240, aim),
+        GUARDIAN.left + half,
+        Math.min(GUARDIAN.right - half, aim),
       );
-      for (let i = -1; i <= 1; i++)
+      offsets.forEach((offset, i) =>
         b.hazards.push({
           id: `${id}:${i}`,
           kind,
-          x: center + i * 240,
+          x: center + offset,
           y: b.y,
           vx: 0,
           vy: 0,
           radius: 35,
-          at: at + (i + 1) * 0.18,
-          end: at + (i + 1) * 0.18 + 0.25,
+          at: at + i * 0.18,
+          end: at + i * 0.18 + 0.25,
+          hit: false,
+        }),
+      );
+    } else {
+      const x = Math.max(
+        GUARDIAN.left + 45,
+        Math.min(GUARDIAN.right - 45, aim),
+      );
+      // Enraged: two more pillars fall beside the first, a beat later.
+      for (const i of b.enraged ? [0, -1, 1] : [0]) {
+        const px = x + i * 150;
+        if (px < GUARDIAN.left + 45 || px > GUARDIAN.right - 45) continue;
+        b.hazards.push({
+          id: `${id}:${i}`,
+          kind,
+          x: px,
+          y: b.y,
+          vx: 0,
+          vy: 0,
+          radius: 45,
+          at: at + (i ? 0.45 : 0),
+          end: at + (i ? 0.45 : 0) + 0.32,
           hit: false,
         });
-    } else
-      b.hazards.push({
-        id,
-        kind,
-        x: Math.max(GUARDIAN.left + 45, Math.min(GUARDIAN.right - 45, aim)),
-        y: b.y,
-        vx: 0,
-        vy: 0,
-        radius: 45,
-        at,
-        end: at + 0.32,
-        hit: false,
-      });
+      }
+    }
   };
   if (b.phase === "defeated") return { damage, started };
   // A jump counts even if the player lands before the telegraph ends.
@@ -361,7 +497,7 @@ export function stepGuardian(
       player.x <= GUARDIAN.right &&
       Math.abs(player.y - b.y) < 100
     ) {
-      change("intro", 1.1);
+      change("intro", 1.5);
       started = true;
     }
     return { damage, started };
@@ -369,6 +505,20 @@ export function stepGuardian(
   for (const h of b.hazards) {
     const beforeX = h.x,
       beforeY = h.y;
+    if (h.reflected) {
+      h.x += h.vx * dt;
+      h.y += h.vy * dt;
+      if (Math.hypot(h.x - b.x, h.y - (b.y - 55)) < 60) {
+        h.end = -1;
+        if (hitGuardian(b, now, true)) {
+          returned++;
+          b.flinchAt = now;
+          b.flinchDir = Math.sign(h.vx) || 1;
+          b.flinchPower = 1.6;
+        }
+      }
+      continue;
+    }
     if (now >= h.at && now <= h.end) {
       const activeDt = Math.min(dt, Math.max(0, now - h.at));
       h.x += h.vx * activeDt;
@@ -407,6 +557,42 @@ export function stepGuardian(
     }
   }
   b.hazards = b.hazards.filter((h) => h.end >= now);
+  if ((b.phase as BossPhase) === "defeated")
+    return { damage, started, impact, returned };
+  // Half health: once it is between moves, the thorn shell bursts.
+  if (
+    !b.enraged &&
+    b.hp <= b.maxHp / 2 &&
+    ["stalk", "recover", "combo-gap"].includes(b.phase)
+  ) {
+    b.enraged = enraged = true;
+    b.nextCombo = undefined;
+    b.comboLeft = 0;
+    b.wave = [];
+    b.hazards.length = 0;
+    change("rage", 1.2);
+  }
+  if (b.phase === "leap") {
+    const u = Math.min(1, (now - b.phaseAt) / LEAP_TIME);
+    b.x = b.leapFrom + (b.leapTo - b.leapFrom) * u;
+    b.lift = Math.sin(Math.PI * u) * 190;
+  }
+  if (b.phase === "sweep" && !b.struck) {
+    if (
+      Math.abs(player.x - b.x) < SWEEP_REACH &&
+      Math.abs(player.y - b.y) < 70
+    ) {
+      b.struck = true;
+      damage = true;
+      impact = {
+        kind: "charge",
+        sourceX: b.x,
+        sourceY: b.y,
+        direction: player.x < b.x ? -1 : 1,
+        instance: `guardian:sweep:${b.phaseAt}`,
+      };
+    }
+  }
   for (const wave of b.wave) {
     const before = wave.x;
     wave.x += wave.dir * 300 * dt;
@@ -432,7 +618,7 @@ export function stepGuardian(
   );
   if (b.phase === "charge") {
     const before = b.x;
-    b.x += b.facing * Math.min(Math.abs(b.chargeEnd - b.x), 600 * dt);
+    b.x += b.facing * Math.min(Math.abs(b.chargeEnd - b.x), 600 * haste * dt);
     if (
       !b.struck &&
       player.x >= Math.min(before, b.x) - 48 &&
@@ -449,20 +635,21 @@ export function stepGuardian(
         instance: `guardian:charge:${b.phaseAt}`,
       };
     }
-    if (Math.abs(b.x - b.chargeEnd) < 1) recover();
+    if (Math.abs(b.x - b.chargeEnd) < 1) afterCharge();
   }
   if (b.phase === "stalk") {
     b.facing = player.x < b.x ? -1 : 1;
     // Close in, or give ground, toward the distance the planned move wants.
     const ideal = IDEAL[b.plan ?? "slam"],
       gap = Math.abs(player.x - b.x);
-    if (gap > ideal + 20) b.x += b.facing * 115 * dt;
+    if (gap > ideal + 20) b.x += b.facing * 115 * haste * dt;
     else if (gap < ideal - 60) b.x -= b.facing * 60 * dt;
     b.x = Math.max(GUARDIAN.left + 45, Math.min(GUARDIAN.right - 45, b.x));
   }
   if (now >= b.until) {
-    if (["intro", "recover", "bound"].includes(b.phase)) {
-      change("stalk", 0.5);
+    if (["intro", "recover", "bound", "rage"].includes(b.phase)) {
+      b.recharged = b.countered = false;
+      change("stalk", b.enraged ? 0.4 : 0.5);
     } else if (b.phase === "stalk") {
       b.facing = player.x < b.x ? -1 : 1;
       const next = b.plan ?? chooseMove(b, player);
@@ -471,9 +658,19 @@ export function stepGuardian(
       if (b.recent.length > 4) b.recent.shift();
       if (["crystal", "garden", "radiance"].includes(next)) {
         // Every guardian chains moves; the challenge one from the start.
-        if (b.difficulty === "challenge" || b.hp <= b.maxHp / 2)
-          b.nextCombo = next === "garden" ? "crystal" : "garden";
-        prepare(next as "crystal" | "garden" | "radiance");
+        if (b.difficulty === "challenge" || b.enraged) {
+          b.comboLeft = b.enraged ? 2 : 1;
+          b.nextCombo = FOLLOW[next as Cast];
+        }
+        prepare(next as Cast);
+      } else if (next === "leap") {
+        b.leapTo = Math.max(
+          GUARDIAN.left + 55,
+          Math.min(GUARDIAN.right - 55, aim),
+        );
+        change("leap-warn", Math.max(WARN_FLOOR, 0.85 * profile.warningScale));
+      } else if (next === "sweep") {
+        change("sweep-warn", Math.max(WARN_FLOOR, 0.8 * profile.warningScale));
       } else if (next === "slam")
         change("slam-warn", Math.max(WARN_FLOOR, 1.05 * profile.warningScale));
       else {
@@ -496,11 +693,46 @@ export function stepGuardian(
         { x: b.x, dir: -1, hit: false },
         { x: b.x, dir: 1, hit: false },
       ];
-    } else if (b.phase === "charge" || b.phase === "slam") {
+    } else if (b.phase === "leap-warn") {
+      learn();
+      b.leapFrom = b.x;
+      change("leap", LEAP_TIME);
+      b.attacks++;
+    } else if (b.phase === "leap") {
+      // It lands: a blow where it comes down and a root wave to each side.
+      b.x = b.leapTo;
+      b.lift = 0;
+      b.facing = player.x < b.x ? -1 : 1;
+      if (Math.abs(player.x - b.x) < 75 && Math.abs(player.y - b.y) < 60) {
+        damage = true;
+        impact = {
+          kind: "wave",
+          sourceX: b.x,
+          sourceY: b.y,
+          direction: player.x < b.x ? -1 : 1,
+          instance: `guardian:leap:${b.phaseAt}`,
+        };
+      }
+      b.wave = [
+        { x: b.x - 60, dir: -1, hit: false },
+        { x: b.x + 60, dir: 1, hit: false },
+      ];
+      change("slam", 0.22);
+    } else if (b.phase === "sweep-warn") {
+      learn();
+      change("sweep", 0.25);
+      b.struck = false;
+      b.attacks++;
+    } else if (b.phase === "sweep") {
+      recover();
+    } else if (b.phase === "charge") {
+      afterCharge();
+    } else if (b.phase === "slam") {
       recover();
     } else if (b.phase === "combo-gap") {
       const next = b.nextCombo!;
-      b.nextCombo = undefined;
+      b.comboLeft--;
+      b.nextCombo = b.comboLeft > 0 ? FOLLOW[next] : undefined;
       b.recent.push(next);
       if (b.recent.length > 4) b.recent.shift();
       prepare(next);
@@ -519,5 +751,5 @@ export function stepGuardian(
       recover();
     }
   }
-  return { damage, started, impact };
+  return { damage, started, impact, enraged, returned };
 }

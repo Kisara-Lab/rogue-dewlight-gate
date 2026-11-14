@@ -7,7 +7,7 @@ import type {
 export type AttackId = "slash1" | "slash2" | "slash3" | "air";
 export type SkillId = "branch" | "rise" | "bloom";
 export type BlinkId = "branch2" | "rise2";
-export type MoveId = AttackId | SkillId | BlinkId;
+export type MoveId = AttackId | SkillId | BlinkId | "parry";
 export type MovePose = Pose<MoveId>;
 export type SkillPose = Pose<SkillId>;
 
@@ -37,7 +37,7 @@ export interface HitFeel {
  *  one runtime, so they buffer, chain and cancel into each other. */
 export interface GameMove extends SkillDefinition {
   id: MoveId;
-  kind: "attack" | "skill" | "blink";
+  kind: "attack" | "skill" | "blink" | "guard";
   /** The animation action that plays it. */
   action: string;
   feel: HitFeel;
@@ -60,7 +60,7 @@ const SWING = {
   duration: 0.32,
   release: 0.05,
   recovery: 0.19,
-  cancelInto: ["dash", "jump", "bind"],
+  cancelInto: ["dash", "jump", "bind", "parry"],
   // A swing that connects flows straight into the next move.
   hitCancel: { after: 0.11, into: ["*", "dash", "jump"] },
 } as const;
@@ -271,6 +271,31 @@ export const BLINKS: Record<BlinkId, GameMove> = {
     },
   },
 };
+/** Seconds from the press in which an incoming blow is turned aside. */
+export const PARRY_WINDOW = 0.18;
+/** Light energy a successful parry returns. */
+export const PARRY_ENERGY = 15;
+/** The guard: no hit of its own. Struck inside the window, the blow is
+ *  turned aside; after it the hero is open until the move ends. */
+export const PARRY: GameMove = {
+  id: "parry",
+  kind: "guard",
+  action: "parry",
+  cost: 0,
+  cooldown: 0,
+  duration: 0.42,
+  release: 0.02,
+  recovery: PARRY_WINDOW,
+  hits: [],
+  feel: {
+    hitstop: 0.16,
+    shake: 0.009,
+    energy: 0,
+    push: 90,
+    sound: 1240,
+    spark: 1,
+  },
+};
 /** Which second stage each skill key performs. */
 export const SECOND_STAGE: Partial<Record<SkillId, BlinkId>> = {
   branch: "branch2",
@@ -280,6 +305,7 @@ export const MOVES: Record<MoveId, GameMove> = {
   ...SWORD_ATTACKS,
   ...SKILLS,
   ...BLINKS,
+  parry: PARRY,
 };
 export const SKILL_IDS: readonly SkillId[] = ["branch", "rise", "bloom"];
 export const isSkill = (id: MoveId): id is SkillId =>

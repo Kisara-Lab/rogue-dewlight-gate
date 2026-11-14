@@ -59,7 +59,7 @@ test("first guardian has a safe opening, freezes in menus, can be defeated and s
       if ((b.phase === "warn" || b.phase === "slam-warn") && s.onGround)
         s.keys.SPACE._justDown = true;
       if (n % 48 === 0) s.keys.ATTACK._justDown = true;
-      if (n % 200 === 0) s.keys.BIND._justDown = true;
+      if (n % 200 === 0) s.keys.T._justDown = true;
       s.clock += 1 / 120;
       s.step(1 / 120);
     }

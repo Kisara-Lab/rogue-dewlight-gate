@@ -11,6 +11,7 @@ export const ACTIONS = [
   "skill-bloom",
   "skill-branch2",
   "skill-rise2",
+  "parry",
   "crystal-warn",
   "crystal",
   "garden-warn",
@@ -59,6 +60,7 @@ export const COMBAT_ACTIONS = group(
   "skill-bloom",
   "skill-branch2",
   "skill-rise2",
+  "parry",
   "crystal-warn",
   "crystal",
   "garden-warn",
@@ -95,6 +97,7 @@ export const LOOPING = group(
 );
 /** Grounded, moving attacks that keep the locomotion lower body. */
 export const UPPER_BODY_COMBAT = group(
+  "parry",
   "slash",
   "rising-slash",
   "air-slash",

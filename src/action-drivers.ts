@@ -152,6 +152,12 @@ export function guardianAction(
     "radiance-warn": "radiance-warn",
     radiance: "radiance",
     "combo-gap": "recover",
+    // The leap rears up like the slam and comes down as one.
+    "leap-warn": "slam-warn",
+    leap: "slam-warn",
+    "sweep-warn": "windup",
+    sweep: "slam",
+    rage: "slam-warn",
   };
   // A landed blade rocks the body back over its planted feet.
   const u = (clock - b.flinchAt) / 0.24;
@@ -174,23 +180,28 @@ export function guardianAction(
       "garden",
       "radiance-warn",
       "radiance",
+      "leap-warn",
+      "leap",
+      "sweep-warn",
+      "sweep",
+      "rage",
     ].includes(b.phase)
       ? b.facing
       : undefined,
     x: b.x + flinch,
-    y: b.y,
+    y: b.y - b.lift,
     clock,
     facing: b.facing,
     action: map[b.phase],
     instance: `guardian:${b.phase}:${b.phaseAt}`,
-    age: clock - b.phaseAt,
+    age: b.phase === "leap" ? 1 : clock - b.phaseAt,
     vx:
       b.phase === "charge"
         ? b.facing * 420
         : b.phase === "stalk"
           ? b.facing * 34
           : 0,
-    grounded: true,
+    grounded: b.lift < 1,
     support: {
       id: "guardian-floor",
       x: GUARDIAN.left,
