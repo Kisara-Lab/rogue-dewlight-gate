@@ -29,6 +29,17 @@ export class CreatureDirector {
     this.actors.forEach((i) => i.setVisible(false));
     if (!visible) return;
     const g = this.ink;
+    // Warden links are drawn beneath the creatures, like strands of light.
+    for (const w of enemies)
+      if (w.elite === "warden" && w.hp > 0 && time >= w.bound)
+        for (const e of enemies)
+          if (e.wardedBy === w.id && e.hp > 0) {
+            const pulse = reduced ? 0.4 : 0.35 + Math.sin(time * 7 + w.x) * 0.12;
+            g.lineStyle(2, 0x9fe8d4, pulse);
+            g.lineBetween(w.x, w.y - 45, e.x, e.y - 30);
+            g.fillStyle(0xd9fff0, pulse * 0.8);
+            g.fillCircle((w.x + e.x) / 2, (w.y + e.y) / 2 - 37, 2.4);
+          }
     enemies.forEach((e, index) => {
       if (e.dormant) return;
       if (
@@ -76,6 +87,37 @@ export class CreatureDirector {
         }
       }
       if (dead) return;
+      if (e.wardShield) {
+        g.lineStyle(2, 0xb9f4df, 0.75);
+        g.strokeCircle(e.x, e.y - 34, 32);
+      }
+      if (e.elite === "thorn") {
+        const front = e.dir;
+        const flash = Math.max(0, 1 - (time - (e.blockedAt ?? -999)) / 0.25);
+        g.lineStyle(3, flash ? 0xfff1b8 : 0xc69a62, flash ? 0.95 : 0.7);
+        for (let n = -1; n <= 1; n++) {
+          g.lineBetween(
+            e.x + front * 20,
+            e.y - 26 + n * 9,
+            e.x + front * (34 + flash * 8),
+            e.y - 34 + n * 10,
+          );
+        }
+      } else if (e.elite === "gale") {
+        g.lineStyle(1.5, 0x9fe8f2, 0.55);
+        for (let n = 0; n < 3; n++)
+          g.lineBetween(
+            e.x - e.dir * (28 + n * 12),
+            e.y - 48 + n * 10,
+            e.x - e.dir * (56 + n * 16),
+            e.y - 48 + n * 10,
+          );
+      } else if (e.elite === "warden") {
+        g.lineStyle(2, 0xffe7a4, 0.7);
+        g.strokeCircle(e.x, e.y - 52, 18);
+        g.fillStyle(0xfff3c7, 0.8);
+        g.fillCircle(e.x, e.y - 52, 4);
+      }
       g.fillStyle(0x0d2932, e.type ? 0.12 : 0.25);
       g.fillEllipse(e.x, e.floor + 2, e.type ? 34 : 58, e.type ? 5 : 8);
       if (e.phase === "windup" && !bound) {
@@ -155,7 +197,10 @@ export class CreatureDirector {
         (e.hp < 2 || e.phase !== "patrol" || bound)
       ) {
         for (let n = 0; n < (e.maxHp ?? 2); n++) {
-          g.fillStyle(n < e.hp ? 0xddd7a5 : 0x36585a, 0.9);
+          g.fillStyle(
+            n < e.hp ? (e.elite ? 0xffd28a : 0xddd7a5) : 0x36585a,
+            0.9,
+          );
           g.fillRoundedRect(e.x - 9 + n * 10, e.y - 61, 7, 3, 1);
         }
       }

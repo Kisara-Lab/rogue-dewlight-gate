@@ -68,6 +68,28 @@ test("guardian binding interrupts charge and repeat hits cannot duplicate defeat
   assert.equal(hitGuardian(b, 20), false);
   assert.equal(createGuardian(true).phase, "defeated");
 });
+test("act bosses use their own arenas, health, shields and final rage", () => {
+  const twin = createGuardian(false, "normal", "twin", -150);
+  assert.equal(twin.name, "双影守卫");
+  assert.equal(twin.arena.right, 15100);
+  assert.equal(twin.hp, 30);
+  const mirror = createGuardian(false, "normal", "mirror");
+  mirror.phase = "stalk";
+  assert.equal(mirror.shield, 2);
+  assert.equal(hitGuardian(mirror, 1), true);
+  assert.equal(mirror.hp, mirror.maxHp);
+  assert.equal(hitGuardian(mirror, 2, true, true), true);
+  assert.equal(mirror.shield, 1);
+  assert.equal(mirror.hp, mirror.maxHp - 1);
+  mirror.phase = "stalk";
+  assert.equal(bindGuardian(mirror, 3), true);
+  assert.equal(mirror.shield, 0);
+  const final = createGuardian(false, "normal", "final");
+  assert.equal(final.enraged, true);
+  assert.equal(final.hp, 120);
+  assert.equal(final.arena.left, 32300);
+});
+
 test("a parried charge leaves the guardian open and a parried crystal flies back", () => {
   const b = createGuardian();
   b.phase = "charge";

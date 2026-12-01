@@ -3,7 +3,7 @@ import { createActor } from "./content/actors.ts";
 import { guardianAction } from "./action-drivers";
 import Phaser from "phaser";
 import type { DewGuardian } from "./boss";
-import { BIND_COOLDOWN, GUARDIAN, SWEEP_REACH } from "./boss";
+import { BIND_COOLDOWN, SWEEP_REACH } from "./boss";
 import { projectileAngle, warningProgress } from "./boss";
 
 export class GuardianArt {
@@ -80,6 +80,15 @@ export class GuardianArt {
           g.fillStyle(n % 2 ? 0xffc890 : 0xff8a5c, 0.75 * (1 - u));
           g.fillCircle(ex, top - 20 - u * 135, 2.6 * (1 - u) + 0.6);
         }
+    }
+    if (b.shield && b.shield > 0 && active) {
+      const flash = Math.max(0, 1 - (time - (b.shieldAt ?? -999)) / 0.35);
+      for (let n = 0; n < b.shield; n++) {
+        g.lineStyle(2.5, 0xa9e4df, 0.3 + flash * 0.45);
+        g.strokeEllipse(x, y - 62, 96 + n * 28, 132 + n * 30);
+      }
+      g.fillStyle(0xd8fff2, 0.16 + flash * 0.35);
+      g.fillCircle(x, y - 62, 12 + flash * 10);
     }
     if (b.phase === "intro" || b.phase === "rage") {
       // A roar: rings thrown outward from the crown.
@@ -340,21 +349,30 @@ export class GuardianArt {
       g.lineStyle(2, 0xffefc2, 0.7);
       g.strokeEllipse(x, y - 65, 100, 100);
     }
+    const center = b.arena.twin
+      ? b.x
+      : (b.arena.left + b.arena.right) / 2;
     this.title
-      .setPosition((GUARDIAN.left + GUARDIAN.right) / 2, y - 235)
+      .setPosition(center, y - 235)
       .setText(
         dead
-          ? "露冠守卫 · 已苏醒"
+          ? `${b.name} · 已安息`
           : active
-            ? `露冠守卫 · ${b.difficulty === "challenge" ? "挑战" : "普通"}${b.enraged ? " · 狂怒" : ""} · ${b.hp}/${b.maxHp}\n${warning ? "→ 冲锋将至 · 跳起、Shift 穿过或右键招架" : b.phase === "slam-warn" ? "↑ 根浪将至 · 空格跳过，T 可打断" : b.phase === "crystal-warn" ? "◇ 折冠散晶 · 穿过晶刃间隙" : b.phase === "garden-warn" ? "♧ 根庭绽刺 · 离开藤芽标记" : b.phase === "radiance-warn" ? "↓ 露冠辉落 · 离开竖直光柱" : b.phase === "leap-warn" || b.phase === "leap" ? "⤓ 跃击将至 · 离开落点，再跳过根浪" : b.phase === "sweep-warn" || b.phase === "sweep" ? "↔ 回身横扫 · 跳起、退开或右键招架" : b.phase === "rage" ? "✹ 荆壳炸裂" : b.phase === "recover" ? "✧ 疲惫破绽 · 左键双倍伤害" : b.phase === "bound" ? "✧ 藤蔓破绽 · 左键双倍伤害" : "右键招架 · T 束缚 · Y 重试"}`
-            : "沉睡的露冠守卫",
+            ? `${b.name} · ${b.difficulty === "challenge" ? "挑战" : "普通"}${b.enraged ? " · 狂怒" : ""}${b.shield ? ` · 镜盾 ${b.shield}` : ""} · ${b.hp}/${b.maxHp}\n${warning ? "→ 冲锋将至 · 跳起、Shift 穿过或右键招架" : b.phase === "slam-warn" ? "↑ 根浪将至 · 空格跳过，T 可打断" : b.phase === "crystal-warn" ? "◇ 折冠散晶 · 穿过晶刃间隙，右键可反弹" : b.phase === "garden-warn" ? "♧ 根庭绽刺 · 离开藤芽标记" : b.phase === "radiance-warn" ? "↓ 露冠辉落 · 离开竖直光柱" : b.phase === "leap-warn" || b.phase === "leap" ? "⤓ 跃击将至 · 离开落点，再跳过根浪" : b.phase === "sweep-warn" || b.phase === "sweep" ? "↔ 回身横扫 · 跳起、退开或右键招架" : b.phase === "rage" ? "✹ 荆壳炸裂" : b.phase === "recover" ? "✧ 疲惫破绽 · 左键双倍伤害" : b.phase === "bound" ? "✧ 藤蔓破绽 · 左键双倍伤害" : "右键招架 · T 束缚 · Y 重试"}`
+            : `沉睡的${b.name}`,
       );
     if (active) {
+      const barW = b.arena.twin ? 150 : 300;
       g.fillStyle(0x183b40, 0.9);
-      const center = (GUARDIAN.left + GUARDIAN.right) / 2;
-      g.fillRoundedRect(center - 150, y - 190, 300, 10, 5);
+      g.fillRoundedRect(center - barW / 2, y - 190, barW, 10, 5);
       g.fillStyle(b.enraged ? 0xff9468 : warning ? 0xf3bd91 : 0xc3deb0, 1);
-      g.fillRoundedRect(center - 148, y - 188, (296 * b.hp) / b.maxHp, 6, 3);
+      g.fillRoundedRect(
+        center - barW / 2 + 2,
+        y - 188,
+        ((barW - 4) * b.hp) / b.maxHp,
+        6,
+        3,
+      );
       const ready = time >= b.bindReadyAt;
       g.lineStyle(2, ready ? 0xc5edb7 : 0x6c8c82, 0.85);
       g.strokeCircle(x, y - 110 - b.lift, 9);
@@ -374,22 +392,24 @@ export class GuardianArt {
         g.strokePath();
       }
     }
-    // The exit stays in sight, replacing the old return traversal.
-    g.lineStyle(5, 0x6eaa94, 0.9);
-    g.strokeRoundedRect(3520, 960, 110, 140, 48);
-    g.lineStyle(1, 0xf1dfad, 0.85);
-    g.strokeRoundedRect(3530, 970, 90, 130, 40);
-    g.fillStyle(0xc8f3d9, dead ? 0.15 : 0.035);
-    g.fillRoundedRect(3530, 970, 90, 130, 40);
-    if (!dead) {
-      g.lineStyle(5, 0x3d6658, 1);
-      for (let n = 0; n < 5; n++) {
-        const ty = 1045 - n * 18;
-        g.lineBetween(3200, ty + 25, 3235, ty);
-        g.lineBetween(3235, ty, 3210, ty - 17);
-        g.lineStyle(2, 0xb3bb8e, 0.8);
-        g.lineBetween(3218, ty + 10, 3210, ty - 3);
+    // The first garden keeps its old exit arch; later arenas open on victory.
+    if (b.bossId === "dew-crown") {
+      g.lineStyle(5, 0x6eaa94, 0.9);
+      g.strokeRoundedRect(3520, 960, 110, 140, 48);
+      g.lineStyle(1, 0xf1dfad, 0.85);
+      g.strokeRoundedRect(3530, 970, 90, 130, 40);
+      g.fillStyle(0xc8f3d9, dead ? 0.15 : 0.035);
+      g.fillRoundedRect(3530, 970, 90, 130, 40);
+      if (!dead) {
         g.lineStyle(5, 0x3d6658, 1);
+        for (let n = 0; n < 5; n++) {
+          const ty = 1045 - n * 18;
+          g.lineBetween(3200, ty + 25, 3235, ty);
+          g.lineBetween(3235, ty, 3210, ty - 17);
+          g.lineStyle(2, 0xb3bb8e, 0.8);
+          g.lineBetween(3218, ty + 10, 3210, ty - 3);
+          g.lineStyle(5, 0x3d6658, 1);
+        }
       }
     }
   }

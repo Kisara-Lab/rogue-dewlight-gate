@@ -1,3 +1,5 @@
+import type { BossId } from "./content/bosses.ts";
+
 export interface Save {
   difficulty?: "normal" | "challenge";
   skillTutorial?: boolean;
@@ -11,6 +13,10 @@ export interface Save {
   angles: Record<string, number>;
   trials: string[];
   position: { x: number; y: number } | null;
+  /** Safe respawn point left by the last guardian. */
+  checkpointAt: { x: number; y: number } | null;
+  /** Act bosses the player has already put to rest. */
+  clearedBosses: BossId[];
 }
 export const fresh = (): Save => ({
   version: 2,
@@ -25,6 +31,8 @@ export const fresh = (): Save => ({
   angles: {},
   trials: [],
   position: null,
+  checkpointAt: null,
+  clearedBosses: [],
 });
 export const KEY = "dewlight.save.v2";
 export function parseSave(raw: string | null): Save | null {
@@ -55,11 +63,28 @@ export function parseSave(raw: string | null): Save | null {
             (x: unknown) =>
               typeof x === "string" && /^lens-[0-5]-[0-3]$/.test(x),
           ))) ||
+      (s.clearedBosses !== undefined &&
+        (!Array.isArray(s.clearedBosses) ||
+          !s.clearedBosses.every(
+            (x: unknown) =>
+              typeof x === "string" &&
+              ["dew-crown", "twin", "mirror", "final"].includes(x),
+          ))) ||
+      (s.checkpointAt !== undefined &&
+        s.checkpointAt !== null &&
+        (typeof s.checkpointAt !== "object" ||
+          !Number.isFinite(s.checkpointAt.x) ||
+          !Number.isFinite(s.checkpointAt.y))) ||
       !s.logs.every((x: unknown) => typeof x === "string") ||
       !Number.isFinite(s.elapsed) ||
       s.elapsed < 0
     )
       return null;
+    const legacyBosses: BossId[] = [];
+    if (s.beads.includes("boss-dew-crown") || s.stones.includes(0))
+      legacyBosses.push("dew-crown");
+    if (s.stones.includes(1)) legacyBosses.push("twin");
+    if (s.stones.includes(2)) legacyBosses.push("mirror");
     return {
       ...s,
       difficulty: s.difficulty === "challenge" ? "challenge" : "normal",
@@ -68,12 +93,27 @@ export function parseSave(raw: string | null): Save | null {
       beads: [...new Set<string>(s.beads)],
       lenses: [...new Set<string>(s.lenses ?? [])],
       trials: [...new Set<string>(s.trials ?? [])],
+      clearedBosses: [
+        ...new Set<BossId>(
+          (Array.isArray(s.clearedBosses) ? s.clearedBosses : legacyBosses).filter(
+            (id: string): id is BossId =>
+              ["dew-crown", "twin", "mirror", "final"].includes(id),
+          ),
+        ),
+      ],
       position:
         s.position &&
         typeof s.position === "object" &&
         Number.isFinite(s.position.x) &&
         Number.isFinite(s.position.y)
           ? { x: s.position.x, y: s.position.y }
+          : null,
+      checkpointAt:
+        s.checkpointAt &&
+        typeof s.checkpointAt === "object" &&
+        Number.isFinite(s.checkpointAt.x) &&
+        Number.isFinite(s.checkpointAt.y)
+          ? { x: s.checkpointAt.x, y: s.checkpointAt.y }
           : null,
       angles:
         s.angles && typeof s.angles === "object" && !Array.isArray(s.angles)

@@ -12,6 +12,7 @@ import {
   WORLD_WIDTH,
   ROOM_WIDTH,
 } from "../src/level.ts";
+import { BOSSES, BOSS_ORDER } from "../src/content/bosses.ts";
 test("later gardens keep legacy bead identities after shortening the first chapter", () => {
   const i = platforms.findIndex((p) => p.room === 1);
   assert.equal(beadId(platforms[i], i, 0), "bead-46-0");
@@ -21,6 +22,19 @@ test("later gardens keep legacy bead identities after shortening the first chapt
     platforms.length,
   );
 });
+test("四幕守关者各有独立竞技场", () => {
+  assert.deepEqual(
+    BOSS_ORDER.map((id) => BOSSES[id].room),
+    [0, 2, 4, 5],
+  );
+  for (const id of BOSS_ORDER) {
+    const b = BOSSES[id];
+    assert.ok(b.left > 1500 && b.right < WORLD_WIDTH);
+    assert.ok(b.x > b.left && b.x < b.right);
+    assert.ok(b.normalHp > 0 && b.challengeHp > b.normalHp);
+  }
+});
+
 test("六花园与三碑具备落脚点，开场安全且每关都有战斗密度", () => {
   assert.equal(rooms.length, 6);
   assert.equal(prisms.length, 24);

@@ -1,5 +1,6 @@
 import { DollHitController } from "@dewlight/action-a";
 import { CREATURES, type CreatureTuning } from "./content/creatures.ts";
+import { ELITES, type EliteKind } from "./content/elites.ts";
 import { HIT_PROFILES, type HitKind } from "./content/hits.ts";
 
 /** patrol: unaware, pacing at home. alert: just noticed the player.
@@ -98,6 +99,15 @@ export interface Enemy {
   wild?: boolean;
   /** Ambient creatures return after a rest; authored shadows stay defeated. */
   ambient?: boolean;
+  /** Elite modifier reusing the same rig. */
+  elite?: EliteKind;
+  eliteName?: string;
+  /** A warden's light shield, spent on the next hit. */
+  wardShield?: number;
+  wardedBy?: string;
+  wardAt?: number;
+  /** Last time a thorn shell or light shield turned a blade aside. */
+  blockedAt?: number;
   /** Last wound whose alarm this creature already passed on. */
   heardAt?: number;
   /** Held out of sight and fight until its encounter is entered. */
@@ -110,8 +120,20 @@ export interface Enemy {
   respawnAt?: number;
 }
 
-export function creatureTuning(e: { type: number }): CreatureTuning {
-  return e.type ? CREATURES.moth : CREATURES.moss;
+export function creatureTuning(e: {
+  type: number;
+  elite?: EliteKind;
+}): CreatureTuning {
+  const base = e.type ? CREATURES.moth : CREATURES.moss;
+  const spec = e.elite ? ELITES[e.elite] : undefined;
+  if (!spec) return base;
+  return {
+    ...base,
+    walk: base.walk * spec.speed,
+    chase: base.chase * spec.speed,
+    cooldown: base.cooldown * spec.cooldown,
+    lowCooldown: base.lowCooldown * spec.cooldown,
+  };
 }
 const clamp = (v: number, min: number, max: number) =>
   Math.max(min, Math.min(max, v));
@@ -142,14 +164,36 @@ export function liftCreature(e: Enemy) {
   e.token = false;
 }
 
-/** `push` is how far the blow shoves the creature, in pixels. */
+export type HurtResult = "hit" | "blocked" | "dead";
+/** `push` is how far the blow shoves the creature, in pixels.
+ *  `armorBreak` marks a heavy or skill hit that can crack thorn shells. */
 export function hurtCreature(
   e: Enemy,
   time: number,
   direction: number,
   push = 12,
-) {
-  if (e.hp <= 0) return;
+  armorBreak = false,
+): HurtResult {
+  if (e.hp <= 0) return "dead";
+  // The thorn shell turns aside a normal blade from the side it is facing.
+  if (e.elite === "thorn" && !armorBreak && direction === -e.dir) {
+    e.hurtAt = time;
+    e.blockedAt = time;
+    e.hitDirection = direction;
+    e.shove = direction * 20;
+    e.seenAt = time;
+    return "blocked";
+  }
+  // A warden's light shield absorbs one hit, then the link must rebuild.
+  if ((e.wardShield ?? 0) > 0) {
+    e.wardShield = 0;
+    e.wardedBy = undefined;
+    e.blockedAt = time;
+    e.hurtAt = time;
+    e.hitDirection = direction;
+    e.shove = direction * 8;
+    return "blocked";
+  }
   const t = creatureTuning(e);
   e.hp--;
   e.hurtAt = time;
@@ -190,7 +234,9 @@ export function hurtCreature(
       x: e.x,
       y: e.y,
     };
+    return "dead";
   }
+  return "hit";
 }
 
 /** Ambient creatures come back after a rest. Authored shadows never do. */
@@ -215,6 +261,8 @@ export function reviveCreature(e: Enemy, time: number) {
   e.liftOffset = undefined;
   e.stackY = undefined;
   e.slot = e.heardAt = undefined;
+  e.wardShield = e.wardedBy = e.wardAt = undefined;
+  e.blockedAt = undefined;
   e.token = e.go = undefined;
   e.respawnAt = undefined;
 }

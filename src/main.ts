@@ -16,7 +16,7 @@ import {
   type SkillPose,
 } from "./content/skills.ts";
 import type { SkillEvent, SkillHit } from "@dewlight/action-skill";
-import type { Difficulty } from "./boss";
+import type { Difficulty, DewGuardian } from "./boss";
 import { SkillArt } from "./skill-art";
 import { IntentSelector, type IntentTarget } from "@dewlight/action-a";
 import Phaser from "phaser";
@@ -38,11 +38,12 @@ import {
   hitGuardian,
   bindGuardian,
   parryGuardian,
-  GUARDIAN,
 } from "./boss";
 import { Effects } from "./effects";
 import { DollHitController } from "@dewlight/action-a";
 import { HIT_PROFILES, type Hit as HitContext } from "./content/hits.ts";
+import { BOSSES, BOSS_ORDER, type BossId } from "./content/bosses.ts";
+import { ELITES } from "./content/elites.ts";
 import { drawMonument } from "./entities";
 import { CreatureDirector } from "./creature-art";
 import {
@@ -169,15 +170,20 @@ let toastUntil = 0,
 let uiClock = 0;
 const ui = document.querySelector<HTMLDivElement>("#ui")!;
 const pixelRatio = () => Math.min(window.devicePixelRatio || 1, 2);
+function bossCleared(id: BossId) {
+  return save.clearedBosses.includes(id);
+}
 function gateOpen(room: number) {
-  if (room === 0) return save.stones.includes(0);
-  return (
-    prisms
-      .filter((p) => p.room === room)
-      .every((p) => save.lenses.includes(p.id)) &&
-    (room % ROOMS_PER_REGION !== ROOMS_PER_REGION - 1 ||
-      save.stones.includes(Math.floor(room / ROOMS_PER_REGION)))
-  );
+  // Every two gardens form one act; its guardian holds the far gate.
+  const required: BossId[] = [
+    "dew-crown",
+    "dew-crown",
+    "twin",
+    "twin",
+    "mirror",
+    "mirror",
+  ];
+  return bossCleared(required[Math.max(0, Math.min(5, room))]);
 }
 function mapIllustration(index: number) {
   const region = Math.floor(index / 2);
@@ -207,10 +213,9 @@ function journeyMap() {
           "</span><small>" +
           r.name +
           "</small><em>" +
-          prisms
-            .filter((p) => p.room === i)
-            .map((p) => (save.lenses.includes(p.id) ? "●" : "○"))
-            .join(" ") +
+          (BOSS_ORDER.filter((id) => BOSSES[id].room === i)
+            .map((id) => (bossCleared(id) ? "●" : "○"))
+            .join(" ") || "·") +
           "</em></div>",
       )
       .join("") +
@@ -302,16 +307,15 @@ function trialCard() {
   return `<section class="trial-card"><div><small>可选 · 风之邀约</small><strong>${rooms[room].name}</strong></div><p>${save.trials.includes(`rise-${room}`) ? "✧" : "◇"} 借上升风登高一段　${save.trials.includes(`turn-${room}`) ? "✧" : "◇"} F 转动玻璃风花</p><small>${save.trials.includes(`seal-${room}`) ? "已获得风语玻璃签" : "完成两项，留下本庭的风语玻璃签。没有时限，可随时回来。"}</small></section>`;
 }
 function render() {
-  const count = save.stones.length,
-    hp = scene?.hp ?? 5,
+  const hp = scene?.hp ?? 5,
     energy = scene?.energy ?? 100;
   let panel = "";
   if (mode === "title")
-    panel = `<div class="eyebrow">A SMALL ADVENTURE · 01</div><h1>晨露之门</h1><p>在世界醒来之前，借一束光出发。<br>穿过玻璃与藤蔓交织的庭院，唤醒三座沉默的石碑。</p><div class="actions"><button class="btn primary" data-action="new">开启旅程 →</button>${stored ? '<button class="btn" data-action="continue">继续旅程</button>' : ""}<button class="btn" data-action="help">操作说明</button></div>${stored ? `<p class="continue-summary">继续位置：${rooms[Math.max(0, Math.min(5, Math.floor((stored.position?.x ?? (stored.checkpoint ? stones[stored.checkpoint - 1].x : 130)) / ROOM_WIDTH)))].name} · ${stored.lenses.length}/24 灯环 · ${formatTime(stored.elapsed)}</p>` : ""}<p class="smallwarn">请使用电脑键盘游玩，推荐窗口宽度 1024 像素以上。</p>`;
+    panel = `<div class="eyebrow">A SMALL ADVENTURE · 01</div><h1>晨露之门</h1><p>在世界醒来之前，借一束光出发。<br>穿过四幕战斗庭院，击败守关者，让晨光重回门后。</p><div class="actions"><button class="btn primary" data-action="new">开启旅程 →</button>${stored ? '<button class="btn" data-action="continue">继续旅程</button>' : ""}<button class="btn" data-action="help">操作说明</button></div>${stored ? `<p class="continue-summary">继续位置：${rooms[Math.max(0, Math.min(5, Math.floor((stored.position?.x ?? (stored.checkpoint ? stones[stored.checkpoint - 1].x : 130)) / ROOM_WIDTH)))].name} · ${stored.clearedBosses?.length ?? 0}/4 守关者 · ${formatTime(stored.elapsed)}</p>` : ""}<p class="smallwarn">请使用电脑键盘游玩，推荐窗口宽度 1024 像素以上。</p>`;
   if (mode === "pause") {
     const content =
       tab === "旅程"
-        ? `<div class="current-quest"><small>当前目标</small><h3>${escapeHtml(scene.guideObjective.title)}</h3><p>${escapeHtml(scene.guideObjective.detail)} · ${escapeHtml(scene.nextGuideStep.action)}</p><small>光箭头指向下一处落脚点；H 可显示或收起。机关提示靠近时会补充具体按键。</small></div>${journeyMap()}${trialCard()}<p>第一关沿溪向右，帮助露冠守卫苏醒后开启晨光之门；蕨叶浅溪为可选探索。后续花园沿四盏灯环探索高处、溪流与根脉。金色刻痕表示正确折光方向；叶片灯环需要T 键固定平台；守卫灯环需要先束缚或击败守卫。</p><div class="cards">${names.map((n, i) => `<div class="card"><div class="eyebrow">0${i + 1} / ${save.stones.includes(i) ? "AWAKENED" : "WAITING"}</div><h3>${n}</h3><p>${["晨露庭院 · 露冠守卫", "玻璃阶地 · 让光停留", "藤冠高台 · 向彼此生长"][i]}</p><strong>${save.stones.includes(i) ? "✧ 已唤醒" : "◇ 尚在沉睡"}</strong></div>`).join("")}</div><p>旅程时间 ${formatTime(save.elapsed)} · 已唤醒 ${count}/3 座石碑</p>`
+        ? `<div class="current-quest"><small>当前目标</small><h3>${escapeHtml(scene.guideObjective.title)}</h3><p>${escapeHtml(scene.guideObjective.detail)} · ${escapeHtml(scene.nextGuideStep.action)}</p><small>光箭头指向下一处落脚点；H 可显示或收起。机关提示靠近时会补充具体按键。</small></div>${journeyMap()}${trialCard()}<p>主线不再要求点灯或唤醒石碑：击败每一幕的守关者，下一道门才会打开。棱镜、石碑和风语玻璃签现在是可选收集与休憩。</p><div class="cards">${BOSS_ORDER.map((id, i) => `<div class="card"><div class="eyebrow">ACT 0${i + 1} / ${bossCleared(id) ? "CLEARED" : "WAITING"}</div><h3>${BOSSES[id].name}</h3><p>${["露水门廊 · 第一幕", "碎镜长桥 · 第二幕", "风铃树冠 · 第三幕", "彼此生长的花庭 · 终幕"][i]}</p><strong>${bossCleared(id) ? "✧ 已击败" : "◇ 守关中"}</strong></div>`).join("")}</div><p>旅程时间 ${formatTime(save.elapsed)} · 守关者 ${save.clearedBosses.length}/4</p>`
         : tab === "日志"
           ? `<ul class="logs">${save.logs.map((l) => `<li>${escapeHtml(l)}</li>`).join("")}</ul>`
           : tab === "背包"
@@ -320,7 +324,7 @@ function render() {
     panel = `<div class="eyebrow">TAKE A BREATH</div><h2>暂停 · 旅程手记</h2><div class="tabs">${["旅程", "日志", "背包", "操作"].map((t) => `<button class="btn ${tab === t ? "active" : ""}" data-tab="${t}">${t}</button>`).join("")}</div><div class="page-content">${content}</div><div class="actions"><button class="btn primary" data-action="${scene.started ? "resume" : "title"}">${scene.started ? "继续探索 →" : "返回标题"}</button>${scene.started ? '<button class="btn" data-action="checkpoint" title="保留所有收集和任务进度">回到检查点</button>' : ""}<button class="btn" data-action="restart">重新开始</button><button class="btn" data-action="title">回到标题</button></div>`;
   }
   if (mode === "end")
-    panel = `<div class="eyebrow">THE MORNING REMEMBERS</div><h1>清晨，为你醒来</h1><p>三束光在空中相遇。露珠滑落，藤蔓舒展，沉默的庭院终于重新呼吸。<br>谢谢你，替这个世界带回温柔。</p><div class="cards"><div class="card"><strong>3 / 3</strong><p>石碑已全部唤醒</p></div><div class="card"><strong>${save.beads.length} / ${scene.totalBeads}</strong><p>收集的玻璃珠（含敌人掉落）</p></div><div class="card"><strong>${formatTime(save.elapsed)}</strong><p>与你一起走过的时间</p></div></div><div class="actions"><button class="btn primary" data-action="resume">继续漫步 →</button><button class="btn" data-action="restart">再走一次</button></div>`;
+    panel = `<div class="eyebrow">THE MORNING REMEMBERS</div><h1>清晨，为你醒来</h1><p>四道守关的阴影已经安息。露珠滑落，藤蔓舒展，沉默的庭院终于重新呼吸。<br>谢谢你，替这个世界带回温柔。</p><div class="cards"><div class="card"><strong>${save.clearedBosses.length} / 4</strong><p>守关者已全部击败</p></div><div class="card"><strong>${save.beads.length} / ${scene.totalBeads}</strong><p>收集的玻璃珠（含敌人与精英掉落）</p></div><div class="card"><strong>${formatTime(save.elapsed)}</strong><p>与你一起走过的时间</p></div></div><div class="actions"><button class="btn primary" data-action="resume">继续漫步 →</button><button class="btn" data-action="restart">再走一次</button></div>`;
   const dashReady = scene ? Math.min(1, (scene.clock - scene.dashAt) / 1.1) : 1;
   const guide = scene?.guideObjective;
   const guidance =
@@ -328,9 +332,9 @@ function render() {
     scene.started &&
     mode === "play" &&
     scene.guideEnabled &&
-    count < 3 &&
+    save.clearedBosses.length < 4 &&
     !scene.arena
-      ? `<aside class="quest-banner ${scene.clock - scene.guideChangedAt < 6 ? "unfurled" : "settled"}" aria-label="当前旅程目标"><div class="quest-wings" aria-hidden="true"><svg viewBox="0 0 300 36"><g fill="none" stroke="#dcd7ae" stroke-width=".8" opacity=".7"><path d="M20 26Q82 33 136 17M280 26Q218 33 164 17M40 27Q44 13 59 20Q49 29 40 27M70 26Q76 10 88 17Q82 27 70 26M101 22Q109 8 119 14Q114 22 101 22M260 27Q256 13 241 20Q251 29 260 27M230 26Q224 10 212 17Q218 27 230 26M199 22Q191 8 181 14Q186 22 199 22"/></g><path d="M150 4L159 16L150 29L141 16Z" fill="#bfe6d52e" stroke="#e8dfb6" stroke-width=".9"/><path d="M150 4V29M141 16H159" stroke="#d1ead4" stroke-width=".6" opacity=".7"/><circle cx="130" cy="19" r="1.5" fill="#ded9ab"/><circle cx="170" cy="19" r="1.5" fill="#ded9ab"/></svg></div><small>循光而行 · ${rooms[guide.room].name}</small><strong>${escapeHtml(guide.title)}</strong><div class="quest-detail">${escapeHtml(guide.detail)}</div><div class="quest-pips" aria-label="本庭灯环进度">${[0, 1, 2, 3].map((i) => `<i class="${save.lenses.includes(`lens-${guide.room}-${i}`) ? "lit" : ""}"></i>`).join("")}<span>Tab 查看邀约 · H 收起</span></div></aside>`
+      ? `<aside class="quest-banner ${scene.clock - scene.guideChangedAt < 6 ? "unfurled" : "settled"}" aria-label="当前旅程目标"><div class="quest-wings" aria-hidden="true"><svg viewBox="0 0 300 36"><g fill="none" stroke="#dcd7ae" stroke-width=".8" opacity=".7"><path d="M20 26Q82 33 136 17M280 26Q218 33 164 17M40 27Q44 13 59 20Q49 29 40 27M70 26Q76 10 88 17Q82 27 70 26M101 22Q109 8 119 14Q114 22 101 22M260 27Q256 13 241 20Q251 29 260 27M230 26Q224 10 212 17Q218 27 230 26M199 22Q191 8 181 14Q186 22 199 22"/></g><path d="M150 4L159 16L150 29L141 16Z" fill="#bfe6d52e" stroke="#e8dfb6" stroke-width=".9"/><path d="M150 4V29M141 16H159" stroke="#d1ead4" stroke-width=".6" opacity=".7"/><circle cx="130" cy="19" r="1.5" fill="#ded9ab"/><circle cx="170" cy="19" r="1.5" fill="#ded9ab"/></svg></div><small>循光而行 · ${rooms[guide.room].name}</small><strong>${escapeHtml(guide.title)}</strong><div class="quest-detail">${escapeHtml(guide.detail)}</div><div class="quest-pips" aria-label="守关进度">${BOSS_ORDER.map((id) => `<i class="${bossCleared(id) ? "lit" : ""}"></i>`).join("")}<span>Tab 查看守关 · H 收起</span></div></aside>`
       : "";
   const skillbar = scene?.started
     ? `<aside class="skillbar" aria-label="剑舞技能">${SKILL_IDS.map((id) => {
@@ -349,7 +353,7 @@ function render() {
   if (panel && mode !== "end")
     panel += `<section class="skill-guide"><h3>剑舞连携 · Q → E → R</h3><p>Q ${SKILLS.branch.name}：${SKILLS.branch.cost} 光，突进斩。E ${SKILLS.rise.name}：${SKILLS.rise.cost} 光，上挑升空，每次离地一次。R ${SKILLS.bloom.name}：${SKILLS.bloom.cost} 光，仅空中三段剑舞。按键会被记住并在可用时放出；命中后可立刻接下一招、冲刺或跳跃，命中还会回复少量光能。</p><p>敌人不会因技能被自动锁定；每次施放保留当前朝向。庭院的训练光影可以反复练习，不提供资源奖励。</p><button class="btn" data-action="training">${scene?.training ? "跳过" : "重开"}训练光影</button></section>`;
   const difficultyLocked = !!scene?.arena;
-  const difficultySettings = `<label>守卫难度 <select id="difficulty" aria-label="守卫难度" ${difficultyLocked ? "disabled" : ""}><option value="normal" ${(scene?.started ? save.difficulty : selectedDifficulty) !== "challenge" ? "selected" : ""}>普通 · 60 生命</option><option value="challenge" ${(scene?.started ? save.difficulty : selectedDifficulty) === "challenge" ? "selected" : ""}>挑战 · 80 生命</option></select></label>${difficultyLocked ? "<small>战斗中不可切换。先回到检查点，再选择难度。</small>" : ""}`;
+  const difficultySettings = `<label>守卫难度 <select id="difficulty" aria-label="守卫难度" ${difficultyLocked ? "disabled" : ""}><option value="normal" ${(scene?.started ? save.difficulty : selectedDifficulty) !== "challenge" ? "selected" : ""}>普通 · 标准</option><option value="challenge" ${(scene?.started ? save.difficulty : selectedDifficulty) === "challenge" ? "selected" : ""}>挑战 · 高压</option></select></label>${difficultyLocked ? "<small>战斗中不可切换。先回到检查点，再选择难度。</small>" : ""}`;
   const streakMarkup =
     scene &&
     mode === "play" &&
@@ -357,7 +361,7 @@ function render() {
     scene.clock - scene.lastKillAt < 10
       ? `<span class="streak">连斩 ×${scene.killStreak}</span>`
       : "";
-  const markup = `${skillbar}${guidance}<header class="topbar"><div class="brand">晨露之门<small>ROGUE / DEWLIGHT / GATE</small></div><div class="hud"><span class="hearts" aria-label="生命 ${hp} / 5">${Array.from({ length: 5 }, (_, i) => `<svg class="heart ${i < hp ? "full" : "empty"}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C8 17 2 13 2 7.5C2 2 9 1 12 6C15 1 22 2 22 7.5C22 13 16 17 12 21Z"/></svg>`).join("")}</span><span>光能 <strong>${Math.floor(energy)}</strong><span class="energy"><i style="width:${energy}%"></i></span></span><span>◈ <strong>${save.beads.length.toString().padStart(2, "0")}</strong></span><span>石碑 <strong>${count}/3</strong></span>${streakMarkup}<button class="iconbtn" data-action="pause" aria-label="暂停旅程">Ⅱ</button></div></header><div class="location"><span>THE DEWBOUND JOURNEY</span><b>${["晨露庭院", "玻璃阶地", "藤冠高台"][scene?.region ?? 0]}</b><p>${count === 3 ? "晨光已经归来，继续寻找遗漏的微光。" : `${rooms[Math.min(rooms.length - 1, Math.floor((scene?.x ?? 0) / ROOM_WIDTH))].name} · ${scene?.lensObjective ?? "寻找高处的棱镜"}`}</p></div><footer class="bottom"><div class="keys"><span><kbd>A D</kbd>移动 / C 慢行</span><span><kbd>SPACE</kbd>跳跃 / S+空格 下落</span><span><kbd>左键</kbd>攻击</span><span><kbd class="dash-key" style="--ready:${dashReady * 100}%" title="${dashReady >= 1 ? "冲刺已就绪" : "冲刺恢复中"}">SHIFT</kbd>冲刺</span><span><kbd>右键</kbd>招架</span><span><kbd>T</kbd>束缚</span><span><kbd>F</kbd>交互</span><span><kbd>TAB</kbd>旅程</span><span><kbd>H</kbd>引导</span></div><div class="chapter">${scene?.doll.state.active ? (scene.doll.state.recoverReady ? "\u7a7a\u683c / Shift \u00b7 \u53d7\u8eab" : "\u5931\u8861\u4e2d \u00b7 \u7a0d\u540e\u53ef\u53d7\u8eab") : "\u2727 \u8ba9\u5fae\u5c0f\u7684\u5149\uff0c\u5e26\u4f60\u5411\u524d"}</div></footer>${scene?.started && mode === "play" && (hp <= 2 || energy < 25) ? `<div class="resource-status" role="status">${hp <= 2 ? "生命偏低 · 石碑可休憩，Tab 可回检查点" : "光能恢复中 · 束缚需要 25 光能"}</div>` : ""}${scene?.started && mode === "play" && scene.clock - scene.pickupAt < 1.2 ? `<div class="pickup-note" aria-label="收集反馈">✧ +${scene.pickupCount} 玻璃珠</div>` : ""}${performance.now() < toastUntil ? `<div class="toast" role="status">${escapeHtml(toastText)}</div>` : ""}${panel ? `<div class="overlay"><section class="panel">${panel}<div class="settings">${difficultySettings}<label><input id="mute" type="checkbox" ${muted ? "checked" : ""}>静音</label><label>音量 <input id="volume" type="range" min="0" max="1" step=".05" value="${volume}"></label><label><input id="motion" type="checkbox" ${reduced ? "checked" : ""}>减少动态效果</label><label><input id="guidance" type="checkbox" ${scene?.guideEnabled ? "checked" : ""}>寻路引导</label><label><input id="shake" type="checkbox" ${preferences.shake ? "checked" : ""}>镜头震动</label><label><input id="contrast" type="checkbox" ${preferences.contrast ? "checked" : ""}>清晰界面</label><label>画质 <select id="quality" aria-label="画质" ${graphicsBusy ? "disabled" : ""}><option value="soft" ${quality === "soft" ? "selected" : ""}>轻盈 · 兼容</option><option value="dream" ${quality === "dream" ? "selected" : ""}>绮梦 · 推荐</option><option value="webgpu" ${quality === "webgpu" ? "selected" : ""}>绮梦 · WebGPU</option></select></label><small class="graphics-status" role="status">${graphicsBusy ? "正在准备 WebGPU 光影…" : quality === "webgpu" ? "WebGPU 光影已启用 · 多重光晕与细微折射" : quality === "soft" ? "减少飘花、悬露与雾层，保留场景完整美术" : "完整花园层次与光效 · WebGPU 档需浏览器支持"}</small></div>${storageOK ? "" : '<div class="notice">浏览器无法保存进度，本次旅程仍可正常游玩。</div>'}</section></div>` : ""}`;
+  const markup = `${skillbar}${guidance}<header class="topbar"><div class="brand">晨露之门<small>ROGUE / DEWLIGHT / GATE</small></div><div class="hud"><span class="hearts" aria-label="生命 ${hp} / 5">${Array.from({ length: 5 }, (_, i) => `<svg class="heart ${i < hp ? "full" : "empty"}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C8 17 2 13 2 7.5C2 2 9 1 12 6C15 1 22 2 22 7.5C22 13 16 17 12 21Z"/></svg>`).join("")}</span><span>光能 <strong>${Math.floor(energy)}</strong><span class="energy"><i style="width:${energy}%"></i></span></span><span>◈ <strong>${save.beads.length.toString().padStart(2, "0")}</strong></span><span>守关 <strong>${save.clearedBosses.length}/4</strong></span>${streakMarkup}<button class="iconbtn" data-action="pause" aria-label="暂停旅程">Ⅱ</button></div></header><div class="location"><span>THE DEWBOUND JOURNEY</span><b>${["晨露庭院", "玻璃阶地", "藤冠高台"][scene?.region ?? 0]}</b><p>${save.clearedBosses.length >= 4 ? "晨光已经归来，继续寻找遗漏的微光。" : `${rooms[Math.min(rooms.length - 1, Math.floor((scene?.x ?? 0) / ROOM_WIDTH))].name} · ${scene?.lensObjective ?? "前往下一幕"}`}</p></div><footer class="bottom"><div class="keys"><span><kbd>A D</kbd>移动 / C 慢行</span><span><kbd>SPACE</kbd>跳跃 / S+空格 下落</span><span><kbd>左键</kbd>攻击</span><span><kbd class="dash-key" style="--ready:${dashReady * 100}%" title="${dashReady >= 1 ? "冲刺已就绪" : "冲刺恢复中"}">SHIFT</kbd>冲刺</span><span><kbd>右键</kbd>招架</span><span><kbd>T</kbd>束缚</span><span><kbd>F</kbd>交互</span><span><kbd>TAB</kbd>旅程</span><span><kbd>H</kbd>引导</span></div><div class="chapter">${scene?.doll.state.active ? (scene.doll.state.recoverReady ? "\u7a7a\u683c / Shift \u00b7 \u53d7\u8eab" : "\u5931\u8861\u4e2d \u00b7 \u7a0d\u540e\u53ef\u53d7\u8eab") : "\u2727 \u8ba9\u5fae\u5c0f\u7684\u5149\uff0c\u5e26\u4f60\u5411\u524d"}</div></footer>${scene?.started && mode === "play" && (hp <= 2 || energy < 25) ? `<div class="resource-status" role="status">${hp <= 2 ? "生命偏低 · 石碑可休憩，Tab 可回检查点" : "光能恢复中 · 束缚需要 25 光能"}</div>` : ""}${scene?.started && mode === "play" && scene.clock - scene.pickupAt < 1.2 ? `<div class="pickup-note" aria-label="收集反馈">✧ +${scene.pickupCount} 玻璃珠</div>` : ""}${performance.now() < toastUntil ? `<div class="toast" role="status">${escapeHtml(toastText)}</div>` : ""}${panel ? `<div class="overlay"><section class="panel">${panel}<div class="settings">${difficultySettings}<label><input id="mute" type="checkbox" ${muted ? "checked" : ""}>静音</label><label>音量 <input id="volume" type="range" min="0" max="1" step=".05" value="${volume}"></label><label><input id="motion" type="checkbox" ${reduced ? "checked" : ""}>减少动态效果</label><label><input id="guidance" type="checkbox" ${scene?.guideEnabled ? "checked" : ""}>寻路引导</label><label><input id="shake" type="checkbox" ${preferences.shake ? "checked" : ""}>镜头震动</label><label><input id="contrast" type="checkbox" ${preferences.contrast ? "checked" : ""}>清晰界面</label><label>画质 <select id="quality" aria-label="画质" ${graphicsBusy ? "disabled" : ""}><option value="soft" ${quality === "soft" ? "selected" : ""}>轻盈 · 兼容</option><option value="dream" ${quality === "dream" ? "selected" : ""}>绮梦 · 推荐</option><option value="webgpu" ${quality === "webgpu" ? "selected" : ""}>绮梦 · WebGPU</option></select></label><small class="graphics-status" role="status">${graphicsBusy ? "正在准备 WebGPU 光影…" : quality === "webgpu" ? "WebGPU 光影已启用 · 多重光晕与细微折射" : quality === "soft" ? "减少飘花、悬露与雾层，保留场景完整美术" : "完整花园层次与光效 · WebGPU 档需浏览器支持"}</small></div>${storageOK ? "" : '<div class="notice">浏览器无法保存进度，本次旅程仍可正常游玩。</div>'}</section></div>` : ""}`;
   ui.dataset.mode = mode;
   ui.dataset.motion = reduced ? "reduced" : "full";
   ui.dataset.contrast = preferences.contrast ? "high" : "normal";
@@ -480,10 +484,7 @@ ui.addEventListener("change", (e) => {
     selectedDifficulty = target.value === "challenge" ? "challenge" : "normal";
     if (scene?.started) {
       save.difficulty = selectedDifficulty;
-      scene.guardian = createGuardian(
-        save.beads.includes("boss-dew-crown"),
-        selectedDifficulty,
-      );
+      scene.spawnBosses();
       persist();
     }
     render();
@@ -593,36 +594,163 @@ class Journey extends Phaser.Scene {
       blocked: this.doll.state.active,
     };
   }
-  finishGuardian(bySword = false) {
-    if (this.guardian.hp > 0 || !collect(save, "boss-dew-crown")) return;
+  finishBoss(b: DewGuardian, bySword = false) {
+    const group = this.bosses.filter((x) => x.bossId === b.bossId);
+    if (group.some((x) => x.hp > 0)) return;
+    if (save.clearedBosses.includes(b.bossId)) return;
+    save.clearedBosses.push(b.bossId);
+    collect(save, `boss-${b.bossId}`);
+    const profile = BOSSES[b.bossId];
+    save.logs.push(
+      bySword
+        ? `${profile.name}：剑锋击碎了守关的壳，庭院重新听见了晨光。`
+        : `${profile.name}：冠冕认出了你的灯，战斗庭院安静下来。`,
+    );
+    save.checkpointAt = { x: profile.right + 80, y: profile.y };
+    this.hp = 5;
+    this.energy = 100;
+    this.safe = { ...save.checkpointAt };
+    this.effects.burst(b.x, b.y - 40, this.clock, "awaken", reduced);
     if (!reduced) {
-      // The last blow hangs in the air.
       this.slowLeft = Math.max(this.slowLeft, 0.7);
       this.skillArt.flash(this.clock, 1);
       this.punch(0.09);
       if (preferences.shake) this.cameras.main.shake(500, 0.012);
     }
-    save.logs.push(
-      bySword
-        ? "露冠守卫：荆壳碎裂，守卫认出了你的灯。它俯下身，将晨露碑后的道路交还给你。"
-        : "露冠守卫：冠冕认出了你的灯，晨光之门再次开放。",
-    );
-    this.hp = 5;
-    this.energy = 100;
-    this.effects.burst(
-      this.guardian.x,
-      this.guardian.y - 40,
-      this.clock,
-      "awaken",
-      reduced,
-    );
     toast(
-      bySword
-        ? "荆壳散去，露冠守卫向你低下冠冕。生命与光能已恢复，去唤醒晨露碑吧。"
-        : "露冠守卫已苏醒 · 三种剑舞也照亮了庭院。去唤醒晨露碑吧。",
+      `${profile.name}已倒下 · 生命与光能恢复 · 下一道门开启`,
     );
+    if (b.bossId === "final") {
+      this.endingAt = performance.now();
+      mode = "end";
+    }
     persist();
+    if (b.bossId === "final") render();
   }
+  private applyEliteAuras(now: number) {
+    const wardens = this.enemies.filter(
+      (e) =>
+        e.elite === "warden" &&
+        e.hp > 0 &&
+        !e.dormant &&
+        e.bound <= now,
+    );
+    const radius = ELITES.warden.auraRadius ?? 420;
+    for (const e of this.enemies) {
+      if (e.hp <= 0 || e.elite === "warden") continue;
+      const warden = wardens.find(
+        (w) =>
+          w.id !== e.id &&
+          Math.abs(w.x - e.x) <= radius &&
+          Math.abs(w.floor - e.floor) < 170,
+      );
+      if (!warden) {
+        if (e.wardedBy && !wardens.some((w) => w.id === e.wardedBy))
+          e.wardedBy = e.wardShield = undefined;
+        continue;
+      }
+      if ((e.wardShield ?? 0) <= 0 && now >= (e.wardAt ?? -999) + 4) {
+        e.wardShield = 1;
+        e.wardedBy = warden.id;
+        e.wardAt = now;
+      }
+    }
+  }
+
+  private stepBosses(now: number, dt: number) {
+    for (const b of this.bosses) {
+      if (b.hp <= 0 || b.phase === "defeated") continue;
+      if (
+        b.phase === "sleep" &&
+        Math.abs(this.x - b.arena.x) > 1500
+      )
+        continue;
+      const prior = b.phase;
+      const result = stepGuardian(b, now, dt, this);
+      if (prior !== b.phase) {
+        if (b.phase === "warn") sound(240);
+        if (b.phase === "slam-warn") sound(380);
+        if (b.phase === "leap-warn") sound(200);
+        if (b.phase === "sweep-warn") sound(290);
+        if (b.phase === "leap") sound(520);
+        if (b.phase === "intro" && !reduced) {
+          sound(110);
+          this.punch(0.07);
+          if (preferences.shake) this.cameras.main.shake(500, 0.008);
+        }
+        if (b.phase === "sweep") {
+          sound(170);
+          this.skillArt.wave(b.x, b.y, now, 0.9, true);
+          if (!reduced && preferences.shake)
+            this.cameras.main.shake(120, 0.007);
+        }
+        if (b.phase === "charge" && !reduced && preferences.shake)
+          this.cameras.main.shake(140, 0.004);
+        if (b.phase === "slam") {
+          const heavy = prior === "leap";
+          this.effects.burst(b.x, b.y, now, "land", reduced);
+          this.skillArt.wave(b.x, b.y, now, heavy ? 1 : 0.7, true);
+          sound(heavy ? 90 : 130);
+          if (!reduced && heavy)
+            this.hitPause = Math.max(this.hitPause, 0.05);
+          if (!reduced && preferences.shake)
+            this.cameras.main.shake(heavy ? 260 : 160, heavy ? 0.013 : 0.007);
+        }
+        if (b.phase === "recover")
+          this.effects.burst(b.x, b.y - 55, now, "collect", reduced);
+      }
+      if (result.started) {
+        this.safe = { x: b.arena.left + 30, y: b.arena.y };
+        this.hp = 5;
+        this.energy = 100;
+        const story = `${b.name}：守关者从沉睡中醒来。读懂冠冕的预警，在破绽时反击。招架能打断冲锋，藤蔓能撕开防御。`;
+        if (!save.logs.includes(story)) save.logs.push(story);
+        persist();
+        toast(`${b.name}醒来了 · 右键招架 · T 束缚 · Y 重试`);
+      }
+      if (
+        result.damage &&
+        this.damage(false, this.x - b.x, result.impact)
+      ) {
+        const before = b.phase;
+        parryGuardian(b, now, result.impact);
+        if (before !== b.phase) {
+          this.effects.burst(b.x, b.y - 55, now, "collect", reduced);
+          toast("招架！守关者失衡 · 攻击造成双倍伤害");
+        }
+      }
+      if (result.returned) {
+        this.effects.burst(b.x, b.y - 55, now, "hit", reduced, b.flinchDir);
+        this.skillArt.impact(b.x, b.y - 55, now, b.flinchDir, 1);
+        sound(300);
+        if (!reduced) this.hitPause = Math.max(this.hitPause, 0.07);
+        if (!b.hp) this.finishBoss(b, true);
+      }
+      if (result.enraged) {
+        const away = this.x < b.x ? -1 : 1;
+        if (Math.abs(this.x - b.x) < 260 && !this.doll.state.active) {
+          this.skills.cancel();
+          this.shoveVx = away * 560;
+          this.shoveUntil = now + 0.32;
+          this.vy = Math.min(this.vy, -260);
+          this.onGround = false;
+        }
+        this.effects.burst(b.x, b.y - 60, now, "awaken", reduced);
+        this.skillArt.wave(b.x, b.y, now, 1, true);
+        this.skillArt.wave(b.x, b.y - 60, now, 1, false);
+        sound(120);
+        toast(`${b.name}进入狂怒 · 招式更快、更密`);
+        if (!reduced) {
+          this.hitPause = Math.max(this.hitPause, 0.2);
+          this.slowLeft = Math.max(this.slowLeft, 0.35);
+          this.skillArt.flash(now, 1);
+          this.punch(0.09);
+          if (preferences.shake) this.cameras.main.shake(420, 0.012);
+        }
+      }
+    }
+  }
+
   resolveSkillHit(hit: SkillHit<MoveId>) {
     const now = this.clock,
       move = MOVES[hit.skill],
@@ -651,22 +779,29 @@ class Journey extends Phaser.Scene {
       this.effects.burst(x, y, now, "hit", reduced, hit.facing);
       this.skillArt.impact(x, y, now, hit.facing, feel.spark);
     };
-    const b = this.guardian;
-    if (
-      inRange(b.x, b.y, true) &&
-      (attack || !["sleep", "intro", "defeated"].includes(b.phase)) &&
-      this.skills.claim(hit, "guardian") &&
-      hitGuardian(b, now, !attack)
-    ) {
-      spark(b.x, b.y - 45);
-      b.flinchAt = now;
-      b.flinchDir = hit.facing;
-      b.flinchPower = move.kind === "blink" || hit.skill === "slash3" ? 2.4 : 1;
-      landed++;
-      heavy = b.lastDamage === 2;
-      // Sword hits on the guardian have always returned a little light.
-      if (attack) this.energy = Math.min(100, this.energy + 5);
-      this.finishGuardian(attack);
+    for (const b of this.bosses) {
+      if (b.hp <= 0) continue;
+      if (
+        inRange(b.x, b.y, true) &&
+        (attack || !["sleep", "intro", "defeated"].includes(b.phase)) &&
+        this.skills.claim(hit, `boss:${b.id}`) &&
+        hitGuardian(b, now, !attack)
+      ) {
+        spark(b.x, b.y - 45);
+        b.flinchAt = now;
+        b.flinchDir = hit.facing;
+        b.flinchPower =
+          move.kind === "blink" || hit.skill === "slash3" ? 2.4 : 1;
+        landed++;
+        heavy = b.lastDamage === 2;
+        if (b.lastDamage === 0 && now - this.blockedToastAt > 2.5) {
+          this.blockedToastAt = now;
+          toast("镜盾弹开 · 招架反弹晶刃，或用 T 束缚破盾");
+        }
+        // Sword hits on a guardian have always returned a little light.
+        if (attack) this.energy = Math.min(100, this.energy + 5);
+        this.finishBoss(b, attack);
+      }
     }
     for (const e of this.enemies) {
       if (e.dormant || !inRange(e.x, e.y)) continue;
@@ -693,15 +828,27 @@ class Journey extends Phaser.Scene {
       const fling =
         !feel.pull || e.hp <= 1 || hit.section === move.hits.length - 1;
       const away = Math.sign(e.x - this.x) || hit.facing;
-      hurtCreature(
+      const result = hurtCreature(
         e,
         now,
         feel.pull ? (fling ? away : -away) : hit.facing,
         feel.pull && fling ? feel.push * 2.5 : feel.push,
+        !attack || hit.section === move.hits.length - 1,
       );
+      spark(e.x, e.y - 20);
+      if (result === "blocked") {
+        if (now - this.blockedToastAt > 2.5) {
+          this.blockedToastAt = now;
+          toast(
+            e.elite === "thorn"
+              ? "荆棘甲弹开正面攻击 · 从背后、重斩或技能破甲"
+              : "护光体挡下这一击 · 先处理发光的连线",
+          );
+        }
+        continue;
+      }
       if (feel.lift) liftCreature(e);
       if (feel.slam) slamCreature(e);
-      spark(e.x, e.y - 20);
       landed++;
       if (e.hp <= 0) {
         this.effects.burst(e.x, e.y - 20, now, "defeat", reduced);
@@ -716,6 +863,19 @@ class Journey extends Phaser.Scene {
         this.killStreak = fresh ? 1 : this.killStreak + 1;
         this.lastKillAt = now;
         if (fresh) this.streakToasted = 0;
+        const elite = e.elite ? ELITES[e.elite] : undefined;
+        if (elite) {
+          this.energy = Math.min(100, this.energy + elite.dropEnergy);
+          if (elite.dropBead && collect(save, `elite-${e.id}`)) persist();
+          if (e.elite === "warden")
+            for (const other of this.enemies)
+              if (other.wardedBy === e.id) {
+                other.wardShield = 0;
+                other.wardedBy = undefined;
+                other.cool = Math.max(other.cool, now + 0.9);
+              }
+          toast(`${e.eliteName ?? "精英"}击破 · 光能 +${elite.dropEnergy}`);
+        }
         if (e.wild) {
           // Ambient foes feed the fight, never the collection list.
           this.energy = Math.min(100, this.energy + 6);
@@ -786,23 +946,23 @@ class Journey extends Phaser.Scene {
         threat: e.phase === "windup" || e.phase === "strike",
         valid: e.hp > 0 && clear(e.x),
       }));
-    const b = this.guardian;
-    candidates.push({
-      id: "guardian",
-      x: b.x,
-      y: b.y,
-      threat: [
-        "warn",
-        "charge",
-        "slam-warn",
-        "slam",
-        "leap-warn",
-        "leap",
-        "sweep-warn",
-        "sweep",
-      ].includes(b.phase),
-      valid: !["sleep", "defeated", "intro"].includes(b.phase) && clear(b.x),
-    });
+    for (const b of this.bosses)
+      candidates.push({
+        id: `boss:${b.id}`,
+        x: b.x,
+        y: b.y,
+        threat: [
+          "warn",
+          "charge",
+          "slam-warn",
+          "slam",
+          "leap-warn",
+          "leap",
+          "sweep-warn",
+          "sweep",
+        ].includes(b.phase),
+        valid: !["sleep", "defeated", "intro"].includes(b.phase) && clear(b.x),
+      });
     this.intentTarget = this.intentSelector.choose(
       this.clock,
       this.x,
@@ -833,6 +993,7 @@ class Journey extends Phaser.Scene {
   killStreak = 0;
   lastKillAt = -999;
   private streakToasted = 0;
+  private blockedToastAt = -999;
   private encountered = new Set<string>();
   private secondWave = new Set<string>();
   private encounterCleared = new Set<string>();
@@ -901,11 +1062,21 @@ class Journey extends Phaser.Scene {
     super("journey");
   }
   guardian = createGuardian();
+  bosses: DewGuardian[] = [];
+  guardianArts: GuardianArt[] = [];
+  get arenaBoss() {
+    return this.bosses.find(
+      (b) =>
+        b.hp > 0 &&
+        b.phase !== "defeated" &&
+        this.x > b.arena.left - 40 &&
+        this.x < b.arena.right + 40,
+    );
+  }
   get arena() {
-    return this.x > 2200 &&
-      this.x < 3300 &&
-      !["sleep", "defeated"].includes(this.guardian.phase)
-      ? { left: GUARDIAN.left, right: GUARDIAN.right, floor: 1100 }
+    const b = this.arenaBoss;
+    return b
+      ? { left: b.arena.left, right: b.arena.right, floor: b.arena.y }
       : undefined;
   }
   guardianArt!: GuardianArt;
@@ -917,13 +1088,33 @@ class Journey extends Phaser.Scene {
     this.intentTarget = undefined;
     this.art?.reset();
     this.creatures?.actors.forEach((actor) => actor.reset());
-    this.guardianArt?.actor.reset();
+    this.guardianArts.forEach((art) => art.actor.reset());
+  }
+  spawnBosses() {
+    const list: DewGuardian[] = [];
+    for (const id of BOSS_ORDER) {
+      const defeated = bossCleared(id);
+      if (BOSSES[id].twin) {
+        list.push(
+          createGuardian(defeated, save.difficulty, id, -150),
+          createGuardian(defeated, save.difficulty, id, 150),
+        );
+      } else list.push(createGuardian(defeated, save.difficulty, id));
+    }
+    this.bosses = list;
+    this.guardian = list.find((b) => b.bossId === "dew-crown")!;
+    while (this.guardianArts.length < list.length)
+      this.guardianArts.push(new GuardianArt(this));
+    this.guardianArt = this.guardianArts[0];
+    this.guardianArts.forEach((art, i) => art.actor.setVisible(i < list.length));
   }
   retryGuardian() {
-    if (!this.arena) return;
-    this.guardian = createGuardian(false, save.difficulty);
-    this.x = 2310;
-    this.y = 1100;
+    const active = this.arenaBoss;
+    if (!active) return;
+    const profile = BOSSES[active.bossId];
+    this.spawnBosses();
+    this.x = profile.left + 80;
+    this.y = profile.y;
     this.hp = 5;
     this.energy = 100;
     this.vx = 0;
@@ -941,7 +1132,7 @@ class Journey extends Phaser.Scene {
     this.resetAnimations();
     this.framing.reset();
     persist();
-    toast("已回到空地入口。四点微光保留，准备好后向前再战。");
+    toast(`${profile.name}重新站起。整理呼吸，再战一次。`);
   }
   get collected() {
     if (this.collectedStamp !== save.beads.length) {
@@ -963,66 +1154,42 @@ class Journey extends Phaser.Scene {
   }
   get guideObjective(): GuideObjective {
     const room = Math.min(rooms.length - 1, Math.floor(this.x / ROOM_WIDTH));
-    const next = prisms.find(
-      (p) => p.room === room && !save.lenses.includes(p.id),
+    const here = BOSS_ORDER.find(
+      (id) => BOSSES[id].room === room && !bossCleared(id),
+    );
+    if (here) {
+      const b = BOSSES[here];
+      return {
+        id: b.id,
+        x: b.x - 65,
+        y: b.y,
+        room: b.room,
+        order: 0,
+        title: `${b.name} · 守关`,
+        detail: "穿过战斗庭院，击败守关者。右键招架 · T 束缚 · Y 重试",
+      };
+    }
+    const next = BOSS_ORDER.find(
+      (id) => !bossCleared(id) && BOSSES[id].room > room,
     );
     if (next)
       return {
-        id: next.id,
-        x: next.x,
-        y: next.y,
+        id: `gate-${room}`,
+        x: Math.min(WORLD_WIDTH - 50, rooms[room].gate + 110),
+        y: GROUND_Y,
         room,
-        order: next.order,
-        title: `点亮${next.name}`,
-        detail: this.prismHint(next),
-      };
-    if (room === 0 && !save.stones.includes(0))
-      return {
-        id: this.guardian.hp > 0 ? "guardian" : "stone-0",
-        x: this.guardian.hp > 0 ? this.guardian.x - 65 : stones[0].x,
-        y: 1100,
-        room: 0,
-        order: 4,
-        title:
-          this.guardian.hp > 0
-            ? this.arena
-              ? "露冠守卫 · 对决"
-              : "唤醒露冠守卫"
-            : "唤醒晨露碑",
-        detail:
-          this.guardian.hp > 0
-            ? "按住左键连击 · 红纹躲冲锋，金纹跳根浪 · 右键招架 · T 束缚 · Y 重试"
-            : "F · 守卫已经让开道路",
-      };
-    if (room === 0 && save.stones.includes(0))
-      return {
-        id: "first-exit",
-        x: 3580,
-        y: 1100,
-        room: 0,
-        order: 5,
-        title: "第一关完成 · 前往玻璃阶地",
-        detail: "F · 穿过晨光之门",
-      };
-    const stone = Math.floor(room / 2);
-    if (room % 2 === 1 && !save.stones.includes(stone))
-      return {
-        id: `stone-${stone}`,
-        x: stones[stone].x,
-        y: stones[stone].y,
-        room,
-        order: 4,
-        title: `唤醒${names[stone]}`,
-        detail: "F · 唤醒石碑，留下检查点",
+        order: 0,
+        title: "前往下一幕",
+        detail: "沿地面向右，穿过光门，追击下一位守关者",
       };
     return {
-      id: `gate-${room}`,
-      x: Math.min(WORLD_WIDTH - 50, rooms[room].gate + 110),
-      y: 1100,
+      id: "final-rest",
+      x: Math.min(WORLD_WIDTH - 50, this.x + 220),
+      y: GROUND_Y,
       room,
-      order: 4,
-      title: save.stones.length === 3 ? "清晨已醒，自由漫步" : "前往下一座花园",
-      detail: "沿地面向右，穿过光门",
+      order: 0,
+      title: "清晨已醒，自由漫步",
+      detail: "所有守关者都已安息，庭院重新呼吸",
     };
   }
   get nextGuideStep() {
@@ -1052,27 +1219,7 @@ class Journey extends Phaser.Scene {
     return this.guidePoint;
   }
   get lensObjective() {
-    const r = Math.min(rooms.length - 1, Math.floor(this.x / ROOM_WIDTH));
-    if (r === 0) return this.guideObjective.title;
-    const next = prisms.find(
-      (p) => p.room === r && !save.lenses.includes(p.id),
-    );
-    if (next)
-      return (
-        [
-          "向右登高 · 金镜",
-          "高处向左 · 青镜",
-          "中层向右 · 露水镜",
-          "根脉向左 · 灯座",
-        ][next.order] +
-        " " +
-        (next.order + 1) +
-        "/4"
-      );
-    return r % ROOMS_PER_REGION === ROOMS_PER_REGION - 1 &&
-      !save.stones.includes(Math.floor(r / ROOMS_PER_REGION))
-      ? "落回地面，唤醒本区石碑"
-      : "光门已开，沿地面向右";
+    return this.guideObjective.title;
   }
   get layout() {
     return {
@@ -1243,7 +1390,8 @@ class Journey extends Phaser.Scene {
     this.art = new ArtDirector(this, platforms);
     this.creatures = new CreatureDirector(this);
     this.effects = new Effects(this);
-    this.guardianArt = new GuardianArt(this);
+    this.guardianArts = [new GuardianArt(this)];
+    this.guardianArt = this.guardianArts[0];
     this.skillArt = new SkillArt(this);
     this.windArt = new WindArt(this);
     this.guideArt = new GuideArt(this);
@@ -1333,10 +1481,7 @@ class Journey extends Phaser.Scene {
   resetWorld() {
     this.training = !save.skillTutorial;
     this.trainingHits.clear();
-    this.guardian = createGuardian(
-      save.beads.includes("boss-dew-crown") || save.stones.includes(0),
-      save.difficulty,
-    );
+    this.spawnBosses();
     this.collectedStamp = -1;
     this.pickupAt = -999;
     this.pickupCount = 0;
@@ -1373,9 +1518,11 @@ class Journey extends Phaser.Scene {
     this.jumpAt = -999;
     this.groundIndex = -1;
     this.onGround = false;
-    const cp = save.checkpoint
-      ? stones[save.checkpoint - 1]
-      : { x: 130, y: GROUND_Y };
+    const cp =
+      save.checkpointAt ??
+      (save.checkpoint
+        ? stones[save.checkpoint - 1]
+        : { x: 130, y: GROUND_Y });
     const position = save.position;
     const safePosition =
       position &&
@@ -1388,7 +1535,9 @@ class Journey extends Phaser.Scene {
       )
         ? position
         : null;
-    this.x = safePosition?.x ?? cp.x - (save.checkpoint ? 65 : 0);
+    this.x =
+      safePosition?.x ??
+      cp.x - (save.checkpointAt ? 0 : save.checkpoint ? 65 : 0);
     this.y = safePosition?.y ?? cp.y;
     this.safe = { x: this.x, y: this.y };
     this.region = Math.min(
@@ -1410,7 +1559,9 @@ class Journey extends Phaser.Scene {
       const support = platforms.find(
         (p) => e.x >= p.x && e.x <= p.x + p.w && Math.abs(p.y - e.y) < 1,
       );
-      const hp = extra.hp ?? 2;
+      const elite = e.elite ? ELITES[e.elite] : undefined;
+      const hp =
+        (extra.hp ?? (e.type ? 2 : 3)) + (elite?.hp ?? 0);
       return {
         ...e,
         ...extra,
@@ -1418,6 +1569,8 @@ class Journey extends Phaser.Scene {
         floor: e.y,
         hp,
         maxHp: hp,
+        elite: e.elite,
+        eliteName: elite?.name,
         dir: 1,
         bound: 0,
         warn: 0,
@@ -1483,7 +1636,10 @@ class Journey extends Phaser.Scene {
       ...save.beads,
       ...this.beads.map((b) => b.id),
       ...this.enemies.filter((e) => !e.wild).map((e) => e.id),
-      "boss-dew-crown",
+      ...this.enemies
+        .filter((e) => e.elite && ELITES[e.elite].dropBead)
+        .map((e) => `elite-${e.id}`),
+      ...BOSS_ORDER.map((id) => `boss-${id}`),
     ]).size;
     this.clearInput();
   }
@@ -1621,8 +1777,9 @@ class Journey extends Phaser.Scene {
         35,
         WORLD_WIDTH - 40,
       );
-      if (this.arena)
-        x = Phaser.Math.Clamp(x, GUARDIAN.left + 15, GUARDIAN.right - 15);
+      const arena = this.arena;
+      if (arena)
+        x = Phaser.Math.Clamp(x, arena.left + 15, arena.right - 15);
       const seal = this.encounterSeal();
       if (seal) x = Phaser.Math.Clamp(x, seal.left, seal.right);
       // A closed gate stops a blink like any other step.
@@ -1778,19 +1935,25 @@ class Journey extends Phaser.Scene {
       this.bindInputAt = -999;
       this.skills.cancel();
 
-      const boss = this.guardian;
-      if (
-        this.energy >= 25 &&
-        Math.abs(boss.x - this.x) < 330 &&
-        Math.abs(boss.y - this.y) < 160 &&
-        (boss.x - this.x) * this.facing >= -25 &&
-        bindGuardian(boss, now)
-      ) {
+      const boss = this.bosses.find(
+        (b) =>
+          b.hp > 0 &&
+          b.phase !== "sleep" &&
+          Math.abs(b.x - this.x) < 330 &&
+          Math.abs(b.y - this.y) < 160 &&
+          (b.x - this.x) * this.facing >= -25,
+      );
+      if (boss && this.energy >= 25 && bindGuardian(boss, now)) {
+        const shield = boss.shield ?? 0;
         this.energy -= 25;
         this.bindAt = now;
         this.bindTarget = { x: boss.x, y: boss.y - 45 };
         this.effects.burst(boss.x, boss.y - 45, now, "bind", reduced);
-        toast("藤蔓打开破绽 · 2.1 秒，攻击造成双倍伤害！");
+        toast(
+          shield > 0
+            ? "藤蔓绞碎一层镜盾 · 再用招架反弹晶刃，或继续束缚"
+            : "藤蔓打开破绽 · 2.1 秒，攻击造成双倍伤害！",
+        );
       } else {
         const targets = [
           ...this.enemies
@@ -1837,7 +2000,7 @@ class Journey extends Phaser.Scene {
           toast(
             this.energy < 25
               ? "光能正在恢复，请稍等片刻。"
-              : this.arena && now < boss.bindReadyAt
+              : this.arena && boss && now < boss.bindReadyAt
                 ? `守卫正在挣脱藤蔓，${Math.ceil(boss.bindReadyAt - now)} 秒后可再次束缚。`
                 : "靠近前方的敌人或叶片平台，再施放藤蔓。",
           );
@@ -1855,22 +2018,24 @@ class Journey extends Phaser.Scene {
       35,
       WORLD_WIDTH - 40,
     );
-    const boss = this.guardian;
-    if (
-      skillMoving &&
-      !["sleep", "defeated"].includes(boss.phase) &&
-      Math.abs(this.y - boss.y) < 95
-    ) {
-      if (beforeSkillX <= boss.x - 48 && this.x > boss.x - 48)
-        this.x = boss.x - 48;
-      if (beforeSkillX >= boss.x + 48 && this.x < boss.x + 48)
-        this.x = boss.x + 48;
-    }
-    if (!locked && this.arena)
+    if (skillMoving)
+      for (const boss of this.bosses)
+        if (
+          boss.hp > 0 &&
+          !["sleep", "defeated"].includes(boss.phase) &&
+          Math.abs(this.y - boss.y) < 95
+        ) {
+          if (beforeSkillX <= boss.x - 48 && this.x > boss.x - 48)
+            this.x = boss.x - 48;
+          if (beforeSkillX >= boss.x + 48 && this.x < boss.x + 48)
+            this.x = boss.x + 48;
+        }
+    const arena = this.arena;
+    if (!locked && arena)
       this.x = Phaser.Math.Clamp(
         this.x,
-        GUARDIAN.left + 15,
-        GUARDIAN.right - 15,
+        arena.left + 15,
+        arena.right - 15,
       );
     if (dollArena) {
       const bounded = Phaser.Math.Clamp(
@@ -1974,114 +2139,7 @@ class Journey extends Phaser.Scene {
     }
     for (const hit of skillStep.hits) this.resolveSkillHit(hit);
     if (this.y > GROUND_Y + 280) this.damage(true);
-    if (this.x < 6000) {
-      const ready = prisms
-        .filter((p) => p.room === 0)
-        .every((p) => save.lenses.includes(p.id));
-      if (ready) {
-        const prior = this.guardian.phase;
-        const result = stepGuardian(this.guardian, now, dt, this);
-        if (prior !== this.guardian.phase) {
-          if (this.guardian.phase === "warn") sound(240);
-          if (this.guardian.phase === "slam-warn") sound(380);
-          if (this.guardian.phase === "leap-warn") sound(200);
-          if (this.guardian.phase === "sweep-warn") sound(290);
-          if (this.guardian.phase === "leap") sound(520);
-          if (this.guardian.phase === "intro" && !reduced) {
-            sound(110);
-            this.punch(0.07);
-            if (preferences.shake) this.cameras.main.shake(500, 0.008);
-          }
-          if (this.guardian.phase === "sweep") {
-            sound(170);
-            this.skillArt.wave(this.guardian.x, 1100, now, 0.9, true);
-            if (!reduced && preferences.shake)
-              this.cameras.main.shake(120, 0.007);
-          }
-          if (this.guardian.phase === "charge" && !reduced && preferences.shake)
-            this.cameras.main.shake(140, 0.004);
-          if (this.guardian.phase === "slam") {
-            // Heavier when it comes down from a leap.
-            const heavy = prior === "leap";
-            this.effects.burst(this.guardian.x, 1100, now, "land", reduced);
-            this.skillArt.wave(
-              this.guardian.x,
-              1100,
-              now,
-              heavy ? 1 : 0.7,
-              true,
-            );
-            sound(heavy ? 90 : 130);
-            if (!reduced && heavy)
-              this.hitPause = Math.max(this.hitPause, 0.05);
-            if (!reduced && preferences.shake)
-              this.cameras.main.shake(heavy ? 260 : 160, heavy ? 0.013 : 0.007);
-          }
-          if (this.guardian.phase === "recover")
-            this.effects.burst(this.guardian.x, 1045, now, "collect", reduced);
-        }
-        if (result.started) {
-          this.safe = { x: 2260, y: 1100 };
-          this.hp = 5;
-          this.energy = 100;
-          const story =
-            "露冠守卫：荆棘困住了古老守卫的梦。读懂冠冕的红光，避开冲锋，在它疲惫时击碎荆壳。藤蔓能打开短暂破绽，但守卫会暂时抵抗再次束缚。";
-          if (!save.logs.includes(story)) save.logs.push(story);
-          persist();
-          toast(
-            "露冠守卫醒来了。左键连击 · 红色箭纹躲冲锋 · 金色地纹跳根浪 · 右键招架 · T 束缚打断",
-          );
-        }
-        if (
-          result.damage &&
-          this.damage(false, this.x - this.guardian.x, result.impact)
-        ) {
-          const before = this.guardian.phase;
-          parryGuardian(this.guardian, now, result.impact);
-          if (before !== this.guardian.phase) {
-            // The charge breaks on the blade.
-            this.effects.burst(this.guardian.x, 1045, now, "collect", reduced);
-            toast("招架！守卫失衡 · 攻击造成双倍伤害");
-          }
-        }
-        if (result.returned) {
-          const b = this.guardian;
-          this.effects.burst(b.x, b.y - 55, now, "hit", reduced, b.flinchDir);
-          this.skillArt.impact(b.x, b.y - 55, now, b.flinchDir, 1);
-          sound(300);
-          if (!reduced) this.hitPause = Math.max(this.hitPause, 0.07);
-          if (!b.hp) this.finishGuardian(true);
-        }
-        if (result.enraged) {
-          // The shell bursts: the hero is thrown clear, unharmed.
-          const b = this.guardian,
-            away = this.x < b.x ? -1 : 1;
-          if (Math.abs(this.x - b.x) < 260 && !this.doll.state.active) {
-            this.skills.cancel();
-            this.shoveVx = away * 560;
-            this.shoveUntil = now + 0.32;
-            this.vy = Math.min(this.vy, -260);
-            this.onGround = false;
-          }
-          this.effects.burst(b.x, b.y - 60, now, "awaken", reduced);
-          this.skillArt.wave(b.x, b.y, now, 1, true);
-          this.skillArt.wave(b.x, b.y - 60, now, 1, false);
-          sound(120);
-          toast("荆壳炸裂 · 露冠守卫进入狂怒：更快、更密、会连冲与回身");
-          if (!reduced) {
-            this.hitPause = Math.max(this.hitPause, 0.2);
-            this.slowLeft = Math.max(this.slowLeft, 0.35);
-            this.skillArt.flash(now, 1);
-            this.punch(0.09);
-            if (preferences.shake) this.cameras.main.shake(420, 0.012);
-          }
-        }
-      }
-      if (this.guardian.hp > 0 && this.x > GUARDIAN.right) {
-        this.x = GUARDIAN.right;
-        this.vx = Math.min(0, this.vx);
-      }
-    }
+    this.stepBosses(now, dt);
     if (this.onGround && !dash)
       this.stride +=
         Math.abs(this.x - previousX) / (Math.abs(this.vx) > 180 ? 78 : 58);
@@ -2098,6 +2156,7 @@ class Journey extends Phaser.Scene {
         : undefined;
     this.tickEncounters(now);
     this.tickRespawns(now);
+    this.applyEliteAuras(now);
     coordinateCreatures(
       this.enemies.filter((e) => !e.dormant),
       now,
@@ -2260,22 +2319,24 @@ class Journey extends Phaser.Scene {
             reduced,
           );
           save.checkpoint = interact + 1;
+          save.checkpointAt = {
+            x: stones[interact].x - 65,
+            y: stones[interact].y,
+          };
           save.logs.push(`${names[interact]}：${stories[interact]}`);
           this.hp = 5;
           this.energy = 100;
           sound(730);
           persist();
           toast(stories[interact]);
-          if (save.stones.length === 3) {
-            this.endingAt = performance.now();
-            mode = "end";
-            persist();
-            render();
-          }
         } else {
           this.hp = 5;
           this.energy = 100;
           save.checkpoint = interact + 1;
+          save.checkpointAt = {
+            x: stones[interact].x - 65,
+            y: stones[interact].y,
+          };
           this.safe = { x: this.x, y: this.y };
           this.hurtAt = now;
           this.effects.burst(this.x, this.y - 32, now, "collect", reduced);
@@ -2311,14 +2372,17 @@ class Journey extends Phaser.Scene {
     }
   }
   returnToCheckpoint() {
-    this.guardian = createGuardian(
-      save.beads.includes("boss-dew-crown") || save.stones.includes(0),
-      save.difficulty,
-    );
-    const cp = save.checkpoint
-      ? stones[save.checkpoint - 1]
-      : { x: 130, y: GROUND_Y };
-    this.x = cp.x - (save.checkpoint ? 65 : 0);
+    this.lockedEncounter = undefined;
+    this.encountered.clear();
+    this.secondWave.clear();
+    this.encounterCleared.clear();
+    this.spawnBosses();
+    const cp =
+      save.checkpointAt ??
+      (save.checkpoint
+        ? stones[save.checkpoint - 1]
+        : { x: 130, y: GROUND_Y });
+    this.x = cp.x - (save.checkpointAt ? 0 : save.checkpoint ? 65 : 0);
     this.y = cp.y;
     this.vx = 0;
     this.vy = 0;
@@ -2339,7 +2403,7 @@ class Journey extends Phaser.Scene {
     this.resetAnimations();
     this.framing.reset();
     persist();
-    toast("已回到检查点并恢复生命与光能。收集、灯环与邀约进度全部保留。");
+    toast("已回到检查点并恢复生命与光能。已击败的守关者与收集进度全部保留。");
   }
   private encounterSeal() {
     const a = this.lockedEncounter;
@@ -2464,21 +2528,15 @@ class Journey extends Phaser.Scene {
       this.doll.reset();
       this.art.defeat(this.x, this.y, this.clock, this.facing);
       this.art.actor.reset();
-      const retryGuardian =
-        !save.stones.includes(0) &&
-        this.x < 6000 &&
-        prisms
-          .filter((p) => p.room === 0)
-          .every((p) => save.lenses.includes(p.id));
-      const cp = save.checkpoint
-        ? stones[save.checkpoint - 1]
-        : { x: retryGuardian ? 2260 : 130, y: GROUND_Y };
-      if (retryGuardian)
-        this.guardian = createGuardian(
-          save.beads.includes("boss-dew-crown"),
-          save.difficulty,
-        );
-      this.x = cp.x - (save.checkpoint ? 65 : 0);
+      const arena = this.arenaBoss;
+      const cp = arena
+        ? { x: arena.arena.left + 80, y: arena.arena.y }
+        : save.checkpointAt ??
+          (save.checkpoint
+            ? stones[save.checkpoint - 1]
+            : { x: 130, y: GROUND_Y });
+      if (arena) this.spawnBosses();
+      this.x = cp.x - (arena || save.checkpointAt ? 0 : 65);
       this.y = cp.y;
       this.hp = 5;
       this.energy = 100;
@@ -2585,12 +2643,16 @@ class Journey extends Phaser.Scene {
       this.started && mode !== "title",
       this.training && this.x < 1100,
     );
-    this.guardianArt.draw(
-      this.guardian,
-      this.clock,
-      this.started && mode !== "title" && this.x < 6000,
-      reduced,
-      { id: "hero", x: this.x, y: this.y, threat: true },
+    this.bosses.forEach((b, i) =>
+      this.guardianArts[i]?.draw(
+        b,
+        this.clock,
+        this.started &&
+          mode !== "title" &&
+          Math.abs(this.x - b.arena.x) < 1800,
+        reduced,
+        { id: "hero", x: this.x, y: this.y, threat: true },
+      ),
     );
     this.guideArt.draw(
       this.clock,
@@ -2600,9 +2662,7 @@ class Journey extends Phaser.Scene {
       this.started &&
         mode !== "title" &&
         this.guideEnabled &&
-        (this.guideObjective.id !== "guardian" ||
-          this.guardian.phase === "sleep") &&
-        save.stones.length < 3 &&
+        this.guideObjective.id !== "final-rest" &&
         !(
           this.label.visible &&
           Math.hypot(
@@ -2712,6 +2772,28 @@ class Journey extends Phaser.Scene {
         g.fillStyle(0xe7d9a2, 0.85);
         g.fillCircle(x, 260, 5);
         g.fillCircle(x, 320, 4);
+      }
+    }
+    const bossArenas = [
+      ...new Set(
+        this.bosses
+          .filter((b) => b.hp > 0 && b.phase !== "sleep")
+          .map((b) => b.arena),
+      ),
+    ];
+    for (const a of bossArenas) {
+      if (Math.abs(this.x - a.x) > 1600) continue;
+      for (const x of [a.left + 10, a.right - 10]) {
+        g.fillStyle(0xe8c184, 0.06);
+        g.fillRect(x - 18, 170, 36, GROUND_Y - 170);
+        g.lineStyle(3, 0xe8c184, 0.7);
+        for (let n = 0; n < 2; n++) {
+          g.beginPath();
+          g.moveTo(x - 10 + n * 12, GROUND_Y);
+          for (let y = GROUND_Y - 35; y > 170; y -= 35)
+            g.lineTo(x - 10 + n * 12 + Math.sin(y * 0.04 + n) * 8, y);
+          g.strokePath();
+        }
       }
     }
     for (const prism of prisms) {

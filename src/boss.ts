@@ -1,6 +1,11 @@
 // The first guardian is a short duel: read the crown, dodge, punish recovery.
 // All deadlines use game time, so menus and browser blur freeze the encounter.
 import type { Hit as HitContext } from "./content/hits.ts";
+import {
+  BOSSES,
+  type BossId,
+  type BossProfile,
+} from "./content/bosses.ts";
 
 export type Difficulty = "normal" | "challenge";
 export interface DifficultyProfile {
@@ -125,7 +130,7 @@ export function chooseMove(b: DewGuardian, player: GuardianTarget): BossMove {
   const d = Math.abs(player.x - b.x),
     air = player.onGround === false,
     walled =
-      Math.min(player.x - GUARDIAN.left, GUARDIAN.right - player.x) < 140;
+      Math.min(player.x - b.arena.left, b.arena.right - player.x) < 140;
   const h = b.habit,
     w = DIFFICULTIES[b.difficulty].read;
   const last = b.recent[b.recent.length - 1];
@@ -166,11 +171,22 @@ export function chooseMove(b: DewGuardian, player: GuardianTarget): BossMove {
   return best;
 }
 export interface DewGuardian {
+  id: string;
+  bossId: BossId;
+  name: string;
+  arena: BossProfile;
+  profile: BossProfile;
   x: number;
   y: number;
   hp: number;
   maxHp: number;
   difficulty: Difficulty;
+  /** Telegraph multiplier for this boss variant. */
+  warningScale: number;
+  /** Mirror layers left before it can be wounded. */
+  shield?: number;
+  /** Visual flash when a mirror layer turns a blade aside. */
+  shieldAt?: number;
   hazards: GuardianHazard[];
   nextCombo?: Cast;
   /** Casts still to chain after the current one. */
@@ -227,13 +243,27 @@ export const GUARDIAN = { left: 2380, right: 3160, x: 2940, y: 1100, hp: 60 };
 export function createGuardian(
   defeated = false,
   difficulty: Difficulty = "normal",
+  bossId: BossId = "dew-crown",
+  xOffset = 0,
 ): DewGuardian {
+  const profile = BOSSES[bossId];
+  const hp =
+    difficulty === "challenge" ? profile.challengeHp : profile.normalHp;
+  const x = profile.x + xOffset;
   return {
-    x: GUARDIAN.x,
-    y: GUARDIAN.y,
-    hp: defeated ? 0 : DIFFICULTIES[difficulty].hp,
-    maxHp: DIFFICULTIES[difficulty].hp,
+    id: xOffset ? `${bossId}-${xOffset > 0 ? "right" : "left"}` : bossId,
+    bossId,
+    name: profile.name,
+    arena: profile,
+    profile,
+    x,
+    y: profile.y,
+    hp: defeated ? 0 : hp,
+    maxHp: hp,
     difficulty,
+    warningScale: profile.warningScale,
+    shield: defeated ? 0 : profile.shield,
+    shieldAt: -999,
     hazards: [],
     recent: [],
     habit: { jump: 0, through: 0, retreat: 0, stay: 0 },
@@ -249,12 +279,12 @@ export function createGuardian(
     boundUntil: -1,
     bindReadyAt: -1,
     phaseAt: 0,
-    chargeEnd: GUARDIAN.x,
+    chargeEnd: x,
     comboLeft: 0,
-    enraged: false,
+    enraged: profile.alwaysEnraged === true,
     lift: 0,
-    leapFrom: GUARDIAN.x,
-    leapTo: GUARDIAN.x,
+    leapFrom: x,
+    leapTo: x,
     recharged: false,
     countered: false,
     wave: [],
@@ -264,6 +294,18 @@ export function createGuardian(
 export function bindGuardian(b: DewGuardian, now: number): boolean {
   if (now < b.bindReadyAt) return false;
   if (["sleep", "intro", "defeated", "bound"].includes(b.phase)) return false;
+  if (b.shield && b.shield > 0) {
+    // The vine squeezes a mirror layer until it cracks.
+    b.shield--;
+    b.shieldAt = now;
+    b.bindReadyAt = now + BIND_COOLDOWN;
+    b.phase = "recover";
+    b.phaseAt = now;
+    b.until = now + 1.15;
+    b.hazards.length = 0;
+    b.wave = [];
+    return true;
+  }
   b.phase = "bound";
   b.boundUntil = now + 2.1;
   b.bindReadyAt = now + BIND_COOLDOWN;
@@ -279,12 +321,32 @@ export function hitGuardian(
   b: DewGuardian,
   now: number,
   skill = false,
+  pierceShield = false,
 ): boolean {
   if (
     ["sleep", "intro", "defeated"].includes(b.phase) ||
     (!skill && now < b.hurtUntil)
   )
     return false;
+  if (b.shield && b.shield > 0 && !pierceShield) {
+    // A mirror layer turns the blade aside; reflected blades and vines break it.
+    b.shieldAt = now;
+    b.lastDamage = 0;
+    b.hurtUntil = now + 0.16;
+    b.flinchAt = now;
+    b.flinchDir = 1;
+    b.flinchPower = 1.4;
+    return true;
+  }
+  if (b.shield && b.shield > 0 && pierceShield) {
+    b.shield--;
+    b.shieldAt = now;
+    b.phase = "recover";
+    b.phaseAt = now;
+    b.until = now + 1.15;
+    b.hazards.length = 0;
+    b.wave = [];
+  }
   b.lastDamage =
     !skill && (b.phase === "recover" || b.phase === "bound") ? 2 : 1;
   b.hp = Math.max(0, b.hp - b.lastDamage);
@@ -383,6 +445,7 @@ export function stepGuardian(
   const haste = b.enraged ? 1.15 : 1;
   let impact: HitContext | undefined;
   const profile = DIFFICULTIES[b.difficulty];
+  const warningScale = profile.warningScale * b.warningScale;
   const behind = () =>
     (player.x - b.x) * b.facing < -20 &&
     Math.abs(player.x - b.x) < SWEEP_REACH + 20 &&
@@ -396,7 +459,7 @@ export function stepGuardian(
       behind()
     ) {
       b.countered = true;
-      change("sweep-warn", Math.max(WARN_FLOOR, 0.7 * profile.warningScale));
+      change("sweep-warn", Math.max(WARN_FLOOR, 0.7 * warningScale));
       return;
     }
     if (b.nextCombo) change("combo-gap", profile.comboGap);
@@ -408,8 +471,8 @@ export function stepGuardian(
       b.recharged = true;
       b.facing = player.x < b.x ? -1 : 1;
       b.chargeEnd = Math.max(
-        GUARDIAN.left + 55,
-        Math.min(GUARDIAN.right - 55, aim + b.facing * 95),
+        b.arena.left + 55,
+        Math.min(b.arena.right - 55, aim + b.facing * 95),
       );
       change("warn", WARN_FLOOR);
     } else recover();
@@ -418,7 +481,7 @@ export function stepGuardian(
     b.facing = player.x < b.x ? -1 : 1;
     const warning = Math.max(
       WARN_FLOOR,
-      { crystal: 1, garden: 1.1, radiance: 1.25 }[kind] * profile.warningScale,
+      { crystal: 1, garden: 1.1, radiance: 1.25 }[kind] * warningScale,
     );
     change(`${kind}-warn`, warning);
     const at = now + warning;
@@ -447,8 +510,8 @@ export function stepGuardian(
       const offsets = b.enraged ? [-300, -100, 100, 300] : [-240, 0, 240];
       const half = -offsets[0];
       const center = Math.max(
-        GUARDIAN.left + half,
-        Math.min(GUARDIAN.right - half, aim),
+        b.arena.left + half,
+        Math.min(b.arena.right - half, aim),
       );
       offsets.forEach((offset, i) =>
         b.hazards.push({
@@ -466,13 +529,13 @@ export function stepGuardian(
       );
     } else {
       const x = Math.max(
-        GUARDIAN.left + 45,
-        Math.min(GUARDIAN.right - 45, aim),
+        b.arena.left + 45,
+        Math.min(b.arena.right - 45, aim),
       );
       // Enraged: two more pillars fall beside the first, a beat later.
       for (const i of b.enraged ? [0, -1, 1] : [0]) {
         const px = x + i * 150;
-        if (px < GUARDIAN.left + 45 || px > GUARDIAN.right - 45) continue;
+        if (px < b.arena.left + 45 || px > b.arena.right - 45) continue;
         b.hazards.push({
           id: `${id}:${i}`,
           kind,
@@ -493,8 +556,8 @@ export function stepGuardian(
   if (b.read && player.onGround === false) b.read.jumped = true;
   if (b.phase === "sleep") {
     if (
-      player.x > GUARDIAN.left + 40 &&
-      player.x <= GUARDIAN.right &&
+      player.x > b.arena.left + 40 &&
+      player.x <= b.arena.right &&
       Math.abs(player.y - b.y) < 100
     ) {
       change("intro", 1.5);
@@ -510,7 +573,7 @@ export function stepGuardian(
       h.y += h.vy * dt;
       if (Math.hypot(h.x - b.x, h.y - (b.y - 55)) < 60) {
         h.end = -1;
-        if (hitGuardian(b, now, true)) {
+        if (hitGuardian(b, now, true, true)) {
           returned++;
           b.flinchAt = now;
           b.flinchDir = Math.sign(h.vx) || 1;
@@ -614,7 +677,7 @@ export function stepGuardian(
     }
   }
   b.wave = b.wave.filter(
-    (w) => w.x > GUARDIAN.left - 100 && w.x < GUARDIAN.right + 100,
+    (w) => w.x > b.arena.left - 100 && w.x < b.arena.right + 100,
   );
   if (b.phase === "charge") {
     const before = b.x;
@@ -644,7 +707,7 @@ export function stepGuardian(
       gap = Math.abs(player.x - b.x);
     if (gap > ideal + 20) b.x += b.facing * 115 * haste * dt;
     else if (gap < ideal - 60) b.x -= b.facing * 60 * dt;
-    b.x = Math.max(GUARDIAN.left + 45, Math.min(GUARDIAN.right - 45, b.x));
+    b.x = Math.max(b.arena.left + 45, Math.min(b.arena.right - 45, b.x));
   }
   if (now >= b.until) {
     if (["intro", "recover", "bound", "rage"].includes(b.phase)) {
@@ -665,20 +728,20 @@ export function stepGuardian(
         prepare(next as Cast);
       } else if (next === "leap") {
         b.leapTo = Math.max(
-          GUARDIAN.left + 55,
-          Math.min(GUARDIAN.right - 55, aim),
+          b.arena.left + 55,
+          Math.min(b.arena.right - 55, aim),
         );
-        change("leap-warn", Math.max(WARN_FLOOR, 0.85 * profile.warningScale));
+        change("leap-warn", Math.max(WARN_FLOOR, 0.85 * warningScale));
       } else if (next === "sweep") {
-        change("sweep-warn", Math.max(WARN_FLOOR, 0.8 * profile.warningScale));
+        change("sweep-warn", Math.max(WARN_FLOOR, 0.8 * warningScale));
       } else if (next === "slam")
-        change("slam-warn", Math.max(WARN_FLOOR, 1.05 * profile.warningScale));
+        change("slam-warn", Math.max(WARN_FLOOR, 1.05 * warningScale));
       else {
         b.chargeEnd = Math.max(
-          GUARDIAN.left + 55,
-          Math.min(GUARDIAN.right - 55, aim + b.facing * 95),
+          b.arena.left + 55,
+          Math.min(b.arena.right - 55, aim + b.facing * 95),
         );
-        change("warn", Math.max(WARN_FLOOR, 0.95 * profile.warningScale));
+        change("warn", Math.max(WARN_FLOOR, 0.95 * warningScale));
       }
     } else if (b.phase === "warn") {
       learn();
