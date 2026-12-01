@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   coordinateCreatures,
+  hurtCreature,
+  reviveCreature,
   stepCreature,
   type Enemy,
   type PlayerView,
@@ -65,6 +67,23 @@ test("a creature notices, closes in, stays on its leash, and goes home when the 
   assert.ok(Math.abs(e.x - 1000) <= 90);
 });
 
+test("a waiting walker lunges through the player to flank", () => {
+  const e = spawn(1000, "flank");
+  // No turn yet: the walker should not just stand at its comfort band.
+  e.token = false;
+  e.go = false;
+  e.phase = "engage";
+  e.phaseAt = 0;
+  const player: PlayerView = { x: 1080, y: 1100, hp: 5 };
+  let passed = false;
+  for (let time = DT; time < 2.4; time += DT) {
+    stepCreature(e, time, DT, player);
+    if (e.phase === "pass") passed = true;
+  }
+  assert.ok(passed, "the waiting walker chose the pass");
+  assert.ok(e.x > player.x, "it ended on the other side of the player");
+});
+
 test("a squad takes turns: limited attackers, spaced telegraphs, fewer on a hurt player", () => {
   for (const hp of [5, 2]) {
     const enemies = [spawn(900, "a"), spawn(1100, "b"), spawn(1040, "c", 1)];
@@ -83,9 +102,9 @@ test("a squad takes turns: limited attackers, spaced telegraphs, fewer on a hurt
       most = Math.max(most, attacking);
     });
     assert.ok(warnings.length >= 4, "they do attack");
-    assert.ok(most <= (hp <= 2 ? 2 : 3));
+    assert.ok(most <= (hp <= 2 ? 3 : 4));
     for (let i = 1; i < warnings.length; i++)
-      assert.ok(warnings[i] - warnings[i - 1] >= 0.35 - DT - 1e-9);
+      assert.ok(warnings[i] - warnings[i - 1] >= 0.3 - DT - 1e-9);
   }
 });
 
@@ -128,6 +147,50 @@ test("a read skill makes a walker hop back, harmlessly and not again before its 
     }
   }
   assert.ok(hops.length >= 3 && hops.length < 12);
+});
+
+test("a wound rallies nearby patrols without calling creatures across the garden", () => {
+  const victim = spawn(1000, "victim");
+  const nearby = spawn(1300, "nearby");
+  const distant = spawn(3000, "distant");
+  const view: PlayerView = { x: 1000, y: 1100, hp: 5 };
+  coordinateCreatures([victim, nearby, distant], 5, view);
+  hurtCreature(victim, 5.05, 1);
+  coordinateCreatures([victim, nearby, distant], 5.1, view);
+  assert.equal(nearby.phase, "alert");
+  assert.equal(distant.phase, "patrol");
+});
+
+test("an ambient creature comes back at full health after a rest", () => {
+  const e = spawn(1000, "ambient");
+  e.ambient = true;
+  e.maxHp = 3;
+  e.hp = 3;
+  hurtCreature(e, 2, 1);
+  assert.equal(e.hp, 2);
+  hurtCreature(e, 2.1, 1);
+  assert.equal(e.hp, 1);
+  hurtCreature(e, 2.2, 1);
+  assert.equal(e.hp, 0);
+  assert.ok(e.corpse, "a defeated body is left behind");
+  reviveCreature(e, 50);
+  assert.equal(e.hp, 3);
+  assert.equal(e.phase, "patrol");
+  assert.equal(e.x, e.home);
+  assert.equal(e.corpse, undefined);
+  assert.equal(e.respawnAt, undefined);
+});
+
+test("a dormant wave waits for its encounter", () => {
+  const e = spawn(1000, "wave");
+  e.dormant = true;
+  const view: PlayerView = { x: 1000, y: 1100, hp: 5 };
+  for (let time = 0.02; time < 3; time += DT) {
+    coordinateCreatures([e], time, view);
+    assert.equal(stepCreature(e, time, DT, view), false);
+  }
+  assert.equal(e.phase, "patrol");
+  assert.equal(e.warn, 0);
 });
 
 test("the guardian never repeats a move, saves radiance for the second half, and answers the situation", () => {

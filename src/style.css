@@ -353,6 +353,23 @@ input:focus-visible {
   font: 20px Georgia;
   color: #e8d79d;
 }
+.streak {
+  color: #ffd89a;
+  letter-spacing: 0.08em;
+  text-shadow: 0 0 12px #f3a95f88;
+  animation: streak-pulse 0.9s ease-in-out infinite alternate;
+}
+@keyframes streak-pulse {
+  from {
+    opacity: 0.72;
+  }
+  to {
+    opacity: 1;
+  }
+}
+[data-motion="reduced"] .streak {
+  animation: none;
+}
 .energy {
   display: inline-block;
   width: 74px;

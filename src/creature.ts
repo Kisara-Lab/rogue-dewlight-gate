@@ -43,6 +43,8 @@ export interface Enemy {
   floor: number;
   type: number;
   hp: number;
+  /** Hit points it was created with, for the health pips in the HUD layer. */
+  maxHp?: number;
   dir: number;
   bound: number;
   warn: number;
@@ -92,6 +94,20 @@ export interface Enemy {
   hopDir?: number;
   passAt?: number;
   passTo?: number;
+  /** Ambient and wave creatures never award a collectible bead. */
+  wild?: boolean;
+  /** Ambient creatures return after a rest; authored shadows stay defeated. */
+  ambient?: boolean;
+  /** Last wound whose alarm this creature already passed on. */
+  heardAt?: number;
+  /** Held out of sight and fight until its encounter is entered. */
+  dormant?: boolean;
+  /** Encounter that wakes this creature. */
+  arena?: string;
+  /** Which wave of the encounter it belongs to. */
+  wave?: number;
+  /** Simulated time at which an ambient creature may come back. */
+  respawnAt?: number;
 }
 
 export function creatureTuning(e: { type: number }): CreatureTuning {
@@ -177,6 +193,32 @@ export function hurtCreature(
   }
 }
 
+/** Ambient creatures come back after a rest. Authored shadows never do. */
+export function reviveCreature(e: Enemy, time: number) {
+  e.hp = e.maxHp ?? (e.type ? 2 : 3);
+  e.x = e.home;
+  e.y = e.floor;
+  e.phase = "patrol";
+  e.phaseAt = time;
+  e.hurtAt = -999;
+  e.diedAt = -999;
+  e.bound = 0;
+  e.warn = 0;
+  e.cool = 0;
+  e.seenAt = undefined;
+  e.inRangeAt = undefined;
+  e.corpse = undefined;
+  e.mourned = false;
+  e.shove = 0;
+  e.rebound = false;
+  e.liftVy = undefined;
+  e.liftOffset = undefined;
+  e.stackY = undefined;
+  e.slot = e.heardAt = undefined;
+  e.token = e.go = undefined;
+  e.respawnAt = undefined;
+}
+
 /** Drive a creature down: one in the air is thrown at the ground and
  *  rebounds; one on the ground is popped up. */
 export function slamCreature(e: Enemy) {
@@ -260,12 +302,12 @@ function stepCorpse(e: Enemy, time: number, dt: number) {
 }
 
 /** Seconds between two telegraphs of one squad, so each can be read. */
-const WARN_GAP = 0.35;
+const WARN_GAP = 0.3;
 /** Creatures this close to the player take part in the same fight. */
-const FIGHT_RANGE = 460;
+const FIGHT_RANGE = 520;
 const FIGHT_HEIGHT = 220;
-/** A falling companion is felt within this distance. */
-const SCARE_RANGE = 240;
+/** A companion's fall or wound carries this far through the garden. */
+const ALERT_RANGE = 700;
 
 /** Squad rules, once per step before the creatures act: only a few may
  *  attack at a time, telegraphs never overlap, and the rest keep their
@@ -283,20 +325,38 @@ export function coordinateCreatures(
     ready: Enemy | undefined,
     readyDistance = Infinity,
     newest: Enemy | undefined;
+  /** Word of a wound or a fall: nearby creatures stop waiting for their turn. */
+  const rally = (at: Enemy, radius: number) => {
+    for (const other of enemies) {
+      if (
+        other === at ||
+        other.hp <= 0 ||
+        other.dormant ||
+        Math.abs(other.x - at.x) >= radius ||
+        Math.abs(other.floor - at.floor) >= FIGHT_HEIGHT
+      )
+        continue;
+      other.cool = Math.min(other.cool, time + 0.2);
+      other.seenAt = time;
+      if (other.phase === "patrol" || other.phase === "return") {
+        other.dir = player.x < other.x ? -1 : 1;
+        other.phase = "alert";
+        other.phaseAt = time;
+      }
+    }
+  };
   for (const e of enemies) {
+    if (e.dormant) continue;
     if (e.hp <= 0) {
       if (e.corpse && !e.mourned) {
         e.mourned = true;
-        for (const other of enemies)
-          if (
-            other.hp > 0 &&
-            Math.abs(other.x - e.x) < SCARE_RANGE &&
-            Math.abs(other.floor - e.floor) < FIGHT_HEIGHT
-          )
-            // A fallen companion makes the rest press harder, not back off.
-            other.cool = Math.min(other.cool, time + 0.2);
+        rally(e, ALERT_RANGE);
       }
       continue;
+    }
+    if (e.hurtAt > -100 && e.heardAt !== e.hurtAt) {
+      e.heardAt = e.hurtAt;
+      rally(e, ALERT_RANGE * 0.75);
     }
     const near =
       Math.abs(e.x - player.x) < FIGHT_RANGE &&
@@ -343,8 +403,8 @@ export function coordinateCreatures(
       waitingScore = score;
     }
   }
-  // A player in trouble faces one attacker at a time.
-  const slots = (player.hp ?? 5) <= 2 ? 2 : 3;
+  // A player in trouble gets a breather; a healthy one faces a real squad.
+  const slots = (player.hp ?? 5) <= 2 ? 3 : 4;
   if (holders > slots && newest) {
     // The limit just dropped with two already committed: the later telegraph
     // is called off before it can strike.
@@ -370,6 +430,7 @@ export function stepCreature(
   dt: number,
   player: PlayerView,
 ) {
+  if (e.dormant) return false;
   if (e.hp <= 0) {
     if (e.corpse) stepCorpse(e, time, dt);
     return false;
@@ -534,7 +595,7 @@ export function stepCreature(
       enter("hop");
     } else if (
       t.pass &&
-      (dodge || (waiting && age > 1.6) || room < 30) &&
+      (dodge || (waiting && age > 1) || room < 30) &&
       time - (e.passAt ?? -Infinity) > t.pass.cooldown &&
       Math.abs(clamp(player.x + toward * t.pass.offset, lo, hi) - e.x) > 70
     ) {
@@ -548,6 +609,8 @@ export function stepCreature(
         // Nowhere left to back into: stand and fight.
         cornered = Math.abs(e.x - before) < 1e-6;
       } else if (distance > far) move(toward, t.chase);
+      // Waiting for a slot is not permission to stand still: keep pressing.
+      else if (waiting) move(toward, t.walk * 1.2);
       const inRange =
         distance < t.strikeRange && Math.abs(player.y - e.y) < t.strikeHeight;
       if (!inRange) e.inRangeAt = undefined;
@@ -558,7 +621,15 @@ export function stepCreature(
         !player.attacking ||
         cornered ||
         time - (e.inRangeAt ?? time) > patience;
-      if (inRange && opening && !scared && e.go !== false && time > e.cool) {
+      // Two moths sharing a flight stagger their dives by altitude slot.
+      const stagger = e.type ? (e.slot ?? 0) * 0.15 : 0;
+      if (
+        inRange &&
+        opening &&
+        !scared &&
+        e.go !== false &&
+        time > e.cool + stagger
+      ) {
         e.attackDir = toward;
         enter("windup");
         e.warn = t.windup;
@@ -578,7 +649,9 @@ export function stepCreature(
   // The moth's dive stays within the same readable vertical attack band.
   const dive =
     e.phase === "strike"
-      ? Math.sin(Math.min(1, phaseAge / t.strikeTime) * Math.PI) * t.dive
+      ? Math.sin(Math.min(1, phaseAge / t.strikeTime) * Math.PI) *
+        t.dive *
+        (e.slot ? 1.35 : 1)
       : 0;
   const rise =
     e.phase === "hop"

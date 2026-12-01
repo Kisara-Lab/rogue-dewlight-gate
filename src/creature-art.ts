@@ -30,6 +30,7 @@ export class CreatureDirector {
     if (!visible) return;
     const g = this.ink;
     enemies.forEach((e, index) => {
+      if (e.dormant) return;
       if (
         e.x < cam.scrollX - 140 ||
         e.x > cam.scrollX + cam.width / cam.zoom + 140 ||
@@ -153,7 +154,7 @@ export class CreatureDirector {
         Math.abs(e.x - playerX) < 240 &&
         (e.hp < 2 || e.phase !== "patrol" || bound)
       ) {
-        for (let n = 0; n < 2; n++) {
+        for (let n = 0; n < (e.maxHp ?? 2); n++) {
           g.fillStyle(n < e.hp ? 0xddd7a5 : 0x36585a, 0.9);
           g.fillRoundedRect(e.x - 9 + n * 10, e.y - 61, 7, 3, 1);
         }

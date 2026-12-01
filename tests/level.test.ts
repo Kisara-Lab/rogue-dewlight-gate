@@ -7,7 +7,10 @@ import {
   rooms,
   stones,
   enemySpawns,
+  wildSpawns,
+  encounters,
   WORLD_WIDTH,
+  ROOM_WIDTH,
 } from "../src/level.ts";
 test("later gardens keep legacy bead identities after shortening the first chapter", () => {
   const i = platforms.findIndex((p) => p.room === 1);
@@ -18,11 +21,14 @@ test("later gardens keep legacy bead identities after shortening the first chapt
     platforms.length,
   );
 });
-test("六花园与三碑具备实际落脚点，开场无敌人", () => {
+test("六花园与三碑具备落脚点，开场安全且每关都有战斗密度", () => {
   assert.equal(rooms.length, 6);
   assert.equal(prisms.length, 24);
   assert.equal(stones.length, 3);
-  for (const object of [...prisms, ...stones, ...enemySpawns])
+  const waves = encounters.flatMap((e) => [...e.wave, ...e.wave2]);
+  const active = [...enemySpawns, ...wildSpawns];
+  const creatures = [...active, ...waves];
+  for (const object of [...prisms, ...stones, ...creatures])
     assert.ok(
       platforms.some(
         (p) =>
@@ -32,7 +38,34 @@ test("六花园与三碑具备实际落脚点，开场无敌人", () => {
       ),
       `missing support at ${JSON.stringify(object)}`,
     );
+  // The training ground and the first duel keep their breathing room.
+  assert.ok(creatures.every((e) => e.x >= 1500));
+  assert.ok(creatures.every((e) => e.x < 2380 || e.x > 3160));
+  // The first garden opens with a fight before the guardian, not after it.
+  assert.ok(
+    encounters.some((e) => e.room === 0 && e.x < 2380),
+    "the first fight waits until after the guardian",
+  );
+  // Authored bead-bearing ids keep their places for old saves.
   assert.ok(enemySpawns.every((e) => e.x >= 12000));
+  for (let room = 0; room < rooms.length; room++) {
+    const inRoom = (e: { x: number }) =>
+      Math.floor(e.x / ROOM_WIDTH) === room;
+    // Waves are dormant until entered, so count walking enemies separately.
+    assert.ok(
+      active.filter(inRoom).length >=
+        (room === 0 ? 4 : room === 1 ? 8 : 12),
+      `room ${room} is empty before an encounter`,
+    );
+    assert.ok(
+      creatures.filter(inRoom).length >= (room === 0 ? 10 : room === 1 ? 20 : 24),
+      `room ${room} has no fight`,
+    );
+  }
+  assert.equal(new Set(encounters.map((e) => e.id)).size, encounters.length);
+  assert.ok(
+    encounters.every((e) => e.wave.length >= 2 && e.wave2.length >= 2),
+  );
   assert.ok(platforms.every((p) => p.x >= 0 && p.x + p.w <= WORLD_WIDTH));
 });
 test("棱镜 ID 唯一，四种光路机关与支撑平台齐全", () => {

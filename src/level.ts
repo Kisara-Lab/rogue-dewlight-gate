@@ -51,12 +51,27 @@ export const rooms = roomNames.map((name, i) => ({
 export const platforms: Platform[] = [];
 export const prisms: Prism[] = [];
 export const routeGoals: RouteGoal[] = [];
-export const enemySpawns: {
+export interface CreatureSpawn {
   x: number;
   y: number;
   type: number;
   guard?: string;
-}[] = [];
+}
+/** Authored shadows: their ids are also bead ids, so their order is frozen. */
+export const enemySpawns: CreatureSpawn[] = [];
+/** Ambient foes: no collectible reward, able to return after a rest. */
+export const wildSpawns: (CreatureSpawn & { room: number })[] = [];
+/** A patch of open ground that wakes two waves as the fight develops. */
+export interface Encounter {
+  id: string;
+  room: number;
+  x: number;
+  y: number;
+  width: number;
+  wave: CreatureSpawn[];
+  wave2: CreatureSpawn[];
+}
+export const encounters: Encounter[] = [];
 // Six authored profiles give each garden its own silhouette and light ritual.
 // Lane offsets remain broad, one-way landings rather than precision jumps.
 const profiles = [
@@ -305,6 +320,120 @@ for (let i = platforms.length - 1; i >= 0; i--)
   )
     platforms.splice(i, 1);
 platforms.sort((a, b) => a.x - b.x || a.y - b.y);
+
+// Combat ecology: authored shadows keep their ids; ambient creatures fill the
+// long walks and come back, so a cleared garden never becomes a quiet hallway.
+const groundSpawn = (room: number, offset: number, type = 0) => {
+  const x = room * ROOM_WIDTH + offset;
+  const support = platforms.find(
+    (p) =>
+      p.room === room &&
+      p.y === GROUND_Y &&
+      x >= p.x + 24 &&
+      x <= p.x + p.w - 24,
+  );
+  if (!support)
+    throw new Error(`no ground support for creature at room ${room} +${offset}`);
+  return { x, y: GROUND_Y, type, room };
+};
+
+const wildPlan: Record<number, [number, number][]> = {
+  0: [
+    [3500, 0],
+    [4300, 0],
+    [5100, 0],
+    [5900, 0],
+  ],
+  1: [
+    [500, 0],
+    [1200, 0],
+    [1900, 0],
+    [2600, 0],
+    [3300, 0],
+    [4000, 0],
+    [4700, 1],
+    [5400, 0],
+  ],
+  2: [
+    [400, 0],
+    [1900, 0],
+    [2500, 1],
+    [3300, 0],
+    [3900, 0],
+    [4900, 1],
+    [5700, 0],
+  ],
+  3: [
+    [400, 0],
+    [1900, 1],
+    [2500, 0],
+    [3300, 0],
+    [3900, 1],
+    [4900, 0],
+    [5700, 0],
+  ],
+  4: [
+    [400, 1],
+    [1900, 0],
+    [2500, 1],
+    [3300, 0],
+    [3900, 0],
+    [4900, 1],
+    [5700, 0],
+  ],
+  5: [
+    [400, 0],
+    [1900, 1],
+    [2500, 0],
+    [3300, 1],
+    [3900, 0],
+    [4900, 0],
+    [5700, 1],
+  ],
+};
+for (const [room, offsets] of Object.entries(wildPlan))
+  for (const [offset, type] of offsets)
+    wildSpawns.push(groundSpawn(Number(room), offset, type));
+
+const encounterPlan: [number, number, number[], number[]][] = [
+  [0, 1900, [1600, 2100, 2320], [1500, 1900, 2200]],
+  [1, 1900, [1500, 2300, 2700], [1600, 2100, 3300]],
+  [1, 4400, [4000, 4800, 5200], [3600, 4600, 5600]],
+  [2, 2200, [1900, 2450, 2900], [1740, 2300, 3250]],
+  [2, 5300, [5000, 5600, 5750], [4900, 5500, 5900]],
+  [3, 2200, [1900, 2450, 2900], [1740, 2300, 3250]],
+  [3, 5300, [5000, 5600, 5750], [4900, 5500, 5900]],
+  [4, 2200, [1900, 2450, 2900], [1740, 2300, 3250]],
+  [4, 5300, [5000, 5600, 5750], [4900, 5500, 5900]],
+  [5, 2200, [1900, 2450, 2900], [1740, 2300, 3250]],
+  [5, 5300, [5000, 5600, 5750], [4900, 5500, 5900]],
+];
+const waveType = (room: number, index: number, second: boolean) =>
+  room >= (second ? 3 : 4) || room === 2 || (room === 3 && index === 1)
+    ? index % 2
+    : 0;
+for (const [room, center, offsets, secondOffsets] of encounterPlan) {
+  const id = `room-${room}-ambush-${encounters.filter((e) => e.room === room).length + 1}`;
+  const wave = (plan: number[], second: boolean) =>
+    plan.map((offset, i) => {
+      const { x, y, type } = groundSpawn(
+        room,
+        offset,
+        waveType(room, i, second),
+      );
+      return { x, y, type };
+    });
+  encounters.push({
+    id,
+    room,
+    x: room * ROOM_WIDTH + center,
+    y: GROUND_Y,
+    width: 900,
+    wave: wave(offsets, false),
+    wave2: wave(secondOffsets, true),
+  });
+}
+
 // The old first garden had 46 sorted platforms. Keep later collection IDs stable
 // when replacing it with four landings, so old saves cannot collect the same bead twice.
 export function beadId(p: Platform, index: number, bead: number) {
