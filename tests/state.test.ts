@@ -9,6 +9,17 @@ test("存档校验与损坏恢复", () => {
   s.checkpoint = 8;
   assert.equal(parseSave(JSON.stringify(s)), null);
 });
+test("旧存档把石碑进度迁移为已击败守关者", () => {
+  const old: any = fresh();
+  delete old.clearedBosses;
+  delete old.checkpointAt;
+  old.stones = [0, 1, 2];
+  old.beads = ["boss-dew-crown"];
+  const parsed = parseSave(JSON.stringify(old));
+  assert.deepEqual(parsed?.clearedBosses, ["dew-crown", "twin", "mirror"]);
+  assert.equal(parsed?.checkpointAt, null);
+});
+
 test("重复收集不增加资源，恢复存档保持去重", () => {
   const s = fresh();
   assert.equal(collect(s, "bead-1"), true);

@@ -1,4 +1,4 @@
-import { GUARDIAN } from "./boss";
+
 import type { HeroPose } from "./art";
 import { creatureTuning, type Enemy } from "./creature";
 import type { DewGuardian } from "./boss";
@@ -203,11 +203,11 @@ export function guardianAction(
           : 0,
     grounded: b.lift < 1,
     support: {
-      id: "guardian-floor",
-      x: GUARDIAN.left,
+      id: `${b.id}-floor`,
+      x: b.arena.left,
       y: b.y,
-      left: GUARDIAN.left,
-      right: GUARDIAN.right,
+      left: b.arena.left,
+      right: b.arena.right,
     },
     reduced,
     visible,

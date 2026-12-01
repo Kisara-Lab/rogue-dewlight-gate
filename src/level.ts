@@ -1,3 +1,5 @@
+import type { EliteKind } from "./content/elites.ts";
+
 export interface Platform {
   x: number;
   y: number;
@@ -56,6 +58,7 @@ export interface CreatureSpawn {
   y: number;
   type: number;
   guard?: string;
+  elite?: EliteKind;
 }
 /** Authored shadows: their ids are also bead ids, so their order is frozen. */
 export const enemySpawns: CreatureSpawn[] = [];
@@ -337,7 +340,7 @@ const groundSpawn = (room: number, offset: number, type = 0) => {
   return { x, y: GROUND_Y, type, room };
 };
 
-const wildPlan: Record<number, [number, number][]> = {
+const wildPlan: Record<number, [number, number, EliteKind?][]> = {
   0: [
     [3500, 0],
     [4300, 0],
@@ -349,7 +352,7 @@ const wildPlan: Record<number, [number, number][]> = {
     [1200, 0],
     [1900, 0],
     [2600, 0],
-    [3300, 0],
+    [3300, 0, "thorn"],
     [4000, 0],
     [4700, 1],
     [5400, 0],
@@ -357,9 +360,9 @@ const wildPlan: Record<number, [number, number][]> = {
   2: [
     [400, 0],
     [1900, 0],
-    [2500, 1],
+    [2200, 0],
     [3300, 0],
-    [3900, 0],
+    [3900, 0, "gale"],
     [4900, 1],
     [5700, 0],
   ],
@@ -369,22 +372,22 @@ const wildPlan: Record<number, [number, number][]> = {
     [2500, 0],
     [3300, 0],
     [3900, 1],
-    [4900, 0],
+    [4900, 0, "warden"],
     [5700, 0],
   ],
   4: [
     [400, 1],
     [1900, 0],
-    [2500, 1],
+    [2200, 0],
     [3300, 0],
     [3900, 0],
     [4900, 1],
-    [5700, 0],
+    [5700, 0, "gale"],
   ],
   5: [
     [400, 0],
-    [1900, 1],
-    [2500, 0],
+    [1900, 1, "warden"],
+    [2200, 0],
     [3300, 1],
     [3900, 0],
     [4900, 0],
@@ -392,26 +395,74 @@ const wildPlan: Record<number, [number, number][]> = {
   ],
 };
 for (const [room, offsets] of Object.entries(wildPlan))
-  for (const [offset, type] of offsets)
-    wildSpawns.push(groundSpawn(Number(room), offset, type));
+  for (const [offset, type, elite] of offsets)
+    wildSpawns.push({
+      ...groundSpawn(Number(room), offset, type),
+      ...(elite ? { elite } : {}),
+    });
 
 const encounterPlan: [number, number, number[], number[]][] = [
   [0, 1900, [1600, 2100, 2320], [1500, 1900, 2200]],
   [1, 1900, [1500, 2300, 2700], [1600, 2100, 3300]],
   [1, 4400, [4000, 4800, 5200], [3600, 4600, 5600]],
-  [2, 2200, [1900, 2450, 2900], [1740, 2300, 3250]],
+  [2, 900, [600, 900, 1200], [500, 950, 1300]],
   [2, 5300, [5000, 5600, 5750], [4900, 5500, 5900]],
   [3, 2200, [1900, 2450, 2900], [1740, 2300, 3250]],
   [3, 5300, [5000, 5600, 5750], [4900, 5500, 5900]],
-  [4, 2200, [1900, 2450, 2900], [1740, 2300, 3250]],
+  [4, 900, [600, 900, 1200], [500, 950, 1300]],
   [4, 5300, [5000, 5600, 5750], [4900, 5500, 5900]],
-  [5, 2200, [1900, 2450, 2900], [1740, 2300, 3250]],
+  [5, 900, [600, 900, 1200], [500, 950, 1300]],
   [5, 5300, [5000, 5600, 5750], [4900, 5500, 5900]],
 ];
 const waveType = (room: number, index: number, second: boolean) =>
   room >= (second ? 3 : 4) || room === 2 || (room === 3 && index === 1)
     ? index % 2
     : 0;
+const waveElite = (
+  room: number,
+  index: number,
+  second: boolean,
+): EliteKind | undefined => {
+  if (room === 0) return second && index === 1 ? "thorn" : undefined;
+  if (room === 1) return second && index === 2 ? "thorn" : undefined;
+  if (room === 2)
+    return second && index === 1
+      ? "gale"
+      : !second && index === 2
+        ? "warden"
+        : undefined;
+  if (room === 3)
+    return second
+      ? index === 0
+        ? "thorn"
+        : index === 2
+          ? "warden"
+          : undefined
+      : index === 1
+        ? "gale"
+        : undefined;
+  if (room === 4)
+    return second
+      ? index === 0
+        ? "gale"
+        : index === 2
+          ? "warden"
+          : undefined
+      : index === 1
+        ? "thorn"
+        : undefined;
+  if (room === 5)
+    return second
+      ? index === 0
+        ? "warden"
+        : index === 2
+          ? "gale"
+          : undefined
+      : index === 1
+        ? "thorn"
+        : undefined;
+  return undefined;
+};
 for (const [room, center, offsets, secondOffsets] of encounterPlan) {
   const id = `room-${room}-ambush-${encounters.filter((e) => e.room === room).length + 1}`;
   const wave = (plan: number[], second: boolean) =>
@@ -421,7 +472,8 @@ for (const [room, center, offsets, secondOffsets] of encounterPlan) {
         offset,
         waveType(room, i, second),
       );
-      return { x, y, type };
+      const elite = waveElite(room, i, second);
+      return { x, y, type, ...(elite ? { elite } : {}) };
     });
   encounters.push({
     id,
