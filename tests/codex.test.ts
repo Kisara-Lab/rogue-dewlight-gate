@@ -1,0 +1,125 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { resolveBgmCue } from "../src/bgm.ts";
+import {
+  CODEX_CATEGORIES,
+  buildCodexEntries,
+  codexCompletion,
+  filterCodexEntries,
+} from "../src/codex-data.ts";
+import { fresh } from "../src/state.ts";
+
+test("晨露博物志生成 6 大卷宗共 62 篇独立词条且关联索引零断链", () => {
+  assert.equal(CODEX_CATEGORIES.length, 6);
+  const entries = buildCodexEntries(fresh(), { started: true });
+  assert.equal(entries.length, 62);
+
+  const ids = new Set(entries.map((e) => e.id));
+  assert.equal(ids.size, 62);
+
+  const counts = Object.fromEntries(
+    CODEX_CATEGORIES.map((c) => [
+      c.id,
+      entries.filter((e) => e.category === c.id).length,
+    ]),
+  );
+  assert.deepEqual(counts, {
+    creatures: 6,
+    bosses: 9,
+    boons: 18,
+    skills: 10,
+    world: 9,
+    music: 10,
+  });
+
+  for (const entry of entries) {
+    for (const rel of entry.relatedIds) {
+      assert.ok(ids.has(rel), `broken relatedId "${rel}" in "${entry.id}"`);
+    }
+  }
+});
+
+test("百科检索、仅看已解锁筛选与全书完成度计算准确", () => {
+  const s = fresh();
+  s.bestiary = { moss: 3, spitter: 1, "elite:venom": 2 };
+  s.clearedBosses = ["dew-crown"];
+  s.boons = ["wind-feather", "aerial-grace", "mirror-riposte"];
+  s.lenses = ["lens-0-0", "lens-0-1"];
+  s.stones = [0];
+
+  const entries = buildCodexEntries(s, {
+    started: true,
+    previewTrack: "b1",
+    maxAirJumps: 2,
+  });
+
+  const parryHits = filterCodexEntries(entries, { query: "招架" });
+  assert.ok(parryHits.some((e) => e.id === "skill:parry"));
+  assert.ok(parryHits.some((e) => e.id === "creature:spitter"));
+
+  const heavyHits = filterCodexEntries(entries, { query: "霸体" });
+  assert.ok(heavyHits.some((e) => e.id === "creature:crusher"));
+
+  const skyHits = filterCodexEntries(entries, { query: "三段跳" });
+  assert.ok(skyHits.some((e) => e.id === "synergy:sky-dancer"));
+
+  const bgmHits = filterCodexEntries(entries, { query: "Wild Orchard" });
+  assert.ok(bgmHits.some((e) => e.id === "bgm:theme"));
+
+  const b1 = entries.find((e) => e.id === "bgm:b1");
+  assert.equal(b1?.action?.kind, "stop-bgm");
+  const dewBoss = entries.find((e) => e.id === "boss:dew-crown");
+  assert.equal(dewBoss?.action?.kind, "rematch");
+
+  const unlockedCreatures = filterCodexEntries(entries, {
+    category: "creatures",
+    unlockedOnly: true,
+  });
+  assert.equal(unlockedCreatures.length, 2);
+
+  const comp = codexCompletion(s);
+  assert.equal(comp.unlocked, 11);
+  assert.equal(comp.total, 60);
+  assert.equal(comp.pct, Math.round((11 / 60) * 100));
+});
+
+test("百科原声试听正确覆写 BGM 裁决并支持清零恢复", () => {
+  const previewCue = resolveBgmCue({
+    mode: "pause",
+    started: true,
+    region: 0,
+    inEncounter: false,
+    previewTrack: "b3",
+  });
+  assert.deepEqual(previewCue, {
+    track: "b3",
+    intensity: "normal",
+    ducked: false,
+  });
+
+  const finalCue = resolveBgmCue({
+    mode: "pause",
+    started: false,
+    region: 0,
+    inEncounter: false,
+    previewTrack: "b4",
+  });
+  assert.deepEqual(finalCue, {
+    track: "b4",
+    intensity: "enraged",
+    ducked: false,
+  });
+
+  const restored = resolveBgmCue({
+    mode: "play",
+    started: true,
+    region: 1,
+    inEncounter: false,
+    previewTrack: null,
+  });
+  assert.deepEqual(restored, {
+    track: "s2",
+    intensity: "normal",
+    ducked: false,
+  });
+});

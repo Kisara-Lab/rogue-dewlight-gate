@@ -610,6 +610,7 @@ export class GardenVistas {
     region: number,
     rich: boolean,
     focus?: { x: number; y: number },
+    inCombat = false,
   ) {
     const w = cam.width / cam.zoom,
       h = cam.height / cam.zoom;
@@ -624,11 +625,11 @@ export class GardenVistas {
     this.frames.forEach((image, n) => {
       const px = focus ? (focus.x - cam.scrollX) / w : 0.5;
       const py = focus ? (focus.y - cam.scrollY) / h : 0.5;
-      // Let the foreground frame the shot, then recede when the player reaches its corners.
-      const nearCorner = py > 0.7 && (px < 0.23 || px > 0.77);
+      // Let the foreground frame the shot quietly, receding further in combat or corners.
+      const nearCorner = py > 0.7 && (px < 0.25 || px > 0.75);
       image
         .setVisible(n === region)
-        .setAlpha(nearCorner ? 0.3 : rich ? 0.85 : 0.65)
+        .setAlpha(inCombat ? 0.14 : nearCorner ? 0.2 : rich ? 0.42 : 0.3)
         .setPosition(cam.scrollX, cam.scrollY)
         .setDisplaySize(w, h);
     });

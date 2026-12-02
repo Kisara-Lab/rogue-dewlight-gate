@@ -1,0 +1,164 @@
+import type { BoonId } from "./boons.ts";
+import type { CodexEntry } from "./codex-data.ts";
+import { boonIconSvg, creatureIconSvg, musicBarsMarkup } from "./ui-icons.ts";
+
+export function codexCrestSvg(): string {
+  return `<svg class="codex-crest-svg" viewBox="0 0 40 40" aria-hidden="true">
+  <circle cx="20" cy="20" r="18" fill="#17443d" stroke="#dfd09b" stroke-width="1.2" />
+  <path d="M12 11C16 10 19 12 20 14C21 12 24 10 28 11V28C24 27 21 28 20 30C19 28 16 27 12 28Z" fill="#a8dec726" stroke="#e9e0b5" stroke-width="1.3" stroke-linejoin="round" />
+  <path d="M20 14V30" stroke="#e9e0b5" stroke-width="1.1" />
+  <circle cx="20" cy="9" r="1.8" fill="#fff4c4" />
+</svg>`;
+}
+
+function bossSpecimenGraphic(
+  artKey: string,
+  accent: string,
+  unlocked: boolean,
+): string {
+  const opacity = unlocked ? ".92" : ".32";
+  if (artKey === "twin") {
+    return `<g stroke="${accent}" fill="none" stroke-width="1.8" opacity="${opacity}">
+      <path d="M84 96L98 34L108 62L92 104Z" fill="${accent}22" />
+      <path d="M136 96L122 34L112 62L128 104Z" fill="${accent}22" />
+      <circle cx="110" cy="70" r="26" stroke-dasharray="4 4" opacity=".65" />
+    </g>`;
+  }
+  if (artKey === "mirror") {
+    return `<g stroke="${accent}" fill="none" stroke-width="1.8" opacity="${opacity}">
+      <polygon points="110,24 148,74 110,124 72,74" fill="${accent}1e" />
+      <polygon points="110,40 134,74 110,108 86,74" />
+      <path d="M62 74H158M110 24V124" stroke-width="1.1" opacity=".65" />
+    </g>`;
+  }
+  if (artKey === "final") {
+    return `<g stroke="${accent}" fill="none" stroke-width="1.8" opacity="${opacity}">
+      <path d="M72 98L84 42L100 66L110 26L120 66L136 42L148 98Z" fill="${accent}26" />
+      <circle cx="110" cy="74" r="38" stroke-dasharray="6 4" opacity=".6" />
+      <circle cx="110" cy="74" r="14" fill="#ffe2aa33" />
+    </g>`;
+  }
+  return `<g stroke="${accent}" fill="none" stroke-width="1.8" opacity="${opacity}">
+    <path d="M82 96C82 60 95 36 110 30C125 36 138 60 138 96Z" fill="${accent}22" />
+    <path d="M76 58L94 42L110 54L126 42L144 58" />
+    <circle cx="110" cy="74" r="11" fill="${accent}38" />
+  </g>`;
+}
+
+function creatureSpecimenGraphic(entry: CodexEntry): string {
+  const locked = !entry.unlocked;
+  const accent = entry.accent;
+  const stroke = locked ? "#7da697" : accent;
+  const fill = locked ? "#1a423d55" : `${accent}24`;
+  let body = "";
+  switch (entry.artKey) {
+    case "spitter":
+      body = `<path d="M88 110C88 70 98 46 110 34C122 46 132 70 132 110Z" fill="${fill}" stroke="${stroke}" stroke-width="2" />
+        <path d="M112 72H172M158 63L174 72L158 81" stroke="${stroke}" stroke-width="2" stroke-linecap="round" />
+        <circle cx="110" cy="72" r="7" fill="${stroke}" opacity=".85" />`;
+      break;
+    case "crusher":
+      body = `<rect x="74" y="46" width="72" height="58" rx="14" fill="${fill}" stroke="${stroke}" stroke-width="2.2" />
+        <path d="M52 108H168M88 46V32M132 46V32" stroke="${stroke}" stroke-width="2.2" stroke-linecap="round" />
+        <path d="M62 116Q80 100 94 116M126 116Q140 100 158 116" stroke="${stroke}" stroke-width="1.7" fill="none" />`;
+      break;
+    case "stalker":
+      body = `<path d="M74 106L112 36L144 64L96 114Z" fill="${fill}" stroke="${stroke}" stroke-width="2" />
+        <path d="M52 86L86 58M136 92L170 62" stroke="${stroke}" stroke-width="1.8" stroke-dasharray="4 4" />
+        <circle cx="112" cy="64" r="5" fill="${stroke}" />`;
+      break;
+    case "spore":
+      body = `<circle cx="110" cy="74" r="30" fill="${fill}" stroke="${stroke}" stroke-width="2" />
+        <circle cx="110" cy="74" r="44" fill="none" stroke="${stroke}" stroke-width="1.2" stroke-dasharray="5 5" />
+        <path d="M110 26V40M110 108V122M62 74H76M144 74H158" stroke="${stroke}" stroke-width="1.8" />`;
+      break;
+    case "moth":
+      body = `<path d="M110 66C84 30 50 48 56 82C66 102 96 96 110 78C124 96 154 102 164 82C170 48 136 30 110 66Z" fill="${fill}" stroke="${stroke}" stroke-width="2" />
+        <path d="M110 42V108" stroke="${stroke}" stroke-width="2" />`;
+      break;
+    default:
+      body = `<ellipse cx="110" cy="86" rx="38" ry="26" fill="${fill}" stroke="${stroke}" stroke-width="2" />
+        <path d="M94 62C96 42 106 34 110 34C114 34 124 42 126 62" fill="${fill}" stroke="${stroke}" stroke-width="1.8" />
+        <circle cx="98" cy="84" r="3" fill="${stroke}" /><circle cx="122" cy="84" r="3" fill="${stroke}" />`;
+      break;
+  }
+  return `${body}${locked ? `<text x="110" y="136" text-anchor="middle" fill="#a8c9bc" font-size="11" letter-spacing="3">UNRECORDED</text>` : ""}`;
+}
+
+export function codexSpecimenSvg(entry: CodexEntry): string {
+  const accent = entry.accent;
+  const frame = `<defs>
+    <radialGradient id="spec-glow" cx="50%" cy="46%" r="54%">
+      <stop offset="0%" stop-color="${accent}" stop-opacity=".28" />
+      <stop offset="68%" stop-color="${accent}" stop-opacity=".06" />
+      <stop offset="100%" stop-color="#0d2624" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect x="6" y="6" width="208" height="136" rx="10" fill="#0d2624" stroke="${accent}44" stroke-width="1.2" />
+  <rect x="12" y="12" width="196" height="124" rx="7" fill="url(#spec-glow)" stroke="#e7dfa826" stroke-width=".9" />
+  <path d="M18 28Q24 18 36 18M202 28Q196 18 184 18M18 120Q24 130 36 130M202 120Q196 130 184 130" fill="none" stroke="#e7dfa855" stroke-width="1" />`;
+
+  if (entry.kind === "boon") {
+    return `<div class="codex-specimen-wrap">
+      <svg class="codex-specimen-svg" viewBox="0 0 220 148" aria-hidden="true">${frame}
+        <circle cx="110" cy="74" r="46" fill="none" stroke="${accent}55" stroke-dasharray="4 4" />
+      </svg>
+      <div class="codex-specimen-badge" style="color:${accent}">${boonIconSvg(entry.artKey as BoonId)}</div>
+    </div>`;
+  }
+
+  if (entry.kind === "synergy") {
+    return `<div class="codex-specimen-wrap">
+      <svg class="codex-specimen-svg" viewBox="0 0 220 148" aria-hidden="true">${frame}
+        <circle cx="88" cy="74" r="34" fill="${accent}16" stroke="${accent}" stroke-width="1.6" />
+        <circle cx="132" cy="74" r="34" fill="${accent}16" stroke="${accent}" stroke-width="1.6" />
+        <path d="M110 46L121 74L110 102L99 74Z" fill="#fff4c444" stroke="#fff4c4" stroke-width="1.3" />
+      </svg>
+    </div>`;
+  }
+
+  if (entry.kind === "bgm") {
+    return `<div class="codex-specimen-wrap">
+      <svg class="codex-specimen-svg" viewBox="0 0 220 148" aria-hidden="true">${frame}
+        <g class="codex-disc ${entry.owned ? "playing" : ""}" style="transform-origin:110px 74px">
+          <circle cx="110" cy="74" r="44" fill="#133431" stroke="${accent}" stroke-width="1.8" />
+          <circle cx="110" cy="74" r="32" fill="none" stroke="${accent}55" stroke-width="1" />
+          <circle cx="110" cy="74" r="22" fill="none" stroke="${accent}44" stroke-dasharray="5 3" />
+          <circle cx="110" cy="74" r="9" fill="${accent}" />
+        </g>
+      </svg>
+      ${entry.owned ? `<div class="codex-disc-eq">${musicBarsMarkup()}</div>` : ""}
+    </div>`;
+  }
+
+  let body = "";
+  if (entry.kind === "creature") {
+    body = creatureSpecimenGraphic(entry);
+  } else if (entry.kind === "boss") {
+    body = bossSpecimenGraphic(entry.artKey, accent, entry.unlocked);
+  } else if (entry.kind === "elite") {
+    body = `<circle cx="110" cy="74" r="38" fill="${accent}1c" stroke="${accent}" stroke-width="2" />
+      <polygon points="110,28 124,62 158,74 124,86 110,120 96,86 62,74 96,62" fill="${accent}26" stroke="${accent}" stroke-width="1.4" />`;
+  } else if (entry.kind === "skill") {
+    body = `<path d="M54 98Q110 26 166 76" fill="none" stroke="${accent}" stroke-width="3.2" stroke-linecap="round" />
+      <path d="M68 106Q114 48 158 88" fill="none" stroke="#fff6d4" stroke-width="1.4" stroke-dasharray="4 4" />
+      <circle cx="110" cy="64" r="10" fill="${accent}33" stroke="${accent}" stroke-width="1.5" />`;
+  } else if (entry.kind === "monument") {
+    body = `<path d="M90 116V48L110 28L130 48V116Z" fill="${accent}22" stroke="${accent}" stroke-width="2" />
+      <circle cx="110" cy="64" r="9" fill="#fff4c4aa" />
+      <path d="M74 116H146" stroke="${accent}" stroke-width="2" />`;
+  } else {
+    body = `<path d="M58 114V66Q58 32 110 32Q162 32 162 66V114" fill="${accent}14" stroke="${accent}" stroke-width="2" />
+      <path d="M44 114H176M82 114V76Q82 54 110 54Q138 54 138 76V114" fill="none" stroke="${accent}88" stroke-width="1.3" />
+      <circle cx="110" cy="78" r="6" fill="#fff4c4" />`;
+  }
+
+  return `<div class="codex-specimen-wrap">
+    <svg class="codex-specimen-svg" viewBox="0 0 220 148" aria-hidden="true">${frame}${body}</svg>
+    ${
+      entry.kind === "creature" && entry.unlocked
+        ? `<div class="codex-specimen-corner">${creatureIconSvg(entry.artKey as never)}</div>`
+        : ""
+    }
+  </div>`;
+}

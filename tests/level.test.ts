@@ -9,6 +9,10 @@ import {
   enemySpawns,
   wildSpawns,
   encounters,
+  encounterBounds,
+  springPads,
+  combatProps,
+  GROUND_Y,
   WORLD_WIDTH,
   ROOM_WIDTH,
 } from "../src/level.ts";
@@ -63,23 +67,20 @@ test("六花园与三碑具备落脚点，开场安全且每关都有战斗密�
   // Authored bead-bearing ids keep their places for old saves.
   assert.ok(enemySpawns.every((e) => e.x >= 12000));
   for (let room = 0; room < rooms.length; room++) {
-    const inRoom = (e: { x: number }) =>
-      Math.floor(e.x / ROOM_WIDTH) === room;
+    const inRoom = (e: { x: number }) => Math.floor(e.x / ROOM_WIDTH) === room;
     // Waves are dormant until entered, so count walking enemies separately.
     assert.ok(
-      active.filter(inRoom).length >=
-        (room === 0 ? 4 : room === 1 ? 8 : 12),
+      active.filter(inRoom).length >= (room === 0 ? 4 : room === 1 ? 8 : 12),
       `room ${room} is empty before an encounter`,
     );
     assert.ok(
-      creatures.filter(inRoom).length >= (room === 0 ? 10 : room === 1 ? 20 : 24),
+      creatures.filter(inRoom).length >=
+        (room === 0 ? 10 : room === 1 ? 20 : 24),
       `room ${room} has no fight`,
     );
   }
   assert.equal(new Set(encounters.map((e) => e.id)).size, encounters.length);
-  assert.ok(
-    encounters.every((e) => e.wave.length >= 2 && e.wave2.length >= 2),
-  );
+  assert.ok(encounters.every((e) => e.wave.length >= 2 && e.wave2.length >= 2));
   assert.ok(platforms.every((p) => p.x >= 0 && p.x + p.w <= WORLD_WIDTH));
 });
 test("棱镜 ID 唯一，四种光路机关与支撑平台齐全", () => {
@@ -116,4 +117,95 @@ test("机关两侧保留安全站立空间", () => {
       ),
       `narrow ritual landing: ${prism.id}`,
     );
+});
+
+test("遭遇战所有波次均刷新在藤蔓封路内，且不与守关者竞技场重叠", () => {
+  for (const a of encounters) {
+    const bounds = encounterBounds(a);
+    for (const enemy of [...a.wave, ...a.wave2]) {
+      assert.ok(
+        enemy.x >= bounds.left + 24 && enemy.x <= bounds.right - 24,
+        `encounter ${a.id} spawns enemy out of seal [${bounds.left}, ${bounds.right}] at x=${enemy.x}`,
+      );
+    }
+    assert.ok(
+      platforms.some(
+        (p) =>
+          Math.abs(p.y - GROUND_Y) < 1 &&
+          p.x <= bounds.left &&
+          p.x + p.w >= bounds.right,
+      ),
+      `encounter ${a.id} lacks continuous ground across [${bounds.left}, ${bounds.right}]`,
+    );
+    for (const id of BOSS_ORDER) {
+      const b = BOSSES[id];
+      assert.ok(
+        bounds.right <= b.left || bounds.left >= b.right,
+        `encounter ${a.id} overlaps boss ${id} arena`,
+      );
+    }
+  }
+});
+
+test("18 处弹跳露苞均落在安全地面且避开训练区、遭遇战与守关者竞技场", () => {
+  assert.equal(springPads.length, 18);
+  assert.equal(new Set(springPads.map((s) => s.id)).size, 18);
+  for (const pad of springPads) {
+    assert.ok(pad.x >= 1100, `spring ${pad.id} inside training area`);
+    assert.ok(
+      platforms.some(
+        (p) =>
+          Math.abs(p.y - pad.y) < 1 &&
+          pad.x >= p.x + 30 &&
+          pad.x <= p.x + p.w - 30,
+      ),
+      `spring ${pad.id} missing solid ground at x=${pad.x}`,
+    );
+    for (const a of encounters) {
+      const bounds = encounterBounds(a);
+      assert.ok(
+        pad.x < bounds.left || pad.x > bounds.right,
+        `spring ${pad.id} inside encounter ${a.id}`,
+      );
+    }
+    for (const id of BOSS_ORDER) {
+      const b = BOSSES[id];
+      assert.ok(
+        pad.x < b.left || pad.x > b.right,
+        `spring ${pad.id} inside boss ${id} arena`,
+      );
+    }
+  }
+});
+
+test("全地图涵盖 6 种敌影与 5 种精英，且 22 枚爆裂露晶全部位于遭遇战安全地面", () => {
+  const allCreatures = [
+    ...enemySpawns,
+    ...wildSpawns,
+    ...encounters.flatMap((e) => [...e.wave, ...e.wave2]),
+  ];
+  assert.equal(new Set(allCreatures.map((c) => c.type)).size, 6);
+  assert.equal(
+    new Set(allCreatures.map((c) => c.elite).filter(Boolean)).size,
+    5,
+  );
+  assert.equal(combatProps.length, encounters.length * 2);
+  for (const prop of combatProps) {
+    const enc = encounters.find((a) => a.id === prop.arenaId);
+    assert.ok(enc, `missing encounter for prop ${prop.id}`);
+    const bounds = encounterBounds(enc);
+    assert.ok(
+      prop.x >= bounds.left + 40 && prop.x <= bounds.right - 40,
+      `prop ${prop.id} out of seal bounds`,
+    );
+    assert.ok(
+      platforms.some(
+        (p) =>
+          Math.abs(p.y - prop.y) < 1 &&
+          prop.x >= p.x + 24 &&
+          prop.x <= p.x + p.w - 24,
+      ),
+      `prop ${prop.id} missing solid ground`,
+    );
+  }
 });

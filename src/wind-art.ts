@@ -12,15 +12,15 @@ export class WindArt {
     this.signs = windZones.map((z) =>
       scene.add
         .text(
-          z.x + z.w / 2 + (z.push ? 110 : 0),
-          z.y + z.h - 18,
+          z.x + z.w / 2,
+          z.y + z.h - 92,
           `${z.lift > 1000 ? "↑" : z.push > 0 ? "→" : "←"} ${z.name}`,
           {
             fontFamily: "Microsoft YaHei",
             fontSize: "12px",
             color: "#e2edc5",
-            backgroundColor: "#254c4a",
-            padding: { x: 8, y: 5 },
+            backgroundColor: "#123332cc",
+            padding: { x: 8, y: 4 },
           },
         )
         .setOrigin(0.5, 1)
@@ -31,8 +31,8 @@ export class WindArt {
         fontFamily: "Microsoft YaHei",
         fontSize: "12px",
         color: "#f8edc3",
-        backgroundColor: "#254c4a",
-        padding: { x: 9, y: 6 },
+        backgroundColor: "#123332d6",
+        padding: { x: 9, y: 5 },
       })
       .setOrigin(0.5, 1)
       .setDepth(10);
@@ -44,6 +44,7 @@ export class WindArt {
     reduced: boolean,
     visible: boolean,
     turned: Record<string, number> = {},
+    inCombat = false,
   ) {
     const g = this.ink;
     g.clear().setVisible(visible);
@@ -58,11 +59,14 @@ export class WindArt {
       const base = z.y + z.h;
       const reversed = clock < (turned[z.id] ?? -1);
       const push = z.push * (reversed ? -1 : 1);
-      this.signs[index].setText(
-        z.lift > 1000
-          ? "↑ 蒲苇上升风"
-          : `${push > 0 ? "→" : "←"} 花信风 · E 转向${reversed ? " · " + Math.ceil(turned[z.id] - clock) + "秒" : ""}`,
-      );
+      const dist = Math.abs(player.x - (z.x + z.w / 2));
+      this.signs[index]
+        .setAlpha(inCombat ? 0.32 : dist > 380 ? 0.55 : 0.92)
+        .setText(
+          z.lift > 1000
+            ? "↑ 蒲苇上升风"
+            : `${push > 0 ? "→" : "←"} 花信风 · F 转向${reversed ? " · " + Math.ceil(turned[z.id] - clock) + "秒" : ""}`,
+        );
       drawWindRibbons(g, z, clock, push, reduced);
       drawWindLandscape(g, z, clock, push, reduced, platforms);
       const cx = z.x + z.w / 2,
@@ -114,10 +118,10 @@ export class WindArt {
       }
     });
     const wind = sampleWind(player.x, player.y, clock, turned);
-    this.hint.setVisible(visible && !!wind.zone);
-    if (wind.zone)
+    this.hint.setVisible(visible && !inCombat && !!wind.zone);
+    if (wind.zone && !inCombat)
       this.hint
-        .setPosition(player.x, player.y - 95)
+        .setPosition(player.x, player.y - 102)
         .setText(
           wind.lift > 1000
             ? "↑ 跳起乘风 · 按住 S / ↓ 收身下降"

@@ -4,7 +4,9 @@ import {
   coordinateCreatures,
   hurtCreature,
   reviveCreature,
+  staggerCreature,
   stepCreature,
+  type CreatureEvent,
   type Enemy,
   type PlayerView,
 } from "../src/creature.ts";
@@ -223,4 +225,109 @@ test("the guardian never repeats a move, saves radiance for the second half, and
   const grounded = late({ x: 2700, y: 1100, onGround: true }),
     airborne = late({ x: 2700, y: 1000, onGround: false });
   assert.ok((airborne.radiance ?? 0) > (grounded.radiance ?? 0));
+});
+
+test("encounter wave creatures stay strictly inside sealed walls and chase across the arena", () => {
+  const e = spawn(2240, "encounter-foe");
+  e.hp = 99;
+  e.maxHp = 99;
+  e.arena = "room-0-ambush-1";
+  e.edgeMin = 1482;
+  e.edgeMax = 2318;
+  const player: PlayerView = { x: 1520, y: 1100, hp: 5 };
+  for (let i = 0; i < 6; i++) {
+    hurtCreature(e, 1 + i * 0.1, 1, 120, true);
+    staggerCreature(e, 1.05 + i * 0.1, 1);
+    for (let step = 0; step < 10; step++) {
+      stepCreature(e, 1.1 + i * 0.1 + step * DT, DT, player);
+      assert.ok(
+        e.x <= 2318 - 16 + 1e-6 && e.x >= 1482 + 16 - 1e-6,
+        `encounter foe escaped seal at x=${e.x}`,
+      );
+    }
+  }
+  e.x = 2240;
+  e.shove = 0;
+  e.phase = "engage";
+  e.phaseAt = 2;
+  e.seenAt = 2;
+  run([e], player, 10, () => {}, 2);
+  assert.ok(
+    e.x < 2240 - CREATURES.moss.leash,
+    `expected encounter foe to chase past normal leash, stayed at x=${e.x}`,
+  );
+});
+
+test("刺棘射手、石壳重锤霸体、影刃瞬移与爆裂孢囊机制各自正常触发", () => {
+  // Spitter emits a projectile instead of diving into melee
+  const spitter = spawn(1400, "spitter-1", 2);
+  spitter.hp = 2;
+  const spitterEvents: CreatureEvent[] = [];
+  const pSpitter: PlayerView = { x: 1080, y: 1100, hp: 5 };
+  for (let time = DT; time < 3.5; time += DT) {
+    coordinateCreatures([spitter], time, pSpitter);
+    const hit = stepCreature(spitter, time, DT, pSpitter, spitterEvents);
+    assert.equal(hit, false);
+  }
+  assert.ok(spitterEvents.some((ev) => ev.kind === "projectile"));
+
+  // Late-game spitter (home >= 24000) fires a spread of two projectiles
+  const lateSpitter = spawn(25000, "spitter-late", 2);
+  lateSpitter.hp = 2;
+  const lateEvents: CreatureEvent[] = [];
+  const pLate: PlayerView = { x: 24680, y: 1100, hp: 5 };
+  for (let time = DT; time < 3.5; time += DT) {
+    coordinateCreatures([lateSpitter], time, pLate);
+    stepCreature(lateSpitter, time, DT, pLate, lateEvents);
+  }
+  assert.ok(
+    lateEvents.filter((ev) => ev.kind === "projectile").length >= 2,
+    "expected late-game spitter to fire dual projectiles",
+  );
+
+  // Crusher keeps windup super-armor against light hits, yields to armorBreak, and emits shockwave
+  const crusher = spawn(1000, "crusher-1", 3);
+  crusher.hp = 5;
+  crusher.phase = "windup";
+  crusher.warn = 0.4;
+  crusher.phaseAt = 1;
+  assert.equal(hurtCreature(crusher, 1.1, 1, 40, false), "hit");
+  assert.equal(crusher.hp, 4);
+  assert.equal(crusher.phase, "windup");
+  assert.equal(hurtCreature(crusher, 1.2, 1, 40, true), "hit");
+  assert.equal(crusher.phase, "recover");
+
+  // Stalker blinks within sealed bounds during windup
+  const stalker = spawn(1200, "stalker-1", 4);
+  stalker.hp = 3;
+  stalker.arena = "room-3-ambush-1";
+  stalker.edgeMin = 1000;
+  stalker.edgeMax = 1700;
+  const pStalker: PlayerView = { x: 1380, y: 1100, hp: 5 };
+  let blinked = false;
+  for (let time = DT; time < 3; time += DT) {
+    coordinateCreatures([stalker], time, pStalker);
+    stepCreature(stalker, time, DT, pStalker);
+    if (stalker.blinkAt !== undefined) blinked = true;
+    assert.ok(stalker.x >= 1016 - 1e-6 && stalker.x <= 1700 - 16 + 1e-6);
+  }
+  assert.ok(blinked, "stalker blinked to flank");
+
+  // Spore detonates after windup fuse and Mirage triggers split flag at half HP
+  const spore = spawn(1040, "spore-1", 5);
+  spore.hp = 2;
+  const sporeEvents: CreatureEvent[] = [];
+  for (let time = DT; time < 2.2; time += DT) {
+    coordinateCreatures([spore], time, { x: 1000, y: 1100, hp: 5 });
+    stepCreature(spore, time, DT, { x: 1000, y: 1100, hp: 5 }, sporeEvents);
+  }
+  assert.ok(sporeEvents.some((ev) => ev.kind === "explode"));
+
+  const mirage = spawn(1100, "mirage-1", 0);
+  mirage.elite = "mirage";
+  mirage.hp = 4;
+  mirage.maxHp = 4;
+  hurtCreature(mirage, 1, 1, 12, true);
+  hurtCreature(mirage, 1.2, 1, 12, true);
+  assert.equal(mirage.miragePending, true);
 });

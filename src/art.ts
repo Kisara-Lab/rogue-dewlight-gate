@@ -192,11 +192,21 @@ function paintPlatform(
     stroke(
       c,
       [
-        [5, top + 0.5],
-        [w - 5, top + 0.5],
+        [4, top + 0.5],
+        [w - 4, top + 0.5],
       ],
-      "#c4fff0",
-      1.5,
+      "rgba(226,255,248,.88)",
+      1.8,
+    );
+    stroke(
+      c,
+      [
+        [10, top + 28],
+        [w * 0.75, top + 42],
+        [w - 20, top + 29],
+      ],
+      "rgba(130,224,228,.35)",
+      1.1,
     );
     stroke(
       c,
@@ -379,11 +389,20 @@ function paintPlatform(
   stroke(
     c,
     [
-      [4, top],
-      [w - 4, top],
+      [4, top + 3],
+      [w - 4, top + 3],
     ],
-    "rgba(181,219,150,.62)",
-    1,
+    "rgba(8,22,28,.45)",
+    1.6,
+  );
+  stroke(
+    c,
+    [
+      [3, top + 0.5],
+      [w - 3, top + 0.5],
+    ],
+    "rgba(216,244,186,.82)",
+    1.8,
   );
   for (let x = 12; x < w - 8; x += 6 + r() * 11) {
     const h = 3 + r() * 12;
@@ -748,10 +767,10 @@ export class ArtDirector {
       glow(c, 128, 128, 127, "rgba(255,221,151,.6)"),
     );
     texture(scene, "vignette", 1000, 800, (c) => {
-      const v = c.createRadialGradient(500, 380, 180, 500, 380, 630);
+      const v = c.createRadialGradient(500, 380, 260, 500, 380, 700);
       v.addColorStop(0, "rgba(0,6,18,0)");
-      v.addColorStop(0.65, "rgba(0,6,18,.05)");
-      v.addColorStop(1, "rgba(0,6,18,.72)");
+      v.addColorStop(0.68, "rgba(0,6,18,.04)");
+      v.addColorStop(1, "rgba(0,6,18,.36)");
       c.fillStyle = v;
       c.fillRect(0, 0, 1000, 800);
     });
@@ -809,12 +828,13 @@ export class ArtDirector {
     reduced: boolean,
     title: boolean,
     rich = true,
+    inCombat = false,
   ) {
     this.dream.draw(cam, pose.clock, region, reduced, rich);
     this.falls.draw(cam, pose.clock, region, reduced, title);
     this.architecture.draw(cam, title);
     this.actionLight.draw(pose, title, reduced);
-    this.vistas.draw(cam, !title, region, rich, pose);
+    this.vistas.draw(cam, !title, region, rich, pose, inCombat);
     this.sanctuaries.forEach((image) =>
       image.setVisible(
         !title && Math.abs(image.x - pose.x) < cam.width / cam.zoom + 500,

@@ -9,6 +9,7 @@ export class JourneyCamera {
   private lead = 0;
   private viewport = "";
   private focus: { x: number; y: number; born: number } | null = null;
+  private peek = 0;
   awaken(x: number, y: number, clock: number) {
     this.focus = { x, y, born: clock };
   }
@@ -16,6 +17,7 @@ export class JourneyCamera {
     this.clock = -1;
     this.focus = null;
     this.lead = 0;
+    this.peek = 0;
   }
   update(
     p: {
@@ -29,6 +31,8 @@ export class JourneyCamera {
       attackAt: number;
       strikeAt?: number;
       arena?: { left: number; right: number; floor: number };
+      encounter?: { left: number; right: number; floor: number };
+      lookDown?: boolean;
     },
     width: number,
     height: number,
@@ -56,18 +60,9 @@ export class JourneyCamera {
         ? Math.min(1, age / 0.6) * Math.min(1, (3 - age) / 0.8)
         : 0;
     const dash = p.clock - p.dashAt < 0.35;
-    const combat = p.clock - Math.max(p.attackAt, p.strikeAt ?? -999) < 0.6;
     const targetZoom =
       baseZoom *
-      (reduced
-        ? 1
-        : ceremony > 0
-          ? 1 - ceremony * 0.065
-          : dash
-            ? 0.975
-            : combat
-              ? 1.018
-              : 1);
+      (reduced ? 1 : ceremony > 0 ? 1 - ceremony * 0.065 : dash ? 0.988 : 1);
     this.zoom = snap
       ? targetZoom
       : this.zoom + (targetZoom - this.zoom) * ease(5);
@@ -79,6 +74,12 @@ export class JourneyCamera {
       this.zoom = snap
         ? arenaZoom
         : this.zoom + (arenaZoom - this.zoom) * ease(5);
+    } else if (p.encounter) {
+      const encZoom = Math.min(
+        baseZoom,
+        width / (p.encounter.right - p.encounter.left + 160),
+      );
+      this.zoom = snap ? encZoom : this.zoom + (encZoom - this.zoom) * ease(5);
     }
     const w = width / this.zoom,
       h = height / this.zoom;
@@ -87,30 +88,42 @@ export class JourneyCamera {
         ? Math.sign(p.vx) * Math.min(w * 0.13, 130)
         : this.lead;
     this.lead = snap ? 0 : this.lead + (desiredLead - this.lead) * ease(2.8);
+    this.peek = snap
+      ? 0
+      : this.peek + ((p.lookDown ? 95 : 0) - this.peek) * ease(6);
     let tx = p.x - w * 0.5 + this.lead;
     // Hold a vertical window around the feet so every small jump does not move the world.
     const feet = p.y - this.y;
     let ty = this.y;
-    const upper = h * 0.43,
-      lower = h * 0.72;
+    const upper = h * 0.4,
+      lower = h * 0.68;
     if (feet < upper) ty = p.y - upper;
     if (feet > lower) ty = p.y - lower;
-    if (p.onGround) ty = p.y - h * 0.66;
-    else if (p.vy > 350) ty += Math.min(65, (p.vy - 350) * 0.1);
+    if (p.onGround) ty = p.y - h * 0.62;
+    else if (p.vy > 280) ty += Math.min(150, (p.vy - 280) * 0.28);
+    if (p.onGround && !p.arena && !p.encounter) ty += this.peek;
     if (this.focus && ceremony > 0) {
       tx += (this.focus.x - w * 0.5 - tx) * ceremony * 0.65;
       ty += (this.focus.y - h * 0.72 - ty) * ceremony;
     }
     if (p.arena) {
       tx = (p.arena.left + p.arena.right) / 2 - w / 2;
-      ty = p.arena.floor - h * 0.72;
+      ty = p.arena.floor - h * 0.66;
+    } else if (p.encounter) {
+      const minX = p.encounter.left - 80;
+      const maxX = p.encounter.right + 80 - w;
+      tx =
+        minX >= maxX
+          ? (p.encounter.left + p.encounter.right) / 2 - w / 2
+          : Math.max(minX, Math.min(maxX, tx));
+      ty = p.encounter.floor - h * 0.65;
     }
     this.x = snap ? tx : this.x + (tx - this.x) * ease(reduced ? 14 : 7);
     this.y = snap
-      ? p.y - h * 0.66
-      : this.y + (ty - this.y) * ease(reduced ? 14 : p.vy > 350 ? 9 : 4);
+      ? p.y - h * 0.62
+      : this.y + (ty - this.y) * ease(reduced ? 14 : p.vy > 280 ? 10 : 4.5);
     this.x = Math.max(0, Math.min(Math.max(0, worldWidth - w), this.x));
-    this.y = Math.max(-120, Math.min(Math.max(-120, floor + 250 - h), this.y));
+    this.y = Math.max(-120, Math.min(Math.max(-120, floor + 290 - h), this.y));
     this.clock = p.clock;
     this.viewport = viewport;
     this.playerX = p.x;

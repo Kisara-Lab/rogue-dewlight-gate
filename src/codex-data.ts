@@ -1,0 +1,1299 @@
+import {
+  BOONS,
+  BOON_IDS,
+  SYNERGIES,
+  SYNERGY_IDS,
+  activeSynergies,
+  type BoonId,
+} from "./boons.ts";
+import { BGM_TRACKS, type BgmTrackId } from "./bgm.ts";
+import { BOSSES, BOSS_ORDER, type BossId } from "./content/bosses.ts";
+import {
+  CREATURES,
+  CREATURE_KINDS,
+  creatureKind,
+  type CreatureKind,
+} from "./content/creatures.ts";
+import { ELITES, ELITE_KINDS, type EliteKind } from "./content/elites.ts";
+import {
+  BLINKS,
+  PARRY_ENERGY,
+  PARRY_WINDOW,
+  SKILLS,
+  SWORD_ATTACKS,
+} from "./content/skills.ts";
+import {
+  combatProps,
+  encounters,
+  prisms,
+  rooms,
+  springPads,
+  wildSpawns,
+} from "./level.ts";
+import { names, stories, type Save } from "./state.ts";
+
+export type CodexCategoryId =
+  "creatures" | "bosses" | "boons" | "skills" | "world" | "music";
+
+export interface CodexCategoryMeta {
+  id: CodexCategoryId;
+  numeral: string;
+  title: string;
+  subtitle: string;
+}
+
+export const CODEX_CATEGORIES: readonly CodexCategoryMeta[] = [
+  {
+    id: "creatures",
+    numeral: "卷一",
+    title: "庭院敌影",
+    subtitle: "6 种生态异变与弱点解析",
+  },
+  {
+    id: "bosses",
+    numeral: "卷二",
+    title: "精英与守关者",
+    subtitle: "5 种词缀与四幕冠冕对策",
+  },
+  {
+    id: "boons",
+    numeral: "卷三",
+    title: "祝福与羁绊",
+    subtitle: "12 项晨露流派与 6 组双祝福共鸣",
+  },
+  {
+    id: "skills",
+    numeral: "卷四",
+    title: "剑舞与战技",
+    subtitle: "连携招式、招架、束缚与战场机制",
+  },
+  {
+    id: "world",
+    numeral: "卷五",
+    title: "六园风物志",
+    subtitle: "六座庭院地貌、评级与三座石碑",
+  },
+  {
+    id: "music",
+    numeral: "卷六",
+    title: "庭院原声鉴赏",
+    subtitle: "10 首原创配乐 · 支持卷内即时试听",
+  },
+];
+
+export interface CodexStat {
+  label: string;
+  value: string;
+  pct?: number;
+  tone?: "gold" | "dew" | "ember" | "violet";
+}
+
+export interface CodexAction {
+  kind: "rematch" | "warp" | "preview-bgm" | "stop-bgm";
+  target: string;
+  label: string;
+}
+
+export interface CodexEntry {
+  id: string;
+  category: CodexCategoryId;
+  kind:
+    | "creature"
+    | "elite"
+    | "boss"
+    | "boon"
+    | "synergy"
+    | "skill"
+    | "garden"
+    | "monument"
+    | "bgm";
+  artKey: string;
+  title: string;
+  subtitle: string;
+  tag: string;
+  accent: string;
+  unlocked: boolean;
+  owned?: boolean;
+  count?: number;
+  summary: string;
+  tactics: string;
+  lore: string;
+  stats: CodexStat[];
+  relatedIds: string[];
+  action?: CodexAction;
+  searchText: string;
+}
+
+const CREATURE_LORE: Record<
+  CreatureKind,
+  { summary: string; lore: string; related: string[] }
+> = {
+  moss: {
+    summary:
+      "栖息在晨露苔阶间的地面哨兵，擅长稳步逼近，并在多人围攻时穿身包夹后背。",
+    lore: "清晨露水最先凝结在它们的叶冠上。单独行动时谨慎试探，同伴受创倒下后则会立刻警觉围拢。",
+    related: ["skill:combo", "skill:parry", "elite:thorn"],
+  },
+  moth: {
+    summary:
+      "在花影与廊柱间高低错层盘旋的飞影，捕捉到空隙时会斜向俯冲挥翼扑击。",
+    lore: "它们喜欢停留在风铃与琉璃灯环之间。多只露蛾同场会自动拉开飞行高度，避开地面盲斩。",
+    related: ["skill:rise", "skill:bloom", "boon:aerial-grace"],
+  },
+  spitter: {
+    summary:
+      "中远距离游走的棘刺射手，主动作出后跳拉开 240~380px 射界并瞄准发射荆棘晶针。",
+    lore: "后期风铃树冠与终幕花庭中的射手会改以双发扇形齐射封路；一旦晶针被你的剑锋弹回，威力反而倍增。",
+    related: ["skill:parry", "boon:bullet-reflect", "synergy:mirror-volley"],
+  },
+  crusher: {
+    summary:
+      "身披 5 点重甲的石壳重锤手，蓄力锤地期间免疫正面普通轻击打断，并释放双向贴地冲击波。",
+    lore: "它们本是修筑温室石台的守护机关，如今只余下沉闷的叩地本能；击败重锤极易震落回血露滴。",
+    related: ["skill:combo", "skill:aerial", "boon:heavy-cleave"],
+  },
+  stalker: {
+    summary:
+      "擅长潜影背刺的高速刺客，进入警戒后瞬移到你身后留下绯金轨迹，随即发动长距居合突刺。",
+    lore: "瞬移落点始终受限于战场封路边界；紧盯绯金预警线并在转身瞬间按下右键弹反，便能反制一切偷袭。",
+    related: ["skill:parry", "boon:mirror-riposte", "boon:flash-step"],
+  },
+  spore: {
+    summary:
+      "低空浮游的 bioluminescent 孢囊，贴近或阵亡时会点燃红金膨胀引信，随后炸裂并波及敌我双方。",
+    lore: "最致命的毒瘤亦是最锋利的炸药：一记重斩或穿枝将其抽飞进怪潮中心，往往能引发壮观的连锁清屏。",
+    related: ["skill:branch", "boon:spore-chain", "skill:props"],
+  },
+};
+
+const ELITE_META: Record<
+  EliteKind,
+  { accent: string; lore: string; related: string[] }
+> = {
+  thorn: {
+    accent: "#d9b17a",
+    lore: "背壳长满角质逆刺，正面承受轻斩时会弹刀火星四溅，逼使旅者学会绕背、重斩破甲或以技破防。",
+    related: ["skill:combo", "skill:branch", "boon:streak-frenzy"],
+  },
+  gale: {
+    accent: "#9fe8f2",
+    lore: "受花信疾风裹挟的狂躁变体，起手与回收几乎无缝衔接，一旦破防也会慷慨吐出额外光能与微光珠。",
+    related: ["skill:parry", "boon:wind-feather", "boon:flash-step"],
+  },
+  warden: {
+    accent: "#ffe7a4",
+    lore: "自身不急于近身，而是持续向 420px 内友军编织光盾；切断连线或以藤蔓将其束缚，便是破阵钥匙。",
+    related: ["skill:bind", "boon:vine-siphon", "creature:crusher"],
+  },
+  venom: {
+    accent: "#9bf27e",
+    lore: "体内淤积了腐败露水，每次出招与倒下都会污染地面；击破后体内纯净精华会凝成回血露滴。",
+    related: ["skill:bind", "skill:aerial", "synergy:eternal-dew"],
+  },
+  mirage: {
+    accent: "#8ae8ff",
+    lore: "折光镜影在生命过半时从躯壳裂解出一道 1 HP 青蓝残影协同夹击，唯有用锐利爆发直取本体。",
+    related: ["skill:bloom", "boon:spore-chain", "garden:3"],
+  },
+};
+
+const BOSS_META: Record<
+  BossId,
+  {
+    accent: string;
+    trackId: BgmTrackId;
+    titleSub: string;
+    summary: string;
+    tactics: string;
+    lore: string;
+  }
+> = {
+  "dew-crown": {
+    accent: "#a8e6c6",
+    trackId: "b1",
+    titleSub: "第一幕 · 露水门廊决斗",
+    summary:
+      "被荆棘旧梦包裹的首席冠冕守卫，拥有 60 / 80 点生命与清晰的 0.6s 蓄力预警，承担战斗教学职责。",
+    tactics:
+      "开场必定先手直线冲锋，右键招架可直接打出长达 2 秒以上的失衡双倍窗口；半血进入狂怒后会加快震地根浪与跃击频率，用空格或二段跳越过根浪即可。",
+    lore: "它曾跪守在晨露碑前聆听第一声风铃，直到藤蔓盖住了眼帘。",
+  },
+  twin: {
+    accent: "#a8d8ff",
+    trackId: "b2",
+    titleSub: "第二幕 · 双体共斗竞技场",
+    summary:
+      "一分为二的折光双影（各 30 / 40 HP），左右交替施压、飞跃换位，倒下一体后另一体仍会狂怒追击。",
+    tactics:
+      "利用 Q 折光穿枝二段瞬斩拉开距离各个击破；招架单影冲锋后立刻用上挑 E + R 空中回旋爆发，优先削减同侧一只的血量避免双狂怒。",
+    lore: "破碎的镜桥把同一份忠诚折射成两道身影，彼此呼应却忘了停歇。",
+  },
+  mirror: {
+    accent: "#c9f4ea",
+    trackId: "b3",
+    titleSub: "第三幕 · 双层镜盾试炼",
+    summary:
+      "70 / 90 点生命，开场自带 2 层琉璃镜盾，期间正面直斩会被镜面折射弹开。",
+    tactics:
+      "破盾三法：右键弹反它射出的晶刃使其原路飞回砸碎镜盾；按 T 键用藤蔓直接绞碎一层镜盾；或用「根脉震颤」羁绊打穿防御。",
+    lore: "风铃树冠下无人能藏身——唯独面对真实迎击它自己的倒影，镜壳才会碎裂。",
+  },
+  final: {
+    accent: "#ffae85",
+    trackId: "b4",
+    titleSub: "终幕 · 开场即狂怒的终局试炼",
+    summary:
+      "120 / 150 点生命且 `alwaysEnraged: true`：从苏醒第 1 秒起便以满速率衔接放射辉光、跃击与扫荡。",
+    tactics:
+      "携带成型双祝福羁绊迎战！善用「青空舞者」三段跳躲避横扫与地波，「千镜回响」借高频招架倾泻追踪晶针，低血量保持 45 光能随时用 V 凝露回春。",
+    lore: "在清晨真正醒来之前，它挡在门前问出最后的问题——你是否仍愿意替这片庭院留住一点温度。",
+  },
+};
+
+const GARDEN_META = [
+  {
+    sub: "ACT 01 · 安全起步与初战",
+    summary:
+      "长着嫩芽的小门廊，分布教学矮台、4 盏晨露棱镜、首场庭院遭遇战与露冠守卫。",
+    lore: "第一束清晨微光在这里落下，教会你跳跃、招架、藤蔓与接住祝福。",
+  },
+  {
+    sub: "ACT 01 可选支线 · 风语试验",
+    summary:
+      "横跨浅溪的双场遭遇战支线，密布玻璃风花与高跳露苞，藏有前期最丰厚的祝福与风语签。",
+    lore: "风花旋转八秒便会逆转方向；愿意多走这一程的人，往往早已备好面对双影的羽翼。",
+  },
+  {
+    sub: "ACT 02 · 碎光与重锤之桥",
+    summary:
+      "悬空碎镜走廊与光路折返谜题，石壳重锤与爆裂孢囊开始巡逻，深处坐落着双影守卫。",
+    lore: "破碎并非终结，而是光学会转弯的起点。",
+  },
+  {
+    sub: "ACT 02 · 温室叶台秘境",
+    summary:
+      "需要用 T 键固定滑动叶台的停驻温室，影刃突袭者与幻影精英频繁在这里利用地形埋伏。",
+    lore: "藤蔓若能缠住急躁的影子，也同样能温柔地托住摇晃的玻璃台面。",
+  },
+  {
+    sub: "ACT 03 · 高空风道试炼",
+    summary:
+      "风铃共鸣的高空木冠带，射手密集、守卫持盾，登顶后将在镜坛迎战两层镜盾的破镜守卫。",
+    lore: "风从下面托起你的裙摆，只要记得先在风铃旁深吸一口气。",
+  },
+  {
+    sub: "FINALE · 晨光归位之地",
+    summary:
+      "全六种敌影与五种精英齐聚的终极花庭，穿过最后两场激战与高能露晶阵，直面终末守卫。",
+    lore: "生长不必独行；当你推开最后的门，整座花园都会为你一起醒来。",
+  },
+];
+
+const TRACK_DETAILS: Record<
+  BgmTrackId,
+  { bpm: number; cue: string; palette: string; lore: string }
+> = {
+  theme: {
+    bpm: 92,
+    cue: "标题页面 · 启程主题曲",
+    palette: "独奏钢琴、竖琴拨弦与温暖弦乐层叠出Wild Orchard意象。",
+    lore: "未曾醒来的果园主题旋律，将在结局《晨光尽头》中重新回归。",
+  },
+  s1: {
+    bpm: 88,
+    cue: "第一幕 · 露水门廊与蕨叶浅溪",
+    palette: "毛毡钢琴 + 竖琴 + 露珠般清脆钢片琴，伴随轻柔大提琴铺底。",
+    lore: "为晨雾中的安全起点定下温柔又略带微光的呼吸感。",
+  },
+  s2: {
+    bpm: 104,
+    cue: "第二幕 · 碎镜长桥与停驻温室",
+    palette: "晶莹马林巴与玻璃琴突显冷冽反光与空灵回响。",
+    lore: "空间变奏提示地形更加立体，破镜与影刃开始潜伏。",
+  },
+  s3: {
+    bpm: 114,
+    cue: "第三幕 / 终幕 · 风铃树冠与花庭",
+    palette: "通透长笛旋律、风铃摇曳与流动弦乐群。",
+    lore: "带着高空风区的飘逸，以及迈向最终决战前的庄严孤寂。",
+  },
+  s4: {
+    bpm: 138,
+    cue: "全幕通用 · 藤蔓封路遭遇战",
+    palette: "框架鼓与太鼓节奏推动高频清晰的断奏弦乐与灵动长笛。",
+    lore: "故意留空低频混响，让每一声弹刀与连线断裂清清楚楚。",
+  },
+  b1: {
+    bpm: 126,
+    cue: "第一幕 Boss · 露冠守卫决斗",
+    palette: "仪式感大小提琴固定节奏型，狂怒后叠入高频打击与提升响度。",
+    lore: "规整而压迫的拍点，替初学者留出清晰的 0.6s 冲锋听音辨位。",
+  },
+  b2: {
+    bpm: 134,
+    cue: "第二幕 Boss · 双影守卫共斗",
+    palette: "小提琴与大提琴双声部卡农式追逐对话。",
+    lore: "用两把主奏乐器的交替应答还原双体左右夹击的节奏拉扯。",
+  },
+  b3: {
+    bpm: 132,
+    cue: "第三幕 Boss · 破镜守卫对决",
+    palette: "脆亮羽管键琴、钟琴与切分强拍弦乐。",
+    lore: "节拍像镜面一样对称清晰，天然引导玩家抓右键弹反晶刃。",
+  },
+  b4: {
+    bpm: 150,
+    cue: "终幕 Boss · 终末守卫决战",
+    palette: "开场即狂怒：铜管齐奏、疾速弦乐、重太鼓定音鼓与高音晨露变奏。",
+    lore: "不再等待半血转阶段，从第 1 秒便把全部命运写进音符。",
+  },
+  e00: {
+    bpm: 80,
+    cue: "结局 · 击败终末守卫后触发",
+    palette: "卸下全部打击乐，仅剩温暖独奏钢琴与室内弦乐四重奏。",
+    lore: "回收第一首《晨露门廊》与主题旋律，宣告清晨终于真正醒来。",
+  },
+};
+
+function creatureGardens(typeIndex: number): string[] {
+  const found = new Set<number>();
+  for (const s of wildSpawns) {
+    if (s.type === typeIndex) found.add(s.room);
+  }
+  for (const a of encounters) {
+    if ([...a.wave, ...a.wave2].some((w) => w.type === typeIndex)) {
+      found.add(a.room);
+    }
+  }
+  return [...found].sort((a, b) => a - b).map((r) => rooms[r].name);
+}
+
+function buildSearchText(parts: readonly (string | undefined)[]): string {
+  return parts.filter(Boolean).join(" ").toLowerCase();
+}
+
+export function buildCodexEntries(
+  save: Save,
+  options: {
+    started?: boolean;
+    previewTrack?: BgmTrackId | null;
+    maxAirJumps?: number;
+  } = {},
+): CodexEntry[] {
+  const entries: CodexEntry[] = [];
+  const unlockedSynergies = new Set(
+    activeSynergies(save.boons).map((s) => s.id),
+  );
+  const started = !!options.started;
+  const maxAirJumps = options.maxAirJumps ?? 1;
+
+  // 1. Volume I: 6 Enemy Archetypes
+  CREATURE_KINDS.forEach((kind, idx) => {
+    const spec = CREATURES[kind];
+    const meta = CREATURE_LORE[kind];
+    const count = save.bestiary[kind] ?? 0;
+    const habitats = creatureGardens(idx);
+    const unlocked = count > 0;
+    const related = [
+      ...meta.related,
+      ...rooms
+        .map((r, ri) => (habitats.includes(r.name) ? `garden:${ri}` : ""))
+        .filter(Boolean)
+        .slice(0, 2),
+    ];
+    entries.push({
+      id: `creature:${kind}`,
+      category: "creatures",
+      kind: "creature",
+      artKey: kind,
+      title: spec.name,
+      subtitle: `${spec.role} · 出没于 ${habitats.join(" / ") || "各庭院"}`,
+      tag: `ENEMY 0${idx + 1}`,
+      accent:
+        kind === "spitter"
+          ? "#9ef5b9"
+          : kind === "crusher"
+            ? "#f7c59f"
+            : kind === "stalker"
+              ? "#ff94b8"
+              : kind === "spore"
+                ? "#d6ff9e"
+                : "#b8e6d2",
+      unlocked,
+      count,
+      summary: meta.summary,
+      tactics: unlocked
+        ? spec.weakness
+        : `尚未记录击败档案：前往 ${habitats.slice(0, 2).join(" 或 ")} 击败 1 只即可解锁弱点剖析。`,
+      lore: meta.lore,
+      stats: [
+        {
+          label: "基础生命",
+          value: `${spec.baseHp} HP`,
+          pct: Math.round((spec.baseHp / 5) * 100),
+          tone: "dew",
+        },
+        {
+          label: "追击移速",
+          value: `${spec.chase} px/s`,
+          pct: Math.min(100, Math.round((spec.chase / 180) * 100)),
+          tone: "violet",
+        },
+        {
+          label: "攻击距离",
+          value: `${spec.strikeRange} px`,
+          pct: Math.min(100, Math.round((spec.strikeRange / 450) * 100)),
+          tone: "gold",
+        },
+        {
+          label: "预警前摇",
+          value: `${spec.windup.toFixed(2)}s`,
+          pct: Math.min(100, Math.round((spec.windup / 1) * 100)),
+          tone: "ember",
+        },
+      ],
+      relatedIds: related,
+      searchText: buildSearchText([
+        spec.name,
+        spec.role,
+        spec.weakness,
+        meta.summary,
+        meta.lore,
+        ...habitats,
+        kind,
+      ]),
+    });
+  });
+
+  // 2. Volume II: 5 Elites + 4 Bosses
+  ELITE_KINDS.forEach((ek) => {
+    const el = ELITES[ek];
+    const em = ELITE_META[ek];
+    const count = save.bestiary[`elite:${ek}`] ?? 0;
+    const unlocked = count > 0;
+    entries.push({
+      id: `elite:${ek}`,
+      category: "bosses",
+      kind: "elite",
+      artKey: ek,
+      title: `精英 · ${el.name}`,
+      subtitle: `词缀强化 · +${el.hp} HP · 击破奖励 ${el.dropEnergy} 光能`,
+      tag: "ELITE AFFIX",
+      accent: em.accent,
+      unlocked,
+      count,
+      summary: el.summary,
+      tactics: unlocked
+        ? el.weakness
+        : "尚未正面击破此精英词缀：击败携带该词缀的敌人一次后解锁对策详注。",
+      lore: em.lore,
+      stats: [
+        {
+          label: "额外生命",
+          value: `+${el.hp} HP`,
+          pct: Math.round((el.hp / 2) * 100),
+          tone: "gold",
+        },
+        {
+          label: "移速倍率",
+          value: `${Math.round(el.speed * 100)}%`,
+          pct: Math.min(100, Math.round((el.speed / 1.4) * 100)),
+          tone: "dew",
+        },
+        {
+          label: "冷却间隔",
+          value: `${Math.round(el.cooldown * 100)}%`,
+          pct: Math.min(100, Math.round((el.cooldown / 1.2) * 100)),
+          tone: "ember",
+        },
+        {
+          label: "击败掉落",
+          value: el.dropBead ? `+${el.dropEnergy}光 · 微光珠` : "高阶护甲",
+          pct: 80,
+          tone: "violet",
+        },
+      ],
+      relatedIds: em.related,
+      searchText: buildSearchText([
+        el.name,
+        el.summary,
+        el.weakness,
+        em.lore,
+        "精英",
+        ek,
+      ]),
+    });
+  });
+
+  BOSS_ORDER.forEach((id, idx) => {
+    const boss = BOSSES[id];
+    const bm = BOSS_META[id];
+    const cleared = save.clearedBosses.includes(id);
+    const count = save.bestiary[`boss:${id}`] ?? (cleared ? 1 : 0);
+    const unlocked = cleared || count > 0;
+    entries.push({
+      id: `boss:${id}`,
+      category: "bosses",
+      kind: "boss",
+      artKey: id,
+      title: boss.name,
+      subtitle: `${bm.titleSub} · ${rooms[boss.room].name}`,
+      tag: `ACT 0${idx + 1} BOSS`,
+      accent: bm.accent,
+      unlocked,
+      owned: cleared,
+      count,
+      summary: bm.summary,
+      tactics: unlocked
+        ? bm.tactics
+        : `前往第 ${idx + 1} 幕（${rooms[boss.room].name}）唤醒并击败「${boss.name}」后解锁完整对策并开启再战入口。`,
+      lore: bm.lore,
+      stats: [
+        {
+          label: "普通 / 挑战",
+          value: `${boss.normalHp} / ${boss.challengeHp} HP`,
+          pct: Math.round((boss.challengeHp / 150) * 100),
+          tone: "gold",
+        },
+        {
+          label: "形态机制",
+          value: boss.twin
+            ? "双体共斗"
+            : boss.shield
+              ? `${boss.shield} 层镜盾`
+              : boss.alwaysEnraged
+                ? "全程狂怒"
+                : "半血狂怒",
+          pct: 100,
+          tone: boss.alwaysEnraged ? "ember" : "dew",
+        },
+        {
+          label: "前摇节奏",
+          value: `${Math.round(boss.warningScale * 100)}%`,
+          pct: Math.round(boss.warningScale * 85),
+          tone: "violet",
+        },
+        {
+          label: "讨伐状态",
+          value: unlocked ? `已击败 ${count} 次` : "守护中",
+          pct: unlocked ? 100 : 18,
+          tone: "gold",
+        },
+      ],
+      relatedIds: [
+        `garden:${boss.room}`,
+        `bgm:${bm.trackId}`,
+        "skill:parry",
+        "skill:bind",
+      ],
+      action:
+        started && cleared
+          ? { kind: "rematch", target: id, label: "立刻再次挑战" }
+          : undefined,
+      searchText: buildSearchText([
+        boss.name,
+        bm.titleSub,
+        bm.summary,
+        bm.tactics,
+        bm.lore,
+        rooms[boss.room].name,
+        id,
+      ]),
+    });
+  });
+
+  // 3. Volume III: 12 Boons + 6 Synergies
+  for (const id of BOON_IDS) {
+    const b = BOONS[id];
+    const owned = save.boons.includes(id);
+    const matchingSyn = SYNERGY_IDS.map((sid) => SYNERGIES[sid]).filter((s) =>
+      s.requires.includes(id),
+    );
+    const partnerIds = matchingSyn.flatMap((s) =>
+      s.requires.filter((req) => req !== id).map((p) => `boon:${p}`),
+    );
+    const related = [
+      ...matchingSyn.map((s) => `synergy:${s.id}`),
+      ...partnerIds,
+    ];
+    entries.push({
+      id: `boon:${id}`,
+      category: "boons",
+      kind: "boon",
+      artKey: id,
+      title: b.name,
+      subtitle: `${b.tag}流派祝福 · ${owned ? "本局已融入" : "可通过三选一获取"}`,
+      tag: `BOON · ${b.tag}`,
+      accent: b.accent,
+      unlocked: true,
+      owned,
+      summary: b.summary,
+      tactics: matchingSyn.length
+        ? `与「${matchingSyn.map((s) => BOONS[s.requires.find((r) => r !== id)!].name).join(" / ")}」同时拥有时，将自动觉醒共鸣羁绊「${matchingSyn.map((s) => s.name).join(" / ")}」。`
+        : "每次肃清遭遇战或首次击败守关者均会弹出三选一祝福界面。",
+      lore: `晨露从剑锋滴落时凝成的微光契约，赋予旅者「${b.tag}」维度的崭新本能。`,
+      stats: [
+        {
+          label: "构筑流派",
+          value: b.tag,
+          pct: 100,
+          tone: "dew",
+        },
+        {
+          label: "本局状态",
+          value: owned ? "✦ 已获取" : "未获取",
+          pct: owned ? 100 : 20,
+          tone: owned ? "gold" : "violet",
+        },
+        {
+          label: "联动羁绊",
+          value: matchingSyn.map((s) => s.name).join(" / ") || "独立强化",
+          pct: matchingSyn.length ? 100 : 50,
+          tone: "ember",
+        },
+      ],
+      relatedIds: related,
+      searchText: buildSearchText([
+        b.name,
+        b.tag,
+        b.summary,
+        ...matchingSyn.map((s) => `${s.name} ${s.summary}`),
+        id,
+      ]),
+    });
+  }
+
+  for (const sid of SYNERGY_IDS) {
+    const s = SYNERGIES[sid];
+    const awakened = unlockedSynergies.has(sid);
+    const reqNames = s.requires.map((r) => BOONS[r].name).join(" + ");
+    entries.push({
+      id: `synergy:${sid}`,
+      category: "boons",
+      kind: "synergy",
+      artKey: sid,
+      title: `羁绊 · ${s.name}`,
+      subtitle: `前置组合：${reqNames}`,
+      tag: "DUAL SYNERGY",
+      accent: s.accent,
+      unlocked: true,
+      owned: awakened,
+      summary: s.summary,
+      tactics: `集齐「${reqNames}」两项祝福后无需额外操作，立刻在全身流光中自动觉醒并持续生效。选卡界面中会有金色羁绊提示条提醒你凑齐。`,
+      lore: "当两道同源微光在同一位旅者手中交汇，清晨便能改写原本的规则。",
+      stats: s.requires.map((req) => ({
+        label: BOONS[req].name,
+        value: save.boons.includes(req) ? "✧ 已就位" : "待选取",
+        pct: save.boons.includes(req) ? 100 : 15,
+        tone: save.boons.includes(req) ? "gold" : "dew",
+      })),
+      relatedIds: s.requires.map((r) => `boon:${r}`),
+      searchText: buildSearchText([s.name, s.summary, reqNames, "羁绊", sid]),
+    });
+  }
+
+  // 4. Volume IV: 10 Combat Techniques & Mechanics
+  const skillEntries: Omit<
+    CodexEntry,
+    "category" | "unlocked" | "searchText"
+  >[] = [
+    {
+      id: "skill:combo",
+      kind: "skill",
+      artKey: "combo",
+      title: "三段轻重剑斩",
+      subtitle: "左键 · 地面连携基础招式",
+      tag: "COMBAT 01",
+      accent: "#e8d79d",
+      summary: `连续点击左键打出平斩、上挑与「重斩第三段」；第三段向前突进 ${SWORD_ATTACKS.slash3.movement?.distance ?? 78}px 并直接击破荆棘甲与重锤霸体。`,
+      tactics:
+        "任何一斩命中敌人后都允许立刻取消后摇，衔接下一段斩击、冲刺、跳跃、招架或 Q / E / R 剑舞。",
+      lore: "简单而干脆的三记挥剑，是所有复杂剑舞的节拍根基。",
+      stats: [
+        {
+          label: "三段挥砍半径",
+          value: `${SWORD_ATTACKS.slash3.hits[0].reach} px`,
+          pct: 75,
+          tone: "gold",
+        },
+        {
+          label: "单次命中回能",
+          value: `+${SWORD_ATTACKS.slash1.feel.energy} / +${SWORD_ATTACKS.slash3.feel.energy}`,
+          pct: 60,
+          tone: "dew",
+        },
+        { label: "第三段破甲", value: "✧ 是", pct: 100, tone: "ember" },
+      ],
+      relatedIds: ["elite:thorn", "creature:crusher", "boon:heavy-cleave"],
+    },
+    {
+      id: "skill:air",
+      kind: "skill",
+      artKey: "air",
+      title: "滞空横斩",
+      subtitle: "空中左键 · 制空截击",
+      tag: "COMBAT 02",
+      accent: "#bfefff",
+      summary:
+        "离地状态下点击左键挥出横扫空斩，命中空中目标后可顺势接续 R 露华回旋或二/三段跳。",
+      tactics:
+        "配合「凌风剑意」可获得额外制空伤害与缓降滞空手感，对露蛾与炮手高台极有优势。",
+      lore: "风从足底托起时，剑刃不再受泥土束缚。",
+      stats: [
+        {
+          label: "攻击范围",
+          value: `${SWORD_ATTACKS.air.hits[0].reach} px`,
+          pct: 68,
+          tone: "dew",
+        },
+        {
+          label: "命中回能",
+          value: `+${SWORD_ATTACKS.air.feel.energy}`,
+          pct: 45,
+          tone: "gold",
+        },
+        { label: "空战流派", value: "凌风剑意强化", pct: 85, tone: "violet" },
+      ],
+      relatedIds: ["creature:moth", "boon:aerial-grace", "skill:bloom"],
+    },
+    {
+      id: "skill:branch",
+      kind: "skill",
+      artKey: "branch",
+      title: `Q · ${SKILLS.branch.name}`,
+      subtitle: `突进剑舞 · 含免费二段「瞬影穿刺」`,
+      tag: "SKILL Q",
+      accent: "#b2eee0",
+      summary: `消耗 ${SKILLS.branch.cost} 光能向前突进 ${SKILLS.branch.movement?.distance ?? 215}px 挥斩；${BLINKS.branch2.follows?.window ?? 1.2} 秒内再次按下 Q 可免费瞬移贯穿沿途所有敌人！`,
+      tactics:
+        "二段瞬刺期间角色处于短暂无敌穿梭状态，能直接穿越弹幕、毒池或双影守卫夹击。",
+      lore: "正如新枝穿过冬日栅栏那样利落，光芒总会在狭缝间自己找路。",
+      stats: [
+        {
+          label: "基础耗能",
+          value: `${SKILLS.branch.cost} 光能`,
+          pct: 55,
+          tone: "dew",
+        },
+        {
+          label: "基础冷却",
+          value: `${SKILLS.branch.cooldown}s`,
+          pct: 45,
+          tone: "gold",
+        },
+        {
+          label: "二段瞬刺",
+          value: `${BLINKS.branch2.blink?.dx ?? 260} px 免费`,
+          pct: 100,
+          tone: "violet",
+        },
+      ],
+      relatedIds: ["boon:light-dance", "synergy:blink-waltz", "creature:spore"],
+    },
+    {
+      id: "skill:rise",
+      kind: "skill",
+      artKey: "rise",
+      title: `E · ${SKILLS.rise.name}`,
+      subtitle: "升空挑飞 · 含二段「坠斩震地」",
+      tag: "SKILL E",
+      accent: "#d5ecb5",
+      summary: `消耗 ${SKILLS.rise.cost} 光能将近身敌人一起挑飞升空，随后再次按 E 可瞬间前跃并化作高速下落震地斩！`,
+      tactics:
+        "每次离地最多施放一次升锋，但落地或踩踏「弹跳露苞」即刷新；二段坠斩会破除荆棘甲与重锤霸体。",
+      lore: "先把阴影送往阳光够得到的高度，再让重力替你落锤。",
+      stats: [
+        {
+          label: "基础耗能",
+          value: `${SKILLS.rise.cost} 光能`,
+          pct: 68,
+          tone: "dew",
+        },
+        {
+          label: "基础冷却",
+          value: `${SKILLS.rise.cooldown}s`,
+          pct: 63,
+          tone: "gold",
+        },
+        {
+          label: "升空初速",
+          value: `${Math.abs(SKILLS.rise.launch?.speed ?? 560)}`,
+          pct: 88,
+          tone: "ember",
+        },
+      ],
+      relatedIds: ["skill:bloom", "boon:heavy-cleave", "creature:moth"],
+    },
+    {
+      id: "skill:bloom",
+      kind: "skill",
+      artKey: "bloom",
+      title: `R · ${SKILLS.bloom.name}`,
+      subtitle: "仅限空中 · 三段双向牵引旋舞",
+      tag: "SKILL R",
+      accent: "#ffe7b8",
+      summary: `消耗 ${SKILLS.bloom.cost} 光能在空中绽放前后双侧 ${SKILLS.bloom.hits[0].reach}px 剑花，牵引并连续打击 3 次，且前 0.48s 大幅减缓下落重力。`,
+      tactics: "完美衔接 E 升锋或二段跳起手，兼具聚怪与爆发破盾效果。",
+      lore: "三瓣旋开的花锋把风铃间的微尘尽数收进中心。",
+      stats: [
+        {
+          label: "基础耗能",
+          value: `${SKILLS.bloom.cost} 光能`,
+          pct: 95,
+          tone: "gold",
+        },
+        {
+          label: "基础冷却",
+          value: `${SKILLS.bloom.cooldown}s`,
+          pct: 100,
+          tone: "ember",
+        },
+        {
+          label: "多段攻击",
+          value: `${SKILLS.bloom.hits.length} 次双向斩击`,
+          pct: 100,
+          tone: "dew",
+        },
+      ],
+      relatedIds: ["skill:rise", "boon:aerial-grace", "elite:mirage"],
+    },
+    {
+      id: "skill:parry",
+      kind: "skill",
+      artKey: "parry",
+      title: "右键 · 剑锋招架",
+      subtitle: `${PARRY_WINDOW}s 完美弹反窗口 · 反弹一切晶刃与晶针`,
+      tag: "DEFENSE",
+      accent: "#fff0b5",
+      summary: `举剑迎击来袭攻势：成功招架回复 ${PARRY_ENERGY} 光能、刷新空中跳跃次数、开启「反击势能」，并将射手晶针与破镜晶刃原路高速反弹！`,
+      tactics:
+        "招架守关者冲锋可使其立刻大硬直并受双倍伤害；注：地面腐露毒池属于持续环境毒雾，不可靠招架刷资源。",
+      lore: "最沉重的力量往往不需要抵挡，只需轻轻偏斜一度角。",
+      stats: [
+        {
+          label: "弹反判定",
+          value: `${PARRY_WINDOW} 秒`,
+          pct: 80,
+          tone: "gold",
+        },
+        {
+          label: "基础回能",
+          value: `+${PARRY_ENERGY} 光能`,
+          pct: 70,
+          tone: "dew",
+        },
+        {
+          label: "反击强化",
+          value: "霜镜反刃 / 千镜回响",
+          pct: 100,
+          tone: "violet",
+        },
+      ],
+      relatedIds: [
+        "creature:spitter",
+        "creature:stalker",
+        "boss:mirror",
+        "synergy:mirror-volley",
+      ],
+    },
+    {
+      id: "skill:bind",
+      kind: "skill",
+      artKey: "bind",
+      title: "T · 藤蔓束缚与净毒",
+      subtitle: "25 光能（汲能降为 15）· 控场、破盾、定台与清毒",
+      tag: "UTILITY T",
+      accent: "#c6e8a6",
+      summary:
+        "呼唤藤蔓缠绕前方 330px 内最近的敌人（3 秒禁锢）、冻结移动叶台（5 秒）、撕开破镜守卫镜盾，并一键净化 260px 内腐露毒池。",
+      tactics:
+        "配合「根脉震颤」羁绊，束缚同时可直接对目标与 Boss 造成 1 点破甲伤害。",
+      lore: "园丁的手记写道：藤蔓不仅会缠住不速之客，也能替迷途者托起一片屋檐。",
+      stats: [
+        { label: "基础消耗", value: "25 光能", pct: 50, tone: "dew" },
+        { label: "敌人禁锢", value: "3.0 秒", pct: 75, tone: "gold" },
+        {
+          label: "毒池净化",
+          value: "260 px 一键清除",
+          pct: 100,
+          tone: "violet",
+        },
+      ],
+      relatedIds: [
+        "elite:warden",
+        "elite:venom",
+        "boss:mirror",
+        "synergy:root-quake",
+      ],
+    },
+    {
+      id: "skill:heal",
+      kind: "skill",
+      artKey: "heal",
+      title: "V · 凝露回春",
+      subtitle: "主动续航技能 · 45 光能回复 1 点生命",
+      tag: "SURVIVAL V",
+      accent: "#a8f0c6",
+      summary:
+        "当生命不满且持有至少 45 点光能时，按下 V 即可随时凝聚露水回复 1 ♥；低血量且可用时底部第 4 技能槽会亮起呼吸提示。",
+      tactics:
+        "留好光能在 Boss 破绽或掩体后喘息回血，比盲目用尽能量抢输出更能赢下持久战。",
+      lore: "露水从不吝惜回头救起跌倒的人。",
+      stats: [
+        { label: "光能消耗", value: "45 光能", pct: 45, tone: "dew" },
+        { label: "单次治疗", value: "+1 ♥", pct: 100, tone: "gold" },
+        { label: "冷却间隔", value: "0.70 秒", pct: 35, tone: "violet" },
+      ],
+      relatedIds: ["boon:dew-vitality", "synergy:eternal-dew", "skill:props"],
+    },
+    {
+      id: "skill:aerial",
+      kind: "skill",
+      artKey: "aerial",
+      title: "跳跃 / 二段跳与弹跳露苞",
+      subtitle: `当前空中跳跃上限：${maxAirJumps} 次（不含基础起跳）`,
+      tag: "MOBILITY",
+      accent: "#9fe8f2",
+      summary: `全庭院分布 ${springPads.length} 处发光「弹跳露苞」，踩踏直接高跃并重置空中跳跃与升锋次数；激活「青空舞者」羁绊可解锁空中三段跳。`,
+      tactics: "面对石壳重锤贴地波或终末守卫横扫时，轻点空格即可跨波反击。",
+      lore: "清晨的露苞还攒着整夜的弹性，只需足尖轻轻一点。",
+      stats: [
+        {
+          label: "弹跳露苞数",
+          value: `${springPads.length} 处`,
+          pct: 100,
+          tone: "dew",
+        },
+        {
+          label: "空中二段跳",
+          value: `${maxAirJumps} 次`,
+          pct: maxAirJumps > 1 ? 100 : 65,
+          tone: "gold",
+        },
+        {
+          label: "躲避目标",
+          value: "贴地冲击波 / 根浪",
+          pct: 90,
+          tone: "ember",
+        },
+      ],
+      relatedIds: [
+        "creature:crusher",
+        "boon:wind-feather",
+        "synergy:sky-dancer",
+      ],
+    },
+    {
+      id: "skill:props",
+      kind: "skill",
+      artKey: "props",
+      title: "爆裂露晶 · 战利品与评级",
+      subtitle: `战场分布 ${combatProps.length} 枚可破坏爆裂露晶 · RANK S / A / B`,
+      tag: "ARENA SYS",
+      accent: "#ffd494",
+      summary:
+        "遭遇战场地内亮起的菱形「爆裂露晶」可被剑锋或反弹晶针击碎，引爆 170px 破甲震荡波并掉落光核；击杀精英必掉回血露滴或炽金光核。",
+      tactics:
+        "无伤清场、或 1 伤内快攻/多弹反即可赢得 RANK S，额外嘉奖 +15 光能与 +3 玻璃珠。",
+      lore: "连战场本身都偏爱干净利落的剑风。",
+      stats: [
+        {
+          label: "爆裂露晶总数",
+          value: `${combatProps.length} 枚`,
+          pct: 100,
+          tone: "gold",
+        },
+        { label: "露滴 / 光核", value: "+1 ♥ / +25 光", pct: 95, tone: "dew" },
+        {
+          label: "RANK S 嘉奖",
+          value: "+15 光 · +3 珠",
+          pct: 100,
+          tone: "ember",
+        },
+      ],
+      relatedIds: ["creature:spore", "elite:venom", "garden:0"],
+    },
+  ];
+
+  for (const se of skillEntries) {
+    entries.push({
+      ...se,
+      category: "skills",
+      unlocked: true,
+      searchText: buildSearchText([
+        se.title,
+        se.subtitle,
+        se.summary,
+        se.tactics,
+        se.lore,
+      ]),
+    });
+  }
+
+  // 5. Volume V: 6 Gardens + 3 Monuments
+  rooms.forEach((r, i) => {
+    const gm = GARDEN_META[i];
+    const prismCount = prisms.filter(
+      (p) => p.room === i && save.lenses.includes(p.id),
+    ).length;
+    const roomEncounters = encounters.filter((e) => e.room === i);
+    const gradesText =
+      roomEncounters
+        .map((e) => save.bestGrades[e.id])
+        .filter(Boolean)
+        .join(" / ") || "未评级";
+    const roomBoss = BOSS_ORDER.find((id) => BOSSES[id].room === i);
+    const canWarp =
+      started &&
+      (i === 0 ||
+        save.lenses.some((id) => id.startsWith(`lens-${i}-`)) ||
+        save.lenses.some((id) => id.startsWith(`lens-${i - 1}-`)) ||
+        (i <= 1 && save.clearedBosses.includes("dew-crown")) ||
+        (i <= 3 && save.clearedBosses.includes("twin")) ||
+        save.clearedBosses.includes("mirror"));
+    const typesHere = [
+      ...new Set([
+        ...wildSpawns.filter((w) => w.room === i).map((w) => w.type),
+        ...roomEncounters
+          .flatMap((e) => [...e.wave, ...e.wave2])
+          .map((w) => w.type),
+      ]),
+    ].map((t) => CREATURES[creatureKind(t)]);
+    const related = [
+      ...typesHere.map((c) => `creature:${c.kind}`),
+      ...(roomBoss ? [`boss:${roomBoss}`] : []),
+      `bgm:${i < 2 ? "s1" : i < 4 ? "s2" : "s3"}`,
+    ];
+    entries.push({
+      id: `garden:${i}`,
+      category: "world",
+      kind: "garden",
+      artKey: `garden-${i}`,
+      title: `0${i + 1} · ${r.name}`,
+      subtitle: gm.sub,
+      tag: `GARDEN 0${i + 1}`,
+      accent: i < 2 ? "#a8e6c6" : i < 4 ? "#bce6ff" : "#ffe2aa",
+      unlocked: true,
+      owned: prismCount === 4,
+      summary: gm.summary,
+      tactics: `本园出没敌影：${typesHere.map((c) => c.name).join("、")}${roomBoss ? `；深处镇守者为「${BOSSES[roomBoss].name}」` : ""}。遭遇战最佳评级：${gradesText}。`,
+      lore: gm.lore,
+      stats: [
+        {
+          label: "棱镜点亮",
+          value: `${prismCount} / 4`,
+          pct: Math.round((prismCount / 4) * 100),
+          tone: "dew",
+        },
+        {
+          label: "庭院遭遇战",
+          value: `${roomEncounters.length} 场`,
+          pct: 100,
+          tone: "gold",
+        },
+        {
+          label: "最佳评级",
+          value: gradesText,
+          pct: gradesText.includes("S")
+            ? 100
+            : gradesText === "未评级"
+              ? 20
+              : 75,
+          tone: "ember",
+        },
+      ],
+      relatedIds: related,
+      action: canWarp
+        ? { kind: "warp", target: String(i), label: `传送至 ${r.name}` }
+        : undefined,
+      searchText: buildSearchText([
+        r.name,
+        gm.sub,
+        gm.summary,
+        gm.lore,
+        ...typesHere.map((c) => c.name),
+      ]),
+    });
+  });
+
+  names.forEach((name, idx) => {
+    const awake = save.stones.includes(idx);
+    entries.push({
+      id: `monument:${idx}`,
+      category: "world",
+      kind: "monument",
+      artKey: `monument-${idx}`,
+      title: `石碑 · ${name}`,
+      subtitle: `第 ${idx + 1} 幕休息与存档检查点`,
+      tag: `MONUMENT 0${idx + 1}`,
+      accent: "#f1dfa2",
+      unlocked: true,
+      owned: awake,
+      summary: `位于第 ${idx === 0 ? 1 : idx * 2} 花园末端的古老石碑，按 F 唤醒或休憩可立即回复全部生命与光能，并将当前位置写入安全检查点。`,
+      tactics:
+        "战败时会自动在最近唤醒的石碑苏醒，玻璃珠、祝福、图鉴与已击败守关者全部完整保留。",
+      lore: stories[idx],
+      stats: [
+        {
+          label: "石碑状态",
+          value: awake ? "✧ 已唤醒" : "沉睡中",
+          pct: awake ? 100 : 25,
+          tone: "gold",
+        },
+        {
+          label: "碑文铭言",
+          value: `序章 0${idx + 1}`,
+          pct: 100,
+          tone: "dew",
+        },
+      ],
+      relatedIds: [`garden:${idx * 2 === 0 ? 0 : idx * 2 - 1}`, "skill:heal"],
+      searchText: buildSearchText([name, stories[idx], "石碑", "检查点"]),
+    });
+  });
+
+  // 6. Volume VI: 10 Original BGM Tracks
+  (Object.keys(BGM_TRACKS) as BgmTrackId[]).forEach((trackId, idx) => {
+    const meta = BGM_TRACKS[trackId];
+    const det = TRACK_DETAILS[trackId];
+    const isPlayingThis = options.previewTrack === trackId;
+    entries.push({
+      id: `bgm:${trackId}`,
+      category: "music",
+      kind: "bgm",
+      artKey: trackId,
+      title: meta.title,
+      subtitle: `${det.cue} · ${det.bpm} BPM`,
+      tag: `TRACK ${(idx + 1).toString().padStart(2, "0")}`,
+      accent: trackId.startsWith("b")
+        ? "#ffba94"
+        : trackId === "s4"
+          ? "#ffd89a"
+          : "#b5f0d8",
+      unlocked: true,
+      owned: isPlayingThis,
+      summary: det.palette,
+      tactics: `点击下方留声机按钮即可直接在百科内全音量试听《${meta.title}》；合上博物志后自动平滑淡回当前游戏场景音乐。`,
+      lore: det.lore,
+      stats: [
+        {
+          label: "节拍速率",
+          value: `${det.bpm} BPM`,
+          pct: Math.min(100, Math.round((det.bpm / 155) * 100)),
+          tone: "gold",
+        },
+        {
+          label: "触发状态",
+          value: det.cue,
+          pct: 100,
+          tone: "dew",
+        },
+        {
+          label: "循环方式",
+          value: meta.loop ? "无缝循环" : "单次演奏",
+          pct: 90,
+          tone: "violet",
+        },
+      ],
+      relatedIds:
+        trackId === "b1"
+          ? ["boss:dew-crown"]
+          : trackId === "b2"
+            ? ["boss:twin"]
+            : trackId === "b3"
+              ? ["boss:mirror"]
+              : trackId === "b4"
+                ? ["boss:final"]
+                : trackId === "s1"
+                  ? ["garden:0", "garden:1"]
+                  : trackId === "s2"
+                    ? ["garden:2", "garden:3"]
+                    : trackId === "s3"
+                      ? ["garden:4", "garden:5"]
+                      : trackId === "s4"
+                        ? ["skill:props", "creature:spitter"]
+                        : ["monument:0"],
+      action: isPlayingThis
+        ? {
+            kind: "stop-bgm",
+            target: trackId,
+            label: "停止试听（切回当前曲目）",
+          }
+        : {
+            kind: "preview-bgm",
+            target: trackId,
+            label: `试听《${meta.title}》`,
+          },
+      searchText: buildSearchText([
+        meta.title,
+        det.cue,
+        det.palette,
+        det.lore,
+        `${det.bpm}`,
+        trackId,
+      ]),
+    });
+  });
+
+  return entries;
+}
+
+export function filterCodexEntries(
+  entries: readonly CodexEntry[],
+  opts: {
+    category?: CodexCategoryId | "all";
+    query?: string;
+    unlockedOnly?: boolean;
+  } = {},
+): CodexEntry[] {
+  const q = (opts.query ?? "").trim().toLowerCase();
+  const cat = opts.category ?? "all";
+  return entries.filter((entry) => {
+    if (opts.unlockedOnly && !entry.unlocked) return false;
+    if (q) return entry.searchText.includes(q);
+    return cat === "all" || entry.category === cat;
+  });
+}
+
+export function codexCompletion(save: Save): {
+  unlocked: number;
+  total: number;
+  pct: number;
+  breakdown: { label: string; done: number; total: number }[];
+} {
+  const synDone = activeSynergies(save.boons).length;
+  const breakdown = [
+    {
+      label: "敌影",
+      done: CREATURE_KINDS.filter((k) => (save.bestiary[k] ?? 0) > 0).length,
+      total: CREATURE_KINDS.length,
+    },
+    {
+      label: "精英",
+      done: ELITE_KINDS.filter((k) => (save.bestiary[`elite:${k}`] ?? 0) > 0)
+        .length,
+      total: ELITE_KINDS.length,
+    },
+    {
+      label: "守关者",
+      done: BOSS_ORDER.filter(
+        (id) =>
+          save.clearedBosses.includes(id) ||
+          (save.bestiary[`boss:${id}`] ?? 0) > 0,
+      ).length,
+      total: BOSS_ORDER.length,
+    },
+    { label: "祝福", done: save.boons.length, total: BOON_IDS.length },
+    { label: "羁绊", done: synDone, total: SYNERGY_IDS.length },
+    { label: "棱镜", done: save.lenses.length, total: prisms.length },
+    { label: "石碑", done: save.stones.length, total: names.length },
+  ];
+  const unlocked = breakdown.reduce((sum, item) => sum + item.done, 0);
+  const total = breakdown.reduce((sum, item) => sum + item.total, 0);
+  return {
+    unlocked,
+    total,
+    pct: total > 0 ? Math.round((unlocked / total) * 100) : 0,
+    breakdown,
+  };
+}
