@@ -1,4 +1,7 @@
 import type { BossId } from "./content/bosses.ts";
+import { BOON_IDS, type BoonId } from "./boons.ts";
+
+export type EncounterGrade = "S" | "A" | "B";
 
 export interface Save {
   difficulty?: "normal" | "challenge";
@@ -17,6 +20,12 @@ export interface Save {
   checkpointAt: { x: number; y: number } | null;
   /** Act bosses the player has already put to rest. */
   clearedBosses: BossId[];
+  /** Selected Rogue boons for this run. */
+  boons: BoonId[];
+  /** Defeat counts per creature, elite, or boss id. */
+  bestiary: Record<string, number>;
+  /** Best rank achieved in each encounter arena. */
+  bestGrades: Record<string, EncounterGrade>;
 }
 export const fresh = (): Save => ({
   version: 2,
@@ -33,8 +42,12 @@ export const fresh = (): Save => ({
   position: null,
   checkpointAt: null,
   clearedBosses: [],
+  boons: [],
+  bestiary: {},
+  bestGrades: {},
 });
 export const KEY = "dewlight.save.v2";
+const GRADE_ORDER: Record<EncounterGrade, number> = { S: 3, A: 2, B: 1 };
 export function parseSave(raw: string | null): Save | null {
   try {
     const s = JSON.parse(raw || "null");
@@ -70,6 +83,26 @@ export function parseSave(raw: string | null): Save | null {
               typeof x === "string" &&
               ["dew-crown", "twin", "mirror", "final"].includes(x),
           ))) ||
+      (s.boons !== undefined &&
+        (!Array.isArray(s.boons) ||
+          !s.boons.every(
+            (x: unknown) =>
+              typeof x === "string" && BOON_IDS.includes(x as BoonId),
+          ))) ||
+      (s.bestiary !== undefined &&
+        (typeof s.bestiary !== "object" ||
+          s.bestiary === null ||
+          Array.isArray(s.bestiary) ||
+          !Object.values(s.bestiary).every(
+            (v: unknown) => Number.isInteger(v) && Number(v) >= 0,
+          ))) ||
+      (s.bestGrades !== undefined &&
+        (typeof s.bestGrades !== "object" ||
+          s.bestGrades === null ||
+          Array.isArray(s.bestGrades) ||
+          !Object.values(s.bestGrades).every(
+            (v: unknown) => v === "S" || v === "A" || v === "B",
+          ))) ||
       (s.checkpointAt !== undefined &&
         s.checkpointAt !== null &&
         (typeof s.checkpointAt !== "object" ||
@@ -95,12 +128,39 @@ export function parseSave(raw: string | null): Save | null {
       trials: [...new Set<string>(s.trials ?? [])],
       clearedBosses: [
         ...new Set<BossId>(
-          (Array.isArray(s.clearedBosses) ? s.clearedBosses : legacyBosses).filter(
-            (id: string): id is BossId =>
-              ["dew-crown", "twin", "mirror", "final"].includes(id),
+          (Array.isArray(s.clearedBosses)
+            ? s.clearedBosses
+            : legacyBosses
+          ).filter((id: string): id is BossId =>
+            ["dew-crown", "twin", "mirror", "final"].includes(id),
           ),
         ),
       ],
+      boons: [
+        ...new Set<BoonId>(
+          (Array.isArray(s.boons) ? s.boons : []).filter(
+            (id: string): id is BoonId => BOON_IDS.includes(id as BoonId),
+          ),
+        ),
+      ],
+      bestiary:
+        s.bestiary &&
+        typeof s.bestiary === "object" &&
+        !Array.isArray(s.bestiary)
+          ? Object.fromEntries(
+              Object.entries(s.bestiary).map(([k, v]) => [k, Number(v)]),
+            )
+          : {},
+      bestGrades:
+        s.bestGrades &&
+        typeof s.bestGrades === "object" &&
+        !Array.isArray(s.bestGrades)
+          ? Object.fromEntries(
+              Object.entries(s.bestGrades).filter(
+                ([, v]) => v === "S" || v === "A" || v === "B",
+              ) as [string, EncounterGrade][],
+            )
+          : {},
       position:
         s.position &&
         typeof s.position === "object" &&
@@ -135,6 +195,21 @@ export function parseSave(raw: string | null): Save | null {
 export function collect(s: Save, id: string): boolean {
   if (s.beads.includes(id)) return false;
   s.beads.push(id);
+  return true;
+}
+export function recordBestiary(s: Save, key: string): number {
+  const next = (s.bestiary[key] ?? 0) + 1;
+  s.bestiary[key] = next;
+  return next;
+}
+export function recordGrade(
+  s: Save,
+  arenaId: string,
+  grade: EncounterGrade,
+): boolean {
+  const prev = s.bestGrades[arenaId];
+  if (prev && GRADE_ORDER[prev] >= GRADE_ORDER[grade]) return false;
+  s.bestGrades[arenaId] = grade;
   return true;
 }
 export const names = ["晨露碑", "折光碑", "蔓生碑"];

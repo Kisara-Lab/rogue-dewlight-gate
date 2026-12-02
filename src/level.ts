@@ -75,6 +75,12 @@ export interface Encounter {
   wave2: CreatureSpawn[];
 }
 export const encounters: Encounter[] = [];
+export function encounterBounds(a: Pick<Encounter, "x" | "width">) {
+  return {
+    left: a.x - a.width / 2 + 32,
+    right: a.x + a.width / 2 - 32,
+  };
+}
 // Six authored profiles give each garden its own silhouette and light ritual.
 // Lane offsets remain broad, one-way landings rather than precision jumps.
 const profiles = [
@@ -336,7 +342,9 @@ const groundSpawn = (room: number, offset: number, type = 0) => {
       x <= p.x + p.w - 24,
   );
   if (!support)
-    throw new Error(`no ground support for creature at room ${room} +${offset}`);
+    throw new Error(
+      `no ground support for creature at room ${room} +${offset}`,
+    );
   return { x, y: GROUND_Y, type, room };
 };
 
@@ -344,54 +352,54 @@ const wildPlan: Record<number, [number, number, EliteKind?][]> = {
   0: [
     [3500, 0],
     [4300, 0],
-    [5100, 0],
+    [5100, 2],
     [5900, 0],
   ],
   1: [
     [500, 0],
-    [1200, 0],
+    [1200, 2],
     [1900, 0],
-    [2600, 0],
+    [2600, 5],
     [3300, 0, "thorn"],
-    [4000, 0],
+    [4000, 5],
     [4700, 1],
-    [5400, 0],
+    [5400, 2, "venom"],
   ],
   2: [
     [400, 0],
-    [1900, 0],
-    [2200, 0],
-    [3300, 0],
+    [1900, 3],
+    [2200, 2],
+    [3300, 5],
     [3900, 0, "gale"],
     [4900, 1],
-    [5700, 0],
+    [5700, 3, "venom"],
   ],
   3: [
-    [400, 0],
+    [400, 4],
     [1900, 1],
-    [2500, 0],
-    [3300, 0],
-    [3900, 1],
-    [4900, 0, "warden"],
-    [5700, 0],
+    [2500, 3],
+    [3300, 2],
+    [3900, 4, "mirage"],
+    [4900, 1, "warden"],
+    [5700, 5],
   ],
   4: [
     [400, 1],
-    [1900, 0],
-    [2200, 0],
-    [3300, 0],
-    [3900, 0],
+    [1900, 3],
+    [2200, 2],
+    [3300, 4, "mirage"],
+    [3900, 5],
     [4900, 1],
-    [5700, 0, "gale"],
+    [5700, 4, "gale"],
   ],
   5: [
-    [400, 0],
+    [400, 3, "venom"],
     [1900, 1, "warden"],
-    [2200, 0],
-    [3300, 1],
-    [3900, 0],
-    [4900, 0],
-    [5700, 1],
+    [2200, 4],
+    [3300, 2],
+    [3900, 5],
+    [4900, 3, "mirage"],
+    [5700, 4, "gale"],
   ],
 };
 for (const [room, offsets] of Object.entries(wildPlan))
@@ -402,31 +410,40 @@ for (const [room, offsets] of Object.entries(wildPlan))
     });
 
 const encounterPlan: [number, number, number[], number[]][] = [
-  [0, 1900, [1600, 2100, 2320], [1500, 1900, 2200]],
-  [1, 1900, [1500, 2300, 2700], [1600, 2100, 3300]],
-  [1, 4400, [4000, 4800, 5200], [3600, 4600, 5600]],
-  [2, 900, [600, 900, 1200], [500, 950, 1300]],
-  [2, 5300, [5000, 5600, 5750], [4900, 5500, 5900]],
-  [3, 2200, [1900, 2450, 2900], [1740, 2300, 3250]],
-  [3, 5300, [5000, 5600, 5750], [4900, 5500, 5900]],
-  [4, 900, [600, 900, 1200], [500, 950, 1300]],
-  [4, 5300, [5000, 5600, 5750], [4900, 5500, 5900]],
-  [5, 900, [600, 900, 1200], [500, 950, 1300]],
-  [5, 5300, [5000, 5600, 5750], [4900, 5500, 5900]],
+  [0, 1900, [1600, 1950, 2240], [1560, 1900, 2220]],
+  [1, 1900, [1580, 1920, 2240], [1560, 1900, 2260]],
+  [1, 4400, [4060, 4420, 4740], [4040, 4400, 4760]],
+  [2, 900, [600, 900, 1200], [540, 950, 1260]],
+  [2, 5300, [4960, 5300, 5640], [4940, 5320, 5660]],
+  [3, 2200, [1860, 2200, 2540], [1840, 2220, 2560]],
+  [3, 5300, [4960, 5300, 5640], [4940, 5320, 5660]],
+  [4, 900, [600, 900, 1200], [540, 950, 1260]],
+  [4, 5300, [4960, 5300, 5640], [4940, 5320, 5660]],
+  [5, 900, [600, 900, 1200], [540, 950, 1260]],
+  [5, 5300, [4960, 5300, 5640], [4940, 5320, 5660]],
 ];
-const waveType = (room: number, index: number, second: boolean) =>
-  room >= (second ? 3 : 4) || room === 2 || (room === 3 && index === 1)
-    ? index % 2
-    : 0;
+const waveType = (room: number, index: number, second: boolean) => {
+  if (room === 0) return second && index === 2 ? 2 : 0;
+  if (room === 1) return second ? [0, 5, 2][index % 3] : [0, 2, 0][index % 3];
+  if (room === 2) return second ? [3, 1, 2][index % 3] : [0, 5, 1][index % 3];
+  if (room === 3) return second ? [4, 2, 3][index % 3] : [5, 1, 0][index % 3];
+  if (room === 4) return second ? [3, 4, 2][index % 3] : [5, 1, 4][index % 3];
+  return second ? [3, 4, 2][index % 3] : [0, 5, 4][index % 3];
+};
 const waveElite = (
   room: number,
   index: number,
   second: boolean,
 ): EliteKind | undefined => {
   if (room === 0) return second && index === 1 ? "thorn" : undefined;
-  if (room === 1) return second && index === 2 ? "thorn" : undefined;
+  if (room === 1)
+    return second && index === 2
+      ? "venom"
+      : !second && index === 1
+        ? "thorn"
+        : undefined;
   if (room === 2)
-    return second && index === 1
+    return second && index === 0
       ? "gale"
       : !second && index === 2
         ? "warden"
@@ -434,7 +451,7 @@ const waveElite = (
   if (room === 3)
     return second
       ? index === 0
-        ? "thorn"
+        ? "mirage"
         : index === 2
           ? "warden"
           : undefined
@@ -444,17 +461,17 @@ const waveElite = (
   if (room === 4)
     return second
       ? index === 0
-        ? "gale"
+        ? "venom"
         : index === 2
           ? "warden"
           : undefined
       : index === 1
-        ? "thorn"
+        ? "mirage"
         : undefined;
   if (room === 5)
     return second
       ? index === 0
-        ? "warden"
+        ? "mirage"
         : index === 2
           ? "gale"
           : undefined
@@ -521,3 +538,75 @@ export const memories = [
     text: `${roomNames[p.room]} · ${p.name}：${["露珠会把清晨完整地交给愿意停下来的人。", "破碎的玻璃，也能为远方留下一个方向。", "藤蔓向彼此伸展，孤独的高处也就有了归途。"][Math.floor(p.room / 2)]}`,
   })),
 ];
+
+export interface SpringPad {
+  id: string;
+  x: number;
+  y: number;
+  room: number;
+  power: number;
+}
+
+const springPlan: Record<number, number[]> = {
+  0: [1280, 3440, 4700],
+  1: [820, 3050, 5250],
+  2: [1420, 3320, 4620],
+  3: [1420, 3320, 4620],
+  4: [1420, 3320, 4620],
+  5: [1420, 3320, 4620],
+};
+
+export const springPads: SpringPad[] = Object.entries(springPlan).flatMap(
+  ([roomKey, offsets]) => {
+    const room = Number(roomKey);
+    return offsets.map((offset, index) => ({
+      id: `spring-${room}-${index}`,
+      x: room * ROOM_WIDTH + offset,
+      y: GROUND_Y,
+      room,
+      power: 760,
+    }));
+  },
+);
+
+export interface CombatProp {
+  id: string;
+  x: number;
+  y: number;
+  room: number;
+  arenaId: string;
+  radius: number;
+}
+
+export const combatProps: CombatProp[] = encounters.flatMap((a) =>
+  [-240, 240].map((dx, idx) => ({
+    id: `prop-${a.id}-${idx}`,
+    x: a.x + dx,
+    y: GROUND_Y,
+    room: a.room,
+    arenaId: a.id,
+    radius: 170,
+  })),
+);
+
+export interface GroundPit {
+  room: number;
+  left: number;
+  right: number;
+}
+
+export const groundPits: GroundPit[] = Array.from(
+  { length: roomNames.length },
+  (_, room) => {
+    const floorSegments = platforms
+      .filter((p) => p.room === room && Math.abs(p.y - GROUND_Y) < 1)
+      .sort((a, b) => a.x - b.x);
+    const pits: GroundPit[] = [];
+    for (let i = 0; i < floorSegments.length - 1; i++) {
+      const left = floorSegments[i].x + floorSegments[i].w;
+      const right = floorSegments[i + 1].x;
+      if (right - left > 8) pits.push({ room, left, right });
+    }
+    return pits;
+  },
+).flat();

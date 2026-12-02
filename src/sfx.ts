@@ -1,0 +1,246 @@
+export type SfxKind =
+  | "slash"
+  | "heavySlash"
+  | "parry"
+  | "hit"
+  | "heavyHit"
+  | "shieldBreak"
+  | "bind"
+  | "dash"
+  | "jump"
+  | "doubleJump"
+  | "spring"
+  | "heal"
+  | "boon"
+  | "bead"
+  | "victory"
+  | "hurt"
+  | "bossRoar"
+  | "bossWarn"
+  | "bossSlam"
+  | "spit"
+  | "explode"
+  | "blink"
+  | "synergy"
+  | "grade"
+  | "drop"
+  | "ui"
+  | "tone";
+
+export interface SfxMix {
+  muted: boolean;
+  volume: number;
+}
+
+/** Pure WebAudio procedural SFX synthesizer layered cleanly under the BGM mix. */
+export class SfxEngine {
+  private ctx?: AudioContext;
+  private noiseBuffer?: AudioBuffer;
+  private muted = false;
+  private volume = 0.35;
+
+  setMix(mix: SfxMix) {
+    this.muted = mix.muted;
+    this.volume = Number.isFinite(mix.volume)
+      ? Math.max(0, Math.min(1, mix.volume))
+      : this.volume;
+  }
+
+  private ensureContext(): AudioContext | undefined {
+    if (this.muted || this.volume <= 0) return undefined;
+    if (typeof AudioContext === "undefined") return undefined;
+    try {
+      this.ctx ??= new AudioContext();
+      void this.ctx.resume();
+      return this.ctx;
+    } catch {
+      return undefined;
+    }
+  }
+
+  private ensureNoise(ctx: AudioContext): AudioBuffer {
+    if (this.noiseBuffer && this.noiseBuffer.sampleRate === ctx.sampleRate) {
+      return this.noiseBuffer;
+    }
+    const len = Math.floor(ctx.sampleRate * 0.25);
+    const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    this.noiseBuffer = buffer;
+    return buffer;
+  }
+
+  private tone(
+    ctx: AudioContext,
+    type: OscillatorType,
+    startFreq: number,
+    endFreq: number,
+    duration: number,
+    gainLevel: number,
+    delay = 0,
+  ) {
+    const t0 = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(Math.max(30, startFreq), t0);
+    osc.frequency.exponentialRampToValueAtTime(
+      Math.max(25, endFreq),
+      t0 + duration,
+    );
+    const peak = Math.max(0.001, this.volume * gainLevel);
+    gain.gain.setValueAtTime(peak, t0);
+    gain.gain.exponentialRampToValueAtTime(0.0008, t0 + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + duration + 0.01);
+  }
+
+  private noise(
+    ctx: AudioContext,
+    filterType: BiquadFilterType,
+    freq: number,
+    q: number,
+    duration: number,
+    gainLevel: number,
+    delay = 0,
+  ) {
+    const t0 = ctx.currentTime + delay;
+    const src = ctx.createBufferSource();
+    src.buffer = this.ensureNoise(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = filterType;
+    filter.frequency.setValueAtTime(freq, t0);
+    filter.Q.setValueAtTime(q, t0);
+    const gain = ctx.createGain();
+    const peak = Math.max(0.001, this.volume * gainLevel);
+    gain.gain.setValueAtTime(peak, t0);
+    gain.gain.exponentialRampToValueAtTime(0.0008, t0 + duration);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(t0);
+    src.stop(t0 + duration + 0.01);
+  }
+
+  play(kind: SfxKind, freq = 520) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    try {
+      switch (kind) {
+        case "slash":
+          this.noise(ctx, "bandpass", 1500, 1.4, 0.11, 0.22);
+          this.tone(ctx, "triangle", 280, 130, 0.1, 0.12);
+          break;
+        case "heavySlash":
+          this.noise(ctx, "bandpass", 950, 1.1, 0.19, 0.3);
+          this.tone(ctx, "sawtooth", 210, 72, 0.22, 0.18);
+          break;
+        case "parry":
+          this.tone(ctx, "sine", 1480, 1320, 0.26, 0.26);
+          this.tone(ctx, "triangle", 2210, 1980, 0.22, 0.18, 0.01);
+          this.noise(ctx, "highpass", 2600, 1.2, 0.07, 0.18);
+          break;
+        case "hit":
+          this.tone(ctx, "triangle", 190, 74, 0.11, 0.24);
+          this.noise(ctx, "bandpass", 2200, 2, 0.055, 0.18);
+          break;
+        case "heavyHit":
+          this.tone(ctx, "sawtooth", 140, 48, 0.2, 0.28);
+          this.tone(ctx, "sine", 420, 190, 0.14, 0.18);
+          this.noise(ctx, "bandpass", 1400, 1.4, 0.09, 0.24);
+          break;
+        case "shieldBreak":
+          this.tone(ctx, "sine", 1046, 1318, 0.14, 0.18, 0);
+          this.tone(ctx, "sine", 1568, 1760, 0.16, 0.16, 0.05);
+          this.noise(ctx, "highpass", 3000, 1.5, 0.12, 0.2, 0.02);
+          break;
+        case "bind":
+          this.tone(ctx, "sine", 440, 660, 0.22, 0.18);
+          this.tone(ctx, "triangle", 660, 880, 0.24, 0.12, 0.04);
+          break;
+        case "dash":
+          this.noise(ctx, "highpass", 1100, 0.9, 0.14, 0.2);
+          this.tone(ctx, "sine", 340, 190, 0.12, 0.08);
+          break;
+        case "jump":
+          this.tone(ctx, "sine", 340, 560, 0.14, 0.14);
+          break;
+        case "doubleJump":
+          this.tone(ctx, "sine", 520, 860, 0.15, 0.15);
+          this.tone(ctx, "triangle", 780, 1140, 0.14, 0.09, 0.03);
+          break;
+        case "spring":
+          this.tone(ctx, "sine", 420, 880, 0.2, 0.18);
+          this.tone(ctx, "sine", 660, 1320, 0.24, 0.15, 0.05);
+          break;
+        case "heal":
+          [523.25, 659.25, 783.99, 1046.5].forEach((n, i) =>
+            this.tone(ctx, "sine", n, n * 1.01, 0.28, 0.14, i * 0.055),
+          );
+          break;
+        case "boon":
+        case "victory":
+          [523.25, 659.25, 783.99, 987.77, 1174.66].forEach((n, i) =>
+            this.tone(ctx, "triangle", n, n * 1.02, 0.34, 0.15, i * 0.06),
+          );
+          break;
+        case "bead":
+          this.tone(ctx, "sine", freq, freq * 1.35, 0.18, 0.14);
+          break;
+        case "hurt":
+          this.tone(ctx, "sawtooth", 145, 58, 0.22, 0.24);
+          this.noise(ctx, "lowpass", 600, 1, 0.14, 0.22);
+          break;
+        case "bossRoar":
+          this.tone(ctx, "sawtooth", 118, 42, 0.55, 0.28);
+          this.noise(ctx, "lowpass", 420, 0.8, 0.45, 0.24);
+          break;
+        case "bossWarn":
+          this.tone(ctx, "triangle", freq, freq * 1.25, 0.22, 0.18);
+          break;
+        case "bossSlam":
+          this.tone(ctx, "sine", 110, 38, 0.32, 0.32);
+          this.noise(ctx, "lowpass", 550, 0.9, 0.22, 0.26);
+          break;
+        case "spit":
+          this.tone(ctx, "triangle", 720, 380, 0.14, 0.16);
+          this.noise(ctx, "bandpass", 1900, 1.8, 0.08, 0.12);
+          break;
+        case "explode":
+          this.tone(ctx, "sawtooth", 125, 36, 0.36, 0.34);
+          this.noise(ctx, "lowpass", 720, 0.7, 0.28, 0.28);
+          break;
+        case "blink":
+          this.tone(ctx, "sine", 920, 360, 0.14, 0.15);
+          this.noise(ctx, "highpass", 2400, 1.3, 0.08, 0.12);
+          break;
+        case "synergy":
+          [587.33, 739.99, 880, 1174.66, 1479.98].forEach((n, i) =>
+            this.tone(ctx, "sine", n, n * 1.03, 0.38, 0.16, i * 0.05),
+          );
+          break;
+        case "grade":
+          [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((n, i) =>
+            this.tone(ctx, "triangle", n, n * 1.01, 0.32, 0.14, i * 0.045),
+          );
+          break;
+        case "drop":
+          this.tone(ctx, "sine", 660, 990, 0.14, 0.14);
+          break;
+        case "ui":
+          this.tone(ctx, "sine", freq, freq * 1.25, 0.12, 0.1);
+          break;
+        case "tone":
+        default:
+          this.tone(ctx, "sine", freq, freq * 1.45, 0.32, 0.12);
+          break;
+      }
+    } catch {
+      /* Audio is optional. */
+    }
+  }
+}

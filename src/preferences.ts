@@ -1,6 +1,7 @@
 export interface Preferences {
   muted: boolean;
   volume: number;
+  bgmVolume: number;
   reduced: boolean;
   guide: boolean;
   shake: boolean;
@@ -9,6 +10,7 @@ export interface Preferences {
 export const defaultPreferences = (): Preferences => ({
   muted: false,
   volume: 0.35,
+  bgmVolume: 0.55,
   reduced: false,
   guide: true,
   shake: true,
@@ -29,6 +31,8 @@ export function parsePreferences(raw: string | null): Preferences {
       if (typeof value[key] === "boolean") defaults[key] = value[key];
     if (typeof value.volume === "number" && Number.isFinite(value.volume))
       defaults.volume = Math.max(0, Math.min(1, value.volume));
+    if (typeof value.bgmVolume === "number" && Number.isFinite(value.bgmVolume))
+      defaults.bgmVolume = Math.max(0, Math.min(1, value.bgmVolume));
     return defaults;
   } catch {
     return defaults;

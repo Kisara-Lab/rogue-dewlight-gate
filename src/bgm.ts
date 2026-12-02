@@ -1,0 +1,470 @@
+import type { BossPhase } from "./boss.ts";
+import type { BossId } from "./content/bosses.ts";
+
+export type BgmTrackId =
+  "theme" | "s1" | "s2" | "s3" | "s4" | "b1" | "b2" | "b3" | "b4" | "e00";
+
+export type BgmIntensity = "normal" | "enraged";
+
+export interface BgmTrackMeta {
+  id: BgmTrackId;
+  title: string;
+  src: string;
+  baseGain: number;
+  enragedGain?: number;
+  fadeIn: number;
+  fadeOut: number;
+  loop: boolean;
+}
+
+export interface BgmContext {
+  mode: "title" | "play" | "pause" | "end";
+  started: boolean;
+  region: number;
+  inEncounter: boolean;
+  bossId?: BossId;
+  bossPhase?: BossPhase;
+  bossEnraged?: boolean;
+  previewTrack?: BgmTrackId | null;
+}
+
+export interface BgmCue {
+  track: BgmTrackId;
+  intensity: BgmIntensity;
+  ducked: boolean;
+}
+
+export interface BgmMix {
+  muted: boolean;
+  bgmVolume: number;
+}
+
+export interface BgmStateSnapshot {
+  track: BgmTrackId | null;
+  title: string;
+  intensity: BgmIntensity;
+  ducked: boolean;
+  unlocked: boolean;
+  hidden: boolean;
+  effectiveVolume: number;
+}
+
+export const BGM_TRACKS: Record<BgmTrackId, BgmTrackMeta> = {
+  theme: {
+    id: "theme",
+    title: "Wild Orchard · 主题曲",
+    src: "./audio/bgm/theme-wild-orchard.mp3",
+    baseGain: 0.8,
+    fadeIn: 1.0,
+    fadeOut: 0.9,
+    loop: true,
+  },
+  s1: {
+    id: "s1",
+    title: "晨露门廊",
+    src: "./audio/bgm/s1-misty-morning-garden.mp3",
+    baseGain: 0.7,
+    fadeIn: 1.1,
+    fadeOut: 1.0,
+    loop: true,
+  },
+  s2: {
+    id: "s2",
+    title: "碎镜与温室",
+    src: "./audio/bgm/s2-glasshouse-echoes.mp3",
+    baseGain: 0.7,
+    fadeIn: 1.1,
+    fadeOut: 1.0,
+    loop: true,
+  },
+  s3: {
+    id: "s3",
+    title: "风铃花庭",
+    src: "./audio/bgm/s3-high-canopy-trial.mp3",
+    baseGain: 0.7,
+    fadeIn: 1.1,
+    fadeOut: 1.0,
+    loop: true,
+  },
+  s4: {
+    id: "s4",
+    title: "荆棘与微光",
+    src: "./audio/bgm/s4-blade-and-rhythm.mp3",
+    baseGain: 0.78,
+    fadeIn: 0.35,
+    fadeOut: 0.85,
+    loop: true,
+  },
+  b1: {
+    id: "b1",
+    title: "露冠守卫",
+    src: "./audio/bgm/b1-tactical-duel.mp3",
+    baseGain: 0.8,
+    enragedGain: 0.98,
+    fadeIn: 0.45,
+    fadeOut: 0.9,
+    loop: true,
+  },
+  b2: {
+    id: "b2",
+    title: "双影守卫",
+    src: "./audio/bgm/b2-twin-blade-duel.mp3",
+    baseGain: 0.8,
+    enragedGain: 0.98,
+    fadeIn: 0.45,
+    fadeOut: 0.9,
+    loop: true,
+  },
+  b3: {
+    id: "b3",
+    title: "破镜守卫",
+    src: "./audio/bgm/b3-crystalline-boss-fight.mp3",
+    baseGain: 0.8,
+    enragedGain: 0.98,
+    fadeIn: 0.45,
+    fadeOut: 0.9,
+    loop: true,
+  },
+  b4: {
+    id: "b4",
+    title: "终末守卫",
+    src: "./audio/bgm/b4-sovereigns-last-stand.mp3",
+    baseGain: 0.98,
+    enragedGain: 0.98,
+    fadeIn: 0.25,
+    fadeOut: 1.2,
+    loop: true,
+  },
+  e00: {
+    id: "e00",
+    title: "晨光尽头",
+    src: "./audio/bgm/e00-dawn-after-the-battle.mp3",
+    baseGain: 0.78,
+    fadeIn: 1.4,
+    fadeOut: 1.2,
+    loop: true,
+  },
+};
+
+const BOSS_TRACK_MAP: Record<BossId, BgmTrackId> = {
+  "dew-crown": "b1",
+  twin: "b2",
+  mirror: "b3",
+  final: "b4",
+};
+
+/** Resolve which BGM track, intensity, and pause ducking apply for the current game state. */
+export function resolveBgmCue(ctx: BgmContext): BgmCue {
+  if (ctx.previewTrack) {
+    return {
+      track: ctx.previewTrack,
+      intensity: ctx.previewTrack === "b4" ? "enraged" : "normal",
+      ducked: false,
+    };
+  }
+  const ducked = ctx.mode === "pause";
+  if (ctx.mode === "title") {
+    return { track: "theme", intensity: "normal", ducked: false };
+  }
+  if (ctx.mode === "end") {
+    return { track: "e00", intensity: "normal", ducked: false };
+  }
+  if (ctx.mode === "pause" && !ctx.started) {
+    return { track: "theme", intensity: "normal", ducked: true };
+  }
+  if (
+    ctx.bossId &&
+    ctx.bossPhase &&
+    ctx.bossPhase !== "sleep" &&
+    ctx.bossPhase !== "defeated"
+  ) {
+    const track = BOSS_TRACK_MAP[ctx.bossId];
+    const intensity: BgmIntensity =
+      ctx.bossId === "final" || ctx.bossEnraged ? "enraged" : "normal";
+    return { track, intensity, ducked };
+  }
+  if (ctx.inEncounter) {
+    return { track: "s4", intensity: "normal", ducked };
+  }
+  const track: BgmTrackId =
+    ctx.region <= 0 ? "s1" : ctx.region === 1 ? "s2" : "s3";
+  return { track, intensity: "normal", ducked };
+}
+
+interface ActiveChannel {
+  id: BgmTrackId;
+  audio: HTMLAudioElement;
+  fade: number;
+  fadeSpeed: number;
+}
+
+interface OutgoingChannel {
+  id: BgmTrackId;
+  audio: HTMLAudioElement;
+  volume: number;
+  fadeSpeed: number;
+}
+
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+
+function rampToward(current: number, target: number, rate: number, dt: number) {
+  if (current === target || dt <= 0) return current;
+  const step = rate * dt;
+  return current < target
+    ? Math.min(target, current + step)
+    : Math.max(target, current - step);
+}
+
+/** Dual-channel HTMLAudioElement BGM player with crossfades, pause ducking, and enraged boost. */
+export class BgmPlayer {
+  private readonly cache = new Map<BgmTrackId, HTMLAudioElement>();
+  private active: ActiveChannel | null = null;
+  private outgoing: OutgoingChannel[] = [];
+  private cue: BgmCue = { track: "theme", intensity: "normal", ducked: false };
+  private muted = false;
+  private bgmVolume = 0.55;
+  private unlocked = false;
+  private hidden = false;
+  private duckGain = 1;
+  private intensityGain = BGM_TRACKS.theme.baseGain;
+
+  private canPlayAudio(): boolean {
+    return typeof Audio !== "undefined";
+  }
+
+  private getAudio(id: BgmTrackId): HTMLAudioElement {
+    let audio = this.cache.get(id);
+    if (!audio) {
+      const meta = BGM_TRACKS[id];
+      audio = new Audio(meta.src);
+      audio.preload = "none";
+      audio.loop = meta.loop;
+      audio.volume = 0;
+      this.cache.set(id, audio);
+    }
+    return audio;
+  }
+
+  private isAudible(): boolean {
+    return !this.muted && !this.hidden && this.bgmVolume > 0;
+  }
+
+  private targetIntensityGain(cue: BgmCue): number {
+    const meta = BGM_TRACKS[cue.track];
+    return cue.intensity === "enraged"
+      ? (meta.enragedGain ?? meta.baseGain)
+      : meta.baseGain;
+  }
+
+  private computeEffectiveVolume(): number {
+    if (!this.active || !this.isAudible()) return 0;
+    return clamp01(
+      this.bgmVolume * this.intensityGain * this.duckGain * this.active.fade,
+    );
+  }
+
+  private safePlay(audio: HTMLAudioElement) {
+    if (!this.unlocked || !this.isAudible()) return;
+    try {
+      const result = audio.play();
+      if (result && typeof result.catch === "function") {
+        result.catch(() => {
+          /* Ignore autoplay / abort rejections when browser blocks or switches rapidly. */
+        });
+      }
+    } catch {
+      /* Audio playback is optional in restricted environments. */
+    }
+  }
+
+  private pauseAll() {
+    if (this.active) this.active.audio.pause();
+    for (const item of this.outgoing) {
+      item.audio.pause();
+      item.audio.currentTime = 0;
+    }
+    this.outgoing = [];
+  }
+
+  unlock() {
+    this.unlocked = true;
+    if (!this.canPlayAudio()) return;
+    if (!this.active) this.sync(this.cue);
+    if (this.active && this.isAudible()) {
+      this.active.audio.volume = this.computeEffectiveVolume();
+      this.safePlay(this.active.audio);
+    }
+  }
+
+  setMix(mix: BgmMix) {
+    this.muted = mix.muted;
+    this.bgmVolume = Number.isFinite(mix.bgmVolume)
+      ? clamp01(mix.bgmVolume)
+      : this.bgmVolume;
+    if (!this.canPlayAudio()) return;
+    if (!this.isAudible()) {
+      this.pauseAll();
+      return;
+    }
+    if (this.active) {
+      this.active.audio.volume = this.computeEffectiveVolume();
+      if (this.unlocked && this.active.audio.paused) {
+        this.safePlay(this.active.audio);
+      }
+    }
+  }
+
+  setHidden(hidden: boolean) {
+    if (this.hidden === hidden) return;
+    this.hidden = hidden;
+    if (!this.canPlayAudio()) return;
+    if (hidden) {
+      this.pauseAll();
+    } else if (this.active && this.isAudible() && this.unlocked) {
+      this.active.audio.volume = this.computeEffectiveVolume();
+      this.safePlay(this.active.audio);
+    }
+  }
+
+  sync(nextCue: BgmCue) {
+    const prevCue = this.cue;
+    this.cue = nextCue;
+    if (!this.canPlayAudio()) {
+      this.duckGain = nextCue.ducked ? 0.38 : 1;
+      this.intensityGain = this.targetIntensityGain(nextCue);
+      return;
+    }
+
+    if (this.active && this.active.id === nextCue.track) {
+      if (prevCue.track !== nextCue.track) {
+        this.intensityGain = this.targetIntensityGain(nextCue);
+      }
+      if (this.isAudible() && this.unlocked && this.active.audio.paused) {
+        this.active.audio.volume = this.computeEffectiveVolume();
+        this.safePlay(this.active.audio);
+      }
+      return;
+    }
+
+    const prevActive = this.active;
+    if (prevActive) {
+      const prevMeta = BGM_TRACKS[prevActive.id];
+      const currentVol = prevActive.audio.paused
+        ? 0
+        : prevActive.audio.volume || this.computeEffectiveVolume();
+      if (currentVol > 0.001 && this.isAudible()) {
+        const existingOut = this.outgoing.find((o) => o.id === prevActive.id);
+        const speed = currentVol / Math.max(0.05, prevMeta.fadeOut);
+        if (existingOut) {
+          existingOut.volume = currentVol;
+          existingOut.fadeSpeed = speed;
+        } else {
+          this.outgoing.push({
+            id: prevActive.id,
+            audio: prevActive.audio,
+            volume: currentVol,
+            fadeSpeed: speed,
+          });
+        }
+      } else {
+        prevActive.audio.pause();
+        prevActive.audio.currentTime = 0;
+      }
+    }
+
+    const nextMeta = BGM_TRACKS[nextCue.track];
+    const outgoingIndex = this.outgoing.findIndex(
+      (o) => o.id === nextCue.track,
+    );
+    let audio: HTMLAudioElement;
+    let initialFade = 0;
+
+    if (outgoingIndex >= 0) {
+      const reused = this.outgoing.splice(outgoingIndex, 1)[0];
+      audio = reused.audio;
+      const denom = Math.max(
+        0.001,
+        this.bgmVolume * this.targetIntensityGain(nextCue) * this.duckGain,
+      );
+      initialFade = clamp01(reused.volume / denom);
+    } else {
+      audio = this.getAudio(nextCue.track);
+      try {
+        audio.currentTime = 0;
+      } catch {
+        /* Ignore if metadata is not loaded yet. */
+      }
+    }
+
+    this.intensityGain = this.targetIntensityGain(nextCue);
+    this.duckGain = nextCue.ducked ? 0.38 : 1;
+    this.active = {
+      id: nextCue.track,
+      audio,
+      fade: initialFade,
+      fadeSpeed: 1 / Math.max(0.05, nextMeta.fadeIn),
+    };
+    audio.volume = this.computeEffectiveVolume();
+    this.safePlay(audio);
+  }
+
+  tick(dtSeconds: number) {
+    const dt = Math.max(0, Math.min(0.1, dtSeconds));
+    if (dt <= 0) return;
+
+    const targetDuck = this.cue.ducked ? 0.38 : 1;
+    this.duckGain = rampToward(this.duckGain, targetDuck, 1 / 0.35, dt);
+
+    const targetIntensity = this.targetIntensityGain(this.cue);
+    this.intensityGain = rampToward(
+      this.intensityGain,
+      targetIntensity,
+      1 / 0.5,
+      dt,
+    );
+
+    if (!this.canPlayAudio()) return;
+
+    if (!this.isAudible()) {
+      this.pauseAll();
+      return;
+    }
+
+    if (this.active) {
+      this.active.fade = Math.min(
+        1,
+        this.active.fade + this.active.fadeSpeed * dt,
+      );
+      this.active.audio.volume = this.computeEffectiveVolume();
+      if (this.unlocked && this.active.audio.paused) {
+        this.safePlay(this.active.audio);
+      }
+    }
+
+    const remaining: OutgoingChannel[] = [];
+    for (const item of this.outgoing) {
+      item.volume = Math.max(0, item.volume - item.fadeSpeed * dt);
+      item.audio.volume = clamp01(item.volume);
+      if (item.volume <= 0.001) {
+        item.audio.pause();
+        item.audio.currentTime = 0;
+      } else {
+        remaining.push(item);
+      }
+    }
+    this.outgoing = remaining;
+  }
+
+  getState(): BgmStateSnapshot {
+    const track = this.active?.id ?? this.cue.track;
+    return {
+      track,
+      title: BGM_TRACKS[track].title,
+      intensity: this.cue.intensity,
+      ducked: this.cue.ducked,
+      unlocked: this.unlocked,
+      hidden: this.hidden,
+      effectiveVolume: this.computeEffectiveVolume(),
+    };
+  }
+}

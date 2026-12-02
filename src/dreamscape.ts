@@ -416,17 +416,13 @@ export class Dreamscape {
       this.motes.push(
         scene.add
           .image(0, 0, "dream-mote")
-          .setDepth(n % 3 === 0 ? 7 : -5)
+          .setDepth(n % 3 === 0 ? 5.2 : -5)
           .setBlendMode(Phaser.BlendModes.ADD),
       );
     for (let n = 0; n < 30; n++)
-      this.petals.push(
-        scene.add.image(0, 0, "dream-petal").setDepth(n % 5 === 0 ? 11 : -5),
-      );
+      this.petals.push(scene.add.image(0, 0, "dream-petal").setDepth(-3));
     for (let n = 0; n < 7; n++)
-      this.dew.push(
-        scene.add.image(0, 0, "dream-dew").setDepth(n % 3 === 0 ? 10 : -5),
-      );
+      this.dew.push(scene.add.image(0, 0, "dream-dew").setDepth(-4));
   }
   draw(
     cam: Phaser.Cameras.Scene2D.Camera,
@@ -476,7 +472,7 @@ export class Dreamscape {
       image
         .setPosition(cam.scrollX + x, cam.scrollY + y)
         .setDisplaySize(size, size)
-        .setAlpha(n % 9 === 0 ? 0.26 : 0.42);
+        .setAlpha(n % 9 === 0 ? 0.2 : 0.3);
     });
     this.petals.forEach((image, n) => {
       image.setVisible(visible && !reduced && (rich || n < 7));

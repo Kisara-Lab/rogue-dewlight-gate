@@ -1,6 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fresh, parseSave, collect, formatTime } from "../src/state.ts";
+import {
+  fresh,
+  parseSave,
+  collect,
+  recordBestiary,
+  recordGrade,
+  formatTime,
+} from "../src/state.ts";
 test("存档校验与损坏恢复", () => {
   assert.equal(parseSave("{"), null);
   assert.equal(parseSave('{"version":1}'), null);
@@ -36,4 +43,41 @@ test("旧存档补齐棱镜进度，非法棱镜数据拒绝加载", () => {
   assert.equal(parseSave(JSON.stringify(old)), null);
   old.lenses = ["lens-0-0", "lens-0-0"];
   assert.deepEqual(parseSave(JSON.stringify(old))?.lenses, ["lens-0-0"]);
+});
+
+test("旧存档补齐祝福构筑并去重，非法祝福 ID 拒绝加载", () => {
+  const old: any = fresh();
+  delete old.boons;
+  assert.deepEqual(parseSave(JSON.stringify(old))?.boons, []);
+  old.boons = ["wind-feather", "wind-feather", "light-dance"];
+  assert.deepEqual(parseSave(JSON.stringify(old))?.boons, [
+    "wind-feather",
+    "light-dance",
+  ]);
+  old.boons = ["unknown-boon"];
+  assert.equal(parseSave(JSON.stringify(old)), null);
+});
+
+test("图鉴击杀与遭遇战最佳评级持久化校验并兼容旧档", () => {
+  const old: any = fresh();
+  delete old.bestiary;
+  delete old.bestGrades;
+  const migrated = parseSave(JSON.stringify(old));
+  assert.deepEqual(migrated?.bestiary, {});
+  assert.deepEqual(migrated?.bestGrades, {});
+
+  const s = fresh();
+  assert.equal(recordBestiary(s, "spitter"), 1);
+  assert.equal(recordBestiary(s, "spitter"), 2);
+  assert.equal(recordGrade(s, "room-0-ambush-1", "A"), true);
+  assert.equal(recordGrade(s, "room-0-ambush-1", "B"), false);
+  assert.equal(recordGrade(s, "room-0-ambush-1", "S"), true);
+  assert.equal(
+    parseSave(JSON.stringify(s))?.bestGrades["room-0-ambush-1"],
+    "S",
+  );
+
+  const bad: any = fresh();
+  bad.bestGrades = { "room-0-ambush-1": "Z" };
+  assert.equal(parseSave(JSON.stringify(bad)), null);
 });

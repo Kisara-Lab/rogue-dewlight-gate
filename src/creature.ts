@@ -1,5 +1,9 @@
 import { DollHitController } from "@dewlight/action-a";
-import { CREATURES, type CreatureTuning } from "./content/creatures.ts";
+import {
+  CREATURES,
+  creatureKind,
+  type CreatureTuning,
+} from "./content/creatures.ts";
 import { ELITES, type EliteKind } from "./content/elites.ts";
 import { HIT_PROFILES, type HitKind } from "./content/hits.ts";
 
@@ -81,7 +85,7 @@ export interface Enemy {
    *  frame. Undefined while nobody coordinates it. */
   token?: boolean;
   go?: boolean;
-  /** Altitude slot among moths sharing a fight. */
+  /** Altitude slot among flying creatures sharing a fight. */
   slot?: number;
   /** Current height offset easing toward that slot. */
   stackY?: number;
@@ -99,7 +103,7 @@ export interface Enemy {
   wild?: boolean;
   /** Ambient creatures return after a rest; authored shadows stay defeated. */
   ambient?: boolean;
-  /** Elite modifier reusing the same rig. */
+  /** Elite modifier reusing the base rig. */
   elite?: EliteKind;
   eliteName?: string;
   /** A warden's light shield, spent on the next hit. */
@@ -118,13 +122,37 @@ export interface Enemy {
   wave?: number;
   /** Simulated time at which an ambient creature may come back. */
   respawnAt?: number;
+  /** Stalker blink origin & timestamp for trail visuals. */
+  blinkFromX?: number;
+  blinkAt?: number;
+  /** Spore self-destruct fuse start time & completion flag. */
+  fuseAt?: number;
+  exploded?: boolean;
+  /** Mirage split tracking & parent link for summoned clones. */
+  splitDone?: boolean;
+  miragePending?: boolean;
+  mirageOf?: string;
 }
+
+export type CreatureEvent =
+  | {
+      kind: "projectile";
+      enemy: Enemy;
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+    }
+  | { kind: "shockwave"; enemy: Enemy; x: number; y: number }
+  | { kind: "explode"; enemy: Enemy; x: number; y: number; radius: number }
+  | { kind: "venom"; enemy: Enemy; x: number; y: number }
+  | { kind: "mirage-split"; enemy: Enemy; x: number; y: number };
 
 export function creatureTuning(e: {
   type: number;
   elite?: EliteKind;
 }): CreatureTuning {
-  const base = e.type ? CREATURES.moth : CREATURES.moss;
+  const base = CREATURES[creatureKind(e.type)];
   const spec = e.elite ? ELITES[e.elite] : undefined;
   if (!spec) return base;
   return {
@@ -137,12 +165,15 @@ export function creatureTuning(e: {
 }
 const clamp = (v: number, min: number, max: number) =>
   Math.max(min, Math.min(max, v));
-/** Where the creature may go while fighting: its platform, within its leash. */
+/** Where the creature may go while fighting: its platform, within its leash
+ *  (encounter waves roam across their entire sealed arena). */
 function roamMin(e: Enemy, t: CreatureTuning) {
-  return Math.max(e.home - t.leash, (e.edgeMin ?? e.minX - 16) + 16);
+  const edge = (e.edgeMin ?? e.minX - 16) + 16;
+  return e.arena ? edge : Math.max(e.home - t.leash, edge);
 }
 function roamMax(e: Enemy, t: CreatureTuning) {
-  return Math.min(e.home + t.leash, (e.edgeMax ?? e.maxX + 16) - 16);
+  const edge = (e.edgeMax ?? e.maxX + 16) - 16;
+  return e.arena ? edge : Math.min(e.home + t.leash, edge);
 }
 /** Repeatable 0..1 roll for one creature and one occasion. */
 function roll(e: Enemy, occasion: number) {
@@ -157,7 +188,9 @@ export function liftCreature(e: Enemy) {
     e.corpse.vx *= 0.35;
   }
   if (e.hp <= 0) return;
-  e.liftVy = -creatureTuning(e).liftSpeed;
+  const t = creatureTuning(e);
+  if (t.superArmorOnWindup && e.phase === "windup") return;
+  e.liftVy = -t.liftSpeed;
   e.liftOffset = Math.min(0, e.liftOffset ?? 0);
   e.phase = "recover";
   e.warn = 0;
@@ -166,7 +199,7 @@ export function liftCreature(e: Enemy) {
 
 export type HurtResult = "hit" | "blocked" | "dead";
 /** `push` is how far the blow shoves the creature, in pixels.
- *  `armorBreak` marks a heavy or skill hit that can crack thorn shells. */
+ *  `armorBreak` marks a heavy or skill hit that can crack thorn shells or super-armor. */
 export function hurtCreature(
   e: Enemy,
   time: number,
@@ -195,21 +228,27 @@ export function hurtCreature(
     return "blocked";
   }
   const t = creatureTuning(e);
+  const superArmor = !!(
+    t.superArmorOnWindup &&
+    e.phase === "windup" &&
+    !armorBreak
+  );
   e.hp--;
   e.hurtAt = time;
   e.hitDirection = direction;
-  e.phase = "recover";
-  e.phaseAt = time;
-  e.warn = 0;
-  e.cool = time + 0.65;
-  e.token = false;
-  // Being hit tells it where the player is.
   e.seenAt = time;
-  e.x = clamp(e.x + direction * 12, roamMin(e, t), roamMax(e, t));
-  // The rest of a heavy shove plays out over the next moments.
-  e.shove = direction * Math.max(0, push - 12) * SHOVE_RATE;
-  // Hit again in the air: held up for the next blow.
-  if (e.liftVy !== undefined) e.liftVy = Math.min(e.liftVy, -250);
+  if (!superArmor) {
+    e.phase = "recover";
+    e.phaseAt = time;
+    e.warn = 0;
+    e.cool = time + 0.65;
+    e.token = false;
+    e.x = clamp(e.x + direction * 12, roamMin(e, t), roamMax(e, t));
+    // The rest of a heavy shove plays out over the next moments.
+    e.shove = direction * Math.max(0, push - 12) * SHOVE_RATE;
+    // Hit again in the air: held up for the next blow.
+    if (e.liftVy !== undefined) e.liftVy = Math.min(e.liftVy, -250);
+  }
   if (e.hp <= 0) {
     e.diedAt = time;
     e.liftVy = undefined;
@@ -236,12 +275,22 @@ export function hurtCreature(
     };
     return "dead";
   }
+  if (
+    e.elite === "mirage" &&
+    !e.mirageOf &&
+    !e.splitDone &&
+    e.hp <= Math.ceil((e.maxHp ?? t.baseHp + 1) / 2)
+  ) {
+    e.splitDone = true;
+    e.miragePending = true;
+  }
   return "hit";
 }
 
 /** Ambient creatures come back after a rest. Authored shadows never do. */
 export function reviveCreature(e: Enemy, time: number) {
-  e.hp = e.maxHp ?? (e.type ? 2 : 3);
+  const t = creatureTuning(e);
+  e.hp = e.maxHp ?? t.baseHp;
   e.x = e.home;
   e.y = e.floor;
   e.phase = "patrol";
@@ -265,12 +314,19 @@ export function reviveCreature(e: Enemy, time: number) {
   e.blockedAt = undefined;
   e.token = e.go = undefined;
   e.respawnAt = undefined;
+  e.blinkFromX = e.blinkAt = undefined;
+  e.fuseAt = undefined;
+  e.exploded = false;
+  e.splitDone = false;
+  e.miragePending = false;
 }
 
 /** Drive a creature down: one in the air is thrown at the ground and
  *  rebounds; one on the ground is popped up. */
 export function slamCreature(e: Enemy) {
   if (e.hp <= 0) return;
+  const t = creatureTuning(e);
+  if (t.superArmorOnWindup && e.phase === "windup") return;
   if (e.liftVy !== undefined && (e.liftOffset ?? 0) < -12) {
     e.liftVy = 760;
     e.rebound = true;
@@ -367,7 +423,7 @@ export function coordinateCreatures(
 ) {
   let holders = 0,
     lastWarn = -Infinity,
-    moths = 0;
+    fliers = 0;
   let waiting: Enemy | undefined,
     waitingScore = Infinity,
     ready: Enemy | undefined,
@@ -406,18 +462,19 @@ export function coordinateCreatures(
       e.heardAt = e.hurtAt;
       rally(e, ALERT_RANGE * 0.75);
     }
+    const tune = creatureTuning(e);
     const near =
       Math.abs(e.x - player.x) < FIGHT_RANGE &&
       Math.abs(e.floor - player.y) < FIGHT_HEIGHT;
-    // Moths in one fight fly at staggered heights, whatever they are doing.
-    e.slot = e.type && near ? moths++ : undefined;
+    // Flyers in one fight fly at staggered heights, whatever they are doing.
+    e.slot = tune.flying && near ? fliers++ : undefined;
     if (e.phase === "windup" || e.phase === "strike") {
       // An announced attack counts wherever the player has gone since.
       holders++;
       e.go = false;
       lastWarn = Math.max(
         lastWarn,
-        e.phase === "windup" ? e.phaseAt : e.phaseAt - creatureTuning(e).windup,
+        e.phase === "windup" ? e.phaseAt : e.phaseAt - tune.windup,
       );
       if (e.phase === "windup" && (!newest || e.phaseAt > newest.phaseAt))
         newest = e;
@@ -470,15 +527,21 @@ export function coordinateCreatures(
   if (ready && time - lastWarn >= WARN_GAP) ready.go = true;
 }
 
-/** One creature's turn. Returns true when its strike connects.
+/** One creature's turn. Returns true when its melee strike connects.
+ *  Non-melee actions emit events into the optional `events` array.
  *  Simulated time only: menus, blur and hidden tabs freeze every stage. */
 export function stepCreature(
   e: Enemy,
   time: number,
   dt: number,
   player: PlayerView,
+  events?: CreatureEvent[],
 ) {
   if (e.dormant) return false;
+  if (e.miragePending) {
+    e.miragePending = false;
+    events?.push({ kind: "mirage-split", enemy: e, x: e.x, y: e.y });
+  }
   if (e.hp <= 0) {
     if (e.corpse) stepCorpse(e, time, dt);
     return false;
@@ -544,14 +607,68 @@ export function stepCreature(
   if (e.phase === "windup") {
     e.warn = Math.max(0, t.windup - age);
     if (e.warn <= 0) {
+      if (t.attackMode === "explode") {
+        e.exploded = true;
+        e.hp = 0;
+        e.diedAt = time;
+        e.token = false;
+        events?.push({
+          kind: "explode",
+          enemy: e,
+          x: e.x,
+          y: e.y - 24,
+          radius: t.explosionRadius ?? 138,
+        });
+        return false;
+      }
       enter("strike");
       e.attackHit = false;
+      if (t.attackMode === "ranged") {
+        const speed = t.projectileSpeed ?? 390;
+        const sx = e.x + e.attackDir * 24;
+        const sy = e.y - 34;
+        const tx = player.x - sx;
+        const ty = clamp(player.y - 34 - sy, -140, 140);
+        const len = Math.max(1, Math.hypot(tx, ty));
+        const vx = (tx / len) * speed;
+        const vy = (ty / len) * speed;
+        events?.push({
+          kind: "projectile",
+          enemy: e,
+          x: sx,
+          y: sy,
+          vx,
+          vy,
+        });
+        if (e.home >= 24000) {
+          const cos = Math.cos(0.16),
+            sin = Math.sin(0.16);
+          events?.push({
+            kind: "projectile",
+            enemy: e,
+            x: sx,
+            y: sy - 6,
+            vx: vx * cos - vy * sin,
+            vy: vx * sin + vy * cos,
+          });
+        }
+      } else if (t.attackMode === "slam") {
+        events?.push({ kind: "shockwave", enemy: e, x: e.x, y: e.floor });
+      }
+      if (e.elite === "venom") {
+        events?.push({ kind: "venom", enemy: e, x: e.x, y: e.floor });
+      }
     }
   } else if (e.phase === "strike") {
     move(e.attackDir, t.strikeSpeed);
+    const meleeBox =
+      t.attackMode === "melee" ||
+      t.attackMode === "lunge" ||
+      t.attackMode === "slam";
     if (
+      meleeBox &&
       !e.attackHit &&
-      Math.abs(player.x - e.x) < 47 &&
+      Math.abs(player.x - e.x) < (t.attackMode === "slam" ? 56 : 47) &&
       Math.abs(player.y - e.y) < 67
     ) {
       hit = true;
@@ -612,11 +729,11 @@ export function stepCreature(
     let near = t.band[0],
       far = t.band[1];
     // Wounded walkers grow careful; everyone without a turn hangs back.
-    if (low && !t.flying) {
+    if (low && !t.flying && t.attackMode === "melee") {
       near += 40;
       far += 40;
     }
-    if (waiting) {
+    if (waiting && t.attackMode === "melee") {
       near += 45;
       far += 60;
     }
@@ -669,8 +786,8 @@ export function stepCreature(
         !player.attacking ||
         cornered ||
         time - (e.inRangeAt ?? time) > patience;
-      // Two moths sharing a flight stagger their dives by altitude slot.
-      const stagger = e.type ? (e.slot ?? 0) * 0.15 : 0;
+      // Two flyers sharing a flight stagger their dives by altitude slot.
+      const stagger = t.flying ? (e.slot ?? 0) * 0.15 : 0;
       if (
         inRange &&
         opening &&
@@ -678,7 +795,20 @@ export function stepCreature(
         e.go !== false &&
         time > e.cool + stagger
       ) {
-        e.attackDir = toward;
+        if (t.attackMode === "lunge" && t.blinkDistance) {
+          e.blinkFromX = e.x;
+          e.blinkAt = time;
+          // Blink to the far flank inside the legal roam bounds.
+          e.x = clamp(player.x + toward * t.blinkDistance, lo, hi);
+          const postToward = player.x < e.x ? -1 : 1;
+          e.attackDir = postToward;
+          e.dir = postToward;
+        } else {
+          e.attackDir = toward;
+        }
+        if (t.attackMode === "explode") {
+          e.fuseAt = time;
+        }
         enter("windup");
         e.warn = t.windup;
         e.token = true;
