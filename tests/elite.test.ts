@@ -320,3 +320,161 @@ test("runeblade knight casts snare control field then chains high-damage cleave 
   assert.equal(parried.knightFollowup, false);
   assert.ok(parried.cool >= 7.19);
 });
+
+test("spitter and lotus compute flight-time scaled ballistic lead and lotus snipe locks final aim", () => {
+  const eventsFast: CreatureEvent[] = [];
+  const spitter: Enemy = {
+    ...spawn("spitter-lead"),
+    type: 2,
+    x: 680,
+    phase: "windup",
+    phaseAt: 1,
+    warn: 0.01,
+    attackDir: 1,
+    seenAt: 1,
+  };
+  stepCreature(
+    spitter,
+    1.79,
+    dtForTest,
+    {
+      x: 1020,
+      y: 1100,
+      vx: 260,
+      hp: 5,
+    },
+    eventsFast,
+  );
+  const proj = eventsFast.find((e) => e.kind === "projectile");
+  assert.ok(proj && proj.kind === "projectile");
+  // Aimed ahead of player (+vx lead -> vy slightly smaller than pure static slope if same y, vx strongly forward & positive)
+  assert.ok(proj.vx > 350);
+
+  const lotus: Enemy = {
+    ...spawn("lotus-snipe-lock"),
+    type: 2,
+    hp: 5,
+    maxHp: 5,
+    x: 700,
+    elite: "lotus",
+    lotusMode: "snipe",
+    phase: "windup",
+    phaseAt: 2.0,
+    attackDir: 1,
+    seenAt: 2.0,
+  };
+  // Track during early lock (<0.45s), then verify final 0.27s ignores player dash away.
+  stepCreature(lotus, 2.3, dtForTest, { x: 1040, y: 1100, vx: 200, hp: 5 });
+  const lockedAimX = lotus.lotusAimX!;
+  assert.ok(
+    lockedAimX > 1040,
+    "snipe incorporates flight-time lead during lock window",
+  );
+  stepCreature(lotus, 2.55, dtForTest, { x: 1320, y: 1100, vx: 400, hp: 5 });
+  assert.equal(
+    lotus.lotusAimX,
+    lockedAimX,
+    "snipe must freeze aim during final 0.27s telegraph for fair parry/dodge",
+  );
+});
+
+const dtForTest = 1 / 60;
+
+test("knight prioritizes immediate cleave and boosts pursuit when player is snared", () => {
+  const knight: Enemy = {
+    ...spawn("knight-snare-follow"),
+    type: 3,
+    hp: 7,
+    maxHp: 7,
+    x: 820,
+    elite: "knight",
+    phase: "engage",
+    phaseAt: 1,
+    seenAt: 1,
+    knightSnareCooldown: -999,
+    knightFollowup: false,
+  };
+  const events: CreatureEvent[] = [];
+  const snaredPlayer = { x: 1000, y: 1100, hp: 5, snared: true };
+  coordinateCreatures([knight], 1.1, snaredPlayer);
+  stepCreature(knight, 1.1, dtForTest, snaredPlayer, events);
+  assert.equal(knight.phase, "windup");
+  assert.equal(knight.knightSkill, "cleave");
+  assert.ok(events.some((e) => e.kind === "knight-cleave-charge"));
+});
+
+test("mobile elites trigger anti-stunlock escape after 3 light hits while armorBreak keeps pressure", () => {
+  const lotus: Enemy = {
+    ...spawn("lotus-poise"),
+    type: 2,
+    hp: 6,
+    maxHp: 6,
+    x: 1080,
+    edgeMin: 600,
+    edgeMax: 1500,
+    elite: "lotus",
+    seenAt: 1,
+  };
+  hurtCreature(lotus, 1.0, 1, 12, false);
+  hurtCreature(lotus, 1.2, 1, 12, false);
+  assert.equal(lotus.poiseEscape, undefined);
+  hurtCreature(lotus, 1.4, 1, 12, false);
+  assert.equal(lotus.poiseEscape, true);
+
+  const escapeEvents: CreatureEvent[] = [];
+  stepCreature(
+    lotus,
+    1.42,
+    dtForTest,
+    { x: 1000, y: 1100, hp: 5 },
+    escapeEvents,
+  );
+  assert.equal(lotus.phase, "hop");
+  assert.equal(lotus.poiseEscape, false);
+  assert.ok(escapeEvents.some((e) => e.kind === "lotus-mine"));
+
+  // armorBreak heavy hits reset poise count and keep enemy staggered in recover.
+  const thunder: Enemy = {
+    ...spawn("thunder-heavy-reset"),
+    type: 4,
+    hp: 6,
+    maxHp: 6,
+    x: 1080,
+    elite: "thunder",
+  };
+  hurtCreature(thunder, 2.0, 1, 12, false);
+  hurtCreature(thunder, 2.2, 1, 12, false);
+  hurtCreature(thunder, 2.4, 1, 30, true);
+  assert.equal(thunder.poiseHits, 0);
+  assert.equal(thunder.poiseEscape, false);
+  assert.equal(thunder.phase, "recover");
+});
+
+test("runeblade knight gains temporary poise armor after 3 consecutive light hits", () => {
+  const knight: Enemy = {
+    ...spawn("knight-poise"),
+    type: 3,
+    hp: 8,
+    maxHp: 8,
+    elite: "knight",
+    phase: "windup",
+    phaseAt: 1,
+    warn: 0.7,
+    knightSkill: "cleave",
+  };
+  hurtCreature(knight, 1.1, 1, 12, false);
+  hurtCreature(knight, 1.3, 1, 12, false);
+  hurtCreature(knight, 1.5, 1, 12, false);
+  assert.ok((knight.poiseArmorUntil ?? 0) > 2.0);
+  knight.phase = "windup";
+  knight.knightSkill = "cleave";
+  hurtCreature(knight, 1.7, 1, 12, false);
+  assert.equal(
+    knight.phase,
+    "windup",
+    "4th light hit during poiseArmorUntil should not interrupt knight windup",
+  );
+  // Heavy armorBreak still cracks through poise armor cleanly.
+  hurtCreature(knight, 1.8, 1, 30, true);
+  assert.equal(knight.phase, "recover");
+});

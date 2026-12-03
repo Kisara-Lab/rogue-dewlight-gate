@@ -14,6 +14,11 @@ export interface EnemyProjectile {
   armorBreak?: boolean;
   lotus?: boolean;
   snipe?: boolean;
+  elfArrow?: boolean;
+  arcaneOrb?: boolean;
+  elfBladeWave?: boolean;
+  enchant?: "flame" | "frost" | "arcane";
+  sourceId?: string;
   facing?: number;
   damage: number;
   color: number;
@@ -61,7 +66,8 @@ export function reflectProjectile(
   p.born = now;
   p.life = 2.4;
   p.damage = Math.max(p.snipe ? 3 : 2, p.damage + bonusDamage);
-  p.color = p.lotus ? 0xfff3b0 : 0xfff0b2;
+  if (p.arcaneOrb) p.armorBreak = true;
+  p.color = p.lotus || p.arcaneOrb ? 0xfff3b0 : 0xfff0b2;
   p.hitIds = [];
   return p;
 }
@@ -72,6 +78,7 @@ export function stepProjectiles(
   now: number,
   bounds?: { left: number; right: number },
   targets?: readonly ProjectileTarget[],
+  playerTarget?: { x: number; y: number },
 ) {
   for (let i = list.length - 1; i >= 0; i--) {
     const p = list[i];
@@ -94,6 +101,18 @@ export function stepProjectiles(
         const tx = (dx / len) * speed;
         const ty = (dy / len) * speed;
         const turn = Math.min(1, dt * 8);
+        p.vx += (tx - p.vx) * turn;
+        p.vy += (ty - p.vy) * turn;
+      }
+    } else if (p.arcaneOrb && !p.reflected && playerTarget) {
+      const speed = Math.max(220, Math.hypot(p.vx, p.vy));
+      const dx = playerTarget.x - p.x;
+      const dy = playerTarget.y - 28 - p.y;
+      const len = Math.max(1, Math.hypot(dx, dy));
+      if (len < 680) {
+        const tx = (dx / len) * speed;
+        const ty = (dy / len) * speed;
+        const turn = Math.min(1, dt * 1.45);
         p.vx += (tx - p.vx) * turn;
         p.vy += (ty - p.vy) * turn;
       }

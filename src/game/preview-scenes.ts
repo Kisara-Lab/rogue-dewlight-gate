@@ -313,6 +313,220 @@ export function applyPreviewScene(
     ops.renderHud();
     return true;
   }
+  if (preview === "elf-showcase") {
+    ops.startFresh();
+    target.freezePreviewAi = true;
+    target.training = false;
+    target.guideEnabled = false;
+    ops.clearToast();
+    target.x = 33700;
+    target.y = GROUND_Y;
+    target.facing = 1;
+    target.region = 2;
+    target.safe = { x: target.x, y: target.y };
+    const specs: readonly {
+      elite: "elf-shield" | "elf-archer" | "elf-chanter" | "elf-blade";
+      type: number;
+      hp: number;
+      ex: number;
+      y: number;
+      extra?: Partial<Enemy>;
+    }[] = [
+      {
+        elite: "elf-shield",
+        type: 0,
+        hp: 6,
+        ex: 33830,
+        y: GROUND_Y,
+      },
+      {
+        elite: "elf-archer",
+        type: 2,
+        hp: 4,
+        ex: 33935,
+        y: GROUND_Y,
+      },
+      {
+        elite: "elf-chanter",
+        type: 1,
+        hp: 4,
+        ex: 34045,
+        y: GROUND_Y - 56,
+        extra: { phase: "windup", elfChantMode: "buff", warn: 0.6 },
+      },
+      {
+        elite: "elf-blade",
+        type: 4,
+        hp: 8,
+        ex: 34155,
+        y: GROUND_Y,
+        extra: { elfEnchant: "arcane", elfEnchantUntil: 999 },
+      },
+    ];
+    target.enemies = specs.map((s, idx) => ({
+      x: s.ex,
+      y: s.y,
+      home: s.ex,
+      floor: GROUND_Y,
+      type: s.type,
+      hp: s.hp,
+      maxHp: s.hp,
+      elite: s.elite,
+      eliteName: ELITES[s.elite].name,
+      dir: -1,
+      bound: 0,
+      warn: 0,
+      cool: 999,
+      id: `elf-showcase-${idx}`,
+      phase: "idle" as unknown as Enemy["phase"],
+      phaseAt: 0,
+      hurtAt: -999,
+      diedAt: -999,
+      attackDir: -1,
+      attackHit: false,
+      gait: 0,
+      minX: 33580,
+      maxX: 34660,
+      edgeMin: 33560,
+      edgeMax: 34680,
+      seenAt: 0,
+      ...s.extra,
+    }));
+    // Normalize phase to engage unless explicitly overridden
+    for (const e of target.enemies) {
+      if ((e.phase as string) === "idle") e.phase = "engage";
+    }
+    ops.resetFraming();
+    ops.renderHud();
+    return true;
+  }
+  if (preview === "elf-legion") {
+    ops.startFresh();
+    target.training = false;
+    target.guideEnabled = false;
+    ops.clearToast();
+    target.x = 33840;
+    target.y = GROUND_Y;
+    target.facing = 1;
+    target.region = 2;
+    target.safe = { x: target.x, y: target.y };
+    const legionSpecs: readonly {
+      elite: "elf-shield" | "elf-blade" | "elf-archer" | "elf-chanter";
+      type: number;
+      hp: number;
+      ex: number;
+      y: number;
+      cool: number;
+    }[] = [
+      {
+        elite: "elf-shield",
+        type: 0,
+        hp: 6,
+        ex: 34040,
+        y: GROUND_Y,
+        cool: 0.45,
+      },
+      {
+        elite: "elf-blade",
+        type: 4,
+        hp: 8,
+        ex: 34140,
+        y: GROUND_Y,
+        cool: 0.25,
+      },
+      {
+        elite: "elf-archer",
+        type: 2,
+        hp: 4,
+        ex: 34250,
+        y: GROUND_Y,
+        cool: 0.55,
+      },
+      {
+        elite: "elf-chanter",
+        type: 1,
+        hp: 4,
+        ex: 34360,
+        y: GROUND_Y - 62,
+        cool: 0.2,
+      },
+    ];
+    target.enemies = legionSpecs.map((s, idx) => ({
+      x: s.ex,
+      y: s.y,
+      home: s.ex,
+      floor: GROUND_Y,
+      type: s.type,
+      hp: s.hp,
+      maxHp: s.hp,
+      elite: s.elite,
+      eliteName: ELITES[s.elite].name,
+      dir: -1,
+      bound: 0,
+      warn: 0,
+      cool: s.cool,
+      id: `elf-legion-preview-${idx}`,
+      phase: "engage" as const,
+      phaseAt: 0,
+      hurtAt: -999,
+      diedAt: -999,
+      attackDir: -1,
+      attackHit: false,
+      gait: 0,
+      minX: 33600,
+      maxX: 34620,
+      edgeMin: 33560,
+      edgeMax: 34680,
+      seenAt: 0,
+    }));
+    ops.resetFraming();
+    ops.renderHud();
+    return true;
+  }
+  if (preview === "elf-blade") {
+    ops.startFresh();
+    target.training = false;
+    target.guideEnabled = false;
+    ops.clearToast();
+    target.x = 33920;
+    target.y = GROUND_Y;
+    target.facing = 1;
+    target.region = 2;
+    target.safe = { x: target.x, y: target.y };
+    target.enemies = [
+      {
+        x: 34180,
+        y: GROUND_Y,
+        home: 34180,
+        floor: GROUND_Y,
+        type: 4,
+        hp: 8,
+        maxHp: 8,
+        elite: "elf-blade" as const,
+        eliteName: ELITES["elf-blade"].name,
+        dir: -1,
+        bound: 0,
+        warn: 0,
+        cool: 0.25,
+        id: "elf-blade-preview-0",
+        phase: "engage" as const,
+        phaseAt: 0,
+        hurtAt: -999,
+        diedAt: -999,
+        attackDir: -1,
+        attackHit: false,
+        gait: 0,
+        minX: 33900,
+        maxX: 34420,
+        edgeMin: 33580,
+        edgeMax: 34660,
+        seenAt: 0,
+      },
+    ];
+    ops.resetFraming();
+    ops.renderHud();
+    return true;
+  }
   if (preview === "twin" || preview === "mirror" || preview === "final") {
     ops.startFresh();
     const profile = BOSSES[preview];

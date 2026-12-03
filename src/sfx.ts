@@ -32,6 +32,10 @@ export type SfxKind =
   | "knightChain"
   | "knightCharge"
   | "knightCleave"
+  | "elfShieldClang"
+  | "elfArrowRain"
+  | "elfChant"
+  | "elfEnchant"
   | "ui"
   | "tone";
 
@@ -272,6 +276,24 @@ export class SfxEngine {
           this.tone(ctx, "sawtooth", 180, 40, 0.3, 0.32);
           this.tone(ctx, "triangle", 640, 130, 0.18, 0.2);
           this.noise(ctx, "lowpass", 1100, 0.9, 0.22, 0.26);
+          break;
+        case "elfShieldClang":
+          this.tone(ctx, "triangle", 980, 420, 0.14, 0.2);
+          this.tone(ctx, "sine", 1480, 760, 0.16, 0.14);
+          this.noise(ctx, "highpass", 2800, 1.4, 0.08, 0.12);
+          break;
+        case "elfArrowRain":
+          this.tone(ctx, "triangle", 820, 1420, 0.22, 0.15);
+          this.noise(ctx, "highpass", 3100, 1.5, 0.16, 0.14, 0.03);
+          break;
+        case "elfChant":
+          [587.33, 739.99, 880, 1174.66].forEach((n, i) =>
+            this.tone(ctx, "sine", n, n * 1.02, 0.28, 0.11, i * 0.045),
+          );
+          break;
+        case "elfEnchant":
+          this.tone(ctx, "sawtooth", 360, 1080, 0.24, 0.14);
+          this.tone(ctx, "sine", 720, 1440, 0.22, 0.12, 0.03);
           break;
         case "ui":
           this.tone(ctx, "sine", freq, freq * 1.25, 0.12, 0.1);

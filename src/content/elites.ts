@@ -7,7 +7,11 @@ export type EliteKind =
   | "mirage"
   | "thunder"
   | "lotus"
-  | "knight";
+  | "knight"
+  | "elf-shield"
+  | "elf-archer"
+  | "elf-chanter"
+  | "elf-blade";
 
 export interface EliteSpec {
   kind: EliteKind;
@@ -35,6 +39,10 @@ export const ELITE_KINDS: readonly EliteKind[] = [
   "thunder",
   "lotus",
   "knight",
+  "elf-shield",
+  "elf-archer",
+  "elf-chanter",
+  "elf-blade",
 ];
 
 export const ELITES: Record<EliteKind, EliteSpec> = {
@@ -131,6 +139,59 @@ export const ELITES: Record<EliteKind, EliteSpec> = {
     speed: 1.15,
     cooldown: 0.88,
     dropEnergy: 24,
+    dropBead: true,
+  },
+  "elf-shield": {
+    kind: "elf-shield",
+    name: "银壁盾士",
+    summary:
+      "精灵国前排重装盾卫，主动护在弓手与咏使身前并以巨型银翠塔盾弹开正面轻击与反击弹道，蓄力发动高击退盾击冲撞。",
+    weakness:
+      "三段重斩、剑舞技能、空中下劈或 T 束缚可直接震碎塔盾造成 1.8 秒破防；抓准盾击金白闪光右键弹反可直接打出 2.0 秒大失衡。",
+    hp: 3,
+    speed: 0.92,
+    cooldown: 1.0,
+    dropEnergy: 18,
+    dropBead: true,
+  },
+  "elf-archer": {
+    kind: "elf-archer",
+    name: "精灵箭手",
+    summary:
+      "精灵国长弓游侠，背靠盾士防线交替施放高速二连银月速射与覆盖高台/脚底的三发「星落箭雨」，迫使对手不停机动。",
+    weakness:
+      "二连银月箭皆可右键连续弹反回射；看到地面红金星落圈立刻冲刺或跃出范围并切入后排。",
+    hp: 2,
+    speed: 1.16,
+    cooldown: 0.85,
+    dropEnergy: 16,
+    dropBead: true,
+  },
+  "elf-chanter": {
+    kind: "elf-chanter",
+    name: "星辉咏使",
+    summary:
+      "精灵国浮空神官，高悬战阵最后方咏唱「星辉圣咏」为友军施加精灵魔盾、攻速鼓舞与急救回春，并召唤缓追踪奥术星弹协同施压。",
+    weakness:
+      "1.0 秒金色圣咏蓄力期被任何攻击或 T 束缚打断都会引发法术反噬硬直并掉落光能；弹反追踪星弹亦可反飞砸断咏唱。",
+    hp: 2,
+    speed: 1.08,
+    cooldown: 0.95,
+    dropEnergy: 20,
+    dropBead: true,
+    auraRadius: 480,
+  },
+  "elf-blade": {
+    kind: "elf-blade",
+    name: "精灵魔剑士",
+    summary:
+      "精灵军团全能指挥官，可切换火「烈焰（地火痕）」、冰「霜雷（攻速暴涨+减速寒环）」、秘「星辉（斩击迸发月牙剑气）」三系自附魔，施展二连流光突刺与星月升龙裂波。",
+    weakness:
+      "附魔圣咏起手带短霸体但惧怕重斩与 T 束缚打断；二连突刺与升龙起手皆带金白闪光，精准弹反可打出 2.0 秒重破绽，星辉月牙气波亦可借力弹反。",
+    hp: 5,
+    speed: 1.2,
+    cooldown: 0.8,
+    dropEnergy: 28,
     dropBead: true,
   },
 };

@@ -137,8 +137,29 @@ export function codexSpecimenSvg(entry: CodexEntry): string {
   } else if (entry.kind === "boss") {
     body = bossSpecimenGraphic(entry.artKey, accent, entry.unlocked);
   } else if (entry.kind === "elite") {
-    body = `<circle cx="110" cy="74" r="38" fill="${accent}1c" stroke="${accent}" stroke-width="2" />
-      <polygon points="110,28 124,62 158,74 124,86 110,120 96,86 62,74 96,62" fill="${accent}26" stroke="${accent}" stroke-width="1.4" />`;
+    if (entry.artKey === "elf-shield") {
+      body = `<path d="M110 26L148 42V82Q148 112 110 124Q72 112 72 82V42Z" fill="${accent}22" stroke="${accent}" stroke-width="2.2" />
+        <path d="M110 38V110M86 64H134" stroke="#f3d67a" stroke-width="1.6" />
+        <circle cx="110" cy="64" r="7" fill="#fff4c4" />`;
+    } else if (entry.artKey === "elf-archer") {
+      body = `<path d="M132 30Q78 74 132 118" fill="none" stroke="${accent}" stroke-width="2.6" />
+        <line x1="132" y1="30" x2="132" y2="118" stroke="#f3d67a" stroke-width="1.2" />
+        <line x1="68" y1="74" x2="152" y2="74" stroke="#fff6d4" stroke-width="2" />
+        <polygon points="158,74 146,68 146,80" fill="#f3d67a" />`;
+    } else if (entry.artKey === "elf-chanter") {
+      body = `<circle cx="110" cy="74" r="36" fill="${accent}1a" stroke="${accent}" stroke-width="1.8" stroke-dasharray="6 4" />
+        <line x1="110" y1="34" x2="110" y2="122" stroke="#d8efe2" stroke-width="2.2" />
+        <polygon points="110,22 122,40 110,56 98,40" fill="${accent}55" stroke="#fff8d6" stroke-width="1.5" />`;
+    } else if (entry.artKey === "elf-blade") {
+      body = `<line x1="72" y1="112" x2="148" y2="36" stroke="#fff6d4" stroke-width="3" stroke-linecap="round" />
+        <path d="M90 94L104 108M98 84Q126 56 146 38" fill="none" stroke="${accent}" stroke-width="2.2" />
+        <circle cx="76" cy="54" r="7" fill="#ff7b4288" stroke="#ff7b42" />
+        <circle cx="146" cy="96" r="7" fill="#78dcff88" stroke="#78dcff" />
+        <circle cx="110" cy="34" r="6" fill="#f3d67a99" stroke="#fff4c4" />`;
+    } else {
+      body = `<circle cx="110" cy="74" r="38" fill="${accent}1c" stroke="${accent}" stroke-width="2" />
+        <polygon points="110,28 124,62 158,74 124,86 110,120 96,86 62,74 96,62" fill="${accent}26" stroke="${accent}" stroke-width="1.4" />`;
+    }
   } else if (entry.kind === "skill") {
     body = `<path d="M54 98Q110 26 166 76" fill="none" stroke="${accent}" stroke-width="3.2" stroke-linecap="round" />
       <path d="M68 106Q114 48 158 88" fill="none" stroke="#fff6d4" stroke-width="1.4" stroke-dasharray="4 4" />

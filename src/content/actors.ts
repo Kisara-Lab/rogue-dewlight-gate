@@ -2,7 +2,13 @@ import type Phaser from "phaser";
 import { createPhaserActor } from "@dewlight/action-a/phaser";
 import type { Clip, RigDefinition } from "@dewlight/action-a";
 import { ACTION_TRAITS, type SkillPose } from "./actions.ts";
-import { swordBody, walkerBody, wingBody } from "./body-motion.ts";
+import {
+  elfFloatBody,
+  elfWarriorBody,
+  swordBody,
+  walkerBody,
+  wingBody,
+} from "./body-motion.ts";
 import { combatMask, combatMotion } from "./combat-motion.ts";
 import {
   applySkinVariant,
@@ -32,8 +38,12 @@ const BIG: Record<string, number> = {
   abdomen: 1.4,
 };
 const exaggerated = new Map<Clip, Clip>();
-function exaggerate(rig: ReturnType<typeof createRig>, action: string): Clip {
-  const clip = getClip(rig, action);
+function exaggerate(
+  rig: ReturnType<typeof createRig>,
+  action: string,
+  variant?: SkinVariant,
+): Clip {
+  const clip = getClip(rig, action, variant);
   let big = exaggerated.get(clip);
   if (!big) {
     big = {
@@ -74,11 +84,19 @@ export function actorDefinition(
     definition = {
       ...rig,
       actions: ACTION_TRAITS,
-      clip: (action) => exaggerate(rig, action),
+      clip: (action) => exaggerate(rig, action, variant),
       combat: rig.armed
         ? { motion: combatMotion, mask: combatMask }
         : undefined,
-      bodyMotion: rig.armed ? swordBody : rig.flying ? wingBody : walkerBody,
+      bodyMotion: rig.armed
+        ? swordBody
+        : rig.kind === "elf-float"
+          ? elfFloatBody
+          : rig.kind === "elf"
+            ? elfWarriorBody
+            : rig.flying
+              ? wingBody
+              : walkerBody,
       footOffset: rig.armed
         ? (move, side, weight, out) =>
             skillFootOffset(move as SkillPose, side, weight, out)

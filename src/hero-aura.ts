@@ -49,6 +49,8 @@ export interface HeroPose {
   maxHp?: number;
   snared?: boolean;
   snareRemaining?: number;
+  chilled?: boolean;
+  chillRemaining?: number;
 }
 
 /** Diegetic hero body auras: parry shield arc, dew shield drops, riposte motes, heal petals, jump/dash rings, and snare chains. */
@@ -201,5 +203,24 @@ export function drawHeroAura(
     g.fillStyle(0xffe89e, 0.95);
     g.fillCircle(x, cy, 3.8);
     g.fillCircle(x, y - 17, 3.2);
+  }
+
+  // 8. Chilled state: frost crystal ring & drifting ice motes around boots
+  if (pose.chilled) {
+    const pulse = reduced ? 0.8 : 0.65 + 0.25 * Math.sin(clock * 8);
+    const rem = Math.min(1, (pose.chillRemaining ?? 1) / 1.8);
+    g.lineStyle(2.2, 0x78dcff, 0.82 * pulse);
+    g.strokeEllipse(x, y - 2, 50, 14);
+    g.fillStyle(0x78dcff, 0.14 * rem);
+    g.fillEllipse(x, y - 2, 48, 13);
+    if (!reduced) {
+      for (let i = 0; i < 4; i++) {
+        const a = clock * 2.1 + (i * Math.PI) / 2;
+        const fx = x + Math.cos(a) * 22;
+        const fy = cy + Math.sin(a * 1.4) * 14;
+        g.fillStyle(0xdcf6ff, 0.9);
+        g.fillTriangle(fx, fy - 4, fx + 3, fy, fx - 3, fy + 4);
+      }
+    }
   }
 }

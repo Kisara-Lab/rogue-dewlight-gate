@@ -1,4 +1,6 @@
 import { ELITES } from "../content/elites.ts";
+import { isElfLegion } from "./elf-legion.ts";
+import { resetEliteCombatState } from "./elites.ts";
 import {
   clamp,
   creatureTuning,
@@ -25,7 +27,9 @@ export function coordinateCreatures(
 ) {
   let holders = 0,
     lastWarn = -Infinity,
-    fliers = 0;
+    fliers = 0,
+    activeMelee = 0,
+    activeRanged = 0;
   let waiting: Enemy | undefined,
     waitingScore = Infinity,
     ready: Enemy | undefined,
@@ -59,6 +63,14 @@ export function coordinateCreatures(
       }
     }
   };
+  const candidates: {
+    enemy: Enemy;
+    tune: ReturnType<typeof creatureTuning>;
+    canAct: boolean;
+    distance: number;
+    isRanged: boolean;
+  }[] = [];
+
   for (const e of enemies) {
     if (e.dormant) continue;
     if (e.hp <= 0) {
@@ -69,14 +81,25 @@ export function coordinateCreatures(
       continue;
     }
     e.sepPush = 0;
-    e.flankSide = undefined;
+    if (time >= (e.flankHoldUntil ?? -999)) {
+      e.flankSide = undefined;
+      e.flankHoldUntil = undefined;
+    }
     e.supportX = undefined;
     e.thunderSide = undefined;
+    e.lotusSide = undefined;
+    e.elfFormationX = undefined;
+    e.elfHasAllies = false;
     if (e.hurtAt > -100 && e.heardAt !== e.hurtAt) {
       e.heardAt = e.hurtAt;
       rally(e, ALERT_RANGE * 0.75);
     }
     const tune = creatureTuning(e);
+    const isRanged =
+      tune.attackMode === "ranged" ||
+      e.elite === "lotus" ||
+      e.elite === "elf-archer" ||
+      e.elite === "elf-chanter";
     const near =
       Math.abs(e.x - player.x) < FIGHT_RANGE &&
       Math.abs(e.floor - player.y) < FIGHT_HEIGHT;
@@ -89,6 +112,8 @@ export function coordinateCreatures(
     if (e.phase === "windup" || e.phase === "strike") {
       // An announced attack counts wherever the player has gone since.
       holders++;
+      if (isRanged) activeRanged++;
+      else if (tune.attackMode !== "explode") activeMelee++;
       e.go = false;
       lastWarn = Math.max(
         lastWarn,
@@ -102,9 +127,13 @@ export function coordinateCreatures(
     const fighting =
       near && e.bound <= time && (e.phase === "alert" || e.phase === "engage");
     if (!fighting) {
-      if (e.phase === "patrol" || e.phase === "return")
+      if (e.phase === "patrol" || e.phase === "return") {
         e.token = e.go = undefined;
-      else e.token = e.go = false;
+        e.flankSide = undefined;
+        e.flankHoldUntil = undefined;
+      } else {
+        e.token = e.go = false;
+      }
       continue;
     }
     if (
@@ -117,11 +146,40 @@ export function coordinateCreatures(
     e.go = false;
     const distance = Math.abs(e.x - player.x);
     const effectiveRange =
-      e.elite === "knight" ? Math.max(tune.strikeRange, 340) : tune.strikeRange;
+      e.elite === "knight" || e.elite === "elf-blade"
+        ? Math.max(tune.strikeRange, 340)
+        : e.elite === "elf-shield"
+          ? 210
+          : e.elite === "elf-archer"
+            ? 460
+            : e.elite === "elf-chanter"
+              ? 480
+              : tune.strikeRange;
     const inRange =
       distance < effectiveRange && Math.abs(player.y - e.y) < tune.strikeHeight;
     const canAct = time >= e.cool && inRange;
-    const actionScore = (canAct ? 0 : 1e6) + distance - (time - e.phaseAt) * 40;
+    candidates.push({ enemy: e, tune, canAct, distance, isRanged });
+  }
+
+  for (const c of candidates) {
+    const { enemy: e, canAct, distance, isRanged } = c;
+    let actionScore = (canAct ? 0 : 1e6) + distance - (time - e.phaseAt) * 40;
+    if (canAct) {
+      if (e.elite === "knight" && player.snared) actionScore -= 400;
+      else if (
+        e.elite === "elf-chanter" &&
+        e.elfHasAllies &&
+        time >= (e.elfChantCooldown ?? -999)
+      )
+        actionScore -= 380;
+      else if (
+        (e.elite === "thorn" || e.elite === "elf-shield") &&
+        time < (e.counterUntil ?? -999)
+      )
+        actionScore -= 320;
+      if (isRanged && activeMelee >= 1 && activeRanged === 0)
+        actionScore -= 260;
+    }
     if (e.token) {
       holders++;
       if (e.phase === "engage") {
@@ -144,6 +202,7 @@ export function coordinateCreatures(
       waitingScore = score;
     }
   }
+
   // Gentle pairwise horizontal separation so fighters never stack on the same pixel.
   for (let i = 0; i < active.length; i++) {
     for (let j = i + 1; j < active.length; j++) {
@@ -175,26 +234,35 @@ export function coordinateCreatures(
       }
     }
   }
-  // If multiple ground melee fighters crowd one side, nudge one to flank across.
+
+  // If multiple ground melee fighters crowd one side, commit one flanker with hysteresis hold.
   if (meleeFighters.length >= 2) {
-    const left = meleeFighters.filter((m) => m.x < player.x);
-    const right = meleeFighters.filter((m) => m.x >= player.x);
-    if (left.length >= 2 && right.length === 0) {
-      const flanker =
-        left.find((m) => m.phase === "engage" && !m.token) ?? left[1];
-      flanker.flankSide = 1;
-    } else if (right.length >= 2 && left.length === 0) {
-      const flanker =
-        right.find((m) => m.phase === "engage" && !m.token) ?? right[1];
-      flanker.flankSide = -1;
+    const holdActive = meleeFighters.some(
+      (m) => m.flankSide !== undefined && time < (m.flankHoldUntil ?? -999),
+    );
+    if (!holdActive) {
+      const left = meleeFighters.filter((m) => m.x < player.x);
+      const right = meleeFighters.filter((m) => m.x >= player.x);
+      if (left.length >= 2 && right.length === 0) {
+        const flanker =
+          left.find((m) => m.phase === "engage" && !m.token) ?? left[1];
+        flanker.flankSide = 1;
+        flanker.flankHoldUntil = time + 0.85;
+      } else if (right.length >= 2 && left.length === 0) {
+        const flanker =
+          right.find((m) => m.phase === "engage" && !m.token) ?? right[1];
+        flanker.flankSide = -1;
+        flanker.flankHoldUntil = time + 0.85;
+      }
     }
   }
-  // Wardens seek a safe backline anchor behind their nearest active ally.
+
+  // Wardens prioritize unshielded high-value / damaged allies and hold safe backline positions.
   const wardenRadius = ELITES.warden.auraRadius ?? 420;
   for (const w of wardens) {
     const wTune = creatureTuning(w);
     let bestAlly: Enemy | undefined,
-      bestDist = Infinity;
+      bestScore = Infinity;
     for (const ally of active) {
       if (
         ally === w ||
@@ -203,20 +271,35 @@ export function coordinateCreatures(
       )
         continue;
       const d = Math.abs(ally.x - w.x);
-      if (d <= wardenRadius && d < bestDist) {
+      if (d > wardenRadius) continue;
+      const roleBias =
+        ally.elite === "knight" ||
+        ally.elite === "thunder" ||
+        ally.elite === "lotus"
+          ? -160
+          : ally.type === 3
+            ? -100
+            : 0;
+      const shieldBias = (ally.wardShield ?? 0) === 0 ? -220 : 0;
+      const injuredBias = ally.hp < (ally.maxHp ?? 3) ? -90 : 0;
+      const score = roleBias + shieldBias + injuredBias + d * 0.5;
+      if (score < bestScore) {
         bestAlly = ally;
-        bestDist = d;
+        bestScore = score;
       }
     }
     if (bestAlly) {
       const away = bestAlly.x >= player.x ? 1 : -1;
-      w.supportX = clamp(
-        bestAlly.x + away * 135,
-        roamMin(w, wTune),
-        roamMax(w, wTune),
-      );
+      let targetX = bestAlly.x + away * 135;
+      if (Math.abs(w.x - player.x) < 115) {
+        const fleeSide = w.x >= player.x ? 1 : -1;
+        targetX =
+          player.x + fleeSide * Math.max(190, Math.abs(targetX - player.x));
+      }
+      w.supportX = clamp(targetX, roamMin(w, wTune), roamMax(w, wTune));
     }
   }
+
   // Paired thunder assassins split onto opposite draw flanks and stagger by 0.56s.
   const thunders = active.filter(
     (e) => e.elite === "thunder" && e.bound <= time,
@@ -240,6 +323,7 @@ export function coordinateCreatures(
       }
     }
   }
+
   // Paired Crimson Lotus archers split to opposite long-range flanks & stagger volleys by 0.55s.
   const lotuses = active.filter((e) => e.elite === "lotus" && e.bound <= time);
   if (lotuses.length >= 2) {
@@ -256,15 +340,70 @@ export function coordinateCreatures(
   } else if (lotuses.length === 1) {
     lotuses[0].lotusSide = undefined;
   }
+
+  // Elven Kingdom Legion formation: front shieldbearer, rear archer/chanter, pincer spellsword.
+  const elfMembers = active.filter((e) => isElfLegion(e) && e.bound <= time);
+  if (elfMembers.length > 0) {
+    const shields = elfMembers.filter((e) => e.elite === "elf-shield");
+    const archers = elfMembers.filter((e) => e.elite === "elf-archer");
+    const chanters = elfMembers.filter((e) => e.elite === "elf-chanter");
+    const blades = elfMembers.filter((e) => e.elite === "elf-blade");
+    const hasAllies = elfMembers.length >= 2;
+    for (const ch of chanters) ch.elfHasAllies = hasAllies;
+    const rearPool = [...archers, ...chanters];
+    const rearAvgX = rearPool.length
+      ? rearPool.reduce((sum, u) => sum + u.x, 0) / rearPool.length
+      : (shields[0]?.x ?? player.x + 120);
+    const shieldSide = rearAvgX >= player.x ? 1 : -1;
+    if (rearPool.length > 0) {
+      for (const s of shields) {
+        const st = creatureTuning(s);
+        s.elfFormationX = clamp(
+          player.x + shieldSide * 92,
+          roamMin(s, st),
+          roamMax(s, st),
+        );
+      }
+    }
+    const frontShield = shields[0];
+    for (const a of archers) {
+      const at = creatureTuning(a);
+      const desired = frontShield
+        ? frontShield.x + shieldSide * 175
+        : player.x + shieldSide * 305;
+      a.elfFormationX = clamp(desired, roamMin(a, at), roamMax(a, at));
+    }
+    for (const ch of chanters) {
+      const ct = creatureTuning(ch);
+      const rearAnchor = archers[0] ?? frontShield ?? blades[0];
+      const desired = rearAnchor
+        ? rearAnchor.x + shieldSide * 150
+        : player.x + shieldSide * 350;
+      ch.elfFormationX = clamp(desired, roamMin(ch, ct), roamMax(ch, ct));
+    }
+    if (hasAllies) {
+      for (const b of blades) {
+        const bt = creatureTuning(b);
+        const pincerSide = frontShield ? -shieldSide : b.x >= player.x ? 1 : -1;
+        b.elfFormationX = clamp(
+          player.x + pincerSide * 165,
+          roamMin(b, bt),
+          roamMax(b, bt),
+        );
+      }
+    }
+  }
+
   // A player in trouble gets a breather; a healthy one faces a real squad.
   const slots = (player.hp ?? 5) <= 2 ? 3 : 4;
   if (holders > slots && newest) {
     // The limit just dropped with two already committed: the later telegraph
-    // is called off before it can strike.
+    // is called off before it can strike, scrubbing any elite windup flags.
     newest.phase = "engage";
     newest.phaseAt = time;
     newest.warn = 0;
     newest.token = false;
+    resetEliteCombatState(newest);
     newest.cool = Math.max(newest.cool, time + 0.4);
     holders--;
   }

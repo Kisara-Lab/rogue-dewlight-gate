@@ -3,7 +3,13 @@ import { createActor } from "./content/actors.ts";
 import { creatureAction } from "./action-drivers";
 import Phaser from "phaser";
 import { creatureKind, type CreatureKind } from "./content/creatures.ts";
-import type { SkinVariant } from "./content/rigs.ts";
+import type { ActorKind, SkinVariant } from "./content/rigs.ts";
+import { elfWindupDuration, isElfLegion } from "./ai/elf-legion.ts";
+import {
+  drawElfChanterLinks,
+  drawElfUnitVfx,
+  drawElfWindupTelegraph,
+} from "./game/elf-vfx.ts";
 import { creatureTuning, type Enemy } from "./creature";
 
 function drawParryGlint(
@@ -27,7 +33,7 @@ function drawParryGlint(
 export class CreatureDirector {
   private actors = new Map<
     string,
-    { actor: ActionActor; flying: boolean; variant: SkinVariant }
+    { actor: ActionActor; actorKind: ActorKind; variant: SkinVariant }
   >();
   private ink: Phaser.GameObjects.Graphics;
   constructor(private scene: Phaser.Scene) {
@@ -76,6 +82,8 @@ export class CreatureDirector {
               g.fillCircle(bx, by, frac === 0.5 ? 3 : 2);
             }
           }
+    // Elven Chanter braided golden starlight ribbons while channeling
+    drawElfChanterLinks(g, enemies, time, reduced);
     enemies.forEach((e) => {
       if (e.dormant) return;
       if (
@@ -98,26 +106,37 @@ export class CreatureDirector {
         kind === "stalker" ||
         e.elite === "thunder" ||
         e.elite === "lotus" ||
-        e.elite === "knight";
+        e.elite === "knight" ||
+        e.elite === "elf-blade";
       const variant: SkinVariant =
-        e.elite === "thunder"
-          ? "thunder"
-          : e.elite === "lotus"
-            ? "lotus"
-            : e.elite === "knight"
-              ? "knight"
-              : kind;
-      if (!entry || entry.flying !== tune.flying || entry.variant !== variant) {
+        e.elite === "thunder" ||
+        e.elite === "lotus" ||
+        e.elite === "knight" ||
+        e.elite === "elf-shield" ||
+        e.elite === "elf-archer" ||
+        e.elite === "elf-chanter" ||
+        e.elite === "elf-blade"
+          ? e.elite
+          : kind;
+      const actorKind: ActorKind =
+        e.elite === "elf-chanter"
+          ? "elf-float"
+          : e.elite === "elf-shield" ||
+              e.elite === "elf-archer" ||
+              e.elite === "elf-blade"
+            ? "elf"
+            : tune.flying
+              ? "moth"
+              : "moss";
+      if (
+        !entry ||
+        entry.actorKind !== actorKind ||
+        entry.variant !== variant
+      ) {
         entry?.actor.setVisible(false);
         entry = {
-          actor: createActor(
-            this.scene,
-            tune.flying ? "moth" : "moss",
-            4,
-            isStalker,
-            variant,
-          ),
-          flying: tune.flying,
+          actor: createActor(this.scene, actorKind, 4, isStalker, variant),
+          actorKind,
           variant,
         };
         this.actors.set(e.id, entry);
@@ -148,7 +167,11 @@ export class CreatureDirector {
       }
       if (dead) return;
       // Subtle ambient details integrated with bespoke Canvas 2D skins.
-      if (kind === "spitter" && e.elite !== "lotus") {
+      if (
+        kind === "spitter" &&
+        e.elite !== "lotus" &&
+        e.elite !== "elf-archer"
+      ) {
         const mx = e.x + e.dir * 16,
           my = e.y - 38;
         const charge =
@@ -199,7 +222,7 @@ export class CreatureDirector {
         }
       }
 
-      if (e.wardShield) {
+      if (e.wardShield && !isElfLegion(e)) {
         g.lineStyle(2, 0xb9f4df, 0.75);
         g.strokeCircle(e.x, e.y - 34, 32);
         g.lineStyle(1, 0xe8fff5, 0.45);
@@ -309,6 +332,8 @@ export class CreatureDirector {
             g.fillCircle(rx, ry, 2.4);
           }
         }
+      } else if (isElfLegion(e)) {
+        drawElfUnitVfx(g, e, time, reduced);
       }
 
       g.fillStyle(
@@ -336,28 +361,42 @@ export class CreatureDirector {
               ? knightSnare
                 ? 0.56
                 : 0.78
-              : tune.windup;
+              : isElfLegion(e)
+                ? (elfWindupDuration(e) ?? tune.windup)
+                : tune.windup;
         const p = Math.max(0, Math.min(1, 1 - e.warn / windupDur)),
           dir = e.attackDir;
         const unparryable =
           (tune.attackMode === "slam" && e.elite !== "knight") ||
           tune.attackMode === "explode" ||
-          knightSnare;
+          knightSnare ||
+          (e.elite === "elf-archer" && e.elfArcherMode === "rain") ||
+          (e.elite === "elf-chanter" && e.elfChantMode === "buff") ||
+          (e.elite === "elf-blade" &&
+            (e.elfBladeSkill === "enchant" || e.elfBladeSkill === "rising"));
         const arcColor = unparryable
           ? knightSnare
             ? 0xc878ff
-            : 0xff5e57
+            : e.elite === "elf-chanter"
+              ? 0xf3d67a
+              : e.elite === "elf-archer"
+                ? 0x7ef5c8
+                : 0xff5e57
           : e.thunderSlash
             ? 0x8ceeff
             : e.elite === "lotus"
               ? 0xff7059
               : e.elite === "knight"
                 ? 0xd99cff
-                : 0xffe999;
+                : isElfLegion(e)
+                  ? 0x7ef5c8
+                  : 0xffe999;
         const markerColor = unparryable
           ? knightSnare
             ? 0xe8bdff
-            : 0xff9482
+            : e.elite === "elf-chanter"
+              ? 0xfff2a8
+              : 0xff9482
           : 0xfff7d1;
         if (e.thunderSlash && e.thunderToX !== undefined) {
           // Horizontal lightning cross-slash telegraph line + landing ring
@@ -430,6 +469,8 @@ export class CreatureDirector {
             g.lineStyle(2.4, 0xffe69c, 0.82);
             g.lineBetween(e.x + dir * 24, e.y - 56, e.x + dir * 138, e.y - 4);
           }
+        } else if (isElfLegion(e)) {
+          drawElfWindupTelegraph(g, e, p, dir, time, reduced, playerX, playerY);
         } else if (tune.attackMode === "ranged") {
           g.lineStyle(1.8, 0xffe999, 0.48 + p * 0.45);
           g.lineBetween(e.x + dir * 20, e.y - 34, e.x + dir * 340, e.y - 34);
@@ -558,13 +599,15 @@ export class CreatureDirector {
         const startX = e.x - barW / 2;
         const barY =
           e.y -
-          (kind === "crusher"
+          (isElfLegion(e)
             ? 84
-            : kind === "spitter" || kind === "stalker"
-              ? 74
-              : kind === "spore"
-                ? 70
-                : 65);
+            : kind === "crusher"
+              ? 84
+              : kind === "spitter" || kind === "stalker"
+                ? 74
+                : kind === "spore"
+                  ? 70
+                  : 65);
         g.fillStyle(0x0c2228, 0.68);
         g.fillRoundedRect(startX - 4, barY - 3, barW + 8, 9, 3);
         for (let n = 0; n < totalHp; n++) {

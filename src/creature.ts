@@ -6,12 +6,15 @@ import {
   stepCorpseCollisionsWith,
   type CorpseCollisionHit,
 } from "./ai/corpse.ts";
+import { stepElfStrike } from "./ai/elf-legion.ts";
 import {
+  computeBallisticLead,
   eliteWindupDuration,
   emitEliteWindupEvents,
   resetEliteCombatState,
   stepLotusWindupAim,
   stepThunderStrike,
+  tryElitePoiseEscape,
   tryLotusCloseEscape,
   tryStartEliteWindup,
 } from "./ai/elites.ts";
@@ -79,15 +82,34 @@ export function hurtCreature(
   armorBreak = false,
 ): HurtResult {
   if (e.hp <= 0) return "dead";
-  // The thorn shell turns aside a normal blade from the side it is facing.
+  // A thorn shell counter-presses aggressively after turning aside a frontal blow.
   if (e.elite === "thorn" && !armorBreak && direction === -e.dir) {
     e.hurtAt = time;
     e.blockedAt = time;
+    e.counterUntil = time + 0.9;
     e.hitDirection = direction;
     e.shove = direction * 20;
     e.cool = Math.min(e.cool, time + 0.25);
     e.seenAt = time;
     return "blocked";
+  }
+  // An Elven Shieldbearer's tower shield blocks frontal light hits; heavy blows shatter it.
+  if (
+    e.elite === "elf-shield" &&
+    time >= (e.elfShieldBrokenUntil ?? -999) &&
+    direction === -e.dir
+  ) {
+    if (!armorBreak) {
+      e.hurtAt = time;
+      e.blockedAt = time;
+      e.counterUntil = time + 0.85;
+      e.hitDirection = direction;
+      e.shove = direction * 14;
+      e.cool = Math.min(e.cool, time + 0.28);
+      e.seenAt = time;
+      return "blocked";
+    }
+    e.elfShieldBrokenUntil = time + 1.8;
   }
   // A warden's light shield absorbs one hit, then the link must rebuild.
   if ((e.wardShield ?? 0) > 0) {
@@ -105,6 +127,18 @@ export function hurtCreature(
     e.phase === "windup" &&
     !armorBreak
   );
+  const enchantArmor =
+    !armorBreak &&
+    e.elite === "elf-blade" &&
+    e.phase === "windup" &&
+    e.elfBladeSkill === "enchant";
+  const poiseArmor =
+    !armorBreak && e.elite === "knight" && time < (e.poiseArmorUntil ?? -999);
+  const resisted = superArmor || poiseArmor || enchantArmor;
+  const chantBroken =
+    e.elite === "elf-chanter" &&
+    e.phase === "windup" &&
+    e.elfChantMode === "buff";
   const liveSporeFuse =
     t.attackMode === "explode" &&
     e.phase === "windup" &&
@@ -113,24 +147,53 @@ export function hurtCreature(
   e.hurtAt = time;
   e.hitDirection = direction;
   e.seenAt = time;
+  if (armorBreak) {
+    e.poiseHits = 0;
+    e.poiseArmorUntil = undefined;
+    e.poiseEscape = false;
+  } else if (
+    e.hp > 0 &&
+    !liveSporeFuse &&
+    (e.elite === "thunder" ||
+      e.elite === "lotus" ||
+      e.elite === "gale" ||
+      e.elite === "knight" ||
+      e.elite === "elf-archer" ||
+      e.elite === "elf-blade")
+  ) {
+    if (time - (e.poiseAt ?? -999) > 1.8) e.poiseHits = 0;
+    e.poiseHits = (e.poiseHits ?? 0) + 1;
+    e.poiseAt = time;
+    if (e.poiseHits >= 3) {
+      e.poiseHits = 0;
+      if (e.elite === "knight") {
+        e.poiseArmorUntil = time + 1.1;
+        e.cool = Math.min(e.cool, time + 0.15);
+      } else {
+        e.poiseEscape = true;
+        e.cool = Math.min(e.cool, time + 0.25);
+      }
+    }
+  }
   if (liveSporeFuse && e.hp > 0) {
     // Keep the lit spore fuse ticking while knocking the swelling bomb into crowds.
     e.x = clamp(e.x + direction * 14, roamMin(e, t), roamMax(e, t));
     e.shove = direction * Math.max(36, push) * SHOVE_RATE;
-  } else if (!superArmor) {
-    e.phase = "recover";
+  } else if (!resisted) {
+    e.phase = e.poiseEscape ? "engage" : "recover";
     e.phaseAt = time;
     e.warn = 0;
-    e.cool = time + 0.65;
+    e.cool = chantBroken
+      ? time + 1.4
+      : e.poiseEscape
+        ? Math.min(e.cool, time + 0.25)
+        : time + 0.65;
     e.token = false;
-    e.thunderSlash = false;
-    e.thunderChain = 0;
-    e.lotusMode = undefined;
-    e.knightSkill = undefined;
-    e.knightFollowup = false;
+    resetEliteCombatState(e);
     e.x = clamp(e.x + direction * 12, roamMin(e, t), roamMax(e, t));
     // The rest of a heavy shove plays out over the next moments.
-    e.shove = direction * Math.max(0, push - 12) * SHOVE_RATE;
+    e.shove =
+      direction * Math.max(chantBroken ? 60 : 0, push - 12) * SHOVE_RATE;
     // Hit again in the air: held up for the next blow.
     if (e.liftVy !== undefined) e.liftVy = Math.min(e.liftVy, -250);
   }
@@ -215,6 +278,15 @@ export function reviveCreature(e: Enemy, time: number) {
   e.knightSkill = undefined;
   e.knightSnareCooldown = e.knightSnareX = undefined;
   e.knightFollowup = false;
+  e.flankHoldUntil = e.poiseHits = e.poiseAt = e.poiseArmorUntil = undefined;
+  e.poiseEscape = false;
+  e.counterUntil = e.windupDur = undefined;
+  e.elfShieldBrokenUntil = e.elfChantCooldown = e.elfBuffUntil = undefined;
+  e.elfEnchantUntil = e.elfEnchantCooldown = e.elfFormationX = undefined;
+  e.elfEnchant = e.elfLastEnchant = undefined;
+  e.elfArcherShotCount = 0;
+  e.elfHealedOnce = e.elfHasAllies = false;
+  resetEliteCombatState(e);
 }
 
 /** Drive a creature down: one in the air is thrown at the ground and
@@ -247,17 +319,32 @@ export function staggerCreature(e: Enemy, time: number, direction: number) {
   const parriedThunder =
     e.elite === "thunder" && (e.thunderSlash || (e.thunderChain ?? 0) > 0);
   const parriedKnight = e.elite === "knight";
+  const parriedElfShield = e.elite === "elf-shield";
+  const parriedElfBlade = e.elite === "elf-blade";
+  if (parriedElfShield) e.elfShieldBrokenUntil = time + 2.2;
   e.hurtAt = time;
   e.hitDirection = direction;
   e.phase = "recover";
   e.phaseAt = time;
   e.warn = 0;
-  e.cool = time + (parriedKnight ? 2.1 : parriedThunder ? 2.0 : 1.4);
+  e.cool =
+    time +
+    (parriedKnight
+      ? 2.1
+      : parriedThunder || parriedElfShield || parriedElfBlade
+        ? 2.0
+        : 1.4);
   e.token = false;
   resetEliteCombatState(e);
   e.seenAt = time;
   e.shove =
-    direction * (parriedKnight ? 120 : parriedThunder ? 115 : 90) * SHOVE_RATE;
+    direction *
+    (parriedKnight
+      ? 120
+      : parriedThunder || parriedElfShield || parriedElfBlade
+        ? 115
+        : 90) *
+    SHOVE_RATE;
 }
 
 /** One creature's turn. Returns true when its melee strike connects.
@@ -324,6 +411,12 @@ export function stepCreature(
   if (sees) e.seenAt = time;
   const aware = time - (e.seenAt ?? -Infinity) < t.memory;
   const low = e.hp <= 1;
+  const elfBuff = time < (e.elfBuffUntil ?? -999);
+  const frostBuff =
+    e.elite === "elf-blade" &&
+    e.elfEnchant === "frost" &&
+    time < (e.elfEnchantUntil ?? -999);
+  const haste = (elfBuff ? 1.18 : 1) * (frostBuff ? 1.15 : 1);
   const before = e.x;
   let hit = false;
   const enter = (phase: CreaturePhase) => {
@@ -332,7 +425,7 @@ export function stepCreature(
     e.inRangeAt = undefined;
   };
   const move = (direction: number, speed: number) => {
-    e.x = clamp(e.x + direction * speed * dt, lo, hi);
+    e.x = clamp(e.x + direction * speed * haste * dt, lo, hi);
   };
   const age = time - e.phaseAt;
   if (e.phase === "windup") {
@@ -360,9 +453,17 @@ export function stepCreature(
           const speed = t.projectileSpeed ?? 390;
           const sx = e.x + e.attackDir * 24;
           const sy = e.y - 34;
-          const leadX = clamp((player.vx ?? 0) * 0.2, -90, 90);
+          const leadX = computeBallisticLead(
+            sx,
+            player.x,
+            player.vx,
+            speed,
+            0.55,
+            110,
+          );
           const tx = player.x + leadX - sx;
-          const ty = clamp(player.y - 34 - sy, -140, 140);
+          const tyLimit = player.onGround === false ? 200 : 140;
+          const ty = clamp(player.y - 34 - sy, -tyLimit, tyLimit);
           const len = Math.max(1, Math.hypot(tx, ty));
           const vx = (tx / len) * speed;
           const vy = (ty / len) * speed;
@@ -388,7 +489,23 @@ export function stepCreature(
       }
     }
   } else if (e.phase === "strike") {
-    if (e.thunderSlash) {
+    const elfStrike = stepElfStrike(
+      e,
+      t,
+      time,
+      age,
+      lo,
+      hi,
+      aware,
+      low,
+      player,
+      move,
+      enter,
+      events,
+    );
+    if (elfStrike.handled) {
+      hit = elfStrike.hit;
+    } else if (e.thunderSlash) {
       hit = stepThunderStrike(
         e,
         t,
@@ -424,7 +541,12 @@ export function stepCreature(
       }
       if (age >= (knightSnare ? 0.16 : t.strikeTime)) {
         e.cool =
-          time + (knightSnare ? 0.35 : t.cooldown * (low ? t.lowCooldown : 1));
+          time +
+          (knightSnare
+            ? player.snared
+              ? 0.12
+              : 0.35
+            : t.cooldown * (low ? t.lowCooldown : 1));
         e.knightSkill = undefined;
         e.token = false;
         const postAway = player.x < e.x ? 1 : -1;
@@ -464,6 +586,8 @@ export function stepCreature(
     if (Math.abs(remaining) < 8 || age >= t.pass!.time) {
       enter("engage");
       e.passAt = time;
+      e.flankSide = undefined;
+      e.flankHoldUntil = undefined;
       e.dir = player.x < e.x ? -1 : 1;
     }
   } else if (e.phase === "patrol") {
@@ -510,6 +634,23 @@ export function stepCreature(
     const away = -toward;
     const room = away < 0 ? e.x - lo : hi - e.x;
     if (
+      tryElitePoiseEscape(
+        e,
+        t,
+        time,
+        lo,
+        hi,
+        toward,
+        away,
+        room,
+        player,
+        enter,
+        events,
+      )
+    ) {
+      return false;
+    }
+    if (
       tryLotusCloseEscape(
         e,
         t,
@@ -552,35 +693,68 @@ export function stepCreature(
       enter("pass");
     } else {
       let cornered = false;
+      const overheadWait =
+        !t.flying &&
+        Math.abs(player.y - e.y) >= t.strikeHeight &&
+        !(e.elite === "warden" && e.supportX !== undefined) &&
+        e.elite !== "lotus" &&
+        e.elite !== "elf-archer";
       if (e.elite === "warden" && e.supportX !== undefined) {
         const diff = e.supportX - e.x;
-        if (Math.abs(diff) > 18) move(diff < 0 ? -1 : 1, t.chase * 0.95);
+        if (Math.abs(diff) > 24) move(diff < 0 ? -1 : 1, t.chase * 0.95);
+      } else if (e.elfFormationX !== undefined && !overheadWait) {
+        const diff = e.elfFormationX - e.x;
+        if (Math.abs(diff) > 26) move(diff < 0 ? -1 : 1, t.chase);
       } else if (e.elite === "thunder" && e.thunderSide !== undefined) {
         const targetFlank = clamp(player.x + e.thunderSide * 210, lo, hi);
         const diff = targetFlank - e.x;
-        if (Math.abs(diff) > 22) move(diff < 0 ? -1 : 1, t.chase * 0.95);
+        if (Math.abs(diff) > 28) move(diff < 0 ? -1 : 1, t.chase * 0.95);
       } else if (e.elite === "lotus" && e.lotusSide !== undefined) {
         const targetFlank = clamp(player.x + e.lotusSide * 310, lo, hi);
         const diff = targetFlank - e.x;
-        if (Math.abs(diff) > 26) move(diff < 0 ? -1 : 1, t.chase * 0.95);
-      } else if (scared || dodge || distance < near) {
+        if (Math.abs(diff) > 30) move(diff < 0 ? -1 : 1, t.chase * 0.95);
+      } else if (overheadWait) {
+        // Player is perched overhead on a platform: step out to a clean ambush lane instead of jittering underfoot.
+        const ambushSide = e.x < player.x ? -1 : 1;
+        const ambushX = clamp(player.x + ambushSide * 120, lo, hi);
+        const diff = ambushX - e.x;
+        if (Math.abs(diff) > 18) move(diff < 0 ? -1 : 1, t.walk * 1.45);
+      } else if (scared || dodge || distance < near - 8) {
         move(away, t.retreat);
         cornered = Math.abs(e.x - before) < 1e-6;
-      } else if (distance > far)
-        move(toward, t.chase * (e.knightFollowup ? 1.25 : 1));
+      } else if (distance > far + 8)
+        move(
+          toward,
+          t.chase *
+            (e.elite === "knight" && player.snared
+              ? 1.35
+              : e.knightFollowup
+                ? 1.25
+                : 1),
+        );
       else if (waiting) move(toward, t.walk * 1.2);
-      if (e.sepPush && Math.abs(e.sepPush) > 2) {
+      if (e.sepPush && Math.abs(e.sepPush) > 10) {
         move(Math.sign(e.sepPush), Math.min(85, Math.abs(e.sepPush)));
       }
       const supporting = e.elite === "warden" && e.supportX !== undefined;
       const knightRange =
         e.elite === "knight"
-          ? !e.knightFollowup && time >= (e.knightSnareCooldown ?? -999)
-            ? 340
-            : e.knightFollowup
-              ? 240
-              : 195
-          : t.strikeRange;
+          ? player.snared
+            ? 260
+            : !e.knightFollowup && time >= (e.knightSnareCooldown ?? -999)
+              ? 340
+              : e.knightFollowup
+                ? 240
+                : 195
+          : e.elite === "elf-shield"
+            ? 210
+            : e.elite === "elf-archer"
+              ? 460
+              : e.elite === "elf-chanter"
+                ? 480
+                : e.elite === "elf-blade"
+                  ? 340
+                  : t.strikeRange;
       const inRange =
         distance < (supporting ? Math.min(t.strikeRange, 95) : knightRange) &&
         Math.abs(player.y - e.y) < t.strikeHeight;
@@ -643,14 +817,18 @@ export function stepCreature(
   e.stackY =
     (e.stackY ?? 0) +
     ((e.slot ?? 0) * t.stack - (e.stackY ?? 0)) * (1 - Math.exp(-dt * 5));
-  if (t.flying && t.kind === "moth") {
-    const targetAlt = aware ? clamp(e.floor - player.y - t.hover, -12, 105) : 0;
+  if (t.flying && (t.kind === "moth" || t.kind === "spore")) {
+    const maxAlt = t.kind === "moth" ? 105 : 95;
+    const rate = t.kind === "moth" ? 4 : 2.8;
+    const targetAlt = aware
+      ? clamp(e.floor - player.y - t.hover, -12, maxAlt)
+      : 0;
     e.altOffset =
       (e.altOffset ?? 0) +
-      (targetAlt - (e.altOffset ?? 0)) * (1 - Math.exp(-dt * 4));
+      (targetAlt - (e.altOffset ?? 0)) * (1 - Math.exp(-dt * rate));
   }
   const float = t.flying
-    ? t.hover +
+    ? (e.elite === "elf-chanter" ? 62 : t.hover) +
       Math.sin(time * 2 + e.home) * t.bob +
       e.stackY +
       (e.altOffset ?? 0)
@@ -662,12 +840,17 @@ export function stepCreature(
         (e.slot ? 1.35 : 1)
       : 0;
   const rise =
-    e.phase === "hop"
-      ? Math.sin(Math.min(1, phaseAge / t.hop!.time) * Math.PI) * t.hop!.height
-      : e.phase === "pass"
-        ? Math.sin(Math.min(1, phaseAge / t.pass!.time) * Math.PI) *
-          t.pass!.rise
-        : 0;
+    e.phase === "strike" &&
+    e.elite === "elf-blade" &&
+    e.elfBladeSkill === "rising"
+      ? Math.sin(Math.min(1, phaseAge / 0.36) * Math.PI) * 74
+      : e.phase === "hop"
+        ? Math.sin(Math.min(1, phaseAge / t.hop!.time) * Math.PI) *
+          t.hop!.height
+        : e.phase === "pass"
+          ? Math.sin(Math.min(1, phaseAge / t.pass!.time) * Math.PI) *
+            t.pass!.rise
+          : 0;
   e.y = e.floor - float + dive - rise;
   return hit;
 }

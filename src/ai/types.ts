@@ -31,6 +31,12 @@ export interface PlayerView {
   attacking?: boolean;
   /** Instance of the skill being wound up, while it can still be read. */
   casting?: number;
+  /** Whether the player is currently bound by the Runeblade Knight's snare chains. */
+  snared?: boolean;
+  /** Whether the player is actively inside a parry guard window. */
+  parrying?: boolean;
+  /** Player facing direction (-1 | 1). */
+  facing?: number;
 }
 /** A defeated creature's body, knocked away and left to settle; fast flings bowl living foes. */
 export interface Corpse {
@@ -161,7 +167,39 @@ export interface Enemy {
   knightSnareCooldown?: number;
   knightSnareX?: number;
   knightFollowup?: boolean;
+  /** Flank commitment hold timestamp to prevent side-swap jitter. */
+  flankHoldUntil?: number;
+  /** Consecutive light hits & temporary poise/escape state for high-tier elites. */
+  poiseHits?: number;
+  poiseAt?: number;
+  poiseArmorUntil?: number;
+  poiseEscape?: boolean;
+  /** Thorn counter-pressure window after turning aside a frontal light attack. */
+  counterUntil?: number;
+  /** Active windup duration override (allows subtle parry bait variation). */
+  windupDur?: number;
+  /** Elven Legion tactical & enchantment states. */
+  elfShieldBrokenUntil?: number;
+  elfBash?: boolean;
+  elfArcherMode?: "double" | "rain";
+  elfArcherBurst?: number;
+  elfArcherShotCount?: number;
+  elfChantMode?: "buff" | "orbs";
+  elfChantCooldown?: number;
+  elfBuffUntil?: number;
+  elfHealedOnce?: boolean;
+  elfEnchant?: ElfEnchantKind;
+  elfEnchantUntil?: number;
+  elfEnchantCooldown?: number;
+  elfLastEnchant?: ElfEnchantKind;
+  elfBladeSkill?: "enchant" | "thrust" | "rising";
+  elfBladeChain?: number;
+  elfBladeStartX?: number;
+  elfFormationX?: number;
+  elfHasAllies?: boolean;
 }
+
+export type ElfEnchantKind = "flame" | "frost" | "arcane";
 
 export type CreatureEvent =
   | {
@@ -229,6 +267,71 @@ export type CreatureEvent =
       x: number;
       y: number;
       dir: number;
+    }
+  | { kind: "elf-shield-bash"; enemy: Enemy; x: number; y: number; dir: number }
+  | {
+      kind: "elf-arrow";
+      enemy: Enemy;
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      rapid: boolean;
+    }
+  | {
+      kind: "elf-arrow-rain";
+      enemy: Enemy;
+      targets: number[];
+      y: number;
+      radius: number;
+    }
+  | {
+      kind: "elf-chant-start";
+      enemy: Enemy;
+      x: number;
+      y: number;
+      mode: "buff" | "orbs";
+    }
+  | { kind: "elf-chant-buff"; enemy: Enemy; allies: Enemy[] }
+  | { kind: "elf-chant-interrupted"; enemy: Enemy; x: number; y: number }
+  | {
+      kind: "elf-arcane-orb";
+      enemy: Enemy;
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+    }
+  | {
+      kind: "elf-blade-enchant";
+      enemy: Enemy;
+      enchant: ElfEnchantKind;
+      x: number;
+      y: number;
+    }
+  | {
+      kind: "elf-blade-wave";
+      enemy: Enemy;
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      enchant: ElfEnchantKind;
+      ground: boolean;
+    }
+  | {
+      kind: "elf-flame-trail";
+      enemy: Enemy;
+      x: number;
+      y: number;
+      radius: number;
+    }
+  | {
+      kind: "elf-frost-pulse";
+      enemy: Enemy;
+      x: number;
+      y: number;
+      radius: number;
     };
 
 export function creatureTuning(e: {
@@ -249,6 +352,23 @@ export function creatureTuning(e: {
 
 export const clamp = (v: number, min: number, max: number) =>
   Math.max(min, Math.min(max, v));
+
+/** Flight-time scaled horizontal lead for projectiles and ranged casts. */
+export function computeBallisticLead(
+  shooterX: number,
+  targetX: number,
+  targetVx: number | undefined,
+  speed: number,
+  factor: number,
+  maxLead: number,
+): number {
+  const flight = clamp(
+    Math.abs(targetX - shooterX) / Math.max(120, speed),
+    0.08,
+    0.42,
+  );
+  return clamp((targetVx ?? 0) * flight * factor, -maxLead, maxLead);
+}
 
 export function roamMin(e: Enemy, t: CreatureTuning) {
   const edge = (e.edgeMin ?? e.minX - 16) + 16;

@@ -1,6 +1,7 @@
 import { BOSS_PAINTERS } from "./bosses-skin.ts";
 import { CREATURE_PAINTERS } from "./creatures-skin.ts";
 import type { PartPainter } from "./draw-helpers.ts";
+import { ELF_LEGION_PAINTERS } from "./elf-legion-skin.ts";
 import { ELITE_PAINTERS } from "./elites-skin.ts";
 import { HERO_PAINTERS } from "./hero-skin.ts";
 
@@ -11,4 +12,5 @@ export const PART_PAINTERS: Record<string, PartPainter> = {
   ...HERO_PAINTERS,
   ...BOSS_PAINTERS,
   ...ELITE_PAINTERS,
+  ...ELF_LEGION_PAINTERS,
 };

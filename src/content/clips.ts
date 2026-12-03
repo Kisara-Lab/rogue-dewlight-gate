@@ -3,7 +3,7 @@ import { ATTACKS, LOOPING, TIMING } from "./actions.ts";
 import { CREATURES } from "./creatures.ts";
 import { skillClip } from "./skill-clips.ts";
 import { SWORD_ATTACKS } from "./skills.ts";
-import type { Rig } from "./skin-registry.ts";
+import type { Rig, SkinVariant } from "./skin-registry.ts";
 
 const track = (
   bone: string,
@@ -20,8 +20,8 @@ const track = (
   })),
 });
 const cache = new Map<string, Clip>();
-export function getClip(rig: Rig, action: string): Clip {
-  const key = `${rig.kind}:${action}`;
+export function getClip(rig: Rig, action: string, variant?: SkinVariant): Clip {
+  const key = `${rig.kind}:${variant ?? ""}:${action}`;
   const cached = cache.get(key);
   if (cached) return cached;
   const authoredSkill = skillClip(action, rig.kind);
@@ -30,6 +30,7 @@ export function getClip(rig: Rig, action: string): Clip {
     return authoredSkill;
   }
   const hero = rig.kind === "hero",
+    elf = rig.kind === "elf" || rig.kind === "elf-float",
     boss = rig.kind === "guardian";
   const creature =
     rig.kind === "moss" || rig.kind === "moth"
@@ -512,6 +513,91 @@ export function getClip(rig: Rig, action: string): Clip {
     replace("torso", "rotation", [0.32, 0.58, 0.5, 0.32]);
     replace("hip", "y", [hip + 5, hip - 5, hip - 2, hip + 4]);
     replace("torso", "scaleY", [0.93, 1.1, 1.04, 0.96]);
+  }
+  if (elf) {
+    // Serene tall humanoid posture & bespoke weapon holds for all 4 Elven Legion classes.
+    if (action === "idle" || action === "walk" || action === "bound") {
+      if (variant === "elf-shield") {
+        replace("arm", "rotation", [-0.92, -0.88, -0.92]);
+        replace("fore", "rotation", [-0.48, -0.52, -0.48]);
+        replace("weapon", "rotation", [1.38, 1.38, 1.38]);
+      } else if (variant === "elf-archer") {
+        replace("arm", "rotation", [-0.82, -0.78, -0.82]);
+        replace("fore", "rotation", [-0.35, -0.38, -0.35]);
+        replace("weapon", "rotation", [1.05, 1.05, 1.05]);
+      } else if (variant === "elf-chanter") {
+        replace("arm", "rotation", [-0.62, -0.68, -0.62]);
+        replace("fore", "rotation", [-0.52, -0.48, -0.52]);
+        replace("weapon", "rotation", [1.06, 1.08, 1.06]);
+        replace("armBack", "rotation", [0.38, 0.52, 0.38]);
+      } else if (variant === "elf-blade") {
+        replace("arm", "rotation", [-0.46, -0.52, -0.46]);
+        replace("fore", "rotation", [-0.38, -0.34, -0.38]);
+        replace("weapon", "rotation", [1.45, 1.48, 1.45]);
+      }
+    } else if (action === "windup") {
+      replace("hip", "y", [
+        hip,
+        hip + (variant === "elf-chanter" ? -3 : 4),
+        hip + (variant === "elf-chanter" ? -5 : 5),
+      ]);
+      if (variant === "elf-shield") {
+        replace("torso", "rotation", [0, -0.1, -0.18]);
+        replace("arm", "rotation", [-0.9, -1.15, -1.25]);
+        replace("fore", "rotation", [-0.45, -0.3, -0.25]);
+        replace("weapon", "rotation", [1.35, 1.45, 1.5]);
+        replace("armBack", "rotation", [0.2, 0.65, 0.85]);
+      } else if (variant === "elf-archer") {
+        replace("torso", "rotation", [0, -0.06, -0.1]);
+        replace("arm", "rotation", [-0.85, -1.28, -1.36]);
+        replace("fore", "rotation", [-0.35, -0.18, -0.14]);
+        replace("weapon", "rotation", [1.15, 1.42, 1.48]);
+        replace("armBack", "rotation", [0.3, 0.85, 1.05]);
+        replace("foreBack", "rotation", [-0.4, -1.35, -1.55]);
+      } else if (variant === "elf-chanter") {
+        replace("torso", "rotation", [0, -0.12, -0.18]);
+        replace("head", "rotation", [0, -0.1, -0.16]);
+        replace("arm", "rotation", [-0.65, -1.6, -1.95]);
+        replace("fore", "rotation", [-0.5, -0.45, -0.4]);
+        replace("weapon", "rotation", [1.1, 1.85, 2.15]);
+        replace("armBack", "rotation", [0.4, 1.35, 1.65]);
+        replace("wingBack", "scaleX", [1, 1.12, 1.2]);
+        replace("wingFront", "scaleX", [1, 1.12, 1.2]);
+      } else if (variant === "elf-blade") {
+        replace("torso", "rotation", [0, -0.18, -0.28]);
+        replace("arm", "rotation", [-0.5, -1.5, -1.85]);
+        replace("fore", "rotation", [-0.4, -0.65, -0.75]);
+        replace("weapon", "rotation", [1.45, 1.75, 1.95]);
+        replace("armBack", "rotation", [0.2, 0.9, 1.25]);
+      }
+    } else if (action === "strike") {
+      if (variant === "elf-shield") {
+        replace("torso", "rotation", [0.1, 0.28, 0.22, 0.08]);
+        replace("arm", "rotation", [-1.25, -1.35, -1.15, -0.95]);
+        replace("fore", "rotation", [-0.25, -0.2, -0.35, -0.48]);
+        replace("weapon", "rotation", [1.5, 1.55, 1.48, 1.4]);
+      } else if (variant === "elf-archer") {
+        replace("torso", "rotation", [-0.08, -0.18, -0.08, 0]);
+        replace("arm", "rotation", [-1.36, -1.42, -1.15, -0.85]);
+        replace("fore", "rotation", [-0.14, -0.12, -0.25, -0.35]);
+        replace("weapon", "rotation", [1.48, 1.52, 1.35, 1.1]);
+        replace("armBack", "rotation", [1.05, 1.35, 0.75, 0.35]);
+      } else if (variant === "elf-chanter") {
+        replace("torso", "rotation", [-0.15, 0.16, 0.08, 0]);
+        replace("arm", "rotation", [-1.95, -1.15, -0.85, -0.65]);
+        replace("fore", "rotation", [-0.4, -0.35, -0.45, -0.5]);
+        replace("weapon", "rotation", [2.15, 1.45, 1.25, 1.08]);
+      } else if (variant === "elf-blade") {
+        replace("torso", "rotation", [-0.24, 0.42, 0.28, 0.12]);
+        replace("arm", "rotation", [-1.85, -0.65, -0.25, -0.45]);
+        replace("fore", "rotation", [-0.75, -0.15, 0.1, -0.35]);
+        replace("weapon", "rotation", [1.95, 1.65, 1.85, 1.48]);
+        replace("armBack", "rotation", [1.25, 0.85, 0.4, 0.2]);
+      }
+    } else if (action === "recover") {
+      replace("hip", "y", [hip + 3, hip + 2, hip]);
+      replace("torso", "rotation", [0.12, 0.06, 0]);
+    }
   }
   // Continuous first derivatives through interior poses: momentum no longer
   // stops at every authored key. Contact and gameplay durations remain fixed.

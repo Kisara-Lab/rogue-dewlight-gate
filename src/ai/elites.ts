@@ -1,30 +1,44 @@
 import type { CreatureTuning } from "../content/creatures.ts";
 import {
+  elfWindupDuration,
+  emitElfWindupEvents,
+  resetElfCombatState,
+  tryStartElfWindup,
+} from "./elf-legion.ts";
+import {
   clamp,
+  computeBallisticLead,
   type CreatureEvent,
   type CreaturePhase,
   type Enemy,
   type PlayerView,
 } from "./types.ts";
 
-/** Clear active windup/chain state across elite archetypes when stunned or bound. */
+export { computeBallisticLead };
+
+/** Clear active windup/chain state across elite archetypes when stunned, bound, or cancelled. */
 export function resetEliteCombatState(e: Enemy) {
   e.thunderSlash = false;
   e.thunderChain = 0;
   e.lotusMode = undefined;
   e.knightSkill = undefined;
   e.knightFollowup = false;
+  e.windupDur = undefined;
+  resetElfCombatState(e);
 }
 
 /** Return the windup duration overridden by active elite attacks. */
 export function eliteWindupDuration(e: Enemy, fallback: number): number {
+  if (e.windupDur !== undefined) return e.windupDur;
+  const elfDur = elfWindupDuration(e);
+  if (elfDur !== undefined) return elfDur;
   if (e.thunderSlash) return (e.thunderChain ?? 0) === 0 ? 0.52 : 0.62;
   if (e.elite === "lotus") return e.lotusMode === "snipe" ? 0.72 : 0.66;
   if (e.elite === "knight") return e.knightSkill === "snare" ? 0.56 : 0.78;
   return fallback;
 }
 
-/** Update Crimson Lotus sniper live lock-on aim vector during early windup. */
+/** Update Crimson Lotus aim vector during windup; snipe locks cleanly for the final 0.27s. */
 export function stepLotusWindupAim(
   e: Enemy,
   age: number,
@@ -35,8 +49,16 @@ export function stepLotusWindupAim(
   if (e.elite === "lotus" && (!lotusSnipe || age < 0.45)) {
     e.attackDir = toward;
     e.dir = toward;
-    e.lotusAimX =
-      player.x + (lotusSnipe ? 0 : clamp((player.vx ?? 0) * 0.16, -70, 70));
+    const speed = lotusSnipe ? 740 : 470;
+    const lead = computeBallisticLead(
+      e.x,
+      player.x,
+      player.vx,
+      speed,
+      lotusSnipe ? 0.38 : 0.65,
+      lotusSnipe ? 65 : 110,
+    );
+    e.lotusAimX = player.x + lead;
     e.lotusAimY = player.y - 34;
   }
 }
@@ -51,6 +73,7 @@ export function emitEliteWindupEvents(
   player: PlayerView,
   events?: CreatureEvent[],
 ): boolean {
+  if (emitElfWindupEvents(e, time, lo, hi, player, events)) return true;
   if (e.thunderSlash) {
     e.thunderFromX = e.x;
     e.thunderSlashAt = time;
@@ -72,7 +95,8 @@ export function emitEliteWindupEvents(
     const aimX = e.lotusAimX ?? player.x;
     const aimY = e.lotusAimY ?? player.y - 34;
     const tx = aimX - sx;
-    const ty = clamp(aimY - sy, -170, 170);
+    const tyLimit = player.onGround === false ? 220 : 170;
+    const ty = clamp(aimY - sy, -tyLimit, tyLimit);
     const len = Math.max(1, Math.hypot(tx, ty));
     const speed = snipe ? 740 : 470;
     const vx = (tx / len) * speed;
@@ -111,9 +135,11 @@ export function emitEliteWindupEvents(
     }
     e.lotusShotCount = (e.lotusShotCount ?? 0) + 1;
     e.lotusMode = undefined;
+    e.windupDur = undefined;
     return true;
   }
   if (t.attackMode === "slam" && e.elite === "knight") {
+    e.windupDur = undefined;
     if (e.knightSkill === "cleave") {
       events?.push({
         kind: "knight-cleave",
@@ -182,11 +208,13 @@ export function stepThunderStrike(
           ? spanX
           : behindX;
       enter("windup");
+      e.windupDur = 0.52;
       e.warn = 0.52;
       e.token = true;
       events?.push({ kind: "thunder-charge", enemy: e, x: e.x, y: e.y - 30 });
     } else {
       e.thunderSlash = false;
+      e.windupDur = undefined;
       e.thunderCooldown = time + 2.8;
       e.cool = time + t.cooldown * (low ? t.lowCooldown : 1);
       e.token = false;
@@ -256,6 +284,63 @@ export function tryLotusCloseEscape(
   return false;
 }
 
+/** Trigger an anti-stunlock tactical disengage when mobile elites endure repeated light hits. */
+export function tryElitePoiseEscape(
+  e: Enemy,
+  t: CreatureTuning,
+  time: number,
+  lo: number,
+  hi: number,
+  toward: number,
+  away: number,
+  room: number,
+  player: PlayerView,
+  enter: (phase: CreaturePhase) => void,
+  events?: CreatureEvent[],
+): boolean {
+  if (!e.poiseEscape) return false;
+  e.poiseEscape = false;
+  e.poiseHits = 0;
+  if (e.elite === "elf-blade") {
+    e.blinkFromX = e.x;
+    e.blinkAt = time;
+    const behindX = clamp(player.x + toward * 135, lo, hi);
+    const frontX = clamp(player.x - toward * 135, lo, hi);
+    e.x =
+      Math.abs(behindX - player.x) < 70 &&
+      Math.abs(frontX - player.x) > Math.abs(behindX - player.x)
+        ? frontX
+        : behindX;
+    e.dir = player.x < e.x ? -1 : 1;
+    enter("engage");
+    return true;
+  }
+  if (e.elite === "lotus") {
+    e.lotusMineCooldown = time + 2.2;
+    events?.push({
+      kind: "lotus-mine",
+      enemy: e,
+      x: e.x,
+      y: e.floor,
+      radius: 58,
+    });
+  }
+  if (t.hop && room > 45) {
+    e.dodgeAt = undefined;
+    e.hopDir = away;
+    enter("hop");
+    return true;
+  }
+  const passDest = clamp(player.x + toward * (t.pass?.offset ?? 135), lo, hi);
+  if (t.pass && Math.abs(passDest - e.x) > 70) {
+    e.dodgeAt = undefined;
+    e.passTo = passDest;
+    enter("pass");
+    return true;
+  }
+  return false;
+}
+
 /** Start elite-specific windups (thunder cross-slash, lotus volley/snipe, knight snare/cleave). */
 export function tryStartEliteWindup(
   e: Enemy,
@@ -268,6 +353,10 @@ export function tryStartEliteWindup(
   enter: (phase: CreaturePhase) => void,
   events?: CreatureEvent[],
 ): boolean {
+  if (
+    tryStartElfWindup(e, time, lo, hi, distance, toward, player, enter, events)
+  )
+    return true;
   if (e.elite === "thunder" && time >= (e.thunderCooldown ?? -999)) {
     e.thunderSlash = true;
     e.thunderChain = 1;
@@ -281,8 +370,10 @@ export function tryStartEliteWindup(
       Math.abs(spanX - e.x) > Math.abs(behindX - e.x)
         ? spanX
         : behindX;
+    const dur = player.parrying ? 0.7 : 0.62;
     enter("windup");
-    e.warn = 0.62;
+    e.windupDur = dur;
+    e.warn = dur;
     e.token = true;
     events?.push({ kind: "thunder-charge", enemy: e, x: e.x, y: e.y - 30 });
     return true;
@@ -294,13 +385,25 @@ export function tryStartEliteWindup(
       shots % 2 === 1 || (enraged && shots > 0 && shots % 3 === 2)
         ? "snipe"
         : "volley";
+    const dur = mode === "snipe" ? 0.72 : 0.66;
     e.lotusMode = mode;
     e.attackDir = toward;
     e.dir = toward;
-    e.lotusAimX = player.x;
+    const speed = mode === "snipe" ? 740 : 470;
+    e.lotusAimX =
+      player.x +
+      computeBallisticLead(
+        e.x,
+        player.x,
+        player.vx,
+        speed,
+        mode === "snipe" ? 0.38 : 0.65,
+        mode === "snipe" ? 65 : 110,
+      );
     e.lotusAimY = player.y - 34;
     enter("windup");
-    e.warn = mode === "snipe" ? 0.72 : 0.66;
+    e.windupDur = dur;
+    e.warn = dur;
     e.token = true;
     events?.push({ kind: "lotus-charge", enemy: e, x: e.x, y: e.y - 34, mode });
     return true;
@@ -309,16 +412,22 @@ export function tryStartEliteWindup(
     e.attackDir = toward;
     e.dir = toward;
     const canSnare =
+      !player.snared &&
       !e.knightFollowup &&
       distance < 340 &&
       time >= (e.knightSnareCooldown ?? -999);
     if (canSnare) {
-      const targetX = clamp(player.x, lo, hi);
+      const targetX = clamp(
+        player.x + clamp((player.vx ?? 0) * 0.22, -65, 65),
+        lo,
+        hi,
+      );
       e.knightSkill = "snare";
       e.knightSnareX = targetX;
       e.knightSnareCooldown = time + 5.2;
       e.knightFollowup = true;
       enter("windup");
+      e.windupDur = 0.56;
       e.warn = 0.56;
       e.token = true;
       events?.push({
@@ -333,6 +442,7 @@ export function tryStartEliteWindup(
       e.knightSkill = "cleave";
       e.knightFollowup = false;
       enter("windup");
+      e.windupDur = 0.78;
       e.warn = 0.78;
       e.token = true;
       events?.push({
