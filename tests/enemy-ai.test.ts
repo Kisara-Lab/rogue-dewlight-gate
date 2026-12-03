@@ -419,3 +419,131 @@ test("stalker avoids wall-pinned face overlap and warden seeks safe backline", (
     `warden should hold backline behind ally, warden.x=${warden.x}, tank.x=${tank.x}`,
   );
 });
+
+test("squad slot reduction cleans cancelled elite windup flags", () => {
+  const mk = (id: string, elite: Enemy["elite"], phaseAt: number): Enemy => ({
+    ...spawn(1000, id, elite === "knight" ? 3 : 4),
+    hp: 6,
+    maxHp: 6,
+    elite,
+    phase: "windup",
+    phaseAt,
+    warn: 0.5,
+    token: true,
+    seenAt: phaseAt,
+  });
+  const e1 = mk("w1", "moss" as never, 1.0);
+  e1.elite = undefined;
+  const e2 = mk("w2", "moss" as never, 1.1);
+  e2.elite = undefined;
+  const e3 = mk("w3", "moss" as never, 1.2);
+  e3.elite = undefined;
+  const newestThunder = mk("w4", "thunder", 1.35);
+  newestThunder.thunderSlash = true;
+  newestThunder.thunderChain = 1;
+  newestThunder.windupDur = 0.62;
+  // Player at low HP (hp=2 -> cap 3 slots) cancels the newest 4th windup cleanly.
+  coordinateCreatures([e1, e2, e3, newestThunder], 1.4, {
+    x: 1040,
+    y: 1100,
+    hp: 2,
+  });
+  assert.equal(newestThunder.phase, "engage");
+  assert.equal(newestThunder.token, false);
+  assert.equal(newestThunder.thunderSlash, false);
+  assert.equal(newestThunder.thunderChain, 0);
+  assert.equal(newestThunder.windupDur, undefined);
+});
+
+test("spore elevates toward overhead player while ground melee holds clean ambush lane", () => {
+  const spore = spawn(1050, "spore-alt", 5);
+  const walker = spawn(1040, "walker-ambush", 0);
+  spore.phase = walker.phase = "engage";
+  spore.phaseAt = walker.phaseAt = 0;
+  spore.seenAt = walker.seenAt = 0;
+  const highPlayer: PlayerView = {
+    x: 1045,
+    y: 940,
+    onGround: true,
+    hp: 5,
+  };
+  let flips = 0;
+  let lastDir = walker.dir;
+  for (let time = DT; time < 1.5; time += DT) {
+    stepCreature(spore, time, DT, highPlayer);
+    stepCreature(walker, time, DT, highPlayer);
+    if (walker.dir !== lastDir && time > 0.2) flips++;
+    lastDir = walker.dir;
+  }
+  assert.ok(
+    (spore.altOffset ?? 0) > 40,
+    `expected spore to climb toward overhead player, altOffset=${spore.altOffset}`,
+  );
+  assert.ok(
+    Math.abs(walker.x - highPlayer.x) >= 60,
+    `ground melee should step to ambush lane instead of standing underfoot, walker.x=${walker.x}`,
+  );
+  assert.equal(flips, 0, "ground melee should not flip directions underfoot");
+});
+
+test("warden prioritizes unshielded high-value frontliner and mixed squad grants ranged crossfire within WARN_GAP", () => {
+  const nearMinion = spawn(1120, "near-minion", 0);
+  nearMinion.wardShield = 1;
+  nearMinion.hp = nearMinion.maxHp = 3;
+  const knight = spawn(1240, "far-knight", 3);
+  knight.elite = "knight";
+  knight.wardShield = 0;
+  knight.hp = 4;
+  knight.maxHp = 7;
+  const warden = spawn(1080, "warden-smart", 0);
+  warden.elite = "warden";
+  nearMinion.phase = knight.phase = warden.phase = "engage";
+  nearMinion.phaseAt = knight.phaseAt = warden.phaseAt = 0;
+  coordinateCreatures([nearMinion, knight, warden], 1.0, {
+    x: 960,
+    y: 1100,
+    hp: 5,
+  });
+  assert.ok(
+    warden.supportX !== undefined && warden.supportX > knight.x,
+    `warden should anchor behind priority unshielded knight (${knight.x}), got supportX=${warden.supportX}`,
+  );
+
+  // Mixed squad: 1 melee winding up, 1 close melee waiting, 1 ready spitter -> spitter wins go token cleanly after WARN_GAP.
+  const activeMelee = spawn(1040, "m-act", 0);
+  activeMelee.phase = "windup";
+  activeMelee.phaseAt = 0.5;
+  const waitMelee = spawn(1060, "m-wait", 0);
+  waitMelee.phase = "engage";
+  waitMelee.phaseAt = 0.4;
+  const spitter = spawn(1280, "r-ready", 2);
+  spitter.phase = "engage";
+  spitter.phaseAt = 0.4;
+  const player: PlayerView = { x: 1000, y: 1100, hp: 2 };
+  // First 3 tokens would go to activeMelee if uncoordinated; give spitter + waitMelee only 1 remaining? Wait: low hp=2 -> slots=3; make 2 active melees so 1 slot left between melee & spitter!
+  const activeMelee2 = spawn(1050, "m-act2", 0);
+  activeMelee2.phase = "windup";
+  activeMelee2.phaseAt = 0.55;
+  coordinateCreatures(
+    [activeMelee, activeMelee2, waitMelee, spitter],
+    1.0,
+    player,
+  );
+  assert.equal(spitter.token, true);
+  assert.equal(spitter.go, true);
+});
+
+test("flankSide commitment holds steady under micro player movement", () => {
+  const m1 = spawn(920, "fl-1", 0);
+  const m2 = spawn(950, "fl-2", 0);
+  m1.phase = m2.phase = "engage";
+  m1.phaseAt = m2.phaseAt = 0;
+  coordinateCreatures([m1, m2], 1.0, { x: 1020, y: 1100, hp: 5 });
+  const chosen = [m1, m2].find((m) => m.flankSide !== undefined);
+  assert.ok(chosen, "expected one fighter to commit to flankSide");
+  assert.ok((chosen!.flankHoldUntil ?? 0) > 1.0);
+  const savedSide = chosen!.flankSide;
+  // Tiny jitter on player.x while hold lock is active preserves commitment.
+  coordinateCreatures([m1, m2], 1.2, { x: 1021, y: 1100, hp: 5 });
+  assert.equal(chosen!.flankSide, savedSide);
+});

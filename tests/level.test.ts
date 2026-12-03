@@ -178,7 +178,7 @@ test("18 处弹跳露苞均落在安全地面且避开训练区、遭遇战与�
   }
 });
 
-test("全地图涵盖 6 种敌影与 8 种精英（含疾雷影刺、红莲魔弓与魔剑骑士），且 22 枚爆裂露晶全部位于遭遇战安全地面", () => {
+test("全地图涵盖 6 种敌影与 12 种精英（含精灵国军团 4 兵种与魔剑骑士），且 22 枚爆裂露晶全部位于遭遇战安全地面", () => {
   const allCreatures = [
     ...enemySpawns,
     ...wildSpawns,
@@ -187,7 +187,28 @@ test("全地图涵盖 6 种敌影与 8 种精英（含疾雷影刺、红莲魔�
   assert.equal(new Set(allCreatures.map((c) => c.type)).size, 6);
   assert.equal(
     new Set(allCreatures.map((c) => c.elite).filter(Boolean)).size,
-    8,
+    12,
+  );
+  for (const elf of [
+    "elf-shield",
+    "elf-archer",
+    "elf-chanter",
+    "elf-blade",
+  ] as const) {
+    assert.ok(
+      allCreatures.some((e) => e.elite === elf),
+      `expected ${elf} elite spawns in level`,
+    );
+  }
+  assert.ok(
+    encounters.some(
+      (a) =>
+        a.wave2.some((e) => e.elite === "elf-shield") &&
+        a.wave2.some((e) => e.elite === "elf-archer") &&
+        a.wave2.some((e) => e.elite === "elf-chanter") &&
+        a.wave2.some((e) => e.elite === "elf-blade"),
+    ),
+    "expected a full 4-unit Elven Legion formation wave in encounters",
   );
   assert.ok(
     allCreatures.some((e) => e.elite === "knight"),

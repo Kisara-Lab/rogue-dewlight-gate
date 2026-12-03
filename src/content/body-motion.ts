@@ -69,6 +69,34 @@ export function wingBody(pose: Pose, input: ActorInput, state: ActorState) {
   pose.wingFront.rotation -= Math.sin(input.clock * 13 - 0.35) * 0.3 * fold;
 }
 
+/** Elven priestess levitation: slow, serene float and starlight wing breathing (no insect buzz). */
+export function elfFloatBody(pose: Pose, input: ActorInput, state: ActorState) {
+  const combat = state.layers.combat;
+  const reaction = state.layers.reaction.weight;
+  const velocity = clamp((input.vx * input.facing) / 300, -1, 1);
+  pose.hip.y += Math.sin(input.clock * 2.5) * 1.8 * (1 - combat.weight * 0.5);
+  pose.torso.rotation += velocity * 0.1 * (1 - reaction);
+  pose.head.rotation -= velocity * 0.05;
+  pose.wingBack.rotation += Math.sin(input.clock * 3.2) * 0.12;
+  pose.wingFront.rotation -= Math.sin(input.clock * 3.2 - 0.3) * 0.12;
+}
+
+/** Noble humanoid stride for grounded Elven Legion warriors. */
+export function elfWarriorBody(
+  pose: Pose,
+  input: ActorInput,
+  state: ActorState,
+) {
+  const { rig, gait } = state;
+  const reaction = state.layers.reaction.weight;
+  const phase = gait * Math.PI * 2;
+  const moving = clamp(Math.abs(input.vx) / rig.motion.swaySpeed);
+  const weight = moving * (1 - reaction);
+  pose.hip.x += Math.sin(phase) * weight * rig.motion.swayAmount;
+  pose.torso.rotation -= Math.sin(phase - 0.25) * weight * 0.04;
+  pose.head.rotation += Math.sin(phase - 0.45) * weight * 0.02;
+}
+
 /** Heavy walkers roll their hips with the gait. */
 export function walkerBody(pose: Pose, input: ActorInput, state: ActorState) {
   const { rig, gait } = state;

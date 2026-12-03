@@ -8,7 +8,7 @@ import {
 } from "./rigs.ts";
 import { PART_PAINTERS } from "./skins/index.ts";
 
-const S = 3,
+const S = 2,
   W = 128,
   H = 128;
 
@@ -17,7 +17,7 @@ export const PARTS: readonly string[] = SKIN_PARTS;
 /** One cached, high resolution Canvas atlas shared by every ACTION-A actor. */
 export function ensureSkin(scene: Phaser.Scene) {
   if (scene.textures.exists("action-a")) return;
-  const cols = 10;
+  const cols = 12;
   const rows = Math.ceil(PARTS.length / cols);
   // Phaser createCanvas requests willReadFrequently:true, which is appropriate
   // for pixel editing but expensive for our immutable, rotated render atlas.

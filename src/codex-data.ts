@@ -211,6 +211,26 @@ const ELITE_META: Record<
     lore: "身披黑曜重甲的黑金魔剑士，以「虚空剑狱·魔链禁锢」封锁对手身法后无缝衔接霸体「暗蚀裂空斩」；连按空格与 Shift 可震松魔链，而原地绝境弹反重劈更能直接震碎禁锢、逆转战局。",
     related: ["skill:parry", "creature:crusher", "skill:bind"],
   },
+  "elf-shield": {
+    accent: "#7ef5c8",
+    lore: "精灵国王城禁卫前排，持银绿叶纹塔盾稳守阵线，能正面格挡轻斩与反弹投射物；唯有以 T 键重斩破甲、弹反其持盾冲撞，或折光绕背，方能瓦解其防线。",
+    related: ["skill:bind", "skill:parry", "elite:elf-archer"],
+  },
+  "elf-archer": {
+    accent: "#9cf0c4",
+    lore: "常驻盾阵后方的精灵游侠，擅用前置预瞄二连银箭与天降覆地箭雨封锁走位；切忌在预警圈内犹豫，贴近打断其拉弓节奏即可。",
+    related: ["skill:branch", "skill:parry", "elite:elf-shield"],
+  },
+  "elf-chanter": {
+    accent: "#f3d67a",
+    lore: "浮空游曳于阵尾的星辉咏使，会定期奏响金色赞歌为精灵友军赋予光盾、回复与疾行加速；在她吟唱光环展开的一秒内冲阵击伤打断，便能令其陷入失衡。",
+    related: ["skill:aerial", "skill:branch", "elite:elf-blade"],
+  },
+  "elf-blade": {
+    accent: "#ffd578",
+    lore: "兼修火、冰、奥三重附魔的精灵魔剑士，随战局轮转灼热火径、寒霜迟缓环与可弹反奥术剑气，并会在连受轻击时瞬步脱身；顺着附魔前摇看破下一式最为关键。",
+    related: ["skill:parry", "elite:elf-chanter", "boon:mirror-riposte"],
+  },
 };
 
 const BOSS_META: Record<

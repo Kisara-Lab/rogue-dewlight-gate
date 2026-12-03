@@ -3,7 +3,8 @@ import type { RigDefinition } from "@dewlight/action-a";
 export type RigData = Omit<RigDefinition, "actions" | "clip">;
 export type Rig = RigData;
 
-export type ActorKind = "hero" | "moss" | "moth" | "guardian";
+export type ActorKind =
+  "hero" | "moss" | "moth" | "guardian" | "elf" | "elf-float";
 export type SkinVariant =
   | "moss"
   | "moth"
@@ -18,7 +19,11 @@ export type SkinVariant =
   | "final"
   | "thunder"
   | "lotus"
-  | "knight";
+  | "knight"
+  | "elf-shield"
+  | "elf-archer"
+  | "elf-chanter"
+  | "elf-blade";
 
 export interface SkinOverride {
   texture: string;
@@ -118,6 +123,31 @@ export const SKIN_PARTS = [
   "knightCrown",
   "knightCape",
   "knightBlade",
+  "elfShieldShell",
+  "elfShieldHead",
+  "elfShieldCrown",
+  "elfShieldCape",
+  "elfTowerShield",
+  "elfArcherShell",
+  "elfArcherHead",
+  "elfArcherCrown",
+  "elfArcherCape",
+  "elfLongbow",
+  "elfChanterShell",
+  "elfChanterHead",
+  "elfChanterCrown",
+  "elfChanterCape",
+  "elfStaff",
+  "elfBladeShell",
+  "elfBladeHead",
+  "elfBladeCrown",
+  "elfBladeCape",
+  "elfRuneblade",
+  "elfArm",
+  "elfGlove",
+  "elfLeg",
+  "elfBoot",
+  "elfStarWing",
 ] as const;
 
 export const SKIN_VARIANTS: Record<
@@ -212,6 +242,30 @@ export const SKIN_VARIANTS: Record<
     crown: { texture: "knightCrown", width: 52, height: 36 },
     cape: { texture: "knightCape", width: 46, height: 42 },
   },
+  "elf-shield": {
+    torso: { texture: "elfShieldShell", width: 32, height: 37 },
+    head: { texture: "elfShieldHead", width: 32, height: 36 },
+    crown: { texture: "elfShieldCrown", width: 38, height: 28 },
+    cape: { texture: "elfShieldCape", width: 44, height: 54 },
+  },
+  "elf-archer": {
+    torso: { texture: "elfArcherShell", width: 26, height: 34 },
+    head: { texture: "elfArcherHead", width: 31, height: 35 },
+    crown: { texture: "elfArcherCrown", width: 34, height: 24 },
+    cape: { texture: "elfArcherCape", width: 38, height: 48 },
+  },
+  "elf-chanter": {
+    torso: { texture: "elfChanterShell", width: 30, height: 38 },
+    head: { texture: "elfChanterHead", width: 32, height: 36 },
+    crown: { texture: "elfChanterCrown", width: 42, height: 32 },
+    cape: { texture: "elfChanterCape", width: 48, height: 60 },
+  },
+  "elf-blade": {
+    torso: { texture: "elfBladeShell", width: 28, height: 36 },
+    head: { texture: "elfBladeHead", width: 32, height: 36 },
+    crown: { texture: "elfBladeCrown", width: 36, height: 26 },
+    cape: { texture: "elfBladeCape", width: 42, height: 54 },
+  },
 };
 
 export const SKIN_VARIANT_EXTRAS: Partial<
@@ -245,6 +299,46 @@ export const SKIN_VARIANT_EXTRAS: Partial<
       height: 82,
       originY: 0.78,
       depth: 5,
+    },
+  ],
+  "elf-shield": [
+    {
+      bone: "weapon",
+      texture: "elfTowerShield",
+      width: 56,
+      height: 92,
+      originY: 0.5,
+      depth: 6.5,
+    },
+  ],
+  "elf-archer": [
+    {
+      bone: "weapon",
+      texture: "elfLongbow",
+      width: 42,
+      height: 84,
+      originY: 0.5,
+      depth: 5.5,
+    },
+  ],
+  "elf-chanter": [
+    {
+      bone: "weapon",
+      texture: "elfStaff",
+      width: 38,
+      height: 92,
+      originY: 0.68,
+      depth: 5.5,
+    },
+  ],
+  "elf-blade": [
+    {
+      bone: "weapon",
+      texture: "elfRuneblade",
+      width: 30,
+      height: 96,
+      originY: 0.78,
+      depth: 5.5,
     },
   ],
   "dew-crown": [
@@ -387,6 +481,50 @@ export const SKIN_VARIANT_LEGS: Partial<
     legFrame: "finalLimb",
     shinFrame: "finalLimb",
     bootFrame: "finalBoot",
+  },
+  "elf-shield": {
+    width: 8,
+    shin: 7,
+    knee: 8,
+    ankle: 7,
+    footWidth: 18,
+    footHeight: 11,
+    legFrame: "elfLeg",
+    shinFrame: "elfLeg",
+    bootFrame: "elfBoot",
+  },
+  "elf-archer": {
+    width: 7,
+    shin: 6,
+    knee: 7,
+    ankle: 6,
+    footWidth: 16,
+    footHeight: 10,
+    legFrame: "elfLeg",
+    shinFrame: "elfLeg",
+    bootFrame: "elfBoot",
+  },
+  "elf-chanter": {
+    width: 7,
+    shin: 6,
+    knee: 7,
+    ankle: 6,
+    footWidth: 16,
+    footHeight: 10,
+    legFrame: "elfLeg",
+    shinFrame: "elfLeg",
+    bootFrame: "elfBoot",
+  },
+  "elf-blade": {
+    width: 7.5,
+    shin: 6.5,
+    knee: 7.5,
+    ankle: 6.5,
+    footWidth: 17,
+    footHeight: 10,
+    legFrame: "elfLeg",
+    shinFrame: "elfLeg",
+    bootFrame: "elfBoot",
   },
 };
 

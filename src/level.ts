@@ -366,7 +366,8 @@ const wildPlan: Record<number, [number, number, EliteKind?][]> = {
     [5400, 2, "venom"],
   ],
   2: [
-    [400, 0],
+    [400, 0, "elf-shield"],
+    [1450, 2, "elf-archer"],
     [1900, 3],
     [2200, 2, "lotus"],
     [3300, 5],
@@ -375,8 +376,8 @@ const wildPlan: Record<number, [number, number, EliteKind?][]> = {
     [5700, 3, "venom"],
   ],
   3: [
-    [400, 4],
-    [1900, 1],
+    [400, 4, "elf-blade"],
+    [1900, 1, "elf-chanter"],
     [2500, 3, "knight"],
     [3300, 2],
     [3900, 4, "mirage"],
@@ -420,21 +421,29 @@ const encounterPlan: [number, number, number[], number[]][] = [
   [3, 5300, [4960, 5300, 5640], [4940, 5320, 5660]],
   [4, 900, [600, 900, 1200], [540, 950, 1260]],
   [4, 5300, [4960, 5300, 5640], [4940, 5320, 5660]],
-  [5, 900, [600, 900, 1200], [540, 950, 1260]],
+  [5, 900, [600, 900, 1200], [520, 740, 1040, 1260]],
   [5, 5300, [4960, 5300, 5640], [4940, 5320, 5660]],
 ];
-const waveType = (room: number, index: number, second: boolean) => {
+const waveType = (
+  room: number,
+  index: number,
+  second: boolean,
+  encounterIndex = 0,
+) => {
   if (room === 0) return second && index === 2 ? 2 : 0;
   if (room === 1) return second ? [0, 5, 2][index % 3] : [0, 2, 0][index % 3];
   if (room === 2) return second ? [3, 1, 2][index % 3] : [0, 5, 1][index % 3];
   if (room === 3) return second ? [4, 2, 3][index % 3] : [5, 1, 4][index % 3];
   if (room === 4) return second ? [4, 2, 4][index % 3] : [5, 1, 4][index % 3];
+  if (room === 5 && encounterIndex === 0 && second)
+    return [0, 4, 2, 1][index % 4];
   return second ? [3, 4, 2][index % 3] : [0, 5, 4][index % 3];
 };
 const waveElite = (
   room: number,
   index: number,
   second: boolean,
+  encounterIndex = 0,
 ): EliteKind | undefined => {
   if (room === 0) return second && index === 1 ? "thorn" : undefined;
   if (room === 1)
@@ -471,7 +480,12 @@ const waveElite = (
       : index === 1
         ? "mirage"
         : undefined;
-  if (room === 5)
+  if (room === 5) {
+    if (encounterIndex === 0 && second) {
+      return (
+        ["elf-shield", "elf-blade", "elf-archer", "elf-chanter"] as const
+      )[index % 4];
+    }
     return second
       ? index === 0
         ? "knight"
@@ -481,18 +495,20 @@ const waveElite = (
       : index === 1
         ? "thorn"
         : undefined;
+  }
   return undefined;
 };
 for (const [room, center, offsets, secondOffsets] of encounterPlan) {
-  const id = `room-${room}-ambush-${encounters.filter((e) => e.room === room).length + 1}`;
+  const encounterIndex = encounters.filter((e) => e.room === room).length;
+  const id = `room-${room}-ambush-${encounterIndex + 1}`;
   const wave = (plan: number[], second: boolean) =>
     plan.map((offset, i) => {
       const { x, y, type } = groundSpawn(
         room,
         offset,
-        waveType(room, i, second),
+        waveType(room, i, second, encounterIndex),
       );
-      const elite = waveElite(room, i, second);
+      const elite = waveElite(room, i, second, encounterIndex);
       return { x, y, type, ...(elite ? { elite } : {}) };
     });
   encounters.push({

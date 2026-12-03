@@ -62,6 +62,7 @@ import { HIT_PROFILES, type Hit as HitContext } from "./content/hits.ts";
 import { BOSSES, BOSS_ORDER, type BossId } from "./content/bosses.ts";
 import { creatureKind } from "./content/creatures.ts";
 import { ELITES } from "./content/elites.ts";
+import { isElfLegion } from "./ai/elf-legion.ts";
 import { CreatureDirector } from "./creature-art";
 import {
   coordinateCreatures,
@@ -121,6 +122,7 @@ import {
 } from "./game/hud.ts";
 import {
   drawCombatHazards,
+  type ElfHazard,
   type KnightSnare,
   type LotusMine,
   type ThunderBolt,
@@ -539,6 +541,8 @@ function render() {
           dewShield: scene.dewShield,
           snared: scene.snared,
           snareRemaining: scene.snareRemaining,
+          chilled: scene.chilled,
+          chillRemaining: scene.chillRemaining,
           dollActive: scene.doll.state.active,
           dollRecoverReady: !!scene.doll.state.recoverReady,
           killStreak: scene.killStreak,
@@ -951,8 +955,10 @@ class Journey extends Phaser.Scene {
   private thunderBolts: ThunderBolt[] = [];
   snaredUntil = -999;
   private snareBreakUntil = -999;
+  chilledUntil = -999;
   private lotusMines: LotusMine[] = [];
   private knightSnares: KnightSnare[] = [];
+  private elfHazards: ElfHazard[] = [];
   private drops: CombatDrop[] = [];
   private brokenProps = new Set<string>();
   private projSerial = 0;
@@ -975,8 +981,10 @@ class Journey extends Phaser.Scene {
     this.thunderBolts = [];
     this.lotusMines = [];
     this.knightSnares = [];
+    this.elfHazards = [];
     this.snaredUntil = -999;
     this.snareBreakUntil = -999;
+    this.chilledUntil = -999;
     this.drops = [];
   }
   private purgeMirageClones() {
@@ -1170,6 +1178,12 @@ class Journey extends Phaser.Scene {
   }
   get snareRemaining() {
     return Math.max(0, this.snaredUntil - this.clock);
+  }
+  get chilled() {
+    return this.clock < this.chilledUntil;
+  }
+  get chillRemaining() {
+    return Math.max(0, this.chilledUntil - this.clock);
   }
   get parryGuardAge() {
     return this.skills.active?.skill === "parry"
@@ -1833,6 +1847,10 @@ class Journey extends Phaser.Scene {
         !feel.pull || e.hp <= 1 || hit.section === move.hits.length - 1;
       const away = Math.sign(e.x - this.x) || hit.facing;
       const wasBound = e.bound > now;
+      const wasChanting =
+        e.elite === "elf-chanter" &&
+        e.phase === "windup" &&
+        e.elfChantMode === "buff";
       const armorBreak =
         !attack ||
         hit.section === move.hits.length - 1 ||
@@ -1849,14 +1867,21 @@ class Journey extends Phaser.Scene {
       if (result === "blocked") {
         if (now - this.blockedToastAt > 2.5) {
           this.blockedToastAt = now;
-          sfx.play("shieldBreak");
+          sfx.play(e.elite === "elf-shield" ? "elfShieldClang" : "shieldBreak");
           toast(
-            e.elite === "thorn"
-              ? "荆棘甲弹开正面攻击 · 从背后、重斩或技能破甲"
-              : "护光体挡下这一击 · 先处理发光的连线",
+            e.elite === "elf-shield"
+              ? "银壁塔盾格挡正面攻击 · 重斩破甲、弹反或绕背"
+              : e.elite === "thorn"
+                ? "荆棘甲弹开正面攻击 · 从背后、重斩或技能破甲"
+                : "护光体挡下这一击 · 先处理发光的连线",
           );
+        } else if (e.elite === "elf-shield") {
+          sfx.play("elfShieldClang");
         }
         continue;
+      }
+      if (wasChanting) {
+        this.onChantInterrupted(e, now, hit.facing);
       }
       if (wasBound && stats.bindHitEnergy > 0) {
         this.energy = Math.min(100, this.energy + stats.bindHitEnergy);
@@ -3204,8 +3229,10 @@ class Journey extends Phaser.Scene {
       this.killStreak >= 3 && now - this.lastKillAt < stats.streakDuration;
     const streakBonus = streakActive ? stats.streakMoveBonus : 1;
     const boost = now < this.speedBoostUntil ? 1.22 : 1;
+    const chillScale = now < this.chilledUntil ? 0.7 : 1;
     const targetSpeed =
-      move * (this.down("C") ? 115 : 285 * streakBonus * boost) + windDrift;
+      move * (this.down("C") ? 115 : 285 * streakBonus * boost) * chillScale +
+      windDrift;
     if (wind.zone) {
       const entry =
         "风的手记：跳起借蒲苇上升风登高；花信风延长顺风跳跃。按住 S / ↓ 收身下降；Tab 查看可选的风之邀约。";
@@ -3578,6 +3605,12 @@ class Journey extends Phaser.Scene {
       swing && swing.phase === "anticipation" && isSkill(swing.skill)
         ? swing.id
         : undefined;
+    view.snared = this.snared;
+    view.parrying =
+      !this.doll.state.active &&
+      swing?.skill === "parry" &&
+      swing.age < PARRY_WINDOW;
+    view.facing = this.facing;
     this.tickEncounters(now);
     this.tickRespawns(now);
     this.applyEliteAuras(now);
@@ -3636,6 +3669,12 @@ class Journey extends Phaser.Scene {
           } else if (parriedThunder) {
             this.energy = Math.min(100, this.energy + 10);
             this.spawnFloatText("雷斩弹破!", e.x, e.y - 78, "#9ef6ff");
+            sfx.play("shieldBreak");
+          } else if (e.elite === "elf-shield") {
+            e.elfShieldBrokenUntil = now + 2.0;
+            e.elfBash = false;
+            this.energy = Math.min(100, this.energy + 10);
+            this.spawnFloatText("破盾弹反!", e.x, e.y - 78, "#9ef5c8");
             sfx.play("shieldBreak");
           }
         }
@@ -3783,7 +3822,7 @@ class Journey extends Phaser.Scene {
         this.knightSnares.push({
           id: `ksnare-${++this.projSerial}`,
           x: ev.targetX,
-          y: ev.y,
+          y: ev.enemy.floor,
           radius: ev.radius,
           born: now,
           at: now + 0.62,
@@ -3809,6 +3848,167 @@ class Journey extends Phaser.Scene {
           life: 0.9,
           color: 0xb774ff,
           knight: true,
+        });
+      } else if (ev.kind === "elf-shield-bash") {
+        sfx.play("elfShieldClang");
+      } else if (ev.kind === "elf-arrow") {
+        this.projectiles.push({
+          id: `earrow-${++this.projSerial}`,
+          x: ev.x,
+          y: ev.y,
+          vx: ev.vx,
+          vy: ev.vy,
+          radius: 7,
+          born: now,
+          life: 2.2,
+          elfArrow: true,
+          sourceId: ev.enemy.id,
+          damage: 1,
+          color: 0x8ef5c8,
+        });
+        sfx.play("lotusShot");
+      } else if (ev.kind === "elf-arrow-rain") {
+        sfx.play("elfArrowRain");
+        for (const tx of ev.targets) {
+          this.elfHazards.push({
+            id: `erain-${++this.projSerial}`,
+            kind: "arrow-rain",
+            x: tx,
+            y: ev.y,
+            radius: ev.radius,
+            born: now,
+            at: now + 0.68,
+            end: now + 1.02,
+            hit: false,
+            sourceId: ev.enemy.id,
+          });
+        }
+      } else if (ev.kind === "elf-chant-start") {
+        sfx.play("elfChant");
+      } else if (ev.kind === "elf-chant-buff") {
+        const allies = this.enemies
+          .filter(
+            (a) =>
+              a.id !== ev.enemy.id &&
+              !a.dormant &&
+              a.hp > 0 &&
+              isElfLegion(a) &&
+              Math.hypot(a.x - ev.enemy.x, a.y - ev.enemy.y) <= 480,
+          )
+          .sort(
+            (a, b) =>
+              Math.hypot(a.x - ev.enemy.x, a.y - ev.enemy.y) -
+              Math.hypot(b.x - ev.enemy.x, b.y - ev.enemy.y),
+          )
+          .slice(0, 2);
+        for (const a of allies) {
+          a.wardShield = 1;
+          a.elfBuffUntil = now + 3.5;
+          if (!a.elfHealedOnce && a.hp < (a.maxHp ?? a.hp)) {
+            a.hp += 1;
+            a.elfHealedOnce = true;
+            this.spawnFloatText("+1 ♥ 星辉", a.x, a.y - 72, "#ffe694");
+          } else {
+            this.spawnFloatText("星辉祝福!", a.x, a.y - 72, "#f3d67a");
+          }
+          this.effects.burst(a.x, a.y - 34, now, "collect", reduced);
+        }
+        sfx.play("boon");
+      } else if (ev.kind === "elf-arcane-orb") {
+        this.projectiles.push({
+          id: `eorb-${++this.projSerial}`,
+          x: ev.x,
+          y: ev.y,
+          vx: ev.vx,
+          vy: ev.vy,
+          radius: 9,
+          born: now,
+          life: 3.2,
+          arcaneOrb: true,
+          sourceId: ev.enemy.id,
+          damage: 1,
+          color: 0xf3d67a,
+        });
+        sfx.play("spit");
+      } else if (ev.kind === "elf-blade-enchant") {
+        sfx.play("elfEnchant");
+        const label =
+          ev.enchant === "flame"
+            ? "炎刃附魔!"
+            : ev.enchant === "frost"
+              ? "霜刃附魔!"
+              : "奥刃附魔!";
+        const col =
+          ev.enchant === "flame"
+            ? "#ff9058"
+            : ev.enchant === "frost"
+              ? "#78dcff"
+              : "#f3d67a";
+        this.spawnFloatText(label, ev.x, ev.y - 60, col);
+        this.effects.burst(ev.x, ev.y - 16, now, "collect", reduced);
+      } else if (ev.kind === "elf-blade-wave") {
+        const col =
+          ev.enchant === "flame"
+            ? 0xff7b42
+            : ev.enchant === "frost"
+              ? 0x78dcff
+              : 0xf3d67a;
+        if (ev.ground) {
+          this.groundWaves.push({
+            id: `ebwave-${++this.projSerial}`,
+            x: ev.x,
+            y: ev.y,
+            vx: ev.vx,
+            radius: 30,
+            height: 42,
+            born: now,
+            life: 0.85,
+            color: col,
+          });
+        } else {
+          this.projectiles.push({
+            id: `ebproj-${++this.projSerial}`,
+            x: ev.x,
+            y: ev.y,
+            vx: ev.vx,
+            vy: ev.vy,
+            radius: 22,
+            born: now,
+            life: 1.5,
+            elfBladeWave: true,
+            enchant: ev.enchant,
+            facing: Math.sign(ev.vx) || 1,
+            sourceId: ev.enemy.id,
+            damage: 1,
+            color: col,
+          });
+        }
+        sfx.play("heavySlash");
+      } else if (ev.kind === "elf-flame-trail") {
+        this.elfHazards.push({
+          id: `eflame-${++this.projSerial}`,
+          kind: "flame-trail",
+          x: ev.x,
+          y: ev.y,
+          radius: ev.radius,
+          born: now,
+          at: now + 0.52,
+          end: now + 1.0,
+          hit: false,
+          sourceId: ev.enemy.id,
+        });
+      } else if (ev.kind === "elf-frost-pulse") {
+        this.elfHazards.push({
+          id: `efrost-${++this.projSerial}`,
+          kind: "frost-pulse",
+          x: ev.x,
+          y: ev.y,
+          radius: ev.radius,
+          born: now,
+          at: now,
+          end: now + 0.45,
+          hit: false,
+          sourceId: ev.enemy.id,
         });
       }
     }
@@ -4116,12 +4316,21 @@ class Journey extends Phaser.Scene {
     return encounterBounds(a);
   }
 
+  private onChantInterrupted(e: Enemy, now: number, dir: number) {
+    this.drops.push(createDrop("sun-orb", e.x, e.y - 20, e.floor, now, dir));
+    this.spawnFloatText("咏唱打断!", e.x, e.y - 76, "#ffe494");
+    sfx.play("shieldBreak");
+  }
+
   private stepCombatSystems(now: number, dt: number) {
     const stats = this.stats;
     const seal = this.encounterSeal();
     const bounds = seal ?? { left: 20, right: WORLD_WIDTH - 20 };
     const targets = this.enemies.filter((e) => !e.dormant && e.hp > 0);
-    stepProjectiles(this.projectiles, dt, now, bounds, targets);
+    stepProjectiles(this.projectiles, dt, now, bounds, targets, {
+      x: this.x,
+      y: this.y,
+    });
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
       const propHit = combatProps.find(
@@ -4142,9 +4351,25 @@ class Journey extends Phaser.Scene {
           if (Math.hypot(p.x - e.x, p.y - (e.y - 28)) < p.radius + 26) {
             (p.hitIds ??= []).push(e.id);
             const dir = Math.sign(p.vx) || 1;
+            const wasChanting =
+              e.elite === "elf-chanter" &&
+              e.phase === "windup" &&
+              e.elfChantMode === "buff";
+            const breaksShield =
+              e.elite === "elf-shield" ? !!p.armorBreak : true;
+            let blocked = false;
             for (let k = 0; k < p.damage && e.hp > 0; k++) {
-              const r = hurtCreature(e, now, dir, k === 0 ? 45 : 12, true);
-              if (r === "blocked") break;
+              const r = hurtCreature(
+                e,
+                now,
+                dir,
+                k === 0 ? 45 : 12,
+                breaksShield,
+              );
+              if (r === "blocked") {
+                blocked = k === 0;
+                break;
+              }
             }
             this.effects.burst(e.x, e.y - 24, now, "hit", reduced, dir);
             this.skillArt.impact(
@@ -4154,6 +4379,17 @@ class Journey extends Phaser.Scene {
               dir,
               p.crescent ? 0.9 : 0.6,
             );
+            if (blocked && e.elite === "elf-shield") {
+              sfx.play("elfShieldClang");
+              if (!p.pierce) {
+                hitSomething = true;
+                break;
+              }
+              continue;
+            }
+            if (wasChanting && !blocked) {
+              this.onChantInterrupted(e, now, dir);
+            }
             const brokenLotus =
               !p.crescent && p.lotus && e.elite === "lotus" && e.hp > 0;
             if (brokenLotus) {
@@ -4332,6 +4568,42 @@ class Journey extends Phaser.Scene {
       }
     }
     this.knightSnares = this.knightSnares.filter((s) => s.end >= now);
+    for (const h of this.elfHazards) {
+      if (h.hit || now < h.at || now > h.end) continue;
+      h.hit = true;
+      if (h.kind === "arrow-rain") {
+        sfx.play("lotusShot");
+        this.effects.burst(h.x, h.y - 12, now, "hit", reduced);
+      }
+      if (
+        Math.abs(this.x - h.x) < h.radius &&
+        Math.abs(this.y - h.y) < (h.kind === "arrow-rain" ? 130 : 72)
+      ) {
+        const dir = this.x < h.x ? -1 : 1;
+        this.damage(
+          false,
+          dir,
+          {
+            kind: h.kind === "arrow-rain" ? "flying" : "ground",
+            sourceX: h.x,
+            sourceY: h.y,
+            direction: dir,
+            instance: h.id,
+          },
+          false,
+        );
+        if (
+          h.kind === "frost-pulse" &&
+          !this.doll.state.active &&
+          now - this.dashAt >= 0.22 &&
+          now - this.blinkAt >= 0.12
+        ) {
+          this.chilledUntil = Math.max(this.chilledUntil, now + 1.8);
+          this.spawnFloatText("❄ 霜缓!", this.x, this.y - 76, "#9eeeff");
+        }
+      }
+    }
+    this.elfHazards = this.elfHazards.filter((h) => h.end >= now);
     for (const pool of this.venomPools) {
       if (
         this.onGround &&
@@ -4590,6 +4862,7 @@ class Journey extends Phaser.Scene {
       this.y = cp.y;
       this.snaredUntil = -999;
       this.snareBreakUntil = -999;
+      this.chilledUntil = -999;
       this.hp = this.maxHp;
       this.energy = 100;
       this.safe = { x: this.x, y: this.y };
@@ -4828,6 +5101,7 @@ class Journey extends Phaser.Scene {
       thunderBolts: this.thunderBolts,
       lotusMines: this.lotusMines,
       knightSnares: this.knightSnares,
+      elfHazards: this.elfHazards,
       groundWaves: this.groundWaves,
       projectiles: this.projectiles,
       drops: this.drops,

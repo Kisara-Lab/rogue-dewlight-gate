@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import type { CombatDrop } from "../drops.ts";
 import type { EnemyProjectile, GroundWave, VenomPool } from "../projectiles.ts";
+import { drawElfHazard, drawElfProjectile } from "./elf-vfx.ts";
 
 export interface ThunderBolt {
   id: string;
@@ -36,6 +37,19 @@ export interface KnightSnare {
   sourceId: string;
 }
 
+export interface ElfHazard {
+  id: string;
+  kind: "arrow-rain" | "flame-trail" | "frost-pulse";
+  x: number;
+  y: number;
+  radius: number;
+  born: number;
+  at: number;
+  end: number;
+  hit: boolean;
+  sourceId: string;
+}
+
 export interface CombatHazardDrawContext {
   clock: number;
   reduced: boolean;
@@ -46,6 +60,7 @@ export interface CombatHazardDrawContext {
   thunderBolts: readonly ThunderBolt[];
   lotusMines: readonly LotusMine[];
   knightSnares: readonly KnightSnare[];
+  elfHazards?: readonly ElfHazard[];
   groundWaves: readonly GroundWave[];
   projectiles: readonly EnemyProjectile[];
   drops: readonly CombatDrop[];
@@ -167,6 +182,9 @@ export function drawCombatHazards(
       cg.strokeEllipse(s.x, s.y - 4, s.radius * 1.9, 18);
     }
   }
+  for (const h of ctx.elfHazards ?? []) {
+    drawElfHazard(cg, h, clock, reduced);
+  }
   for (const w of ctx.groundWaves) {
     const dir = Math.sign(w.vx) || 1;
     if (w.knight) {
@@ -213,6 +231,7 @@ export function drawCombatHazards(
     ctx.worldText("空格/Shift 受身", ctx.x - 42, ctx.y - 84, 12, 0xbefae0);
   }
   for (const p of ctx.projectiles) {
+    if (drawElfProjectile(cg, p, clock, reduced)) continue;
     if (p.crescent) {
       const dir = p.facing ?? (Math.sign(p.vx) || 1);
       const cx = p.x - dir * 8;

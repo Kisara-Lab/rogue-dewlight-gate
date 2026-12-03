@@ -169,6 +169,22 @@ export function creatureAction(
           ? 0xd69cff
           : 0xffe2a8
         : 0xb985ff;
+  } else if (e.elite === "elf-shield") {
+    scaleX = 1.08;
+    scaleY = 1.08;
+    tint = undefined;
+  } else if (e.elite === "elf-archer") {
+    scaleX = 0.96;
+    scaleY = 1.02;
+    tint = undefined;
+  } else if (e.elite === "elf-chanter") {
+    scaleX = 1.02;
+    scaleY = 1.04;
+    tint = undefined;
+  } else if (e.elite === "elf-blade") {
+    scaleX = 1.02;
+    scaleY = 1.06;
+    tint = undefined;
   }
   if (e.mirageOf) tint = 0x7be0ff;
 
@@ -224,19 +240,34 @@ export function creatureAction(
       ? Math.max(0, 1 - hurtElapsed / 0.14)
       : 0;
   const stalkerBlinked =
-    kind === "stalker" &&
+    (kind === "stalker" || e.elite === "elf-blade") &&
     e.blinkAt !== undefined &&
     Math.abs(clock - e.blinkAt) < 0.04;
   const stalkerEcho =
     (kind === "stalker" ||
       e.elite === "thunder" ||
       e.elite === "lotus" ||
-      e.elite === "knight") &&
+      e.elite === "knight" ||
+      e.elite === "elf-blade") &&
     (e.phase === "strike" ||
-      ((e.elite === "thunder" || e.elite === "lotus" || e.elite === "knight") &&
+      ((e.elite === "thunder" ||
+        e.elite === "lotus" ||
+        e.elite === "knight" ||
+        e.elite === "elf-blade") &&
         e.phase === "windup") ||
-      (e.elite === "lotus" && (e.phase === "hop" || e.phase === "pass")) ||
+      ((e.elite === "lotus" || e.elite === "elf-blade") &&
+        (e.phase === "hop" || e.phase === "pass")) ||
       (e.blinkAt !== undefined && clock - e.blinkAt < 0.25));
+  const activeElfEnchant =
+    clock < (e.elfEnchantUntil ?? -999) ? e.elfEnchant : undefined;
+  const elfBladeCol =
+    activeElfEnchant === "flame"
+      ? 0xff8c48
+      : activeElfEnchant === "frost"
+        ? 0x78dcff
+        : activeElfEnchant === "arcane"
+          ? 0xf3d67a
+          : 0x8ef5c8;
   return {
     intentTarget:
       e.phase !== "patrol" && e.phase !== "return" && e.hp > 0
@@ -265,6 +296,11 @@ export function creatureAction(
     hitFlash,
     teleport: stalkerBlinked,
     echo: stalkerEcho,
+    trailColor:
+      e.elite === "elf-blade" && (e.phase === "windup" || e.phase === "strike")
+        ? elfBladeCol
+        : undefined,
+    trailEdgeColor: e.elite === "elf-blade" ? 0xffffff : undefined,
     echoColor:
       e.elite === "thunder"
         ? 0x7ceeff
@@ -272,7 +308,9 @@ export function creatureAction(
           ? 0xff7866
           : e.elite === "knight"
             ? 0xb77cff
-            : (vis.echoColor ?? tint),
+            : e.elite === "elf-blade"
+              ? elfBladeCol
+              : (vis.echoColor ?? tint),
     weaponGlow:
       e.elite === "thunder"
         ? e.phase === "windup" || e.phase === "strike"
@@ -286,7 +324,13 @@ export function creatureAction(
             ? e.phase === "windup" || e.phase === "strike"
               ? 0.95
               : 0.45
-            : undefined,
+            : e.elite === "elf-blade"
+              ? e.phase === "windup" ||
+                e.phase === "strike" ||
+                !!activeElfEnchant
+                ? 0.92
+                : 0.42
+              : undefined,
   };
 }
 
