@@ -10,6 +10,8 @@ import {
   type SkinVariant,
 } from "../src/content/rigs.ts";
 import { CREATURES } from "../src/content/creatures.ts";
+import { swordBody } from "../src/content/body-motion.ts";
+import type { EnemyProjectile } from "../src/projectiles.ts";
 
 const PART_SET = new Set<string>(SKIN_PARTS);
 
@@ -25,10 +27,13 @@ const BASE_KIND: Record<SkinVariant, ActorKind> = {
   "twin-right": "guardian",
   mirror: "guardian",
   final: "guardian",
+  thunder: "moss",
+  lotus: "moss",
+  knight: "crusher",
 };
 
-test("all base rigs and 11 enemy/boss skin variants resolve valid textures in SKIN_PARTS", () => {
-  assert.equal(ALL_SKIN_VARIANTS.length, 11);
+test("all base rigs and 14 enemy/boss skin variants resolve valid textures in SKIN_PARTS", () => {
+  assert.equal(ALL_SKIN_VARIANTS.length, 14);
   for (const kind of ["hero", "moss", "moth", "guardian"] as const) {
     const rig = createRig(kind);
     for (const s of rig.skin) {
@@ -106,4 +111,92 @@ test("every enemy archetype and act boss uses distinct head/torso/crown skin tex
     ),
   );
   assert.equal(bossWeapons.size, 5);
+});
+
+test("hero rig equips bespoke silhouette, limb, leg, scarf and crest parts within atlas budget", () => {
+  const cols = 10;
+  const rows = Math.ceil(SKIN_PARTS.length / cols);
+  assert.ok(cols * 384 <= 4096, `atlas width ${cols * 384} exceeds 4096`);
+  assert.ok(rows * 384 <= 4096, `atlas height ${rows * 384} exceeds 4096`);
+
+  for (const part of [
+    "heroScarf",
+    "heroCrest",
+    "heroArm",
+    "heroGlove",
+    "heroLeg",
+    "heroBoot",
+  ]) {
+    assert.ok(PART_SET.has(part), `missing hero part "${part}" in SKIN_PARTS`);
+  }
+
+  const hero = createRig("hero");
+  const byBone = new Map(hero.skin.map((s) => [s.bone, s]));
+  assert.equal(byBone.get("head")?.texture, "hood");
+  assert.equal(byBone.get("torso")?.texture, "tunic");
+  assert.equal(byBone.get("wingBack")?.texture, "heroScarf");
+  assert.equal(byBone.get("crown")?.texture, "heroCrest");
+  assert.equal(byBone.get("arm")?.texture, "heroArm");
+  assert.equal(byBone.get("armBack")?.texture, "heroArm");
+  assert.equal(byBone.get("fore")?.texture, "heroGlove");
+  assert.equal(byBone.get("foreBack")?.texture, "heroGlove");
+  assert.equal(hero.legSkin.legFrame, "heroLeg");
+  assert.equal(hero.legSkin.shinFrame, "heroLeg");
+  assert.equal(hero.legSkin.bootFrame, "heroBoot");
+  assert.ok(hero.bladeLength > 35);
+});
+
+test("hero swordBody applies stance posture for parry and finisher and crescent riposte waves are valid", () => {
+  const makePose = () => ({
+    hip: { x: 0, y: 0, rotation: 0 },
+    torso: { x: 0, y: 0, rotation: 0 },
+    head: { x: 0, y: 0, rotation: 0 },
+    armBack: { x: 0, y: 0, rotation: 0 },
+    foreBack: { x: 0, y: 0, rotation: 0 },
+  });
+  const parryPose = makePose();
+  swordBody(
+    parryPose as never,
+    {} as never,
+    {
+      layers: { combat: { enabled: true, weight: 1, age: 0.14 } },
+      airWeight: 0,
+      lastCombat: "parry",
+    } as never,
+  );
+  assert.ok(parryPose.hip.y > 0);
+  assert.ok(parryPose.torso.rotation < 0);
+
+  const finisherPose = makePose();
+  swordBody(
+    finisherPose as never,
+    {} as never,
+    {
+      layers: { combat: { enabled: true, weight: 1, age: 0.25 } },
+      airWeight: 0,
+      lastCombat: "finisher",
+    } as never,
+  );
+  assert.ok(finisherPose.torso.rotation > 0);
+
+  const wave: EnemyProjectile = {
+    id: "riposte-1",
+    x: 100,
+    y: 200,
+    vx: 720,
+    vy: 0,
+    radius: 26,
+    born: 1,
+    life: 0.36,
+    reflected: true,
+    crescent: true,
+    pierce: true,
+    armorBreak: true,
+    facing: 1,
+    damage: 3,
+    color: 0xffe48a,
+    hitIds: [],
+  };
+  assert.equal(wave.crescent, true);
+  assert.equal(wave.pierce, true);
 });

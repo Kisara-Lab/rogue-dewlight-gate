@@ -47,6 +47,11 @@ export function heroAction(p: HeroPose, reduced = false): ActorInput {
         : 0.56 + 0.44 * (Math.floor(p.clock * 16) % 2)
       : 1;
   const moveId = p.movePose?.id;
+  const parryWindowActive =
+    p.parryGuardAge !== undefined && p.parryGuardAge < 0.18;
+  const dashFlow =
+    (since(p.dashAt) >= 0 && since(p.dashAt) < 0.22) ||
+    (since(p.dashLungeAt) >= 0 && since(p.dashLungeAt) < 0.2);
   let trailColor: number | undefined;
   let trailEdgeColor: number | undefined;
   let echoColor: number | undefined;
@@ -54,10 +59,22 @@ export function heroAction(p: HeroPose, reduced = false): ActorInput {
     trailColor = 0xffe494;
     trailEdgeColor = 0xfffbe0;
     echoColor = 0xffe494;
+  } else if (moveId === "parry") {
+    trailColor = parryWindowActive ? 0xaaf7e8 : 0x7bd3c4;
+    trailEdgeColor = 0xffffff;
+    if (parryWindowActive) echoColor = 0xb8fff0;
   } else if (moveId === "slash3" || moveId === "bloom") {
-    trailColor = 0xffe3a3;
-    trailEdgeColor = 0xfff8d2;
-    echoColor = 0xffe3a3;
+    trailColor = 0xffe08a;
+    trailEdgeColor = 0xfffbe0;
+    echoColor = 0xffd97d;
+  } else if (moveId === "slash2") {
+    trailColor = 0xc2f6b8;
+    trailEdgeColor = 0xfffce0;
+    if (dashFlow) echoColor = 0xaaf5cc;
+  } else if (moveId === "slash1" || moveId === "air") {
+    trailColor = 0x9cf0dc;
+    trailEdgeColor = 0xeafff9;
+    if (dashFlow) echoColor = 0x9ef5dc;
   } else if (moveId === "branch" || moveId === "branch2") {
     trailColor = 0x8fe9ff;
     trailEdgeColor = 0xeaffff;
@@ -66,8 +83,18 @@ export function heroAction(p: HeroPose, reduced = false): ActorInput {
     trailColor = 0xb8f5a8;
     trailEdgeColor = 0xf2ffd8;
     echoColor = 0xb8f5a8;
+  } else if (dashFlow) {
+    echoColor = 0x9ef5dc;
   }
-  const weaponGlow = p.riposteActive ? 0.95 : p.streakActive ? 0.45 : 0;
+  const weaponGlow = p.riposteActive
+    ? 0.95
+    : parryWindowActive
+      ? 0.85
+      : p.streakActive
+        ? 0.48
+        : moveId === "slash3"
+          ? 0.55
+          : 0;
   return {
     skillPose: p.skillPose,
     intentTarget: p.intentTarget,
@@ -119,9 +146,30 @@ export function creatureAction(
 ): ActorInput {
   const kind = creatureKind(e.type);
   const vis = CREATURE_VISUALS[kind];
+  let scaleX = vis.scaleX;
+  let scaleY = vis.scaleY;
   let tint = vis.tint;
   if (kind === "crusher" && e.phase === "windup") tint = 0xffd27a;
   else if (kind === "spore" && e.phase === "windup") tint = 0xff7b66;
+  if (e.elite === "thunder")
+    tint = e.phase === "windup" && !(e.bound > clock) ? 0xfff2a8 : 0x7ceeff;
+  else if (e.elite === "lotus")
+    tint =
+      e.phase === "windup" && !(e.bound > clock)
+        ? e.lotusMode === "snipe"
+          ? 0xffe69c
+          : 0xffaa88
+        : 0xff9a8a;
+  else if (e.elite === "knight") {
+    scaleX = 1.24;
+    scaleY = 1.22;
+    tint =
+      e.phase === "windup" && !(e.bound > clock)
+        ? e.knightSkill === "snare"
+          ? 0xd69cff
+          : 0xffe2a8
+        : 0xb985ff;
+  }
   if (e.mirageOf) tint = 0x7be0ff;
 
   const corpse = e.hp <= 0 ? e.corpse : undefined;
@@ -146,8 +194,8 @@ export function creatureAction(
       dollFloor: e.floor - e.y,
       hitDirection: e.hitDirection,
       alpha: e.mirageOf ? baseAlpha * 0.68 : baseAlpha,
-      scaleX: vis.scaleX,
-      scaleY: vis.scaleY,
+      scaleX,
+      scaleY,
       tint,
     };
   }
@@ -180,8 +228,14 @@ export function creatureAction(
     e.blinkAt !== undefined &&
     Math.abs(clock - e.blinkAt) < 0.04;
   const stalkerEcho =
-    kind === "stalker" &&
+    (kind === "stalker" ||
+      e.elite === "thunder" ||
+      e.elite === "lotus" ||
+      e.elite === "knight") &&
     (e.phase === "strike" ||
+      ((e.elite === "thunder" || e.elite === "lotus" || e.elite === "knight") &&
+        e.phase === "windup") ||
+      (e.elite === "lotus" && (e.phase === "hop" || e.phase === "pass")) ||
       (e.blinkAt !== undefined && clock - e.blinkAt < 0.25));
   return {
     intentTarget:
@@ -205,13 +259,34 @@ export function creatureAction(
     hitDirection: e.hitDirection,
     reduced,
     alpha: e.mirageOf ? 0.68 : 1,
-    scaleX: vis.scaleX,
-    scaleY: vis.scaleY,
+    scaleX,
+    scaleY,
     tint,
     hitFlash,
     teleport: stalkerBlinked,
     echo: stalkerEcho,
-    echoColor: vis.echoColor ?? tint,
+    echoColor:
+      e.elite === "thunder"
+        ? 0x7ceeff
+        : e.elite === "lotus"
+          ? 0xff7866
+          : e.elite === "knight"
+            ? 0xb77cff
+            : (vis.echoColor ?? tint),
+    weaponGlow:
+      e.elite === "thunder"
+        ? e.phase === "windup" || e.phase === "strike"
+          ? 0.95
+          : 0.45
+        : e.elite === "lotus"
+          ? e.phase === "windup" || e.phase === "strike"
+            ? 0.92
+            : 0.42
+          : e.elite === "knight"
+            ? e.phase === "windup" || e.phase === "strike"
+              ? 0.95
+              : 0.45
+            : undefined,
   };
 }
 

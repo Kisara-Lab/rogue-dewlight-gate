@@ -56,6 +56,21 @@ export class SkillArt {
     facing: 1,
   }));
   private pogoCursor = 0;
+  private parries = Array.from({ length: 4 }, () => ({
+    x: 0,
+    y: 0,
+    at: -999,
+    facing: 1,
+  }));
+  private parryCursor = 0;
+  /** Golden-mint star flare & twin dew-bell ripples when a parry lands. */
+  parryBurst(x: number, y: number, now: number, facing: number) {
+    const p = this.parries[this.parryCursor++ % this.parries.length];
+    p.x = x;
+    p.y = y;
+    p.at = now;
+    p.facing = facing;
+  }
   /** Downward pogo crescent at (x, y). */
   pogo(x: number, y: number, now: number, facing: number) {
     const p = this.pogos[this.pogoCursor++ % this.pogos.length];
@@ -217,6 +232,37 @@ export class SkillArt {
       g.arc(p.x, p.y + 8, radius + 3, Math.PI * 0.12, Math.PI * 0.88);
       g.strokePath();
     }
+    for (const p of this.parries) {
+      const age = now - p.at;
+      if (age < 0 || age > 0.36) continue;
+      const t = age / 0.36;
+      const fade = (1 - t) ** 1.7;
+      const ease = 1 - (1 - t) ** 3;
+      const outer = 16 + ease * 72;
+      const inner = 10 + ease * 42;
+      // Twin expanding dew-bell circles
+      g.lineStyle(4 * (1 - t) + 1, 0xffe89c, 0.9 * fade);
+      g.strokeCircle(p.x, p.y, outer);
+      g.lineStyle(2.5 * (1 - t) + 0.8, 0xb8fff0, 0.8 * fade);
+      g.strokeCircle(p.x, p.y, inner);
+      // Four-point golden star flare at collision point
+      const ray = (1 - t * 0.45) * 44;
+      const slim = (1 - t) * 7 + 1.5;
+      g.fillStyle(0xffffeb, 0.92 * fade);
+      g.fillTriangle(p.x - ray, p.y, p.x, p.y - slim, p.x, p.y + slim);
+      g.fillTriangle(p.x + ray, p.y, p.x, p.y - slim, p.x, p.y + slim);
+      g.fillTriangle(p.x, p.y - ray, p.x - slim, p.y, p.x + slim, p.y);
+      g.fillTriangle(p.x, p.y + ray, p.x - slim, p.y, p.x + slim, p.y);
+      if (reduced) continue;
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3 + t * 0.6;
+        const dist = 12 + ease * 58;
+        const sx = p.x + Math.cos(a) * dist;
+        const sy = p.y + Math.sin(a) * dist;
+        g.fillStyle(i % 2 ? 0xffe494 : 0xaef9e6, fade);
+        g.fillTriangle(sx, sy - 4, sx + 3, sy, sx - 3, sy + 4);
+      }
+    }
   }
   constructor(scene: Phaser.Scene) {
     this.g = scene.add.graphics().setDepth(6.2);
@@ -228,6 +274,7 @@ export class SkillArt {
     for (const b of this.blinks) b.at = -999;
     for (const w of this.waves) w.at = -999;
     for (const p of this.pogos) p.at = -999;
+    for (const p of this.parries) p.at = -999;
     this.flashAt = -999;
     this.dim.clear();
     this.g.clear();

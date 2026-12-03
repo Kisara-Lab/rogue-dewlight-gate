@@ -368,16 +368,16 @@ const wildPlan: Record<number, [number, number, EliteKind?][]> = {
   2: [
     [400, 0],
     [1900, 3],
-    [2200, 2],
+    [2200, 2, "lotus"],
     [3300, 5],
-    [3900, 0, "gale"],
+    [3900, 4, "thunder"],
     [4900, 1],
     [5700, 3, "venom"],
   ],
   3: [
     [400, 4],
     [1900, 1],
-    [2500, 3],
+    [2500, 3, "knight"],
     [3300, 2],
     [3900, 4, "mirage"],
     [4900, 1, "warden"],
@@ -395,8 +395,9 @@ const wildPlan: Record<number, [number, number, EliteKind?][]> = {
   5: [
     [400, 3, "venom"],
     [1900, 1, "warden"],
-    [2200, 4],
-    [3300, 2],
+    [2200, 4, "thunder"],
+    [2460, 4, "thunder"],
+    [3300, 2, "lotus"],
     [3900, 5],
     [4900, 3, "mirage"],
     [5700, 4, "gale"],
@@ -426,8 +427,8 @@ const waveType = (room: number, index: number, second: boolean) => {
   if (room === 0) return second && index === 2 ? 2 : 0;
   if (room === 1) return second ? [0, 5, 2][index % 3] : [0, 2, 0][index % 3];
   if (room === 2) return second ? [3, 1, 2][index % 3] : [0, 5, 1][index % 3];
-  if (room === 3) return second ? [4, 2, 3][index % 3] : [5, 1, 0][index % 3];
-  if (room === 4) return second ? [3, 4, 2][index % 3] : [5, 1, 4][index % 3];
+  if (room === 3) return second ? [4, 2, 3][index % 3] : [5, 1, 4][index % 3];
+  if (room === 4) return second ? [4, 2, 4][index % 3] : [5, 1, 4][index % 3];
   return second ? [3, 4, 2][index % 3] : [0, 5, 4][index % 3];
 };
 const waveElite = (
@@ -452,26 +453,28 @@ const waveElite = (
     return second
       ? index === 0
         ? "mirage"
-        : index === 2
-          ? "warden"
-          : undefined
+        : index === 1
+          ? "lotus"
+          : index === 2
+            ? "warden"
+            : undefined
       : index === 1
         ? "gale"
-        : undefined;
+        : index === 2
+          ? "thunder"
+          : undefined;
   if (room === 4)
     return second
-      ? index === 0
-        ? "venom"
-        : index === 2
-          ? "warden"
-          : undefined
+      ? index === 0 || index === 2
+        ? "thunder"
+        : "lotus"
       : index === 1
         ? "mirage"
         : undefined;
   if (room === 5)
     return second
       ? index === 0
-        ? "mirage"
+        ? "knight"
         : index === 2
           ? "gale"
           : undefined

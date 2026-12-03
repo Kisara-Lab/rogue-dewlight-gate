@@ -10,6 +10,7 @@ export class ActionLight {
       ["action-warm", "255,217,147"],
       ["action-vine", "181,234,167"],
       ["action-riposte", "255,232,164"],
+      ["action-heal", "144,248,205"],
     ]) {
       const t = scene.textures.createCanvas(key, 256, 256)!;
       const c = t.context,
@@ -41,30 +42,55 @@ export class ActionLight {
       attackAge >= 0.07 && attackAge < 0.32
         ? Math.sin(((attackAge - 0.07) / 0.25) * Math.PI)
         : 0;
+    const healAge = p.clock - (p.healAt ?? -999);
+    const heal =
+      healAge >= 0 && healAge < 0.55 ? Math.sin((healAge / 0.55) * Math.PI) : 0;
+    const parryAge = p.clock - (p.parryAt ?? -999);
+    const parryFlash =
+      parryAge >= 0 && parryAge < 0.35
+        ? Math.sin((parryAge / 0.35) * Math.PI)
+        : p.parryGuardAge !== undefined && p.parryGuardAge < 0.18
+          ? 0.55
+          : 0;
     const cast =
       castAge >= 0 && castAge < 0.45 ? Math.sin((castAge / 0.45) * Math.PI) : 0;
     const groundKey = p.riposteActive
       ? "action-riposte"
-      : cast > attack
-        ? "action-vine"
-        : "action-warm";
+      : heal > 0.2
+        ? "action-heal"
+        : cast > attack
+          ? "action-vine"
+          : "action-warm";
     this.ground
       .setVisible(!title && p.onGround)
       .setTexture(groundKey)
       .setPosition(p.x - p.facing * 8, p.y + 1)
-      .setDisplaySize(124 + attack * 52, 22 + attack * 6)
-      .setAlpha(0.28 + attack * 0.12 + (p.riposteActive ? 0.08 : 0));
-    this.pulse
-      .setVisible(!title && !reduced && (attack > 0 || cast > 0))
-      .setTexture(
-        cast > attack
-          ? "action-vine"
-          : p.riposteActive
-            ? "action-riposte"
-            : "action-warm",
+      .setDisplaySize(
+        124 + Math.max(attack, heal * 0.9, parryFlash * 0.8) * 52,
+        22 + Math.max(attack, heal) * 7,
       )
-      .setPosition(p.x + p.facing * (cast > attack ? 24 : 40), p.y - 32)
-      .setDisplaySize(95 + attack * 38, 80)
-      .setAlpha(Math.max(attack, cast) * 0.27);
+      .setAlpha(
+        0.28 +
+          Math.max(attack, heal * 0.9, parryFlash) * 0.14 +
+          (p.riposteActive ? 0.1 : 0),
+      );
+    const pulseStrength = Math.max(attack, cast, heal, parryFlash);
+    this.pulse
+      .setVisible(!title && !reduced && pulseStrength > 0.01)
+      .setTexture(
+        heal >= Math.max(attack, cast)
+          ? "action-heal"
+          : cast > attack
+            ? "action-vine"
+            : p.riposteActive || parryFlash > attack
+              ? "action-riposte"
+              : "action-warm",
+      )
+      .setPosition(
+        p.x + p.facing * (heal > attack ? 0 : cast > attack ? 24 : 38),
+        p.y - 32,
+      )
+      .setDisplaySize(95 + pulseStrength * 44, 80 + heal * 24)
+      .setAlpha(pulseStrength * 0.3);
   }
 }

@@ -4,19 +4,49 @@ import type { ActorInput, ActorState } from "@dewlight/action-a";
 import { TIMING } from "./actions.ts";
 import { combatMotion } from "./combat-motion.ts";
 
-/** The hero leans against a swing made in the air. */
+/** The hero leans into parries, heavy finishers, pogos, and airborne swings. */
 export function swordBody(pose: Pose, _input: ActorInput, state: ActorState) {
   const { layers, airWeight, lastCombat } = state;
   const combat = layers.combat;
   const motion = combatMotion(lastCombat ?? "idle");
-  if (motion && combat.enabled && combat.weight > 0) {
-    const u = clamp(combat.age / TIMING.attack);
-    const air = Math.sin(u * Math.PI) * airWeight * combat.weight;
-    pose.torso.rotation -= air * motion.airborne.counter;
-    pose.armBack.rotation -= air * 0.65;
-    pose.foreBack.rotation -= air * 0.25;
-    pose.hip.y -= air * 2;
+  if (!motion || !combat.enabled || combat.weight <= 0) return;
+
+  const w = combat.weight;
+  if (lastCombat === "parry") {
+    const brace = Math.sin(
+      clamp(combat.age / Math.max(0.18, motion.duration)) * Math.PI,
+    );
+    pose.hip.y += brace * 2.2 * w;
+    pose.torso.rotation -= brace * 0.14 * w;
+    pose.head.rotation += brace * 0.08 * w;
+    pose.armBack.rotation += brace * 0.45 * w;
+    pose.foreBack.rotation -= brace * 0.35 * w;
+    return;
   }
+
+  if (lastCombat === "finisher") {
+    const t = clamp(combat.age / Math.max(0.24, motion.duration));
+    // Slight windup lean back then heavy forward drive on slam
+    const drive =
+      t < 0.28
+        ? -(t / 0.28) * 0.14
+        : Math.sin(((t - 0.28) / 0.72) * Math.PI) * 0.22;
+    pose.torso.rotation += drive * w;
+    pose.hip.y += Math.max(0, drive) * 7 * w;
+    pose.armBack.rotation -= drive * 0.8 * w;
+  } else if (lastCombat === "pogo") {
+    const tuck = Math.sin(clamp(combat.age / TIMING.attack) * Math.PI) * w;
+    pose.torso.rotation += tuck * 0.16;
+    pose.hip.y -= tuck * 3.5;
+    pose.armBack.rotation -= tuck * 0.55;
+  }
+
+  const u = clamp(combat.age / TIMING.attack);
+  const air = Math.sin(u * Math.PI) * airWeight * w;
+  pose.torso.rotation -= air * motion.airborne.counter;
+  pose.armBack.rotation -= air * 0.65;
+  pose.foreBack.rotation -= air * 0.25;
+  pose.hip.y -= air * 2;
 }
 
 /** Flight has no planted roots or ground gait. Wingbeat is essential motion. */

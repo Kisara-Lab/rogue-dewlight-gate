@@ -24,6 +24,14 @@ export type SfxKind =
   | "synergy"
   | "grade"
   | "drop"
+  | "thunderCharge"
+  | "thunderSlash"
+  | "lotusDraw"
+  | "lotusShot"
+  | "lotusBloom"
+  | "knightChain"
+  | "knightCharge"
+  | "knightCleave"
   | "ui"
   | "tone";
 
@@ -230,6 +238,40 @@ export class SfxEngine {
           break;
         case "drop":
           this.tone(ctx, "sine", 660, 990, 0.14, 0.14);
+          break;
+        case "thunderCharge":
+          this.tone(ctx, "sawtooth", 420, 1480, 0.26, 0.15);
+          this.noise(ctx, "highpass", 3200, 1.4, 0.18, 0.11, 0.04);
+          break;
+        case "thunderSlash":
+          this.tone(ctx, "triangle", 1350, 240, 0.18, 0.24);
+          this.tone(ctx, "sawtooth", 140, 45, 0.26, 0.26, 0.02);
+          this.noise(ctx, "bandpass", 2400, 1.2, 0.16, 0.2);
+          break;
+        case "lotusDraw":
+          this.tone(ctx, "triangle", 340, 960, 0.24, 0.14);
+          this.noise(ctx, "bandpass", 1800, 1.4, 0.14, 0.09, 0.03);
+          break;
+        case "lotusShot":
+          this.tone(ctx, "sine", 1180, 320, 0.16, 0.22);
+          this.noise(ctx, "highpass", 2600, 1.3, 0.11, 0.16);
+          break;
+        case "lotusBloom":
+          this.tone(ctx, "sawtooth", 160, 44, 0.34, 0.28);
+          this.noise(ctx, "lowpass", 880, 0.8, 0.26, 0.24);
+          break;
+        case "knightChain":
+          this.tone(ctx, "triangle", 520, 190, 0.24, 0.22);
+          this.noise(ctx, "bandpass", 3100, 2.2, 0.14, 0.18);
+          break;
+        case "knightCharge":
+          this.tone(ctx, "sawtooth", 110, 220, 0.35, 0.16);
+          this.noise(ctx, "lowpass", 520, 0.9, 0.2, 0.12, 0.04);
+          break;
+        case "knightCleave":
+          this.tone(ctx, "sawtooth", 180, 40, 0.3, 0.32);
+          this.tone(ctx, "triangle", 640, 130, 0.18, 0.2);
+          this.noise(ctx, "lowpass", 1100, 0.9, 0.22, 0.26);
           break;
         case "ui":
           this.tone(ctx, "sine", freq, freq * 1.25, 0.12, 0.1);

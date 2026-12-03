@@ -1,8 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  coordinateCreatures,
   creatureTuning,
   hurtCreature,
+  staggerCreature,
+  stepCreature,
+  type CreatureEvent,
   type Enemy,
 } from "../src/creature.ts";
 import { CREATURES } from "../src/content/creatures.ts";
@@ -62,4 +66,257 @@ test("gale elites trade health for speed and attack frequency", () => {
   assert.ok(tuning.walk > CREATURES.moss.walk);
   assert.ok(tuning.chase > CREATURES.moss.chase);
   assert.ok(tuning.cooldown < CREATURES.moss.cooldown);
+});
+
+test("thunder assassin performs cross-through thunder slash, emits aftershock, chains return slash, and cancels on parry", () => {
+  const dt = 1 / 60;
+  const t1: Enemy = {
+    ...spawn("thunder-1"),
+    type: 4,
+    hp: 5,
+    maxHp: 5,
+    x: 820,
+    home: 1000,
+    minX: 700,
+    maxX: 1300,
+    edgeMin: 600,
+    edgeMax: 1400,
+    elite: "thunder",
+    seenAt: 0,
+  };
+  const player = { x: 1000, y: 1100, hp: 5 };
+  const events: CreatureEvent[] = [];
+  let windups = 0;
+  let lastWindup = false;
+  for (let now = dt; now < 3.0; now += dt) {
+    coordinateCreatures([t1], now, player);
+    stepCreature(t1, now, dt, player, events);
+    const isWindup = t1.phase === "windup" && !!t1.thunderSlash;
+    if (isWindup && !lastWindup) windups++;
+    lastWindup = isWindup;
+  }
+  const slashes = events.filter((ev) => ev.kind === "thunder-slash");
+  const shocks = events.filter((ev) => ev.kind === "thunder-aftershock");
+  assert.ok(
+    slashes.length >= 2,
+    `expected 2 chained slashes, got ${slashes.length}`,
+  );
+  assert.ok(
+    shocks.length >= 2,
+    `expected delayed thunder aftershocks, got ${shocks.length}`,
+  );
+  assert.ok(windups >= 2);
+  assert.ok(slashes[0].toX > player.x, "first slash must pierce behind player");
+
+  // Parrying an incoming thunder slash cancels follow-up chain and stuns for 2s
+  const tParry: Enemy = {
+    ...spawn("thunder-parry"),
+    type: 4,
+    hp: 5,
+    maxHp: 5,
+    x: 860,
+    elite: "thunder",
+    thunderSlash: true,
+    thunderChain: 1,
+    phase: "strike",
+    phaseAt: 5,
+  };
+  staggerCreature(tParry, 5.1, -1);
+  assert.equal(tParry.thunderSlash, false);
+  assert.equal(tParry.thunderChain, 0);
+  assert.ok(tParry.cool >= 7.09);
+});
+
+test("paired thunder assassins take opposite flanks and stagger cross-slashes", () => {
+  const dt = 1 / 60;
+  const left: Enemy = {
+    ...spawn("thunder-L"),
+    type: 4,
+    hp: 5,
+    maxHp: 5,
+    x: 780,
+    home: 1000,
+    edgeMin: 600,
+    edgeMax: 1400,
+    elite: "thunder",
+    seenAt: 0,
+  };
+  const right: Enemy = {
+    ...spawn("thunder-R"),
+    type: 4,
+    hp: 5,
+    maxHp: 5,
+    x: 1220,
+    home: 1000,
+    edgeMin: 600,
+    edgeMax: 1400,
+    elite: "thunder",
+    seenAt: 0,
+  };
+  const player = { x: 1000, y: 1100, hp: 5 };
+  const starts: { who: string; at: number }[] = [];
+  let prevL = false,
+    prevR = false;
+  for (let now = dt; now < 4.5; now += dt) {
+    coordinateCreatures([left, right], now, player);
+    stepCreature(left, now, dt, player);
+    stepCreature(right, now, dt, player);
+    const lW =
+      left.phase === "windup" &&
+      !!left.thunderSlash &&
+      (left.thunderChain ?? 0) === 1;
+    const rW =
+      right.phase === "windup" &&
+      !!right.thunderSlash &&
+      (right.thunderChain ?? 0) === 1;
+    if (lW && !prevL) starts.push({ who: "L", at: now });
+    if (rW && !prevR) starts.push({ who: "R", at: now });
+    prevL = lW;
+    prevR = rW;
+  }
+  assert.equal(left.thunderSide, -1);
+  assert.equal(right.thunderSide, 1);
+  assert.ok(
+    starts.length >= 2,
+    `expected staggered pair starts, got ${starts.length}`,
+  );
+  assert.ok(
+    starts[1].at - starts[0].at >= 0.5,
+    `paired thunder windups overlapped: delta=${starts[1].at - starts[0].at}`,
+  );
+});
+
+test("lotus archer alternates 3-arrow fan volley and high-speed snipe with lotus mine, and kites close players", () => {
+  const dt = 1 / 60;
+  const archer: Enemy = {
+    ...spawn("lotus-1"),
+    type: 2,
+    hp: 5,
+    maxHp: 5,
+    x: 700,
+    home: 1000,
+    minX: 600,
+    maxX: 1400,
+    edgeMin: 500,
+    edgeMax: 1500,
+    elite: "lotus",
+    seenAt: 0,
+  };
+  const player = { x: 1020, y: 1100, hp: 5 };
+  const events: CreatureEvent[] = [];
+  for (let now = dt; now < 3.6; now += dt) {
+    coordinateCreatures([archer], now, player);
+    stepCreature(archer, now, dt, player, events);
+  }
+  const shots = events.filter((e) => e.kind === "lotus-shot");
+  const volleys = shots.filter((e) => !e.snipe);
+  const snipes = shots.filter((e) => e.snipe);
+  const mines = events.filter((e) => e.kind === "lotus-mine");
+  assert.ok(
+    volleys.length >= 3,
+    `expected 3-arrow volley, got ${volleys.length}`,
+  );
+  assert.ok(snipes.length >= 1, "expected high-speed snipe shot");
+  assert.ok(mines.length >= 1, "expected delayed lotus mine");
+  assert.ok(Math.hypot(snipes[0].vx, snipes[0].vy) >= 700);
+
+  // Close player triggers kite retreat & lotus mine at origin
+  const kiteEvents: CreatureEvent[] = [];
+  const kiter: Enemy = {
+    ...spawn("lotus-kite"),
+    type: 2,
+    hp: 5,
+    maxHp: 5,
+    x: 920,
+    home: 1000,
+    edgeMin: 500,
+    edgeMax: 1500,
+    elite: "lotus",
+    seenAt: 0,
+  };
+  stepCreature(kiter, 1.0, dt, { x: 1000, y: 1100, hp: 5 }, kiteEvents);
+  assert.equal(kiter.phase, "hop");
+  assert.ok(kiteEvents.some((e) => e.kind === "lotus-mine"));
+});
+
+test("paired lotus archers split onto opposite flanks and stagger attacks", () => {
+  const dt = 1 / 60;
+  const l1: Enemy = {
+    ...spawn("lotus-L"),
+    type: 2,
+    hp: 5,
+    maxHp: 5,
+    x: 680,
+    home: 1000,
+    edgeMin: 500,
+    edgeMax: 1500,
+    elite: "lotus",
+    seenAt: 0,
+  };
+  const l2: Enemy = {
+    ...spawn("lotus-R"),
+    type: 2,
+    hp: 5,
+    maxHp: 5,
+    x: 1320,
+    home: 1000,
+    edgeMin: 500,
+    edgeMax: 1500,
+    elite: "lotus",
+    seenAt: 0,
+  };
+  const player = { x: 1000, y: 1100, hp: 5 };
+  for (let now = dt; now < 1.5; now += dt) {
+    coordinateCreatures([l1, l2], now, player);
+    stepCreature(l1, now, dt, player);
+    stepCreature(l2, now, dt, player);
+  }
+  assert.equal(l1.lotusSide, -1);
+  assert.equal(l2.lotusSide, 1);
+});
+
+test("runeblade knight casts snare control field then chains high-damage cleave wave, and parry triggers 2.1s stagger", () => {
+  const dt = 1 / 60;
+  const knight: Enemy = {
+    ...spawn("knight-1"),
+    type: 3,
+    hp: 7,
+    maxHp: 7,
+    x: 820,
+    home: 1000,
+    minX: 700,
+    maxX: 1300,
+    edgeMin: 600,
+    edgeMax: 1400,
+    elite: "knight",
+    seenAt: 0,
+  };
+  const player = { x: 1000, y: 1100, hp: 5 };
+  const events: CreatureEvent[] = [];
+  for (let now = dt; now < 3.4; now += dt) {
+    coordinateCreatures([knight], now, player);
+    stepCreature(knight, now, dt, player, events);
+  }
+  const snares = events.filter((e) => e.kind === "knight-snare-cast");
+  const charges = events.filter((e) => e.kind === "knight-cleave-charge");
+  const cleaves = events.filter((e) => e.kind === "knight-cleave");
+  assert.ok(snares.length >= 1, "expected snare control skill event");
+  assert.ok(charges.length >= 1, "expected cleave charge event");
+  assert.ok(cleaves.length >= 1, "expected cleave ground wave event");
+
+  const parried: Enemy = {
+    ...spawn("knight-parry"),
+    type: 3,
+    hp: 7,
+    maxHp: 7,
+    elite: "knight",
+    knightSkill: "cleave",
+    knightFollowup: true,
+    phase: "strike",
+    phaseAt: 5,
+  };
+  staggerCreature(parried, 5.1, -1);
+  assert.equal(parried.knightSkill, undefined);
+  assert.equal(parried.knightFollowup, false);
+  assert.ok(parried.cool >= 7.19);
 });
