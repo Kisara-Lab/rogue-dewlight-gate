@@ -58,7 +58,7 @@ test("all wind zones rest on continuous ground and avoid pits, encounters, bosse
   }
 });
 
-test("JourneyCamera frames sealed encounters, fast-fall look-ahead, lookDown peek, and steady sword slashes", () => {
+test("JourneyCamera holds rock-steady Y on jumps, curbs, and moving platforms while tracking climbs and long falls smoothly", () => {
   const cam = new JourneyCamera();
   const baseInput = {
     x: 2000,
@@ -67,6 +67,7 @@ test("JourneyCamera frames sealed encounters, fast-fall look-ahead, lookDown pee
     vy: 0,
     clock: 1,
     onGround: true,
+    groundY: GROUND_Y,
     dashAt: -10,
     attackAt: -10,
   };
@@ -80,8 +81,11 @@ test("JourneyCamera frames sealed encounters, fast-fall look-ahead, lookDown pee
     false,
   );
   const restZoom = restFrame.zoom;
+  const restY = restFrame.y;
+
+  // Normal slashes and dashes must not zoom-pump.
   const slashFrame = cam.update(
-    { ...baseInput, clock: 1.05, attackAt: 1.02 },
+    { ...baseInput, clock: 1.04, attackAt: 1.02 },
     1280,
     720,
     1,
@@ -89,11 +93,107 @@ test("JourneyCamera frames sealed encounters, fast-fall look-ahead, lookDown pee
     GROUND_Y,
     false,
   );
-  assert.ok(
-    Math.abs(slashFrame.zoom - restZoom) < 1e-4,
-    "normal sword swings must not zoom-pump",
+  assert.ok(Math.abs(slashFrame.zoom - restZoom) < 1e-4);
+  const dashFrame = cam.update(
+    { ...baseInput, clock: 1.08, dashAt: 1.06 },
+    1280,
+    720,
+    1,
+    WORLD_WIDTH,
+    GROUND_Y,
+    false,
   );
+  assert.ok(Math.abs(dashFrame.zoom - restZoom) < 1e-4);
 
+  // Full normal jump & double-jump arc should produce 0px vertical camera drift.
+  let t = 1.1;
+  for (let step = 0; step < 30; step++) {
+    t += 0.03;
+    const phase = step / 29;
+    const height = Math.sin(phase * Math.PI) * 195;
+    const vy = phase < 0.5 ? -540 * (1 - phase * 2) : 540 * (phase * 2 - 1);
+    const frame = cam.update(
+      {
+        ...baseInput,
+        y: GROUND_Y - height,
+        vy,
+        onGround: false,
+        groundY: undefined,
+        clock: t,
+      },
+      1280,
+      720,
+      1,
+      WORLD_WIDTH,
+      GROUND_Y,
+      false,
+    );
+    assert.equal(frame.y, restY, `jump step ${step} drifted camera Y`);
+  }
+
+  // Stepping onto an 80px curb (1100 -> 1020 -> 1100) and riding a +-12px moving platform produce 0px Y drift.
+  for (const curbY of [1020, 1100]) {
+    t += 0.04;
+    const frame = cam.update(
+      { ...baseInput, y: curbY, groundY: curbY, clock: t },
+      1280,
+      720,
+      1,
+      WORLD_WIDTH,
+      GROUND_Y,
+      false,
+    );
+    assert.equal(
+      frame.y,
+      restY,
+      `80px curb to ${curbY} should not jerk camera`,
+    );
+  }
+  const platCam = new JourneyCamera();
+  const basePlat = platCam.update(
+    { ...baseInput, y: 650, groundY: 650, clock: 1 },
+    1280,
+    720,
+    1,
+    WORLD_WIDTH,
+    GROUND_Y,
+    false,
+  ).y;
+  for (let i = 1; i <= 10; i++) {
+    const f = platCam.update(
+      {
+        ...baseInput,
+        y: 650 + Math.sin(i) * 12,
+        groundY: 650,
+        clock: 1 + i * 0.04,
+      },
+      1280,
+      720,
+      1,
+      WORLD_WIDTH,
+      GROUND_Y,
+      false,
+    );
+    assert.equal(f.y, basePlat, "moving platform bob must not shake camera");
+  }
+
+  // Climbing >105px (1100 -> 940) glides upward smoothly.
+  let climbedY = restY;
+  for (let i = 1; i <= 15; i++) {
+    t += 0.04;
+    climbedY = cam.update(
+      { ...baseInput, y: 940, groundY: 940, clock: t },
+      1280,
+      720,
+      1,
+      WORLD_WIDTH,
+      GROUND_Y,
+      false,
+    ).y;
+  }
+  assert.ok(climbedY < restY - 40, "multi-tier climb should track upward");
+
+  // Sealed encounter framing keeps walls in view.
   const encCam = new JourneyCamera();
   const enc = { left: 1482, right: 2318, floor: GROUND_Y };
   const encFrame = encCam.update(
@@ -116,9 +216,10 @@ test("JourneyCamera frames sealed encounters, fast-fall look-ahead, lookDown pee
     `encounter framing [${encFrame.x}, ${encFrame.x + viewW}] must keep sealed walls [${enc.left}, ${enc.right}] visible`,
   );
 
+  // Grounded lookDown peeks smoothly downward.
   const peekCam = new JourneyCamera();
   const standing = peekCam.update(
-    { ...baseInput, x: 2000, y: 300, clock: 1 },
+    { ...baseInput, x: 2000, y: 300, groundY: 300, clock: 1 },
     1280,
     720,
     1,
@@ -128,9 +229,16 @@ test("JourneyCamera frames sealed encounters, fast-fall look-ahead, lookDown pee
   );
   const standingY = standing.y;
   let peekedY = standingY;
-  for (let i = 1; i <= 15; i++) {
+  for (let i = 1; i <= 20; i++) {
     peekedY = peekCam.update(
-      { ...baseInput, x: 2000, y: 300, clock: 1 + i * 0.05, lookDown: true },
+      {
+        ...baseInput,
+        x: 2000,
+        y: 300,
+        groundY: 300,
+        clock: 1 + i * 0.05,
+        lookDown: true,
+      },
       1280,
       720,
       1,
@@ -141,19 +249,34 @@ test("JourneyCamera frames sealed encounters, fast-fall look-ahead, lookDown pee
   }
   assert.ok(peekedY > standingY + 45, "lookDown should pan camera downward");
 
+  // True long fall (>110px below anchor with vy > 520) tracks smoothly downward with a bounded target.
   const fallCam = new JourneyCamera();
-  const slowFall = fallCam.update(
-    { ...baseInput, x: 2000, y: 400, vy: 200, onGround: false, clock: 1 },
+  const topAnchorY = fallCam.update(
+    {
+      ...baseInput,
+      x: 2000,
+      y: 300,
+      groundY: 300,
+      onGround: true,
+      clock: 1,
+    },
     1280,
     720,
     1,
     WORLD_WIDTH,
     GROUND_Y,
     false,
-  );
-  const slowY = slowFall.y;
-  const fastFall = fallCam.update(
-    { ...baseInput, x: 2000, y: 400, vy: 700, onGround: false, clock: 1.05 },
+  ).y;
+  const trueFall = fallCam.update(
+    {
+      ...baseInput,
+      x: 2000,
+      y: 520,
+      vy: 650,
+      onGround: false,
+      groundY: undefined,
+      clock: 1.05,
+    },
     1280,
     720,
     1,
@@ -162,8 +285,8 @@ test("JourneyCamera frames sealed encounters, fast-fall look-ahead, lookDown pee
     false,
   );
   assert.ok(
-    fastFall.y > slowY,
-    "fast downward fall should pull the camera lower ahead of falling feet",
+    trueFall.y > topAnchorY,
+    "true long fall below anchor should pan camera downward",
   );
 });
 

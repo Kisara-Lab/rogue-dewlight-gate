@@ -101,6 +101,17 @@ export function renderCodexBody(
         </div>`,
       )
       .join("");
+    const lyricsHtml = active.lyrics?.length
+      ? `<section class="codex-block codex-lyrics">
+        <small class="codex-block-label">原声歌词 · LYRICS</small>
+        <div class="codex-lyrics-flow">${active.lyrics
+          .map(
+            (stanza) =>
+              `<p class="codex-stanza">${stanza.map(escapeHtml).join("<br>")}</p>`,
+          )
+          .join("")}</div>
+      </section>`
+      : "";
     detailHtml = `<article class="codex-detail-card" style="--accent:${active.accent}">
       <div class="codex-detail-hero">
         ${codexSpecimenSvg(active)}
@@ -121,6 +132,7 @@ export function renderCodexBody(
         <small class="codex-block-label">克制与实战对策 · TACTICS</small>
         <p>${escapeHtml(active.tactics)}</p>
       </section>
+      ${lyricsHtml}
       <blockquote class="codex-lore">
         <small class="codex-block-label">晨露手记 · FIELD NOTES</small>
         <p>${escapeHtml(active.lore)}</p>

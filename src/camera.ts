@@ -6,7 +6,10 @@ export class JourneyCamera {
   private clock = -1;
   private playerX = 0;
   private playerY = 0;
+  private anchorY = 0;
   private lead = 0;
+  private leadDir = 0;
+  private turnOriginX = 0;
   private viewport = "";
   private focus: { x: number; y: number; born: number } | null = null;
   private peek = 0;
@@ -15,8 +18,11 @@ export class JourneyCamera {
   }
   reset() {
     this.clock = -1;
+    this.anchorY = 0;
     this.focus = null;
     this.lead = 0;
+    this.leadDir = 0;
+    this.turnOriginX = 0;
     this.peek = 0;
   }
   update(
@@ -27,6 +33,7 @@ export class JourneyCamera {
       vy: number;
       clock: number;
       onGround: boolean;
+      groundY?: number;
       dashAt: number;
       attackAt: number;
       strikeAt?: number;
@@ -59,10 +66,8 @@ export class JourneyCamera {
       !reduced && age >= 0 && age < 3
         ? Math.min(1, age / 0.6) * Math.min(1, (3 - age) / 0.8)
         : 0;
-    const dash = p.clock - p.dashAt < 0.35;
     const targetZoom =
-      baseZoom *
-      (reduced ? 1 : ceremony > 0 ? 1 - ceremony * 0.065 : dash ? 0.988 : 1);
+      baseZoom * (reduced ? 1 : ceremony > 0 ? 1 - ceremony * 0.065 : 1);
     this.zoom = snap
       ? targetZoom
       : this.zoom + (targetZoom - this.zoom) * ease(5);
@@ -83,25 +88,56 @@ export class JourneyCamera {
     }
     const w = width / this.zoom,
       h = height / this.zoom;
-    const desiredLead =
-      Math.abs(p.vx) > 30
-        ? Math.sign(p.vx) * Math.min(w * 0.13, 130)
-        : this.lead;
-    this.lead = snap ? 0 : this.lead + (desiredLead - this.lead) * ease(2.8);
+    if (snap) {
+      this.leadDir = 0;
+      this.turnOriginX = p.x;
+      this.lead = 0;
+      this.peek = 0;
+      this.anchorY = p.groundY ?? p.y;
+    } else if (Math.abs(p.vx) > 30) {
+      const moveDir = Math.sign(p.vx);
+      if (this.leadDir === 0 || moveDir === this.leadDir) {
+        this.leadDir = moveDir;
+        this.turnOriginX = p.x;
+      } else if (Math.abs(p.x - this.turnOriginX) >= 70) {
+        this.leadDir = moveDir;
+        this.turnOriginX = p.x;
+      }
+    }
+    const desiredLead = this.leadDir * Math.min(w * 0.085, 85);
+    this.lead = snap ? 0 : this.lead + (desiredLead - this.lead) * ease(2.2);
     this.peek = snap
       ? 0
       : this.peek + ((p.lookDown ? 95 : 0) - this.peek) * ease(6);
     let tx = p.x - w * 0.5 + this.lead;
-    // Hold a vertical window around the feet so every small jump does not move the world.
-    const feet = p.y - this.y;
-    let ty = this.y;
-    const upper = h * 0.4,
-      lower = h * 0.68;
-    if (feet < upper) ty = p.y - upper;
-    if (feet > lower) ty = p.y - lower;
-    if (p.onGround) ty = p.y - h * 0.62;
-    else if (p.vy > 280) ty += Math.min(150, (p.vy - 280) * 0.28);
+
+    if (p.onGround && !snap) {
+      const gY = p.groundY ?? p.y;
+      const gScreen = gY - this.y;
+      if (
+        Math.abs(gY - this.anchorY) > 105 ||
+        gScreen < h * 0.34 ||
+        gScreen > h * 0.77
+      )
+        this.anchorY = gY;
+    }
+
+    let ty = this.anchorY - h * 0.64;
     if (p.onGround && !p.arena && !p.encounter) ty += this.peek;
+
+    const trueFall =
+      !p.onGround &&
+      !p.arena &&
+      !p.encounter &&
+      p.y > this.anchorY + 110 &&
+      p.vy > 520;
+    if (!p.onGround && !p.arena && !p.encounter) {
+      const airUpper = h * 0.22,
+        airLower = h * 0.78;
+      if (trueFall) ty = Math.max(ty, p.y - h * 0.48);
+      if (p.y - this.y < airUpper) ty = Math.min(ty, p.y - airUpper);
+      if (p.y - this.y > airLower) ty = Math.max(ty, p.y - airLower);
+    }
     if (this.focus && ceremony > 0) {
       tx += (this.focus.x - w * 0.5 - tx) * ceremony * 0.65;
       ty += (this.focus.y - h * 0.72 - ty) * ceremony;
@@ -119,9 +155,21 @@ export class JourneyCamera {
       ty = p.encounter.floor - h * 0.65;
     }
     this.x = snap ? tx : this.x + (tx - this.x) * ease(reduced ? 14 : 7);
-    this.y = snap
-      ? p.y - h * 0.62
-      : this.y + (ty - this.y) * ease(reduced ? 14 : p.vy > 280 ? 10 : 4.5);
+    if (snap) {
+      this.y = ty;
+    } else {
+      const vRate = reduced ? 14 : trueFall ? 5.5 : 3.2;
+      let dy = (ty - this.y) * ease(vRate);
+      if (!reduced && dt > 0) {
+        const nextY = this.y + dy;
+        const emergency = p.y - nextY < h * 0.14 || p.y - nextY > h * 0.84;
+        if (!emergency) {
+          const maxStep = (trueFall ? 760 : 420) * dt;
+          dy = Math.max(-maxStep, Math.min(maxStep, dy));
+        }
+      }
+      this.y += dy;
+    }
     this.x = Math.max(0, Math.min(Math.max(0, worldWidth - w), this.x));
     this.y = Math.max(-120, Math.min(Math.max(-120, floor + 290 - h), this.y));
     this.clock = p.clock;

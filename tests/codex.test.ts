@@ -7,6 +7,7 @@ import {
   codexCompletion,
   filterCodexEntries,
 } from "../src/codex-data.ts";
+import { renderCodexBody } from "../src/codex-ui.ts";
 import { fresh } from "../src/state.ts";
 
 test("晨露博物志生成 6 大卷宗共 62 篇独立词条且关联索引零断链", () => {
@@ -122,4 +123,38 @@ test("百科原声试听正确覆写 BGM 裁决并支持清零恢复", () => {
     intensity: "normal",
     ducked: false,
   });
+});
+
+test("主题曲 Wild Orchard 在百科中收录并渲染完整歌词分段且不含结构标记", () => {
+  const entries = buildCodexEntries(fresh(), { started: false });
+  const theme = entries.find((e) => e.id === "bgm:theme");
+  assert.ok(theme?.lyrics);
+  assert.equal(theme.lyrics.length, 7);
+  assert.equal(theme.lyrics[0][0], "Rust along the iron garden gate");
+  assert.equal(theme.lyrics[6][3], "I am whole enough to leave");
+
+  const byTag = filterCodexEntries(entries, { query: "歌词" });
+  assert.ok(byTag.some((e) => e.id === "bgm:theme"));
+  const byPhrase = filterCodexEntries(entries, { query: "iron garden gate" });
+  assert.ok(byPhrase.some((e) => e.id === "bgm:theme"));
+
+  const rendered = renderCodexBody(
+    entries,
+    {
+      category: "music",
+      selectedId: "bgm:theme",
+      query: "",
+      unlockedOnly: false,
+      previewTrack: null,
+      started: false,
+    },
+    (s) => s,
+  );
+  assert.match(rendered.detailHtml, /codex-lyrics/);
+  assert.match(rendered.detailHtml, /codex-lyrics-flow/);
+  assert.doesNotMatch(rendered.detailHtml, /codex-lyrics-grid/);
+  assert.match(rendered.detailHtml, /原声歌词 · LYRICS/);
+  assert.match(rendered.detailHtml, /Rust along the iron garden gate/);
+  assert.match(rendered.detailHtml, /I am whole enough to leave/);
+  assert.doesNotMatch(rendered.detailHtml, /\b(Chorus|Verse|Bridge|Outro)\b/);
 });

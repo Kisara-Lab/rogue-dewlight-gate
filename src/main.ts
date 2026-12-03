@@ -90,6 +90,7 @@ import {
   liftCreature,
   slamCreature,
   reviveCreature,
+  stepCorpseCollisions,
   type CreatureEvent,
   type PlayerView,
   stepCreature,
@@ -1119,7 +1120,7 @@ class Journey extends Phaser.Scene {
   /** When a hit last landed; the camera and the light lean into it. */
   strikeAt = -999;
   /** When and from where the hero last blinked. */
-  private blinkAt = -999;
+  blinkAt = -999;
   private blinkFrom = { x: 0, y: 0 };
   private slamFor = -1;
   /** Real seconds of slow motion left. */
@@ -1343,6 +1344,15 @@ class Journey extends Phaser.Scene {
   skillSpentAt = -999;
   training = true;
   trainingHits = new Set<SkillId>();
+  get riposteActive() {
+    return this.clock < this.riposteUntil;
+  }
+  get streakActive() {
+    return (
+      this.killStreak >= 3 &&
+      this.clock - this.lastKillAt < this.stats.streakDuration
+    );
+  }
   /** The move being performed: a sword attack or a skill. */
   get movePose() {
     return this.skills.pose;
@@ -1585,13 +1595,18 @@ class Journey extends Phaser.Scene {
     if (!reduced && preferences.shake) this.cameras.main.shake(150, 0.008);
     this.damageEnemiesInRadius(x, y, radius, 2, 75, now, sourceId);
     if (hurtHero && Math.hypot(this.x - x, this.y - 28 - y) <= radius * 0.85) {
-      this.damage(false, this.x - x, {
-        kind: "ground",
-        sourceX: x,
-        sourceY: y,
-        direction: this.x < x ? -1 : 1,
-        instance: `explode:${sourceId ?? Math.round(x)}:${Math.round(now * 10)}`,
-      });
+      this.damage(
+        false,
+        this.x - x,
+        {
+          kind: "ground",
+          sourceX: x,
+          sourceY: y,
+          direction: this.x < x ? -1 : 1,
+          instance: `explode:${sourceId ?? Math.round(x)}:${Math.round(now * 10)}`,
+        },
+        false,
+      );
     }
   }
 
@@ -1676,7 +1691,7 @@ class Journey extends Phaser.Scene {
     }
     // A kill lands with its own beat.
     if (!reduced) {
-      this.hitPause = Math.max(this.hitPause, 0.12);
+      this.hitPause = Math.max(this.hitPause, 0.09);
       this.slowLeft = 0.25;
       this.skillArt.wave(e.x, e.y - 20, now, 0.9, false);
     }
@@ -1856,6 +1871,7 @@ class Journey extends Phaser.Scene {
     // The through-cut hits everything between where the hero vanished and
     // where they stand now.
     const path = hit.skill === "branch2";
+    const pogo = hit.skill === "pogo";
     const from = Math.min(this.blinkFrom.x, this.x) - 45,
       to = Math.max(this.blinkFrom.x, this.x) + 45;
     let bodies = 0;
@@ -1864,12 +1880,16 @@ class Journey extends Phaser.Scene {
         ? x > from - (boss ? 30 : 0) &&
           x < to + (boss ? 30 : 0) &&
           Math.abs(y - this.y) < hit.height
-        : skillContains(hit, this, {
-            id: "query",
-            x,
-            y,
-            padding: boss ? (attack ? 30 : 25) : 0,
-          });
+        : pogo
+          ? Math.abs(x - this.x) < hit.reach + (boss ? 36 : 12) &&
+            y >= this.y - 36 &&
+            y <= this.y + hit.height + (boss ? 30 : 12)
+          : skillContains(hit, this, {
+              id: "query",
+              x,
+              y,
+              padding: boss ? (attack ? 30 : 25) : 0,
+            });
     const spark = (x: number, y: number) => {
       this.effects.burst(x, y, now, "hit", reduced, hit.facing);
       this.skillArt.impact(x, y, now, hit.facing, feel.spark);
@@ -2079,9 +2099,21 @@ class Journey extends Phaser.Scene {
         toast("剑舞练习完成！光影不提供奖励，可随时重复练习。");
       }
     }
+    if (pogo && (landed > 0 || bodies > 0)) {
+      this.vy = -495;
+      this.jumpCuttable = true;
+      this.onGround = false;
+      this.groundIndex = -1;
+      this.lastGround = -999;
+      this.launchAt = now;
+      this.airJumps = Math.max(this.airJumps, 1);
+      this.skills.restoreAir("rise");
+      this.skillArt.wave(this.x, this.y + 18, now, 0.65, false);
+      sfx.play("doubleJump", 740);
+    }
     if (!landed && bodies && !reduced) {
       // Hitting a body is pure spectacle: a short beat, no reward.
-      this.hitPause = Math.max(this.hitPause, 0.05);
+      this.hitPause = Math.max(this.hitPause, 0.045);
       sfx.play("hit");
     }
     if (!landed) return;
@@ -2104,8 +2136,8 @@ class Journey extends Phaser.Scene {
     this.energy = Math.min(100, this.energy + feel.energy * landed);
     if (!reduced) {
       this.hitPause = Math.min(
-        0.2,
-        Math.max(this.hitPause, feel.hitstop * (heavy ? 1.3 : 1)),
+        0.145,
+        Math.max(this.hitPause, feel.hitstop * (heavy ? 1.25 : 1)),
       );
       if (preferences.shake) this.cameras.main.shake(110, feel.shake);
       if (move.kind === "blink" || hit.skill === "slash3" || riposteUsed) {
@@ -2946,7 +2978,21 @@ class Journey extends Phaser.Scene {
       this.pressed("PARRY");
       this.pressed("T");
       this.pressed("F");
+      const wasRecovered = this.doll.state.recovered;
       this.doll.tick(dt, this.onGround, this.vx);
+      if (!wasRecovered && this.doll.state.recovered) {
+        const di =
+          Number(this.down("D") || this.down("RIGHT")) -
+          Number(this.down("A") || this.down("LEFT"));
+        if (di) this.vx = di * 220;
+        if (!this.onGround) this.vy = Math.min(this.vy, -240);
+        this.airJumps = this.stats.maxAirJumps;
+        this.energy = Math.min(100, this.energy + 10);
+        this.effects.burst(this.x, this.y - 26, now, "collect", reduced);
+        this.skillArt.wave(this.x, this.y - 26, now, 0.72, false);
+        this.spawnFloatText("受身 +10光", this.x, this.y - 70, "#befae0");
+        sfx.play("doubleJump", 680);
+      }
     }
     const dashing = now - this.dashAt < 0.19;
     // Every press is handed to the runtime, which holds it until it can start:
@@ -2975,7 +3021,12 @@ class Journey extends Phaser.Scene {
         (this.arena && this.down("ATTACK") && !this.skills.pending))
     )
       this.skills.request(
-        nextAttack(this.onGround, this.lastMove, now - this.lastMoveAt),
+        nextAttack(
+          this.onGround,
+          this.lastMove,
+          now - this.lastMoveAt,
+          this.down("S") || this.down("DOWN"),
+        ),
         this.skillInput(),
       );
     const skillStep = this.skills.tick(dt, {
@@ -3005,6 +3056,8 @@ class Journey extends Phaser.Scene {
         else if (move.kind === "attack") {
           this.attackAt = now;
           this.attackStyle = event.skill === "slash2" ? 1 : 0;
+          if (event.skill === "pogo")
+            this.skillArt.pogo(this.x, this.y, now, this.facing);
           sfx.play(event.skill === "slash3" ? "heavySlash" : "slash");
         } else {
           sfx.play("slash");
@@ -3432,7 +3485,7 @@ class Journey extends Phaser.Scene {
       const sealed = Phaser.Math.Clamp(this.x, seal.left, seal.right);
       if (sealed !== this.x) {
         this.x = sealed;
-        this.vx = 0;
+        this.vx = locked ? this.doll.wall(this.vx) : 0;
       }
     }
     if (skillStep.launch !== null) {
@@ -3529,7 +3582,23 @@ class Journey extends Phaser.Scene {
       this.punch(0.05);
     }
     for (const hit of skillStep.hits) this.resolveSkillHit(hit);
-    if (this.y > GROUND_Y + 190) this.damage(true);
+    if (this.y > GROUND_Y + 190) {
+      if (this.clock - this.hurtAt < 1.5) {
+        this.doll.reset();
+        this.art.actor.reset();
+        this.vx = 0;
+        this.vy = 0;
+        this.x = this.safe.x;
+        this.y = this.safe.y;
+        this.airJumps = this.stats.maxAirJumps;
+        this.jumpCuttable = false;
+        this.onGround = false;
+        this.groundIndex = -1;
+        this.spawnFloatText("晨风托回", this.x, this.y - 68, "#b8f4df");
+      } else {
+        this.damage(true);
+      }
+    }
     this.stepBosses(now, dt);
     if (this.onGround && !dash)
       this.stride +=
@@ -3580,6 +3649,35 @@ class Journey extends Phaser.Scene {
         if (creatureKind(e.type) === "stalker") sfx.play("blink");
       }
     });
+    for (const bowl of stepCorpseCollisions(this.enemies, now)) {
+      this.effects.burst(
+        bowl.target.x,
+        bowl.target.y - 24,
+        now,
+        "hit",
+        reduced,
+        bowl.direction,
+      );
+      this.skillArt.impact(
+        bowl.target.x,
+        bowl.target.y - 24,
+        now,
+        bowl.direction,
+        0.85,
+      );
+      if (bowl.result === "blocked") {
+        sfx.play("shieldBreak");
+      } else {
+        sfx.play("hit");
+        this.spawnFloatText(
+          "撞击!",
+          bowl.target.x,
+          bowl.target.y - 64,
+          "#ffe49c",
+        );
+        if (bowl.target.hp <= 0) this.onEnemyDefeated(bowl.target, now);
+      }
+    }
     for (const ev of events) {
       if (ev.kind === "projectile") {
         this.projectiles.push({
@@ -4026,13 +4124,18 @@ class Journey extends Phaser.Scene {
       ) {
         w.hitPlayer = true;
         const dir = Math.sign(w.vx) || 1;
-        this.damage(false, dir, {
-          kind: "ground",
-          sourceX: w.x,
-          sourceY: w.y,
-          direction: dir,
-          instance: `wave:${w.id}`,
-        });
+        this.damage(
+          false,
+          dir,
+          {
+            kind: "ground",
+            sourceX: w.x,
+            sourceY: w.y,
+            direction: dir,
+            instance: `wave:${w.id}`,
+          },
+          false,
+        );
       }
     }
     stepVenomPools(this.venomPools, now);
@@ -4257,7 +4360,7 @@ class Journey extends Phaser.Scene {
     sfx.play("hurt");
     if (!reduced) {
       // Being hit stops the world for a beat, too.
-      this.hitPause = Math.max(this.hitPause, 0.09);
+      this.hitPause = Math.max(this.hitPause, 0.07);
       if (preferences.shake) this.cameras.main.shake(160, 0.007);
     }
     if (this.hp <= 0) {
@@ -4349,6 +4452,13 @@ class Journey extends Phaser.Scene {
           floor: this.lockedEncounter.y,
         }
       : undefined;
+    const groundPlatform =
+      this.onGround && this.groundIndex >= 0
+        ? platforms[this.groundIndex]
+        : undefined;
+    const groundY = groundPlatform
+      ? (groundPlatform.baseY ?? groundPlatform.y)
+      : undefined;
     const frame = this.framing.update(
       mode === "end"
         ? {
@@ -4367,6 +4477,7 @@ class Journey extends Phaser.Scene {
             vx: this.vx,
             vy: this.vy,
             onGround: this.onGround,
+            groundY,
             clock: this.clock,
             dashAt: this.dashAt,
             attackAt: this.attackAt,
@@ -4787,7 +4898,7 @@ class Journey extends Phaser.Scene {
     }
     for (const w of this.groundWaves) {
       const dir = Math.sign(w.vx) || 1;
-      cg.fillStyle(0xffc985, 0.46);
+      cg.fillStyle(0xff6b5e, 0.52);
       cg.fillTriangle(
         w.x - dir * 16,
         w.y,
@@ -4796,8 +4907,21 @@ class Journey extends Phaser.Scene {
         w.x + dir * 16,
         w.y,
       );
-      cg.lineStyle(2.5, 0xfff0be, 0.94);
+      cg.lineStyle(2.5, 0xffd0c4, 0.94);
       cg.strokeEllipse(w.x, w.y - 12, w.radius * 1.2, 24);
+    }
+    if (
+      this.doll.state.active &&
+      this.doll.state.recoverReady &&
+      !this.doll.state.recovered
+    ) {
+      const pulse = reduced ? 0.85 : 0.72 + 0.28 * Math.sin(this.clock * 18);
+      const radius = 34 + (reduced ? 0 : Math.sin(this.clock * 18) * 4);
+      cg.lineStyle(6, 0x9ef5c8, 0.24 * pulse);
+      cg.strokeCircle(this.x, this.y - 28, radius + 4);
+      cg.lineStyle(2.2, 0xffe99c, 0.92 * pulse);
+      cg.strokeCircle(this.x, this.y - 28, radius);
+      this.worldText("空格/Shift 受身", this.x - 42, this.y - 84, 12, 0xbefae0);
     }
     for (const p of this.projectiles) {
       cg.fillStyle(0x0c2426, 0.55);

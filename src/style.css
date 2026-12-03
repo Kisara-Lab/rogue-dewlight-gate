@@ -2225,6 +2225,26 @@ input[type="checkbox"]:checked::after {
   color: #cfd9be;
   font-style: italic;
 }
+.codex-lyrics {
+  border-left: 3px solid var(--gold);
+  background: linear-gradient(155deg, #113230d6, #0b2323d9);
+}
+.codex-lyrics-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.codex-stanza {
+  margin: 0;
+  font:
+    13.5px/1.85 Georgia,
+    serif;
+  color: #edf3dd;
+}
+#ui[data-contrast="high"] .codex-lyrics {
+  background: #0e2d34f5;
+  border-color: #ebe0b077;
+}
 .codex-rel-list {
   display: flex;
   flex-wrap: wrap;

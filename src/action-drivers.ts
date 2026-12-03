@@ -1,9 +1,10 @@
-
-import type { HeroPose } from "./art";
-import { creatureTuning, type Enemy } from "./creature";
-import type { DewGuardian } from "./boss";
+import type { HeroPose } from "./art.ts";
+import { creatureTuning, type Enemy } from "./creature.ts";
+import type { DewGuardian } from "./boss.ts";
 import type { ActorInput } from "@dewlight/action-a";
 import { TIMING, type Action } from "./content/actions.ts";
+import type { BossId } from "./content/bosses.ts";
+import { creatureKind, type CreatureKind } from "./content/creatures.ts";
 import { MOVES } from "./content/skills.ts";
 
 export function heroAction(p: HeroPose, reduced = false): ActorInput {
@@ -34,6 +35,39 @@ export function heroAction(p: HeroPose, reduced = false): ActorInput {
   else if (since(p.turnAt) < TIMING.turn) choose("turn", p.turnAt!);
   else if (since(p.brakeAt) < TIMING.brake) choose("brake", p.brakeAt!);
   else if (Math.abs(p.vx) > 5) action = Math.abs(p.vx) > 180 ? "run" : "walk";
+  const hurtElapsed = since(p.hurtAt);
+  const hitFlash =
+    hurtElapsed >= 0 && hurtElapsed < 0.14
+      ? Math.max(0, 1 - hurtElapsed / 0.14)
+      : 0;
+  const alpha =
+    hurtElapsed >= 0.14 && hurtElapsed < 1.5 && !p.dollPose?.active
+      ? reduced
+        ? 0.74
+        : 0.56 + 0.44 * (Math.floor(p.clock * 16) % 2)
+      : 1;
+  const moveId = p.movePose?.id;
+  let trailColor: number | undefined;
+  let trailEdgeColor: number | undefined;
+  let echoColor: number | undefined;
+  if (p.riposteActive) {
+    trailColor = 0xffe494;
+    trailEdgeColor = 0xfffbe0;
+    echoColor = 0xffe494;
+  } else if (moveId === "slash3" || moveId === "bloom") {
+    trailColor = 0xffe3a3;
+    trailEdgeColor = 0xfff8d2;
+    echoColor = 0xffe3a3;
+  } else if (moveId === "branch" || moveId === "branch2") {
+    trailColor = 0x8fe9ff;
+    trailEdgeColor = 0xeaffff;
+    echoColor = 0x8fe9ff;
+  } else if (moveId === "rise" || moveId === "rise2" || moveId === "pogo") {
+    trailColor = 0xb8f5a8;
+    trailEdgeColor = 0xf2ffd8;
+    echoColor = 0xb8f5a8;
+  }
+  const weaponGlow = p.riposteActive ? 0.95 : p.streakActive ? 0.45 : 0;
   return {
     skillPose: p.skillPose,
     intentTarget: p.intentTarget,
@@ -53,18 +87,49 @@ export function heroAction(p: HeroPose, reduced = false): ActorInput {
     vy: p.vy,
     grounded: p.onGround,
     reduced,
+    alpha,
+    teleport: p.blinkAt !== undefined && Math.abs(p.clock - p.blinkAt) < 0.03,
+    hitFlash,
+    trailColor,
+    trailEdgeColor,
+    weaponGlow,
+    echoColor,
 
     hitDirection: p.hitDirection,
   };
 }
+
+const CREATURE_VISUALS: Record<
+  CreatureKind,
+  { scaleX: number; scaleY: number; tint?: number; echoColor?: number }
+> = {
+  moss: { scaleX: 1, scaleY: 1 },
+  moth: { scaleX: 1, scaleY: 1 },
+  spitter: { scaleX: 0.92, scaleY: 1.14, tint: 0x62e8a8 },
+  crusher: { scaleX: 1.38, scaleY: 1.32, tint: 0xc99c6e },
+  stalker: { scaleX: 0.92, scaleY: 1.15, tint: 0xe86fa0, echoColor: 0xf58ab8 },
+  spore: { scaleX: 1.14, scaleY: 1.06, tint: 0xc6f065 },
+};
+
 export function creatureAction(
   e: Enemy,
   clock: number,
   reduced = false,
   target?: import("@dewlight/action-a").IntentTarget,
 ): ActorInput {
+  const kind = creatureKind(e.type);
+  const vis = CREATURE_VISUALS[kind];
+  let tint = vis.tint;
+  if (kind === "crusher" && e.phase === "windup") tint = 0xffd27a;
+  else if (kind === "spore" && e.phase === "windup") tint = 0xff7b66;
+  if (e.mirageOf) tint = 0x7be0ff;
+
   const corpse = e.hp <= 0 ? e.corpse : undefined;
-  if (corpse && !reduced)
+  if (corpse && !reduced) {
+    const baseAlpha =
+      corpse.restAt === undefined
+        ? 1
+        : Math.min(1, Math.max(0, 1 - (clock - corpse.restAt - 0.25) / 0.4));
     // Knocked out: the body tumbles as a ragdoll, then fades where it rests.
     return {
       x: e.x,
@@ -80,11 +145,12 @@ export function creatureAction(
       doll: corpse.doll.state,
       dollFloor: e.floor - e.y,
       hitDirection: e.hitDirection,
-      alpha:
-        corpse.restAt === undefined
-          ? 1
-          : Math.min(1, Math.max(0, 1 - (clock - corpse.restAt - 0.25) / 0.4)),
+      alpha: e.mirageOf ? baseAlpha * 0.68 : baseAlpha,
+      scaleX: vis.scaleX,
+      scaleY: vis.scaleY,
+      tint,
     };
+  }
   const tune = creatureTuning(e);
   // Pacing, chasing and backing off are all locomotion; the gait follows
   // the real displacement.
@@ -104,6 +170,19 @@ export function creatureAction(
     action === "defeat" ? e.diedAt : action === "hurt" ? e.hurtAt : e.phaseAt;
   const left = e.edgeMin ?? e.minX,
     right = e.edgeMax ?? e.maxX;
+  const hurtElapsed = clock - e.hurtAt;
+  const hitFlash =
+    hurtElapsed >= 0 && hurtElapsed < 0.14
+      ? Math.max(0, 1 - hurtElapsed / 0.14)
+      : 0;
+  const stalkerBlinked =
+    kind === "stalker" &&
+    e.blinkAt !== undefined &&
+    Math.abs(clock - e.blinkAt) < 0.04;
+  const stalkerEcho =
+    kind === "stalker" &&
+    (e.phase === "strike" ||
+      (e.blinkAt !== undefined && clock - e.blinkAt < 0.25));
   return {
     intentTarget:
       e.phase !== "patrol" && e.phase !== "return" && e.hp > 0
@@ -125,8 +204,27 @@ export function creatureAction(
       : { id: e.id, x: left, y: e.floor, left, right },
     hitDirection: e.hitDirection,
     reduced,
+    alpha: e.mirageOf ? 0.68 : 1,
+    scaleX: vis.scaleX,
+    scaleY: vis.scaleY,
+    tint,
+    hitFlash,
+    teleport: stalkerBlinked,
+    echo: stalkerEcho,
+    echoColor: vis.echoColor ?? tint,
   };
 }
+
+const BOSS_VISUALS: Record<
+  BossId,
+  { scaleX: number; scaleY: number; tint?: number; echoColor: number }
+> = {
+  "dew-crown": { scaleX: 1, scaleY: 1, echoColor: 0xaef2d4 },
+  twin: { scaleX: 0.92, scaleY: 0.96, tint: 0x7ce0ff, echoColor: 0x9ee8ff },
+  mirror: { scaleX: 1.05, scaleY: 1.05, tint: 0xaec8ff, echoColor: 0xc2d8ff },
+  final: { scaleX: 1.16, scaleY: 1.16, tint: 0xffa870, echoColor: 0xffb880 },
+};
+
 export function guardianAction(
   b: DewGuardian,
   clock: number,
@@ -134,6 +232,10 @@ export function guardianAction(
   visible = true,
   target?: import("@dewlight/action-a").IntentTarget,
 ): ActorInput {
+  const vis = BOSS_VISUALS[b.bossId];
+  const isRightTwin = b.bossId === "twin" && b.id.endsWith("-right");
+  const tint = isRightTwin ? 0xf29ec8 : vis.tint;
+  const echoColor = isRightTwin ? 0xf5b8dc : vis.echoColor;
   const map: Record<string, Action> = {
     sleep: "idle",
     intro: "start",
@@ -165,6 +267,10 @@ export function guardianAction(
     reduced || u < 0 || u >= 1
       ? 0
       : b.flinchDir * 9 * b.flinchPower * Math.sin(Math.PI * u) * (1 - u);
+  const hitFlash =
+    clock < b.hurtUntil
+      ? Math.min(1, Math.max(0, (b.hurtUntil - clock) / 0.16))
+      : 0;
   return {
     intentTarget: !["sleep", "defeated", "intro"].includes(b.phase)
       ? target
@@ -211,5 +317,11 @@ export function guardianAction(
     },
     reduced,
     visible,
+    scaleX: vis.scaleX,
+    scaleY: vis.scaleY,
+    tint,
+    hitFlash,
+    echo: b.phase === "charge" || b.phase === "leap",
+    echoColor,
   };
 }

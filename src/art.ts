@@ -698,6 +698,9 @@ export interface HeroPose {
   bindAt: number;
   hurtAt: number;
   hitDirection?: number;
+  blinkAt?: number;
+  riposteActive?: boolean;
+  streakActive?: boolean;
 }
 export class ArtDirector {
   private dream: Dreamscape;
@@ -902,6 +905,9 @@ export class ArtDirector {
           movePose: pose.movePose,
           dollPose: pose.dollPose,
           dollFloor: pose.dollFloor,
+          blinkAt: pose.blinkAt,
+          riposteActive: pose.riposteActive,
+          streakActive: pose.streakActive,
           landAt: this.landedAt,
           support: platform
             ? {

@@ -30,7 +30,7 @@ export interface PlayerView {
   /** Instance of the skill being wound up, while it can still be read. */
   casting?: number;
 }
-/** A defeated creature's body, knocked away and left to settle. Visual only. */
+/** A defeated creature's body, knocked away and left to settle; fast flings bowl living foes. */
 export interface Corpse {
   doll: DollHitController<HitKind>;
   vx: number;
@@ -40,6 +40,8 @@ export interface Corpse {
   y: number;
   /** Time the body came to rest; it fades from then on. */
   restAt?: number;
+  /** Living enemies already bowled over during this fling. */
+  struck?: Set<string>;
 }
 export interface Enemy {
   x: number;
@@ -351,6 +353,7 @@ export function juggleCorpse(
   const doll = c.doll.state;
   c.vx = direction * (240 + power * 2.2);
   c.vy = slam ? 720 : -(300 + power * 1.3);
+  c.struck?.clear();
   if (!slam) e.y = Math.min(e.y, e.floor - 2);
   doll.phase = "air";
   doll.phaseAge = 0;
@@ -358,6 +361,44 @@ export function juggleCorpse(
   doll.bounces = 0;
   doll.spin = direction * 17;
   return true;
+}
+
+export interface CorpseCollisionHit {
+  corpse: Enemy;
+  target: Enemy;
+  result: HurtResult;
+  direction: number;
+}
+
+/** Fast-flying defeated corpses knock into and damage living enemies once per fling. */
+export function stepCorpseCollisions(
+  enemies: readonly Enemy[],
+  time: number,
+): CorpseCollisionHit[] {
+  const hits: CorpseCollisionHit[] = [];
+  for (const e of enemies) {
+    if (e.dormant || e.hp > 0 || !e.corpse || e.corpse.restAt !== undefined)
+      continue;
+    if (Math.hypot(e.corpse.vx, e.corpse.vy) < 260) continue;
+    for (const other of enemies) {
+      if (
+        other === e ||
+        other.dormant ||
+        other.hp <= 0 ||
+        e.corpse.struck?.has(other.id)
+      )
+        continue;
+      if (Math.abs(other.x - e.x) < 42 && Math.abs(other.y - e.y) < 52) {
+        (e.corpse.struck ??= new Set()).add(other.id);
+        const direction = Math.sign(e.corpse.vx) || 1;
+        const result = hurtCreature(other, time, direction, 58, false);
+        e.corpse.vx *= 0.68;
+        e.corpse.vy = Math.min(e.corpse.vy, -180);
+        hits.push({ corpse: e, target: other, result, direction });
+      }
+    }
+  }
+  return hits;
 }
 /** Its blow was parried: thrown back and off balance, unhurt. */
 export function staggerCreature(e: Enemy, time: number, direction: number) {

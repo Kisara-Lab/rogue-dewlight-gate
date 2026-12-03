@@ -105,12 +105,21 @@ export class ActionActor<V extends ActorView = ActorView> {
       rig = this.rig;
     this.setVisible(input.visible !== false);
     if (input.visible === false) return;
-    if (
-      state.last &&
-      (input.clock < state.last.clock ||
-        Math.hypot(input.x - state.last.x, input.y - state.last.y) > 180)
-    )
-      this.reset();
+    if (state.last) {
+      const jumped =
+        Math.hypot(input.x - state.last.x, input.y - state.last.y) > 180;
+      if (input.clock < state.last.clock || (jumped && !input.teleport)) {
+        this.reset();
+      } else if (jumped && input.teleport) {
+        // Preserve layers, cape springs, and afterimages across intentional blinks.
+        this.blade.clear();
+        for (const c of this.state.contacts) {
+          c.planted = false;
+          c.weight = 0;
+          c.stage = "swing";
+        }
+      }
+    }
     if (input.instance !== undefined && traitsOf(rig, input.action).latched) {
       if (this.attack?.id !== input.instance)
         this.attack = { id: input.instance, action: input.action };
@@ -180,11 +189,12 @@ export class ActionActor<V extends ActorView = ActorView> {
       previous &&
       previous.grounded &&
       input.grounded &&
+      !input.teleport &&
       !traitsOf(rig, input.action).gaitFrozen
         ? Math.abs(input.x - previous.x - supportDx)
         : 0;
     state.gait += distance / rig.stride;
-    if (!rig.motion.trustVelocity && previous && dt > 0)
+    if (!rig.motion.trustVelocity && previous && dt > 0 && !input.teleport)
       input = { ...input, vx: (input.x - previous.x) / dt };
     state.last = {
       ...input,
