@@ -5,6 +5,7 @@ import { ACTION_TRAITS, type SkillPose } from "./actions.ts";
 import {
   elfFloatBody,
   elfWarriorBody,
+  princessBody,
   swordBody,
   walkerBody,
   wingBody,
@@ -90,13 +91,15 @@ export function actorDefinition(
         : undefined,
       bodyMotion: rig.armed
         ? swordBody
-        : rig.kind === "elf-float"
-          ? elfFloatBody
-          : rig.kind === "elf"
-            ? elfWarriorBody
-            : rig.flying
-              ? wingBody
-              : walkerBody,
+        : rig.kind === "elf-princess"
+          ? princessBody
+          : rig.kind === "elf-float"
+            ? elfFloatBody
+            : rig.kind === "elf"
+              ? elfWarriorBody
+              : rig.flying
+                ? wingBody
+                : walkerBody,
       footOffset: rig.armed
         ? (move, side, weight, out) =>
             skillFootOffset(move as SkillPose, side, weight, out)

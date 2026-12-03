@@ -688,6 +688,71 @@ export function buildCodexEntries(
     });
   });
 
+  const princessCount = save.bestiary["boss:elf-princess"] ?? 0;
+  const princessUnlocked = princessCount > 0;
+  entries.push({
+    id: "boss:elf-princess",
+    category: "bosses",
+    kind: "boss",
+    artKey: "elf-princess",
+    title: "晨星王女 · 艾蕾诺亚",
+    subtitle: "ELVEN SOVEREIGN · 精灵国隐藏首领",
+    tag: "SECRET BOSS",
+    accent: "#f4a4d6",
+    unlocked: princessUnlocked,
+    owned: princessUnlocked,
+    count: princessCount,
+    summary:
+      "击溃精灵国军团后以 50% 概率降临庭院的隐藏王女。为示公正，她会在对峙前为你回满生命与光能并净化减益——你可以选择「诚恳道歉」体面退避，亦可「挑衅开战」直面游戏最极限的高速双咏唱决斗。",
+    tactics: princessUnlocked
+      ? "【共享双槽 · 双重咏唱】每次 0.95s/0.80s 咏唱可同时填入双附魔、附魔+法术或双法术（赤焰/霜华/霆威/星穹），附带雷霆加速、星辉护盾与一次星穹回血。对策：趁双手展开六芒星阵时用重击（三段/T/技能）直接打断并造成 1.8s 失衡；高频疾斩前摇留有 0.52s 金色闪光可供右键招架，打出 2.2s 破盾大硬直；轻击连砍 3 次会触发瞬步反击，注意留力收招。"
+      : "击败第 5 关精灵军团后有 50% 概率触发王女降临。选择「2 挑衅开战」并将其击败后解锁完整档案与再战入口。",
+    lore: "「莫以庸剑亵渎晨星之冠。」她并未敌视晨露门扉，只是巡视高庭时不容任何外客未致礼便踏过星屑。",
+    stats: [
+      {
+        label: "普通 / 挑战",
+        value: "90 / 115 HP",
+        pct: 86,
+        tone: "gold",
+      },
+      {
+        label: "机制体系",
+        value: "共享双槽 · 力速双 A",
+        pct: 100,
+        tone: "ember",
+      },
+      {
+        label: "触发与礼仪",
+        value: "50% 降临 · 道歉或开战",
+        pct: 92,
+        tone: "violet",
+      },
+      {
+        label: "讨伐状态",
+        value: princessUnlocked ? `已战胜 ${princessCount} 次` : "隐秘巡庭中",
+        pct: princessUnlocked ? 100 : 18,
+        tone: "dew",
+      },
+    ],
+    relatedIds: [
+      "elite:elf-blade",
+      "elite:elf-chanter",
+      "garden:4",
+      "bgm:b4",
+      "skill:parry",
+      "skill:bind",
+    ],
+    action:
+      started && princessUnlocked
+        ? { kind: "rematch", target: "elf-princess", label: "再次挑衅王女" }
+        : undefined,
+    searchText: buildSearchText([
+      "晨星王女 艾蕾诺亚 精灵公主 隐藏首领 双重咏唱 双槽 力速双A",
+      "elf-princess",
+      "风铃树冠",
+    ]),
+  });
+
   // 3. Volume III: 12 Boons + 6 Synergies
   for (const id of BOON_IDS) {
     const b = BOONS[id];

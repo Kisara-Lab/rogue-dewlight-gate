@@ -7,6 +7,8 @@ import {
   type BoonId,
 } from "../boons.ts";
 import type { DewGuardian, Difficulty } from "../boss.ts";
+import { PRINCESS_ELEMENTS, type ElvenPrincess } from "../princess.ts";
+import { princessPortraitSvg } from "../princess-portrait.ts";
 import type { CodexCategoryId, CodexEntry } from "../codex-data.ts";
 import { renderCodexShell } from "../codex-ui.ts";
 import { BOSSES, BOSS_ORDER, type BossId } from "../content/bosses.ts";
@@ -149,6 +151,8 @@ export interface HudSceneSnapshot {
   arenaBoss?: DewGuardian;
   bosses: readonly DewGuardian[];
   bossTrailPct: (b: DewGuardian) => number;
+  princess?: ElvenPrincess | null;
+  princessTrailPct?: number;
   encounterStatus?: { wave: number; remaining: number } | null;
   encounterCleared: ReadonlySet<string>;
   guideEnabled: boolean;
@@ -183,6 +187,12 @@ export interface HudRenderInput {
   reduced: boolean;
   bgmCue: BgmCue;
   boonChoices: BoonDef[] | null;
+  princessChoice?: {
+    title: string;
+    subtitle: string;
+    dialogue: string;
+    restored: boolean;
+  } | null;
   toastText: string;
   toastVisible: boolean;
   gradeBanner: {
@@ -213,7 +223,16 @@ export function buildHudMarkup(input: HudRenderInput): {
   panel: string;
   markup: string;
 } {
-  const { mode, tab, save, stored, storageOK, boonChoices, scene } = input;
+  const {
+    mode,
+    tab,
+    save,
+    stored,
+    storageOK,
+    boonChoices,
+    princessChoice,
+    scene,
+  } = input;
   const maxHp = scene?.maxHp ?? 5;
   const hp = Math.min(maxHp, scene?.hp ?? maxHp);
   const energy = scene?.energy ?? 100;
@@ -290,6 +309,8 @@ export function buildHudMarkup(input: HudRenderInput): {
         return `<button class="boon-card" data-boon="${b.id}" style="--accent:${b.accent};--i:${idx}"><div class="boon-head"><span class="boon-sigil-wrap">${boonIconSvg(b.id)}</span><span class="boon-tag">${b.tag}</span><kbd>${idx + 1}</kbd></div><strong>${b.name}</strong><p>${b.summary}</p>${syn ? `<div class="synergy-hint">✦ 可激活羁绊：${syn.name} · ${syn.summary}</div>` : ""}<span class="boon-pick">点击或按 ${idx + 1} 融入祝福 →</span></button>`;
       })
       .join("")}</div>`;
+  } else if (mode === "play" && princessChoice) {
+    panel = `<div class="princess-dialog-layout"><div class="princess-portrait-frame">${princessPortraitSvg()}</div><div class="princess-dialog-main"><div class="eyebrow">ELVEN SOVEREIGN · 隐藏首领降临</div><h2>${escapeHtml(princessChoice.title)}</h2><div class="princess-restore-pill">✦ ${princessChoice.restored ? "王女降临前已为你回满生命与光能，并净化所有减速与束缚" : "晨星之誓 · 决斗公平展开"}</div><p class="princess-quote">${escapeHtml(princessChoice.dialogue)}</p><div class="princess-choices" data-princess-dialog="1"><button class="boon-card princess-card apologize" data-princess-choice="apologize"><div class="boon-head"><span class="boon-tag">选择 1 · 体面退避</span><kbd>1</kbd></div><strong>诚恳道歉 · 敛剑退避</strong><p>向晨星王女致意收剑。她将冷哼离去，保留战利与晨露祝福三选一。</p><span class="boon-pick">点击或按 1 退避 →</span></button><button class="boon-card princess-card provoke" data-princess-choice="provoke"><div class="boon-head"><span class="boon-tag">选择 2 · 真之试炼</span><kbd>2</kbd></div><strong>挑衅开战 · 迎战王女</strong><p>警告：力速双 A · 共享双槽双重咏唱 · 高阶控制与晨星裁决，极其棘手！</p><span class="boon-pick">点击或按 2 迎战王女 →</span></button></div></div></div>`;
   }
 
   const dashCd = scene ? scene.stats.dashCooldown : 0.7;
@@ -301,6 +322,7 @@ export function buildHudMarkup(input: HudRenderInput): {
     scene?.started &&
     mode === "play" &&
     !boonChoices &&
+    !princessChoice &&
     !scene.arena &&
     !scene.inEncounter &&
     bannerRoom &&
@@ -316,6 +338,7 @@ export function buildHudMarkup(input: HudRenderInput): {
     scene.started &&
     mode === "play" &&
     !boonChoices &&
+    !princessChoice &&
     !showRoomBanner &&
     scene.guideEnabled &&
     save.clearedBosses.length < 4 &&
@@ -324,6 +347,10 @@ export function buildHudMarkup(input: HudRenderInput): {
       ? `<aside class="quest-banner ${scene.clock - scene.guideChangedAt < 6 ? "unfurled" : "settled"}" aria-label="当前旅程目标"><div class="quest-wings" aria-hidden="true"><svg viewBox="0 0 300 36"><g fill="none" stroke="#dcd7ae" stroke-width=".8" opacity=".7"><path d="M20 26Q82 33 136 17M280 26Q218 33 164 17M40 27Q44 13 59 20Q49 29 40 27M70 26Q76 10 88 17Q82 27 70 26M101 22Q109 8 119 14Q114 22 101 22M260 27Q256 13 241 20Q251 29 260 27M230 26Q224 10 212 17Q218 27 230 26M199 22Q191 8 181 14Q186 22 199 22"/></g><path d="M150 4L159 16L150 29L141 16Z" fill="#bfe6d52e" stroke="#e8dfb6" stroke-width=".9"/><path d="M150 4V29M141 16H159" stroke="#d1ead4" stroke-width=".6" opacity=".7"/><circle cx="130" cy="19" r="1.5" fill="#ded9ab"/><circle cx="170" cy="19" r="1.5" fill="#ded9ab"/></svg></div><small>循光而行 · ${rooms[guide.room].name}</small><strong>${escapeHtml(guide.title)}</strong><div class="quest-detail">${escapeHtml(guide.detail)}</div><div class="quest-pips" aria-label="守关进度">${BOSS_ORDER.map((id) => `<i class="${bossCleared(id) ? "lit" : ""}"></i>`).join("")}<span>Tab 查看守关 · H 收起</span></div></aside>`
       : "";
   const activeArenaBoss = scene?.arenaBoss;
+  const activePrincess =
+    scene?.princess && scene.princess.phase !== "dialog"
+      ? scene.princess
+      : null;
   const bossHud =
     scene?.started && mode === "play" && activeArenaBoss
       ? (() => {
@@ -346,10 +373,42 @@ export function buildHudMarkup(input: HudRenderInput): {
             })
             .join("")}</div></aside>`;
         })()
-      : "";
+      : scene?.started && mode === "play" && activePrincess
+        ? (() => {
+            const p = activePrincess;
+            const pct = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100));
+            const trailPct = scene.princessTrailPct ?? pct;
+            const shownSlots =
+              p.phase === "chant" && p.pendingChant
+                ? p.pendingChant.slots
+                : p.slots;
+            const shields =
+              p.shieldLayers > 0
+                ? `<span class="boss-shields princess-shields">${"◈".repeat(p.shieldLayers)} 星穹护盾（重击/T破盾）</span>`
+                : "";
+            const slotHtml = [0, 1]
+              .map((idx) => {
+                const s = shownSlots[idx];
+                const slotTitle = idx === 0 ? "槽位 A" : "槽位 B";
+                if (!s) {
+                  return `<span class="princess-slot-pill empty">${slotTitle} · 待蓄能</span>`;
+                }
+                const elMeta = PRINCESS_ELEMENTS[s.element];
+                const tag = s.mode === "enchant" ? "✦附魔" : "✧法术";
+                const chanting = p.phase === "chant" ? " chanting" : "";
+                return `<span class="princess-slot-pill${chanting}" style="--slot-accent:${elMeta.color}">${slotTitle} · ${tag}·${elMeta.name}</span>`;
+              })
+              .join("");
+            return `<aside class="boss-hud" aria-label="晨星王女状态"><div class="boss-bars"><div class="boss-bar princess ${p.phase2 ? "phase2" : ""} ${p.hp <= 0 ? "down" : ""}"><div class="boss-meta"><strong>${p.name}${p.phase2 ? '<em class="rage-tag princess-tag">晨星觉醒</em>' : ""}${p.phase === "chant" ? '<em class="chant-tag">双重咏唱 · 重击可断</em>' : ""}</strong>${shields}<span>${p.hp} / ${p.maxHp}</span></div><div class="boss-hp"><u class="boss-trail" style="width:${trailPct}%"></u><i style="width:${pct}%"></i><b class="boss-half" title="半血二阶段线"></b></div><div class="princess-slots">${slotHtml}</div></div></div></aside>`;
+          })()
+        : "";
   const encInfo = scene?.encounterStatus;
   const encounterHud =
-    scene?.started && mode === "play" && encInfo
+    scene?.started &&
+    mode === "play" &&
+    encInfo &&
+    !activeArenaBoss &&
+    !activePrincess
       ? `<div class="encounter-hud" role="status">✦ 藤蔓封路 · 第 ${encInfo.wave}/2 波 · 剩余 ${encInfo.remaining} 敌</div>`
       : "";
   const curRoom = Math.min(
@@ -405,7 +464,7 @@ export function buildHudMarkup(input: HudRenderInput): {
       })()
     : "";
 
-  if (panel && mode !== "end" && !boonChoices) {
+  if (panel && mode !== "end" && !boonChoices && !princessChoice) {
     panel += `<section class="skill-guide"><h3>剑舞连携 · Q → E → R · V 回血</h3><p>Q ${SKILLS.branch.name}：突进斩。E ${SKILLS.rise.name}：上挑升空，每次离地一次。R ${SKILLS.bloom.name}：仅空中三段剑舞。V 凝露回春：消耗 45 光能回复 1 点生命。按键会被记住并在可用时放出；命中后可立刻接下一招、冲刺或跳跃。</p><p>敌人不会因技能被自动锁定；每次施放保留当前朝向。庭院的训练光影可以反复练习，不提供资源奖励。</p><button class="btn" data-action="training">${scene?.training ? "跳过" : "重开"}训练光影</button></section>`;
   }
 
@@ -448,7 +507,7 @@ export function buildHudMarkup(input: HudRenderInput): {
         )
       : "";
 
-  const markup = `<div class="screen-aura" aria-hidden="true"></div>${skillbar}${bossHud}${encounterHud}${guidance}${roomBanner}${gradeMarkup}${progressRail}<header class="topbar"><div class="brand">晨露之门<small>ROGUE / DEWLIGHT / GATE</small></div><div class="hud"><span class="hearts" aria-label="生命 ${hp} / ${maxHp}">${Array.from({ length: maxHp }, (_, i) => `<svg class="heart ${i < hp ? "full" : "empty"}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C8 17 2 13 2 7.5C2 2 9 1 12 6C15 1 22 2 22 7.5C22 13 16 17 12 21Z"/></svg>`).join("")}</span>${shieldBadge}${snareBadge}${chillBadge}<span>光能 <strong>${Math.floor(energy)}</strong><span class="energy"><i style="width:${energy}%"></i></span></span><span>◈ <strong>${save.beads.length.toString().padStart(2, "0")}</strong></span><span>守关 <strong>${save.clearedBosses.length}/4</strong></span>${boonStrip}${streakMarkup}<button class="iconbtn" data-action="pause" aria-label="暂停旅程">Ⅱ</button></div></header><div class="location"><span>THE DEWBOUND JOURNEY</span><b>${["晨露庭院", "玻璃阶地", "藤冠高台"][scene?.region ?? 0]}</b><p>${save.clearedBosses.length >= 4 ? "晨光已经归来，继续寻找遗漏的微光。" : `${rooms[curRoom].name} · ${scene?.lensObjective ?? "前往下一幕"}`}</p></div><footer class="bottom"><div class="keys"><span><kbd>A D</kbd>移动 / C 慢行</span><span><kbd>SPACE</kbd>跳跃 / ${scene?.stats.maxAirJumps === 2 ? "三段跳" : "二段跳"}</span><span><kbd>左/右键</kbd>攻·招架</span><span><kbd class="dash-key" style="--ready:${dashReady * 100}%" title="${dashReady >= 1 ? "冲刺已就绪" : "冲刺恢复中"}">SHIFT</kbd>冲刺</span><span><kbd>T</kbd>束缚</span><span><kbd>F</kbd>交互</span><span><kbd>B / TAB</kbd>博物志·旅程</span></div><div class="chapter">${scene?.snared ? "⛓ 魔链禁锢 · 连按 空格 / Shift 挣脱，或右键绝境弹反破链" : scene?.dollActive ? (scene.dollRecoverReady ? "\u7a7a\u683c / Shift \u00b7 \u53d7\u8eab" : "\u5931\u8861\u4e2d \u00b7 \u7a0d\u540e\u53ef\u53d7\u8eab") : scene && scene.clock < scene.riposteUntil ? "✦ 反击势能就绪 · 下击强化" : "\u2727 \u8ba9\u5fae\u5c0f\u7684\u5149\uff0c\u5e26\u4f60\u5411\u524d"}</div></footer>${scene?.started && mode === "play" && (hp <= 2 || energy < 25) ? `<div class="resource-status" role="status">${hp <= 2 ? "生命偏低 · V 消耗 45 光能回血，或石碑休憩" : "光能恢复中 · 束缚需要光能"}</div>` : ""}${scene?.started && mode === "play" && scene.clock - scene.pickupAt < 1.2 ? `<div class="pickup-note" aria-label="收集反馈">✧ +${scene.pickupCount} 玻璃珠</div>` : ""}${input.toastVisible ? `<div class="toast" role="status">${escapeHtml(input.toastText)}</div>` : ""}${codexMarkup || (panel ? `<div class="overlay"><section class="panel">${panel}${boonChoices ? "" : `<div class="settings"><div class="settings-group"><small class="group-title">战斗与引导</small>${difficultySettings}<label><input id="guidance" type="checkbox" ${scene?.guideEnabled ? "checked" : ""}>寻路引导</label><label><input id="shake" type="checkbox" ${input.preferences.shake ? "checked" : ""}>镜头震动</label></div><div class="settings-group"><small class="group-title">声音与曲目</small><label><input id="mute" type="checkbox" ${input.muted ? "checked" : ""}>静音</label><label>音效音量 <input id="volume" type="range" min="0" max="1" step=".05" value="${input.volume}"></label><label>音乐音量 <input id="bgm-volume" type="range" min="0" max="1" step=".05" value="${input.bgmVolume}"></label></div><div class="settings-group"><small class="group-title">画面与舒适度</small><label>画质 <select id="quality" aria-label="画质" ${input.graphicsBusy ? "disabled" : ""}><option value="soft" ${input.quality === "soft" ? "selected" : ""}>轻盈 · 兼容</option><option value="dream" ${input.quality === "dream" ? "selected" : ""}>绮梦 · 推荐</option><option value="webgpu" ${input.quality === "webgpu" ? "selected" : ""}>绮梦 · WebGPU</option></select></label><label><input id="motion" type="checkbox" ${input.reduced ? "checked" : ""}>减少动态效果</label><label><input id="contrast" type="checkbox" ${input.preferences.contrast ? "checked" : ""}>清晰界面</label></div><div class="settings-foot"><small class="graphics-status" role="status">${input.graphicsBusy ? "正在准备 WebGPU 光影…" : input.quality === "webgpu" ? "WebGPU 光影已启用 · 多重光晕与细微折射" : input.quality === "soft" ? "减少飘花、悬露与雾层，保留场景完整美术" : "完整花园层次与光效 · WebGPU 档需浏览器支持"}</small><small class="bgm-status" role="status">${musicBarsMarkup()}当前曲目：${BGM_TRACKS[input.bgmCue.track].title}</small></div></div>${storageOK ? "" : '<div class="notice">浏览器无法保存进度，本次旅程仍可正常游玩。</div>'}`}</section></div>` : "")}`;
+  const markup = `<div class="screen-aura" aria-hidden="true"></div>${skillbar}${bossHud}${encounterHud}${guidance}${roomBanner}${gradeMarkup}${progressRail}<header class="topbar"><div class="brand">晨露之门<small>ROGUE / DEWLIGHT / GATE</small></div><div class="hud"><span class="hearts" aria-label="生命 ${hp} / ${maxHp}">${Array.from({ length: maxHp }, (_, i) => `<svg class="heart ${i < hp ? "full" : "empty"}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C8 17 2 13 2 7.5C2 2 9 1 12 6C15 1 22 2 22 7.5C22 13 16 17 12 21Z"/></svg>`).join("")}</span>${shieldBadge}${snareBadge}${chillBadge}<span>光能 <strong>${Math.floor(energy)}</strong><span class="energy"><i style="width:${energy}%"></i></span></span><span>◈ <strong>${save.beads.length.toString().padStart(2, "0")}</strong></span><span>守关 <strong>${save.clearedBosses.length}/4</strong></span>${boonStrip}${streakMarkup}<button class="iconbtn" data-action="pause" aria-label="暂停旅程">Ⅱ</button></div></header><div class="location"><span>THE DEWBOUND JOURNEY</span><b>${["晨露庭院", "玻璃阶地", "藤冠高台"][scene?.region ?? 0]}</b><p>${save.clearedBosses.length >= 4 ? "晨光已经归来，继续寻找遗漏的微光。" : `${rooms[curRoom].name} · ${scene?.lensObjective ?? "前往下一幕"}`}</p></div><footer class="bottom"><div class="keys"><span><kbd>A D</kbd>移动 / C 慢行</span><span><kbd>SPACE</kbd>跳跃 / ${scene?.stats.maxAirJumps === 2 ? "三段跳" : "二段跳"}</span><span><kbd>左/右键</kbd>攻·招架</span><span><kbd class="dash-key" style="--ready:${dashReady * 100}%" title="${dashReady >= 1 ? "冲刺已就绪" : "冲刺恢复中"}">SHIFT</kbd>冲刺</span><span><kbd>T</kbd>束缚</span><span><kbd>F</kbd>交互</span><span><kbd>B / TAB</kbd>博物志·旅程</span></div><div class="chapter">${scene?.snared ? "⛓ 魔链禁锢 · 连按 空格 / Shift 挣脱，或右键绝境弹反破链" : scene?.dollActive ? (scene.dollRecoverReady ? "\u7a7a\u683c / Shift \u00b7 \u53d7\u8eab" : "\u5931\u8861\u4e2d \u00b7 \u7a0d\u540e\u53ef\u53d7\u8eab") : scene && scene.clock < scene.riposteUntil ? "✦ 反击势能就绪 · 下击强化" : "\u2727 \u8ba9\u5fae\u5c0f\u7684\u5149\uff0c\u5e26\u4f60\u5411\u524d"}</div></footer>${scene?.started && mode === "play" && (hp <= 2 || energy < 25) ? `<div class="resource-status" role="status">${hp <= 2 ? "生命偏低 · V 消耗 45 光能回血，或石碑休憩" : "光能恢复中 · 束缚需要光能"}</div>` : ""}${scene?.started && mode === "play" && scene.clock - scene.pickupAt < 1.2 ? `<div class="pickup-note" aria-label="收集反馈">✧ +${scene.pickupCount} 玻璃珠</div>` : ""}${input.toastVisible ? `<div class="toast" role="status">${escapeHtml(input.toastText)}</div>` : ""}${codexMarkup || (panel ? `<div class="overlay"><section class="panel">${panel}${boonChoices || princessChoice ? "" : `<div class="settings"><div class="settings-group"><small class="group-title">战斗与引导</small>${difficultySettings}<label><input id="guidance" type="checkbox" ${scene?.guideEnabled ? "checked" : ""}>寻路引导</label><label><input id="shake" type="checkbox" ${input.preferences.shake ? "checked" : ""}>镜头震动</label></div><div class="settings-group"><small class="group-title">声音与曲目</small><label><input id="mute" type="checkbox" ${input.muted ? "checked" : ""}>静音</label><label>音效音量 <input id="volume" type="range" min="0" max="1" step=".05" value="${input.volume}"></label><label>音乐音量 <input id="bgm-volume" type="range" min="0" max="1" step=".05" value="${input.bgmVolume}"></label></div><div class="settings-group"><small class="group-title">画面与舒适度</small><label>画质 <select id="quality" aria-label="画质" ${input.graphicsBusy ? "disabled" : ""}><option value="soft" ${input.quality === "soft" ? "selected" : ""}>轻盈 · 兼容</option><option value="dream" ${input.quality === "dream" ? "selected" : ""}>绮梦 · 推荐</option><option value="webgpu" ${input.quality === "webgpu" ? "selected" : ""}>绮梦 · WebGPU</option></select></label><label><input id="motion" type="checkbox" ${input.reduced ? "checked" : ""}>减少动态效果</label><label><input id="contrast" type="checkbox" ${input.preferences.contrast ? "checked" : ""}>清晰界面</label></div><div class="settings-foot"><small class="graphics-status" role="status">${input.graphicsBusy ? "正在准备 WebGPU 光影…" : input.quality === "webgpu" ? "WebGPU 光影已启用 · 多重光晕与细微折射" : input.quality === "soft" ? "减少飘花、悬露与雾层，保留场景完整美术" : "完整花园层次与光效 · WebGPU 档需浏览器支持"}</small><small class="bgm-status" role="status">${musicBarsMarkup()}当前曲目：${BGM_TRACKS[input.bgmCue.track].title}</small></div></div>${storageOK ? "" : '<div class="notice">浏览器无法保存进度，本次旅程仍可正常游玩。</div>'}`}</section></div>` : "")}`;
 
   return { panel, markup };
 }

@@ -97,6 +97,18 @@ export function elfWarriorBody(
   pose.head.rotation += Math.sin(phase - 0.45) * weight * 0.02;
 }
 
+/** Morning-Star Elven Princess: sovereign levitation glide + gentle wing breathing & poised carriage. */
+export function princessBody(pose: Pose, input: ActorInput, state: ActorState) {
+  const combat = state.layers.combat;
+  const reaction = state.layers.reaction.weight;
+  const velocity = clamp((input.vx * input.facing) / 340, -1, 1);
+  pose.hip.y += Math.sin(input.clock * 2.4) * 1.8 * (1 - combat.weight * 0.55);
+  pose.torso.rotation += velocity * 0.1 * (1 - reaction);
+  pose.head.rotation -= velocity * 0.03;
+  pose.wingBack.rotation += Math.sin(input.clock * 3.1) * 0.09;
+  pose.wingFront.rotation -= Math.sin(input.clock * 3.1 - 0.35) * 0.09;
+}
+
 /** Heavy walkers roll their hips with the gait. */
 export function walkerBody(pose: Pose, input: ActorInput, state: ActorState) {
   const { rig, gait } = state;

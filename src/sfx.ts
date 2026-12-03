@@ -36,6 +36,9 @@ export type SfxKind =
   | "elfArrowRain"
   | "elfChant"
   | "elfEnchant"
+  | "princessIntro"
+  | "princessChant"
+  | "princessVerdict"
   | "ui"
   | "tone";
 
@@ -294,6 +297,21 @@ export class SfxEngine {
         case "elfEnchant":
           this.tone(ctx, "sawtooth", 360, 1080, 0.24, 0.14);
           this.tone(ctx, "sine", 720, 1440, 0.22, 0.12, 0.03);
+          break;
+        case "princessIntro":
+          [587.33, 739.99, 880, 1174.66, 1479.98, 1760].forEach((n, i) =>
+            this.tone(ctx, "sine", n, n * 1.01, 0.42, 0.14, i * 0.055),
+          );
+          break;
+        case "princessChant":
+          [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((n, i) =>
+            this.tone(ctx, "triangle", n, n * 1.03, 0.34, 0.13, i * 0.04),
+          );
+          break;
+        case "princessVerdict":
+          this.tone(ctx, "sawtooth", 240, 56, 0.38, 0.3);
+          this.tone(ctx, "sine", 1320, 320, 0.28, 0.2, 0.03);
+          this.noise(ctx, "bandpass", 2200, 1.4, 0.24, 0.24);
           break;
         case "ui":
           this.tone(ctx, "sine", freq, freq * 1.25, 0.12, 0.1);

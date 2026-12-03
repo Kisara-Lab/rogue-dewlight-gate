@@ -17,7 +17,7 @@ test("SKIN_PARTS 与 PART_PAINTERS 保持 1:1 完整覆盖且无遗漏或冗余"
   const missing = [...registryKeys].filter((k) => !painterKeys.has(k));
   const extra = [...painterKeys].filter((k) => !registryKeys.has(k));
 
-  assert.equal(registryKeys.size, 116);
+  assert.equal(registryKeys.size, 126);
   assert.deepEqual(missing, []);
   assert.deepEqual(extra, []);
 });
