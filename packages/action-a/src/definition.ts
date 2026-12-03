@@ -171,6 +171,10 @@ export interface RigDefinition {
     ankle: number;
     footWidth: number;
     footHeight: number;
+    legFrame?: string;
+    shinFrame?: string;
+    jointFrame?: string;
+    bootFrame?: string;
   };
   /** Half-size of the square that always contains the drawn rig. */
   extent: number;

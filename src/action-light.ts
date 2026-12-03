@@ -9,6 +9,7 @@ export class ActionLight {
     for (const [key, color] of [
       ["action-warm", "255,217,147"],
       ["action-vine", "181,234,167"],
+      ["action-riposte", "255,232,164"],
     ]) {
       const t = scene.textures.createCanvas(key, 256, 256)!;
       const c = t.context,
@@ -42,16 +43,28 @@ export class ActionLight {
         : 0;
     const cast =
       castAge >= 0 && castAge < 0.45 ? Math.sin((castAge / 0.45) * Math.PI) : 0;
+    const groundKey = p.riposteActive
+      ? "action-riposte"
+      : cast > attack
+        ? "action-vine"
+        : "action-warm";
     this.ground
       .setVisible(!title && p.onGround)
+      .setTexture(groundKey)
       .setPosition(p.x - p.facing * 8, p.y + 1)
-      .setDisplaySize(115 + attack * 50, 20 + attack * 6)
-      .setAlpha(0.26 + attack * 0.12);
+      .setDisplaySize(124 + attack * 52, 22 + attack * 6)
+      .setAlpha(0.28 + attack * 0.12 + (p.riposteActive ? 0.08 : 0));
     this.pulse
       .setVisible(!title && !reduced && (attack > 0 || cast > 0))
-      .setTexture(cast > attack ? "action-vine" : "action-warm")
+      .setTexture(
+        cast > attack
+          ? "action-vine"
+          : p.riposteActive
+            ? "action-riposte"
+            : "action-warm",
+      )
       .setPosition(p.x + p.facing * (cast > attack ? 24 : 40), p.y - 32)
-      .setDisplaySize(90 + attack * 35, 76)
-      .setAlpha(Math.max(attack, cast) * 0.25);
+      .setDisplaySize(95 + attack * 38, 80)
+      .setAlpha(Math.max(attack, cast) * 0.27);
   }
 }

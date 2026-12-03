@@ -1,11 +1,7 @@
 // The first guardian is a short duel: read the crown, dodge, punish recovery.
 // All deadlines use game time, so menus and browser blur freeze the encounter.
 import type { Hit as HitContext } from "./content/hits.ts";
-import {
-  BOSSES,
-  type BossId,
-  type BossProfile,
-} from "./content/bosses.ts";
+import { BOSSES, type BossId, type BossProfile } from "./content/bosses.ts";
 
 export type Difficulty = "normal" | "challenge";
 export interface DifficultyProfile {
@@ -95,6 +91,7 @@ export interface PlayerHabit {
   through: number;
   retreat: number;
   stay: number;
+  parry?: number;
 }
 /** The distance the guardian wants before starting each move. */
 const IDEAL: Record<BossMove, number> = {
@@ -121,18 +118,19 @@ function noise(b: DewGuardian, n: number) {
  *  the air or against a wall, what was just used, and what the player tends
  *  to do. Telegraphs and damage are untouched; only the choice is smarter. */
 export function chooseMove(b: DewGuardian, player: GuardianTarget): BossMove {
-  // The duel always opens with the charge it teaches.
-  if (!b.attacks) return "charge";
+  // The duel always opens with the charge it teaches (or crystal cover for the rear twin).
+  if (!b.attacks) return b.partnerRole === "ranged" ? "crystal" : "charge";
   const moves: BossMove[] =
     b.hp <= b.maxHp / 2
       ? ["charge", "garden", "slam", "radiance", "crystal", "leap", "sweep"]
       : ["charge", "slam", "crystal", "garden", "leap", "sweep"];
   const d = Math.abs(player.x - b.x),
     air = player.onGround === false,
-    walled =
-      Math.min(player.x - b.arena.left, b.arena.right - player.x) < 140;
+    walled = Math.min(player.x - b.arena.left, b.arena.right - player.x) < 140;
   const h = b.habit,
-    w = DIFFICULTIES[b.difficulty].read;
+    parry = h.parry ?? 0;
+  let w = DIFFICULTIES[b.difficulty].read;
+  if (b.bossId === "final") w *= 1.3;
   const last = b.recent[b.recent.length - 1];
   let best = moves[0],
     bestScore = -Infinity;
@@ -163,6 +161,53 @@ export function chooseMove(b: DewGuardian, player: GuardianTarget): BossMove {
       // Only up close; the answer to being crossed again and again.
       score += (d < 150 ? 2 : -3) + w * (1.2 * h.through + 0.4 * h.stay);
     else score += 0.6 + (air ? 1.5 : 0) + w * 1.2 * h.jump;
+
+    // Act Boss personality & current tactical state weighting.
+    if (b.bossId === "dew-crown") {
+      if (move === "slam") score += 0.35;
+      else if (move === "garden") score += 0.3;
+    } else if (b.bossId === "twin") {
+      if (b.partnerRole === "ranged") {
+        if (move === "crystal") score += 2.4;
+        else if (move === "garden") score += 1.6;
+        else if (move === "radiance") score += 1.2;
+        else if (move === "charge" || move === "sweep") score -= 1.5;
+      } else if (b.partnerRole === "melee") {
+        if (move === "charge" || move === "leap" || move === "sweep")
+          score += 1.8;
+        else if (move === "crystal") score -= 1.2;
+      } else if (!b.id.endsWith("-right")) {
+        if (move === "charge" || move === "sweep" || move === "leap")
+          score += 0.8;
+      } else {
+        if (move === "crystal" || move === "garden") score += 0.8;
+      }
+    } else if (b.bossId === "mirror") {
+      if ((b.shield ?? 0) > 0) {
+        if (move === "crystal") score += 2.8;
+        else if (move === "leap" || move === "radiance") score += 0.8;
+        else if (move === "slam") score -= 1.2;
+      } else {
+        if (move === "sweep" || move === "charge" || move === "garden")
+          score += 1.1;
+      }
+    } else if (b.bossId === "final") {
+      if (
+        move === "leap" ||
+        move === "radiance" ||
+        move === "sweep" ||
+        move === "crystal"
+      )
+        score += 0.7;
+    }
+
+    // Mix in unparryable jumps/hazards when a non-shielded player keeps parrying cleanly.
+    if (parry > 1.2 && !(b.bossId === "mirror" && (b.shield ?? 0) > 0)) {
+      if (move === "slam" || move === "garden" || move === "radiance")
+        score += w * 0.7 * parry;
+      else if (move === "charge") score -= w * 0.35 * parry;
+    }
+
     if (score > bestScore) {
       best = move;
       bestScore = score;
@@ -224,6 +269,9 @@ export interface DewGuardian {
   chargeEnd: number;
   wave: { x: number; dir: number; hit: boolean }[];
   lastDamage: number;
+  partnerRole?: "melee" | "ranged";
+  flankSide?: -1 | 1;
+  shieldRebuilt?: boolean;
 }
 export interface GuardianHazard {
   id: string;
@@ -266,7 +314,7 @@ export function createGuardian(
     shieldAt: -999,
     hazards: [],
     recent: [],
-    habit: { jump: 0, through: 0, retreat: 0, stay: 0 },
+    habit: { jump: 0, through: 0, retreat: 0, stay: 0, parry: 0 },
     phase: defeated ? "defeated" : "sleep",
     until: 0,
     facing: -1,
@@ -370,6 +418,7 @@ export function parryGuardian(
   impact?: HitContext,
 ) {
   if (!impact || b.phase === "defeated") return;
+  b.habit.parry = (b.habit.parry ?? 0) + 1;
   if (impact.kind === "charge") {
     b.phase = "recover";
     b.phaseAt = now;
@@ -392,6 +441,112 @@ export function parryGuardian(
   h.vy = (dy / d) * 620;
   h.end = now + 1.6;
 }
+/** Coordinate Twin Guardians: stagger telegraphs (>= 0.75s), assign opposite
+ *  flanking sides & complementary melee/ranged roles, and trigger lone-survivor rage. */
+export function coordinateTwins(
+  bosses: readonly DewGuardian[],
+  now: number,
+  player: GuardianTarget,
+): { survivorEnraged?: DewGuardian } {
+  const twins = bosses.filter((b) => b.bossId === "twin");
+  if (twins.length < 2) return {};
+  for (const b of twins) {
+    b.partnerRole = undefined;
+    b.flankSide = undefined;
+  }
+  const alive = twins.filter((b) => b.hp > 0 && b.phase !== "defeated");
+  if (alive.length === 1 && twins.some((b) => b.phase === "defeated")) {
+    const survivor = alive[0];
+    if (
+      survivor.phase !== "sleep" &&
+      !survivor.enraged &&
+      ["stalk", "recover", "combo-gap"].includes(survivor.phase)
+    ) {
+      survivor.enraged = true;
+      survivor.nextCombo = undefined;
+      survivor.comboLeft = 0;
+      survivor.wave = [];
+      survivor.hazards.length = 0;
+      survivor.phase = "rage";
+      survivor.phaseAt = now;
+      survivor.until = now + 1.1;
+      return { survivorEnraged: survivor };
+    }
+    return {};
+  }
+  if (alive.length < 2) return {};
+  const [a, b] = alive;
+  if (a.x <= b.x) {
+    a.flankSide = -1;
+    b.flankSide = 1;
+  } else {
+    a.flankSide = 1;
+    b.flankSide = -1;
+  }
+  const isMeleeMove = (phase: BossPhase, plan?: BossMove) =>
+    [
+      "warn",
+      "charge",
+      "slam",
+      "slam-warn",
+      "leap",
+      "leap-warn",
+      "sweep",
+      "sweep-warn",
+    ].includes(phase) ||
+    plan === "charge" ||
+    plan === "slam" ||
+    plan === "leap" ||
+    plan === "sweep";
+  const activeCast = (other: DewGuardian) =>
+    other.phase.endsWith("warn") ||
+    other.phase === "warn" ||
+    ([
+      "charge",
+      "slam",
+      "leap",
+      "sweep",
+      "crystal",
+      "garden",
+      "radiance",
+    ].includes(other.phase) &&
+      now - other.phaseAt < 0.75);
+
+  const syncPair = (me: DewGuardian, other: DewGuardian) => {
+    if (other.phase === "sleep" || me.phase === "sleep") return;
+    if (activeCast(other)) {
+      me.partnerRole = isMeleeMove(other.phase, other.plan)
+        ? "ranged"
+        : "melee";
+      if (me.phase === "stalk") {
+        me.until = Math.max(me.until, now + 0.55, other.phaseAt + 0.78);
+      }
+    }
+  };
+  syncPair(a, b);
+  syncPair(b, a);
+
+  // Opening stagger: the closer twin opens; the farther delays & provides ranged cover.
+  if (
+    a.attacks === 0 &&
+    b.attacks === 0 &&
+    a.phase !== "sleep" &&
+    b.phase !== "sleep" &&
+    !activeCast(a) &&
+    !activeCast(b)
+  ) {
+    const distA = Math.abs(a.x - player.x);
+    const distB = Math.abs(b.x - player.x);
+    const far = distB >= distA ? b : a;
+    const near = far === b ? a : b;
+    if (far.phase === "stalk" || far.phase === "intro") {
+      far.partnerRole = "ranged";
+      far.until = Math.max(far.until, near.until + 0.85, now + 0.85);
+    }
+  }
+  return {};
+}
+
 export function stepGuardian(
   b: DewGuardian,
   now: number,
@@ -426,6 +581,7 @@ export function stepGuardian(
     h.through *= 0.7;
     h.retreat *= 0.7;
     h.stay *= 0.7;
+    h.parry = (h.parry ?? 0) * 0.7;
     const side = player.x < b.x ? -1 : 1;
     if (from.jumped || player.onGround === false) h.jump++;
     else if (side !== from.side) h.through++;
@@ -528,10 +684,7 @@ export function stepGuardian(
         }),
       );
     } else {
-      const x = Math.max(
-        b.arena.left + 45,
-        Math.min(b.arena.right - 45, aim),
-      );
+      const x = Math.max(b.arena.left + 45, Math.min(b.arena.right - 45, aim));
       // Enraged: two more pillars fall beside the first, a beat later.
       for (const i of b.enraged ? [0, -1, 1] : [0]) {
         const px = x + i * 150;
@@ -633,6 +786,11 @@ export function stepGuardian(
     b.comboLeft = 0;
     b.wave = [];
     b.hazards.length = 0;
+    if (b.bossId === "mirror" && !b.shieldRebuilt && (b.shield ?? 0) === 0) {
+      b.shield = 1;
+      b.shieldRebuilt = true;
+      b.shieldAt = now;
+    }
     change("rage", 1.2);
   }
   if (b.phase === "leap") {
@@ -702,20 +860,37 @@ export function stepGuardian(
   }
   if (b.phase === "stalk") {
     b.facing = player.x < b.x ? -1 : 1;
-    // Close in, or give ground, toward the distance the planned move wants.
-    const ideal = IDEAL[b.plan ?? "slam"],
-      gap = Math.abs(player.x - b.x);
-    if (gap > ideal + 20) b.x += b.facing * 115 * haste * dt;
-    else if (gap < ideal - 60) b.x -= b.facing * 60 * dt;
+    // Close in, give ground, or hold opposite twin flank toward the ideal distance.
+    const ideal = IDEAL[b.plan ?? "slam"];
+    if (b.flankSide !== undefined) {
+      const targetX = Math.max(
+        b.arena.left + 45,
+        Math.min(b.arena.right - 45, player.x + b.flankSide * ideal),
+      );
+      const diff = targetX - b.x;
+      if (Math.abs(diff) > 22) b.x += (diff < 0 ? -1 : 1) * 115 * haste * dt;
+    } else {
+      const gap = Math.abs(player.x - b.x);
+      if (gap > ideal + 20) b.x += b.facing * 115 * haste * dt;
+      else if (gap < ideal - 60) b.x -= b.facing * 60 * dt;
+    }
     b.x = Math.max(b.arena.left + 45, Math.min(b.arena.right - 45, b.x));
   }
   if (now >= b.until) {
     if (["intro", "recover", "bound", "rage"].includes(b.phase)) {
       b.recharged = b.countered = false;
-      change("stalk", b.enraged ? 0.4 : 0.5);
+      change("stalk", b.bossId === "final" ? 0.32 : b.enraged ? 0.4 : 0.5);
     } else if (b.phase === "stalk") {
       b.facing = player.x < b.x ? -1 : 1;
-      const next = b.plan ?? chooseMove(b, player);
+      const planMismatch =
+        (b.partnerRole === "ranged" &&
+          (!b.attacks ||
+            (b.plan &&
+              ["charge", "slam", "leap", "sweep"].includes(b.plan)))) ||
+        (b.partnerRole === "melee" &&
+          b.plan &&
+          ["crystal", "garden", "radiance"].includes(b.plan));
+      const next = !b.plan || planMismatch ? chooseMove(b, player) : b.plan;
       b.plan = undefined;
       b.recent.push(next);
       if (b.recent.length > 4) b.recent.shift();

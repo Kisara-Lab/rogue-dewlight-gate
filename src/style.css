@@ -420,8 +420,10 @@ canvas {
   background: transparent;
   border: 0;
   box-shadow: none;
-  scrollbar-width: thin;
-  scrollbar-color: #92aa8355 transparent;
+  scrollbar-width: none;
+}
+#ui[data-mode="title"] .panel::-webkit-scrollbar {
+  display: none;
 }
 #ui[data-mode="title"] .panel h1 {
   font-size: clamp(40px, 5vw, 70px);
@@ -556,6 +558,7 @@ input:focus-visible {
 }
 #ui[data-combat="1"] .location {
   opacity: 0;
+  pointer-events: none;
   transform: translateY(-6px);
 }
 .bottom {
@@ -605,6 +608,7 @@ kbd {
 .overlay {
   position: absolute;
   inset: 0;
+  z-index: 6;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1094,6 +1098,9 @@ input[type="checkbox"]:checked::after {
   gap: 8px;
   pointer-events: none;
   z-index: 2;
+}
+#ui:not([data-mode="play"]) .skillbar {
+  display: none;
 }
 .skill-slot {
   position: relative;

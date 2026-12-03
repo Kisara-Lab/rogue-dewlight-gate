@@ -1,10 +1,17 @@
 import type { PhaserActor as ActionActor } from "@dewlight/action-a/phaser";
 import { createActor } from "./content/actors.ts";
+import type { SkinVariant } from "./content/rigs.ts";
 import { guardianAction } from "./action-drivers";
 import Phaser from "phaser";
 import type { DewGuardian } from "./boss";
 import { BIND_COOLDOWN, SWEEP_REACH } from "./boss";
 import { projectileAngle, warningProgress } from "./boss";
+
+function bossVariantOf(b: DewGuardian): SkinVariant {
+  if (b.bossId === "twin")
+    return b.id.endsWith("-right") ? "twin-right" : "twin-left";
+  return b.bossId;
+}
 
 function drawBossParryGlint(
   g: Phaser.GameObjects.Graphics,
@@ -25,14 +32,21 @@ function drawBossParryGlint(
 }
 
 export class GuardianArt {
-  readonly actor: ActionActor;
+  actor: ActionActor;
+  private variant: SkinVariant;
+  private backdrop: Phaser.GameObjects.Graphics;
   private g: Phaser.GameObjects.Graphics;
   private title: Phaser.GameObjects.Text;
   private hit: Phaser.GameObjects.Text;
   private lastShield = 0;
   private shatterAt = -999;
-  constructor(scene: Phaser.Scene) {
-    this.actor = createActor(scene, "guardian", 5.6, true);
+  constructor(
+    private scene: Phaser.Scene,
+    variant: SkinVariant = "dew-crown",
+  ) {
+    this.variant = variant;
+    this.actor = createActor(scene, "guardian", 5.6, true, variant);
+    this.backdrop = scene.add.graphics().setDepth(1.2);
     this.g = scene.add.graphics().setDepth(5.6);
     this.title = scene.add
       .text(0, 0, "", {
@@ -63,8 +77,16 @@ export class GuardianArt {
     reduced: boolean,
     target?: import("@dewlight/action-a").IntentTarget,
   ) {
+    const wanted = bossVariantOf(b);
+    if (this.variant !== wanted) {
+      this.actor.setVisible(false);
+      this.variant = wanted;
+      this.actor = createActor(this.scene, "guardian", 5.6, true, wanted);
+    }
     const g = this.g;
+    const bg = this.backdrop;
     g.clear();
+    bg.clear();
     this.title.setVisible(visible);
     this.hit.setVisible(visible && time < b.hurtUntil);
     this.actor.draw(guardianAction(b, time, reduced, visible, target));
@@ -77,6 +99,40 @@ export class GuardianArt {
     const slamWind = b.phase === "slam-warn" ? Math.min(1, age / 1.05) : 0;
     const x = b.x,
       y = b.y;
+    // Per-boss low-clutter arena floor & ceremonial backdrop motifs.
+    const isPrimary = !b.id.endsWith("-right");
+    const cx = b.arena.x,
+      cy = b.arena.y;
+    if (isPrimary && !dead) {
+      if (b.bossId === "dew-crown") {
+        bg.lineStyle(1.4, 0x9cdbb6, 0.22);
+        bg.strokeEllipse(cx, cy - 1, 320, 22);
+        bg.strokeEllipse(cx, cy - 1, 210, 14);
+      } else if (b.bossId === "twin") {
+        bg.lineStyle(1.4, 0x8ad8f5, 0.25);
+        bg.strokeEllipse(cx - 150, cy - 1, 180, 16);
+        bg.lineStyle(1.4, 0xf2a5ce, 0.25);
+        bg.strokeEllipse(cx + 150, cy - 1, 180, 16);
+      } else if (b.bossId === "mirror") {
+        bg.lineStyle(1.6, 0xbcd6ff, 0.24);
+        bg.strokeCircle(cx, cy - 190, 115);
+        bg.lineStyle(1, 0xebc9ff, 0.2);
+        for (let i = 0; i < 6; i++) {
+          const a = (i * Math.PI) / 3 + (reduced ? 0 : time * 0.08);
+          bg.lineBetween(
+            cx + Math.cos(a) * 45,
+            cy - 190 + Math.sin(a) * 45,
+            cx + Math.cos(a) * 115,
+            cy - 190 + Math.sin(a) * 115,
+          );
+        }
+      } else if (b.bossId === "final") {
+        bg.lineStyle(1.8, 0xff9e5c, 0.26);
+        bg.strokeEllipse(cx, cy - 1, 380, 24);
+        bg.lineStyle(1.4, 0xffd28c, 0.22);
+        bg.strokeCircle(cx, cy - 205, 130 + (reduced ? 0 : pulse * 4));
+      }
+    }
     this.hit
       .setPosition(
         x + b.facing * 22,

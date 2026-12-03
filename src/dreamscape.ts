@@ -125,6 +125,26 @@ export function paintDreamSky(c: C) {
   c.beginPath();
   c.ellipse(1120, 240, 135, 38, -0.22, 0, TAU);
   c.stroke();
+  // Soft layered dawn clouds & distant pavilion spires in the mountain valleys.
+  for (let n = 0; n < 6; n++) {
+    const cx = 220 + n * 240,
+      cy = 240 + (n % 2 ? 42 : -18) + Math.sin(n) * 28;
+    oval(c, cx, cy, 130 + (n % 3) * 35, 22, "rgba(210,235,218,.08)");
+    oval(c, cx + 38, cy + 7, 90, 14, "rgba(255,233,195,.07)");
+  }
+  for (let sp = 0; sp < 4; sp++) {
+    const sx = 240 + sp * 380,
+      sy = 640 + (sp % 2) * 36;
+    c.strokeStyle = "rgba(182,216,195,.18)";
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(sx - 18, sy);
+    c.lineTo(sx - 18, sy - 58);
+    c.lineTo(sx, sy - 86);
+    c.lineTo(sx + 18, sy - 58);
+    c.lineTo(sx + 18, sy);
+    c.stroke();
+  }
   // A sunken sanctuary, islands and waterfalls build a horizon beyond the trees.
   for (let layer = 0; layer < 3; layer++) {
     c.beginPath();
@@ -255,6 +275,18 @@ export function paintDreamForest(c: C) {
     c.strokeStyle = "rgba(192,219,175,.18)";
     c.lineWidth = 1;
     c.stroke();
+    // Hanging mossy garlands swaying gently along upper boughs.
+    for (let g = 0; g < 3; g++) {
+      const gx = x - 35 + g * 42,
+        gy = 140 + (n % 3) * 55 + g * 28;
+      c.beginPath();
+      c.moveTo(gx, gy);
+      c.quadraticCurveTo(gx - 8, gy + 55, gx + 4, gy + 110);
+      c.strokeStyle = "rgba(148,194,162,.24)";
+      c.lineWidth = 1.4;
+      c.stroke();
+      oval(c, gx + 4, gy + 112, 2.5, 4, "rgba(247,232,184,.48)");
+    }
   }
 }
 
@@ -299,6 +331,24 @@ export function paintDreamSprouts(c: C, w: number, top: number, seed: number) {
     }
     oval(c, x + 8, top - 4, 8, 3, "#70a78d", -0.5);
     oval(c, x + 10, top - 8, 1.5, 2.5, "rgba(225,247,222,.85)");
+    // Delicate lily-of-the-valley chime arc
+    if (n % 2 === 0) {
+      c.beginPath();
+      c.moveTo(x + 24, top);
+      c.quadraticCurveTo(x + 28, top - 22, x + 38, top - 18);
+      c.strokeStyle = "#98ccb2";
+      c.lineWidth = 1;
+      c.stroke();
+      for (let b = 0; b < 3; b++)
+        oval(
+          c,
+          x + 30 + b * 4,
+          top - 17 + b * 2,
+          2,
+          2.6,
+          "rgba(244,252,228,.82)",
+        );
+    }
   }
 }
 

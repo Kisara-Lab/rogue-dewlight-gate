@@ -2,7 +2,7 @@ import type { PhaserActor as ActionActor } from "@dewlight/action-a/phaser";
 import { createActor } from "./content/actors.ts";
 import { creatureAction } from "./action-drivers";
 import Phaser from "phaser";
-import { creatureKind } from "./content/creatures.ts";
+import { creatureKind, type CreatureKind } from "./content/creatures.ts";
 import { creatureTuning, type Enemy } from "./creature";
 
 function drawParryGlint(
@@ -26,7 +26,7 @@ function drawParryGlint(
 export class CreatureDirector {
   private actors = new Map<
     string,
-    { actor: ActionActor; flying: boolean; stalker: boolean }
+    { actor: ActionActor; flying: boolean; variant: CreatureKind }
   >();
   private ink: Phaser.GameObjects.Graphics;
   constructor(private scene: Phaser.Scene) {
@@ -56,18 +56,24 @@ export class CreatureDirector {
     this.actors.forEach((entry) => entry.actor.setVisible(false));
     if (!visible) return;
     const g = this.ink;
-    // Warden links are drawn beneath the creatures, like strands of light.
+    // Warden links are drawn beneath the creatures, as braided crystal threads.
     for (const w of enemies)
       if (w.elite === "warden" && w.hp > 0 && time >= w.bound)
         for (const e of enemies)
           if (e.wardedBy === w.id && e.hp > 0) {
             const pulse = reduced
-              ? 0.4
-              : 0.35 + Math.sin(time * 7 + w.x) * 0.12;
-            g.lineStyle(2, 0x9fe8d4, pulse);
+              ? 0.45
+              : 0.35 + Math.sin(time * 7 + w.x) * 0.14;
+            g.lineStyle(4, 0x72d8ba, pulse * 0.25);
             g.lineBetween(w.x, w.y - 45, e.x, e.y - 30);
-            g.fillStyle(0xd9fff0, pulse * 0.8);
-            g.fillCircle((w.x + e.x) / 2, (w.y + e.y) / 2 - 37, 2.4);
+            g.lineStyle(1.6, 0xb8fae4, pulse);
+            g.lineBetween(w.x, w.y - 45, e.x, e.y - 30);
+            for (const frac of [0.3, 0.5, 0.7]) {
+              const bx = w.x + (e.x - w.x) * frac;
+              const by = w.y - 45 + (e.y - 30 - (w.y - 45)) * frac;
+              g.fillStyle(0xe8fff5, pulse * 0.85);
+              g.fillCircle(bx, by, frac === 0.5 ? 3 : 2);
+            }
           }
     enemies.forEach((e) => {
       if (e.dormant) return;
@@ -88,11 +94,7 @@ export class CreatureDirector {
         hurt = time - e.hurtAt < 0.2;
       let entry = this.actors.get(e.id);
       const isStalker = kind === "stalker";
-      if (
-        !entry ||
-        entry.flying !== tune.flying ||
-        entry.stalker !== isStalker
-      ) {
+      if (!entry || entry.flying !== tune.flying || entry.variant !== kind) {
         entry?.actor.setVisible(false);
         entry = {
           actor: createActor(
@@ -100,9 +102,10 @@ export class CreatureDirector {
             tune.flying ? "moth" : "moss",
             4,
             isStalker,
+            kind,
           ),
           flying: tune.flying,
-          stalker: isStalker,
+          variant: kind,
         };
         this.actors.set(e.id, entry);
       }
@@ -131,21 +134,25 @@ export class CreatureDirector {
         }
       }
       if (dead) return;
-      // Distinct archetype silhouettes & visual motifs over the shared ActionActor rig.
+      // Subtle ambient details integrated with bespoke Canvas 2D skins.
       if (kind === "spitter") {
-        g.fillStyle(0x52c49c, 0.85);
-        g.fillTriangle(e.x - 10, e.y - 42, e.x, e.y - 62, e.x + 10, e.y - 42);
-        g.fillStyle(0xd9ffe6, 0.9);
-        g.fillCircle(e.x + e.dir * 13, e.y - 36, 4);
+        const mx = e.x + e.dir * 16,
+          my = e.y - 38;
+        const charge =
+          e.phase === "windup" && !bound ? 1 - e.warn / tune.windup : 0;
+        g.fillStyle(0x98f7a6, 0.26 + charge * 0.35);
+        g.fillCircle(mx, my, 6 + charge * 6);
+        g.fillStyle(0xeaffd8, 0.85);
+        g.fillCircle(mx, my, 2.2 + charge * 2.2);
       } else if (kind === "crusher") {
-        g.lineStyle(3, 0xb88f62, 0.9);
-        g.strokeRoundedRect(e.x - 24, e.y - 54, 48, 44, 10);
-        g.fillStyle(0x7c5a3f, 0.35);
-        g.fillRoundedRect(e.x - 22, e.y - 52, 44, 40, 8);
+        if (e.phase === "windup" && !bound) {
+          const u = 1 - e.warn / tune.windup;
+          g.lineStyle(2, 0xffe299, 0.4 + u * 0.45);
+          g.strokeEllipse(e.x, e.floor - 1, 66 + u * 18, 12);
+        }
       } else if (kind === "stalker") {
-        g.lineStyle(2.2, 0xe8739e, 0.85);
-        g.lineBetween(e.x - e.dir * 8, e.y - 36, e.x - e.dir * 32, e.y - 44);
-        g.lineBetween(e.x + e.dir * 10, e.y - 26, e.x + e.dir * 34, e.y - 30);
+        g.lineStyle(1.8, 0xf27ea8, 0.55);
+        g.lineBetween(e.x + e.dir * 10, e.y - 24, e.x + e.dir * 32, e.y - 28);
         if (
           !reduced &&
           e.blinkAt !== undefined &&
@@ -153,66 +160,102 @@ export class CreatureDirector {
           e.blinkFromX !== undefined
         ) {
           const fade = 1 - (time - e.blinkAt) / 0.55;
-          g.lineStyle(2, 0xf27ea8, 0.65 * fade);
+          g.lineStyle(6, 0xe8739e, 0.22 * fade);
+          g.lineBetween(e.blinkFromX, e.y - 28, e.x, e.y - 28);
+          g.lineStyle(2, 0xffd0e3, 0.72 * fade);
           g.lineBetween(e.blinkFromX, e.y - 28, e.x, e.y - 28);
           g.strokeCircle(e.blinkFromX, e.y - 28, 18 * fade);
         }
       } else if (kind === "spore") {
         const swell =
           e.phase === "windup" && !bound
-            ? 1 + (1 - e.warn / tune.windup) * 0.6
-            : 1 + (reduced ? 0 : Math.sin(time * 5 + e.home) * 0.08);
-        g.fillStyle(e.phase === "windup" ? 0xff9b6b : 0xbdf27c, 0.32);
-        g.fillCircle(e.x, e.y - 24, 21 * swell);
-        g.lineStyle(2, e.phase === "windup" ? 0xffd28a : 0xd6ff9e, 0.88);
-        g.strokeCircle(e.x, e.y - 24, 18 * swell);
+            ? 1 + (1 - e.warn / tune.windup) * 0.45
+            : 1 + (reduced ? 0 : Math.sin(time * 5 + e.home) * 0.07);
+        g.fillStyle(e.phase === "windup" ? 0xff9b6b : 0xcbf77c, 0.16);
+        g.fillCircle(e.x, e.y - 24, 24 * swell);
+        if (!reduced) {
+          for (let n = 0; n < 3; n++) {
+            const ang = time * 2.1 + n * 2.1 + e.home;
+            g.fillStyle(0xefffba, 0.55);
+            g.fillCircle(
+              e.x + Math.cos(ang) * 18 * swell,
+              e.y - 24 + Math.sin(ang * 1.3) * 14,
+              1.7,
+            );
+          }
+        }
       }
 
       if (e.wardShield) {
         g.lineStyle(2, 0xb9f4df, 0.75);
         g.strokeCircle(e.x, e.y - 34, 32);
+        g.lineStyle(1, 0xe8fff5, 0.45);
+        g.strokeCircle(e.x, e.y - 34, 36);
       }
       if (e.mirageOf) {
-        g.lineStyle(2, 0x8ae8ff, 0.75);
-        g.strokeCircle(e.x, e.y - 30, 26);
+        g.lineStyle(1.6, 0x8ae8ff, 0.65);
+        g.strokeEllipse(e.x, e.y - 30, 46, 56);
       }
       if (e.elite === "thorn") {
         const front = e.dir;
         const flash = Math.max(0, 1 - (time - (e.blockedAt ?? -999)) / 0.25);
-        g.lineStyle(3, flash ? 0xfff1b8 : 0xc69a62, flash ? 0.95 : 0.7);
+        const col = flash ? 0xfff1b8 : 0xd4a96a;
+        g.lineStyle(2.4, col, flash ? 0.95 : 0.75);
         for (let n = -1; n <= 1; n++) {
-          g.lineBetween(
-            e.x + front * 20,
-            e.y - 26 + n * 9,
-            e.x + front * (34 + flash * 8),
-            e.y - 34 + n * 10,
+          const sx = e.x + front * 22,
+            sy = e.y - 28 + n * 10;
+          g.lineBetween(sx, sy, sx + front * (13 + flash * 8), sy - 5);
+        }
+        g.beginPath();
+        g.arc(
+          e.x + front * 10,
+          e.y - 28,
+          24,
+          front > 0 ? -0.9 : Math.PI - 0.9,
+          front > 0 ? 0.9 : Math.PI + 0.9,
+        );
+        g.strokePath();
+      } else if (e.elite === "gale") {
+        const rot = reduced ? 0 : time * 4;
+        for (let n = 0; n < 2; n++) {
+          const a = rot + n * Math.PI;
+          g.lineStyle(1.8, 0x9fe8f2, 0.62);
+          g.beginPath();
+          g.arc(e.x, e.y - 30, 26 + n * 6, a, a + 1.4);
+          g.strokePath();
+        }
+      } else if (e.elite === "warden") {
+        const rot = reduced ? 0 : time * 1.4;
+        g.lineStyle(1.8, 0xffe7a4, 0.75);
+        g.strokeCircle(e.x, e.y - 56, 15);
+        for (let n = 0; n < 4; n++) {
+          const a = rot + (n * Math.PI) / 2;
+          g.fillStyle(0xfff4c9, 0.85);
+          g.fillCircle(
+            e.x + Math.cos(a) * 15,
+            e.y - 56 + Math.sin(a) * 15,
+            2.2,
           );
         }
-      } else if (e.elite === "gale") {
-        g.lineStyle(1.5, 0x9fe8f2, 0.55);
-        for (let n = 0; n < 3; n++)
-          g.lineBetween(
-            e.x - e.dir * (28 + n * 12),
-            e.y - 48 + n * 10,
-            e.x - e.dir * (56 + n * 16),
-            e.y - 48 + n * 10,
-          );
-      } else if (e.elite === "warden") {
-        g.lineStyle(2, 0xffe7a4, 0.7);
-        g.strokeCircle(e.x, e.y - 52, 18);
-        g.fillStyle(0xfff3c7, 0.8);
-        g.fillCircle(e.x, e.y - 52, 4);
       } else if (e.elite === "venom") {
-        g.lineStyle(2, 0x8ef279, 0.75);
-        g.strokeEllipse(e.x, e.floor - 4, 46, 12);
-        g.fillStyle(0xb5ff8f, 0.85);
-        g.fillCircle(e.x - 10, e.y - 38, 3);
-        g.fillCircle(e.x + 12, e.y - 22, 2.5);
+        g.lineStyle(1.8, 0x8ef279, 0.75);
+        g.strokeEllipse(e.x, e.floor - 3, 48, 12);
+        if (!reduced) {
+          for (let n = 0; n < 3; n++) {
+            const p = (time * 0.8 + n * 0.33 + e.home) % 1;
+            g.fillStyle(0xb5ff8f, (1 - p) * 0.85);
+            g.fillCircle(
+              e.x + Math.sin(n * 2.5 + time * 2) * 14,
+              e.floor - 6 - p * 26,
+              2.2,
+            );
+          }
+        }
       } else if (e.elite === "mirage" && !e.mirageOf) {
         const sway = reduced ? 6 : 6 + Math.sin(time * 6) * 4;
-        g.lineStyle(1.6, 0x8ae8ff, 0.55);
-        g.strokeCircle(e.x - sway, e.y - 30, 22);
-        g.strokeCircle(e.x + sway, e.y - 30, 22);
+        g.lineStyle(1.5, 0x8ae8ff, 0.5);
+        g.strokeEllipse(e.x - sway, e.y - 30, 38, 52);
+        g.strokeEllipse(e.x + sway, e.y - 30, 38, 52);
       }
 
       g.fillStyle(

@@ -130,6 +130,31 @@ function texture(
   scene.textures.addCanvas(key, canvas);
 }
 
+function paintGodRays(c: C, region: number) {
+  const tints = [
+    ["rgba(255,232,175,.16)", "rgba(182,238,209,.07)"],
+    ["rgba(165,232,245,.15)", "rgba(218,186,245,.07)"],
+    ["rgba(255,204,158,.15)", "rgba(232,175,212,.07)"],
+  ][region];
+  for (let i = 0; i < 6; i++) {
+    const x = 140 + i * 260,
+      topW = 65 + (i % 3) * 26,
+      botW = topW + 170;
+    const g = c.createLinearGradient(x, 0, x - 220, 1000);
+    g.addColorStop(0, tints[i % 2]);
+    g.addColorStop(0.65, tints[i % 2].replace(/\.[\d]+\)$/, ".03)"));
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    c.beginPath();
+    c.moveTo(x - topW * 0.5, 0);
+    c.lineTo(x + topW * 0.5, 0);
+    c.lineTo(x - 210 + botW * 0.5, 1000);
+    c.lineTo(x - 210 - botW * 0.5, 1000);
+    c.closePath();
+    c.fillStyle = g;
+    c.fill();
+  }
+}
+
 function paintSky(c: C, region: number) {
   [paintDreamSky, paintGlassSky, paintCanopySky][region](c);
 }
@@ -389,19 +414,26 @@ function paintPlatform(
   stroke(
     c,
     [
-      [4, top + 3],
-      [w - 4, top + 3],
+      [4, top + 3.5],
+      [w - 4, top + 3.5],
     ],
-    "rgba(8,22,28,.45)",
-    1.6,
+    "rgba(6,18,24,.58)",
+    2.4,
   );
+  // Subtle stone/brick seams & reflective morning-dew puddles on ground shelves.
+  if (w >= 260 && region === 0) {
+    for (let p = 0; p < Math.floor(w / 240); p++) {
+      const px = 80 + p * 230 + r() * 80;
+      ellipse(c, px, top + 2.5, 22 + r() * 16, 2.2, "rgba(195,244,232,.22)");
+    }
+  }
   stroke(
     c,
     [
       [3, top + 0.5],
       [w - 3, top + 0.5],
     ],
-    "rgba(216,244,186,.82)",
+    "rgba(222,248,194,.86)",
     1.8,
   );
   for (let x = 12; x < w - 8; x += 6 + r() * 11) {
@@ -710,6 +742,7 @@ export class ArtDirector {
   private vistas: GardenVistas;
   private backgrounds: Phaser.GameObjects.Image[] = [];
   private forest: Phaser.GameObjects.TileSprite[] = [];
+  private godRays: Phaser.GameObjects.TileSprite[] = [];
   private ledges: Phaser.GameObjects.Image[] = [];
   private sanctuaries: Phaser.GameObjects.Image[] = [];
   readonly actor: ActionActor;
@@ -755,6 +788,9 @@ export class ArtDirector {
       texture(scene, `forest-${region}`, 1800, 1000, (c) =>
         paintForest(c, region),
       );
+      texture(scene, `god-rays-${region}`, 1600, 1000, (c) =>
+        paintGodRays(c, region),
+      );
       this.backgrounds.push(
         scene.add.image(0, 0, `sky-${region}`).setOrigin(0).setDepth(-30),
       );
@@ -763,7 +799,15 @@ export class ArtDirector {
           .tileSprite(0, 0, 1600, 1000, `forest-${region}`)
           .setOrigin(0)
           .setDepth(-20)
-          .setAlpha(0.7),
+          .setAlpha(0.72),
+      );
+      this.godRays.push(
+        scene.add
+          .tileSprite(0, 0, 1600, 1000, `god-rays-${region}`)
+          .setOrigin(0)
+          .setDepth(-14)
+          .setBlendMode(Phaser.BlendModes.ADD)
+          .setAlpha(0.65),
       );
     }
     texture(scene, "soft-light", 256, 256, (c) =>
@@ -857,6 +901,14 @@ export class ArtDirector {
         .setScale(1)
         .setTileScale(worldH / 1000)
         .setTilePosition(cam.scrollX * 0.19, cam.scrollY * 0.05);
+      const rayPulse = reduced ? 1 : 0.85 + Math.sin(pose.clock * 0.7) * 0.15;
+      this.godRays[i]
+        .setVisible(i === region && rich)
+        .setPosition(cam.scrollX, cam.scrollY)
+        .setSize(worldW * 1.1, worldH * 1.05)
+        .setTileScale(worldH / 1000)
+        .setTilePosition(cam.scrollX * 0.12, cam.scrollY * 0.03)
+        .setAlpha((inCombat ? 0.25 : 0.72) * rayPulse);
     }
     this.ledges.forEach((image, i) => {
       const p = this.platforms[i],

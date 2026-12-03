@@ -31,7 +31,7 @@ export class PhaserActorView implements ActorView {
   showBones = false;
   private echoAt = -999;
   private state: ActorState;
-  private style: RigRenderStyle = { tintAlpha: 0.34 };
+  private style: RigRenderStyle = { tintAlpha: 0.16 };
   /** `texture` is the atlas key whose frames the rig skin names. */
   constructor(
     scene: Phaser.Scene,
@@ -49,6 +49,7 @@ export class PhaserActorView implements ActorView {
     this.trail = scene.add.graphics().setDepth(depth + 0.15);
     this.accents = scene.add.graphics().setDepth(depth - 0.1);
     this.debug = scene.add.graphics().setDepth(depth + 1);
+    const atlas = scene.textures.get(texture);
     const add = (
       name: string,
       frame: string,
@@ -56,6 +57,11 @@ export class PhaserActorView implements ActorView {
       h: number,
       originY = 0.5,
     ) => {
+      if (!atlas?.has(frame)) {
+        console.error(
+          `[action-a] missing atlas frame "${frame}" in "${texture}"`,
+        );
+      }
       const part = new RigPart(scene.textures.getFrame(texture, frame))
         .setDisplaySize(w, h)
         .setOrigin(0.5, originY);
@@ -66,12 +72,16 @@ export class PhaserActorView implements ActorView {
     for (const s of rig.skin.filter((s) => (s.depth ?? 0) < 0))
       add(s.bone, s.texture, s.width, s.height, s.originY);
     const leg = rig.legSkin;
+    const legFrame = leg.legFrame ?? "leg";
+    const shinFrame = leg.shinFrame ?? "limb";
+    const jointFrame = leg.jointFrame ?? "joint";
+    const bootFrame = leg.bootFrame ?? "boot";
     for (let i = 0; i < 2; i++) {
-      add(`thigh${i}`, "leg", leg.width, rig.leg * 1.3);
-      add(`shin${i}`, "limb", leg.shin, rig.leg * 1.3);
-      add(`knee${i}`, "joint", leg.knee, leg.knee);
-      add(`ankle${i}`, "joint", leg.ankle, leg.ankle);
-      add(`foot${i}`, "boot", leg.footWidth, leg.footHeight, 0.82);
+      add(`thigh${i}`, legFrame, leg.width, rig.leg * 1.3);
+      add(`shin${i}`, shinFrame, leg.shin, rig.leg * 1.3);
+      add(`knee${i}`, jointFrame, leg.knee, leg.knee);
+      add(`ankle${i}`, jointFrame, leg.ankle, leg.ankle);
+      add(`foot${i}`, bootFrame, leg.footWidth, leg.footHeight, 0.82);
     }
     for (const s of rig.skin
       .filter((s) => (s.depth ?? 0) >= 0)

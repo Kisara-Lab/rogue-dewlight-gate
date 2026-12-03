@@ -24,6 +24,8 @@ export type CreaturePhase =
 export interface PlayerView {
   x: number;
   y: number;
+  vx?: number;
+  onGround?: boolean;
   hp?: number;
   /** A sword swing or skill is winding up or hitting right now. */
   attacking?: boolean;
@@ -134,6 +136,11 @@ export interface Enemy {
   splitDone?: boolean;
   miragePending?: boolean;
   mirageOf?: string;
+  /** Squad flanking & separation hints assigned by coordinateCreatures. */
+  flankSide?: -1 | 1;
+  sepPush?: number;
+  supportX?: number;
+  altOffset?: number;
 }
 
 export type CreatureEvent =
@@ -192,6 +199,12 @@ export function liftCreature(e: Enemy) {
   if (e.hp <= 0) return;
   const t = creatureTuning(e);
   if (t.superArmorOnWindup && e.phase === "windup") return;
+  if (
+    t.attackMode === "explode" &&
+    e.phase === "windup" &&
+    e.fuseAt !== undefined
+  )
+    return;
   e.liftVy = -t.liftSpeed;
   e.liftOffset = Math.min(0, e.liftOffset ?? 0);
   e.phase = "recover";
@@ -216,6 +229,7 @@ export function hurtCreature(
     e.blockedAt = time;
     e.hitDirection = direction;
     e.shove = direction * 20;
+    e.cool = Math.min(e.cool, time + 0.25);
     e.seenAt = time;
     return "blocked";
   }
@@ -235,11 +249,19 @@ export function hurtCreature(
     e.phase === "windup" &&
     !armorBreak
   );
+  const liveSporeFuse =
+    t.attackMode === "explode" &&
+    e.phase === "windup" &&
+    e.fuseAt !== undefined;
   e.hp--;
   e.hurtAt = time;
   e.hitDirection = direction;
   e.seenAt = time;
-  if (!superArmor) {
+  if (liveSporeFuse && e.hp > 0) {
+    // Keep the lit spore fuse ticking while knocking the swelling bomb into crowds.
+    e.x = clamp(e.x + direction * 14, roamMin(e, t), roamMax(e, t));
+    e.shove = direction * Math.max(36, push) * SHOVE_RATE;
+  } else if (!superArmor) {
     e.phase = "recover";
     e.phaseAt = time;
     e.warn = 0;
@@ -321,6 +343,7 @@ export function reviveCreature(e: Enemy, time: number) {
   e.exploded = false;
   e.splitDone = false;
   e.miragePending = false;
+  e.flankSide = e.sepPush = e.supportX = e.altOffset = undefined;
 }
 
 /** Drive a creature down: one in the air is thrown at the ground and
@@ -329,6 +352,12 @@ export function slamCreature(e: Enemy) {
   if (e.hp <= 0) return;
   const t = creatureTuning(e);
   if (t.superArmorOnWindup && e.phase === "windup") return;
+  if (
+    t.attackMode === "explode" &&
+    e.phase === "windup" &&
+    e.fuseAt !== undefined
+  )
+    return;
   if (e.liftVy !== undefined && (e.liftOffset ?? 0) < -12) {
     e.liftVy = 760;
     e.rebound = true;
@@ -468,8 +497,12 @@ export function coordinateCreatures(
   let waiting: Enemy | undefined,
     waitingScore = Infinity,
     ready: Enemy | undefined,
-    readyDistance = Infinity,
-    newest: Enemy | undefined;
+    readyScore = Infinity,
+    newest: Enemy | undefined,
+    coolingHolder: Enemy | undefined;
+  const active: Enemy[] = [];
+  const meleeFighters: Enemy[] = [];
+  const wardens: Enemy[] = [];
   /** Word of a wound or a fall: nearby creatures stop waiting for their turn. */
   const rally = (at: Enemy, radius: number) => {
     for (const other of enemies) {
@@ -481,6 +514,10 @@ export function coordinateCreatures(
         Math.abs(other.floor - at.floor) >= FIGHT_HEIGHT
       )
         continue;
+      const ot = creatureTuning(other);
+      if (at.hp <= 0 && ot.scare > 0 && Math.abs(other.x - at.x) < 220) {
+        other.scareAt = time;
+      }
       other.cool = Math.min(other.cool, time + 0.2);
       other.seenAt = time;
       if (other.phase === "patrol" || other.phase === "return") {
@@ -499,6 +536,9 @@ export function coordinateCreatures(
       }
       continue;
     }
+    e.sepPush = 0;
+    e.flankSide = undefined;
+    e.supportX = undefined;
     if (e.hurtAt > -100 && e.heardAt !== e.hurtAt) {
       e.heardAt = e.hurtAt;
       rally(e, ALERT_RANGE * 0.75);
@@ -507,6 +547,10 @@ export function coordinateCreatures(
     const near =
       Math.abs(e.x - player.x) < FIGHT_RANGE &&
       Math.abs(e.floor - player.y) < FIGHT_HEIGHT;
+    if (near) {
+      active.push(e);
+      if (e.elite === "warden") wardens.push(e);
+    }
     // Flyers in one fight fly at staggered heights, whatever they are doing.
     e.slot = tune.flying && near ? fliers++ : undefined;
     if (e.phase === "windup" || e.phase === "strike") {
@@ -530,23 +574,113 @@ export function coordinateCreatures(
       else e.token = e.go = false;
       continue;
     }
+    if (
+      !tune.flying &&
+      e.elite !== "warden" &&
+      (tune.attackMode === "melee" || tune.attackMode === "lunge")
+    ) {
+      meleeFighters.push(e);
+    }
     e.go = false;
     const distance = Math.abs(e.x - player.x);
+    const inRange =
+      distance < tune.strikeRange &&
+      Math.abs(player.y - e.y) < tune.strikeHeight;
+    const canAct = time >= e.cool && inRange;
+    const actionScore = (canAct ? 0 : 1e6) + distance - (time - e.phaseAt) * 40;
     if (e.token) {
       holders++;
-      if (e.phase === "engage" && distance < readyDistance) {
-        ready = e;
-        readyDistance = distance;
+      if (e.phase === "engage") {
+        if (actionScore < readyScore) {
+          ready = e;
+          readyScore = actionScore;
+        }
+        if (!canAct && (!coolingHolder || e.cool > coolingHolder.cool)) {
+          coolingHolder = e;
+        }
       }
       continue;
     }
     e.token = false;
     if (e.phase !== "engage") continue;
-    // The nearest goes first; the longer one has waited, the sooner its turn.
-    const score = distance - (time - e.phaseAt) * 30;
+    // Ready attackers cut to the front; waiting enemies still escalate over time.
+    const score = actionScore;
     if (score < waitingScore) {
       waiting = e;
       waitingScore = score;
+    }
+  }
+  // Gentle pairwise horizontal separation so fighters never stack on the same pixel.
+  for (let i = 0; i < active.length; i++) {
+    for (let j = i + 1; j < active.length; j++) {
+      const a = active[i],
+        b = active[j];
+      const ta = creatureTuning(a),
+        tb = creatureTuning(b);
+      if (ta.flying !== tb.flying || Math.abs(a.floor - b.floor) >= 80)
+        continue;
+      if (
+        (a.elite === "warden" || b.elite === "warden") &&
+        Math.abs(a.x - b.x) < 70
+      )
+        continue;
+      const minSep = a.type === 3 || b.type === 3 ? 62 : 46;
+      const gap = Math.abs(a.x - b.x);
+      if (gap < minSep) {
+        const pushDir =
+          Math.abs(a.x - b.x) < 1e-3
+            ? a.id < b.id
+              ? -1
+              : 1
+            : a.x < b.x
+              ? -1
+              : 1;
+        const strength = (1 - gap / minSep) * 85;
+        a.sepPush = (a.sepPush ?? 0) + pushDir * strength;
+        b.sepPush = (b.sepPush ?? 0) - pushDir * strength;
+      }
+    }
+  }
+  // If multiple ground melee fighters crowd one side, nudge one to flank across.
+  if (meleeFighters.length >= 2) {
+    const left = meleeFighters.filter((m) => m.x < player.x);
+    const right = meleeFighters.filter((m) => m.x >= player.x);
+    if (left.length >= 2 && right.length === 0) {
+      const flanker =
+        left.find((m) => m.phase === "engage" && !m.token) ?? left[1];
+      flanker.flankSide = 1;
+    } else if (right.length >= 2 && left.length === 0) {
+      const flanker =
+        right.find((m) => m.phase === "engage" && !m.token) ?? right[1];
+      flanker.flankSide = -1;
+    }
+  }
+  // Wardens seek a safe backline anchor behind their nearest active ally.
+  const wardenRadius = ELITES.warden.auraRadius ?? 420;
+  for (const w of wardens) {
+    const wTune = creatureTuning(w);
+    let bestAlly: Enemy | undefined,
+      bestDist = Infinity;
+    for (const ally of active) {
+      if (
+        ally === w ||
+        ally.elite === "warden" ||
+        Math.abs(ally.floor - w.floor) >= 170
+      )
+        continue;
+      const d = Math.abs(ally.x - w.x);
+      if (d <= wardenRadius && d < bestDist) {
+        bestAlly = ally;
+        bestDist = d;
+      }
+    }
+    if (bestAlly) {
+      const away = bestAlly.x >= player.x ? 1 : -1;
+      w.supportX = clamp(
+        bestAlly.x + away * 135,
+        roamMin(w, wTune),
+        roamMax(w, wTune),
+      );
     }
   }
   // A player in trouble gets a breather; a healthy one faces a real squad.
@@ -561,9 +695,17 @@ export function coordinateCreatures(
     newest.cool = Math.max(newest.cool, time + 0.4);
     holders--;
   }
-  if (waiting && holders < slots) {
-    waiting.token = true;
-    if (Math.abs(waiting.x - player.x) < readyDistance) ready = waiting;
+  if (waiting) {
+    if (holders < slots) {
+      waiting.token = true;
+      if (waitingScore < readyScore) ready = waiting;
+    } else if (waitingScore < 1e5 && readyScore >= 1e6 && coolingHolder) {
+      // Unblock ready ranged/flank fighters when close melee allies are cooling down.
+      coolingHolder.token = false;
+      coolingHolder.go = false;
+      waiting.token = true;
+      ready = waiting;
+    }
   }
   if (ready && time - lastWarn >= WARN_GAP) ready.go = true;
 }
@@ -668,7 +810,8 @@ export function stepCreature(
         const speed = t.projectileSpeed ?? 390;
         const sx = e.x + e.attackDir * 24;
         const sy = e.y - 34;
-        const tx = player.x - sx;
+        const leadX = clamp((player.vx ?? 0) * 0.2, -90, 90);
+        const tx = player.x + leadX - sx;
         const ty = clamp(player.y - 34 - sy, -140, 140);
         const len = Math.max(1, Math.hypot(tx, ty));
         const vx = (tx / len) * speed;
@@ -716,9 +859,22 @@ export function stepCreature(
       e.attackHit = true;
     }
     if (age >= t.strikeTime) {
-      enter("recover");
       e.cool = time + t.cooldown * (low ? t.lowCooldown : 1);
       e.token = false;
+      const postAway = player.x < e.x ? 1 : -1;
+      const postRoom = postAway < 0 ? e.x - lo : hi - e.x;
+      if (
+        t.attackMode === "lunge" &&
+        t.hop &&
+        distance < 140 &&
+        postRoom > 45 &&
+        time - (e.hopAt ?? -Infinity) > t.hop.cooldown
+      ) {
+        e.hopDir = postAway;
+        enter("hop");
+      } else {
+        enter("recover");
+      }
     }
   } else if (e.phase === "recover") {
     if (age >= t.recover) enter(aware ? "engage" : "return");
@@ -801,7 +957,12 @@ export function stepCreature(
       enter("hop");
     } else if (
       t.pass &&
-      (dodge || (waiting && age > 1) || room < 30) &&
+      !(e.elite === "warden" && e.supportX !== undefined) &&
+      (dodge ||
+        (waiting && age > 1) ||
+        room < 30 ||
+        (e.flankSide !== undefined && e.flankSide === -toward) ||
+        (t.attackMode === "ranged" && distance < 125 && room < 35)) &&
       time - (e.passAt ?? -Infinity) > t.pass.cooldown &&
       Math.abs(clamp(player.x + toward * t.pass.offset, lo, hi) - e.x) > 70
     ) {
@@ -810,15 +971,23 @@ export function stepCreature(
       enter("pass");
     } else {
       let cornered = false;
-      if (scared || dodge || distance < near) {
+      if (e.elite === "warden" && e.supportX !== undefined) {
+        const diff = e.supportX - e.x;
+        if (Math.abs(diff) > 18) move(diff < 0 ? -1 : 1, t.chase * 0.95);
+      } else if (scared || dodge || distance < near) {
         move(away, t.retreat);
         // Nowhere left to back into: stand and fight.
         cornered = Math.abs(e.x - before) < 1e-6;
       } else if (distance > far) move(toward, t.chase);
       // Waiting for a slot is not permission to stand still: keep pressing.
       else if (waiting) move(toward, t.walk * 1.2);
+      if (e.sepPush && Math.abs(e.sepPush) > 2) {
+        move(Math.sign(e.sepPush), Math.min(85, Math.abs(e.sepPush)));
+      }
+      const supporting = e.elite === "warden" && e.supportX !== undefined;
       const inRange =
-        distance < t.strikeRange && Math.abs(player.y - e.y) < t.strikeHeight;
+        distance < (supporting ? Math.min(t.strikeRange, 95) : t.strikeRange) &&
+        Math.abs(player.y - e.y) < t.strikeHeight;
       if (!inRange) e.inRangeAt = undefined;
       else e.inRangeAt ??= time;
       const patience = t.patience * (low ? t.lowPatience : 1);
@@ -839,8 +1008,14 @@ export function stepCreature(
         if (t.attackMode === "lunge" && t.blinkDistance) {
           e.blinkFromX = e.x;
           e.blinkAt = time;
-          // Blink to the far flank inside the legal roam bounds.
-          e.x = clamp(player.x + toward * t.blinkDistance, lo, hi);
+          // Blink to the far flank inside legal roam bounds; if pinned at a wall, take open mid-range front.
+          const behindX = clamp(player.x + toward * t.blinkDistance, lo, hi);
+          const frontX = clamp(player.x - toward * t.blinkDistance, lo, hi);
+          e.x =
+            Math.abs(behindX - player.x) < 75 &&
+            Math.abs(frontX - player.x) > Math.abs(behindX - player.x)
+              ? frontX
+              : behindX;
           const postToward = player.x < e.x ? -1 : 1;
           e.attackDir = postToward;
           e.dir = postToward;
@@ -862,8 +1037,17 @@ export function stepCreature(
   e.stackY =
     (e.stackY ?? 0) +
     ((e.slot ?? 0) * t.stack - (e.stackY ?? 0)) * (1 - Math.exp(-dt * 5));
+  if (t.flying && t.kind === "moth") {
+    const targetAlt = aware ? clamp(e.floor - player.y - t.hover, -12, 105) : 0;
+    e.altOffset =
+      (e.altOffset ?? 0) +
+      (targetAlt - (e.altOffset ?? 0)) * (1 - Math.exp(-dt * 4));
+  }
   const float = t.flying
-    ? t.hover + Math.sin(time * 2 + e.home) * t.bob + e.stackY
+    ? t.hover +
+      Math.sin(time * 2 + e.home) * t.bob +
+      e.stackY +
+      (e.altOffset ?? 0)
     : 0;
   // The moth's dive stays within the same readable vertical attack band.
   const dive =

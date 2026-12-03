@@ -331,3 +331,91 @@ test("刺棘射手、石壳重锤霸体、影刃瞬移与爆裂孢囊机制各�
   hurtCreature(mirage, 1.2, 1, 12, true);
   assert.equal(mirage.miragePending, true);
 });
+
+test("cooling melee blockers yield go-token to ready spitter and close allies separate", () => {
+  const player: PlayerView = { x: 1000, y: 1100, vx: 0, onGround: true, hp: 5 };
+  const m1 = spawn(1060, "m1", 0);
+  const m2 = spawn(1062, "m2", 0);
+  const spitter = spawn(1310, "s1", 2);
+  m1.phase = m2.phase = spitter.phase = "engage";
+  m1.phaseAt = m2.phaseAt = spitter.phaseAt = 1;
+  m1.seenAt = m2.seenAt = spitter.seenAt = 1;
+  m1.cool = m2.cool = 99;
+  m1.token = m2.token = true;
+  spitter.cool = 0;
+  const events: CreatureEvent[] = [];
+  for (let time = 1 + DT; time < 3.5; time += DT) {
+    coordinateCreatures([m1, m2, spitter], time, player);
+    stepCreature(m1, time, DT, player, events);
+    stepCreature(m2, time, DT, player, events);
+    stepCreature(spitter, time, DT, player, events);
+  }
+  assert.ok(
+    events.some((ev) => ev.kind === "projectile"),
+    "ready spitter should fire despite cooling melee blockers",
+  );
+  assert.ok(
+    Math.abs(m1.x - m2.x) >= 24,
+    `overlapping allies should separate, gap=${Math.abs(m1.x - m2.x)}`,
+  );
+});
+
+test("live spore windup fuse survives knockback shove and detonates cleanly", () => {
+  const spore = spawn(1050, "spore-live", 5);
+  spore.hp = 3;
+  spore.phase = "windup";
+  spore.phaseAt = 1;
+  spore.fuseAt = 1;
+  spore.warn = CREATURES.spore.windup;
+  const events: CreatureEvent[] = [];
+  const res = hurtCreature(spore, 1.1, 1, 90);
+  assert.equal(res, "hit");
+  assert.equal(spore.phase, "windup");
+  assert.ok((spore.shove ?? 0) > 0);
+  const beforeX = spore.x;
+  for (let time = 1.1 + DT; time < 2.2; time += DT) {
+    stepCreature(spore, time, DT, { x: 1000, y: 1100, hp: 5 }, events);
+  }
+  assert.ok(spore.x > beforeX + 20, "shoved live spore travels across arena");
+  assert.ok(events.some((ev) => ev.kind === "explode"));
+});
+
+test("stalker avoids wall-pinned face overlap and warden seeks safe backline", () => {
+  const stalker = spawn(1200, "stalker-corner", 4);
+  stalker.hp = 3;
+  stalker.arena = "corner-test";
+  stalker.edgeMin = 1000;
+  stalker.edgeMax = 1420;
+  stalker.phase = "engage";
+  stalker.phaseAt = 0;
+  stalker.seenAt = 0;
+  const cornerPlayer: PlayerView = { x: 1390, y: 1100, hp: 5 };
+  let blinkedAt: number | undefined;
+  for (let time = DT; time < 1.5 && blinkedAt === undefined; time += DT) {
+    coordinateCreatures([stalker], time, cornerPlayer);
+    stepCreature(stalker, time, DT, cornerPlayer);
+    if (stalker.blinkAt !== undefined) blinkedAt = stalker.x;
+  }
+  assert.ok(blinkedAt !== undefined);
+  assert.ok(
+    Math.abs(blinkedAt! - cornerPlayer.x) >= 75,
+    `stalker blinked onto player face at x=${blinkedAt}`,
+  );
+
+  const tank = spawn(1120, "tank", 3);
+  const warden = spawn(1060, "warden", 0);
+  warden.elite = "warden";
+  tank.phase = warden.phase = "engage";
+  tank.phaseAt = warden.phaseAt = 0;
+  tank.seenAt = warden.seenAt = 0;
+  const hero: PlayerView = { x: 960, y: 1100, hp: 5 };
+  for (let time = DT; time < 1.8; time += DT) {
+    coordinateCreatures([tank, warden], time, hero);
+    stepCreature(tank, time, DT, hero);
+    stepCreature(warden, time, DT, hero);
+  }
+  assert.ok(
+    warden.supportX !== undefined && warden.x > tank.x,
+    `warden should hold backline behind ally, warden.x=${warden.x}, tank.x=${tank.x}`,
+  );
+});

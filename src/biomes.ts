@@ -229,9 +229,22 @@ export function paintGlassSky(c: C) {
       n % 2 ? "rgba(221,200,234,.12)" : "rgba(173,232,235,.17)",
       a,
     );
+    // Stained-glass leadwork spokes radiating inside the eclipse rose window.
+    c.beginPath();
+    c.moveTo(1120 + Math.cos(a) * 28, 230 + Math.sin(a) * 28);
+    c.lineTo(1120 + Math.cos(a) * 102, 230 + Math.sin(a) * 102);
+    c.strokeStyle = "rgba(226,238,248,.16)";
+    c.lineWidth = 0.9;
+    c.stroke();
   }
   crystal(c, 1120, 285, 77, 140, 0.8);
   halo(c, 1120, 230, 72, "rgba(213,247,237,.2)");
+  // Reflective glass water-horizon band across lower glass sky.
+  c.fillStyle = gradient(c, 0, 820, 0, 1000, [
+    "rgba(145,212,226,.08)",
+    "rgba(189,165,219,.04)",
+  ]);
+  c.fillRect(0, 840, 1600, 160);
   for (let layer = 0; layer < 3; layer++) {
     for (let n = 0; n < 15; n++) {
       const x = n * 135 + (layer % 2) * 50,
@@ -351,6 +364,17 @@ export function paintCanopySky(c: C) {
   blossom(c, 0, -730, 120);
   ring(c, 0, -730, 145, 0.15);
   c.restore();
+  // Dusk amber cloud ribbons drifting across the canopy sky.
+  for (let n = 0; n < 5; n++) {
+    ellipse(
+      c,
+      240 + n * 280,
+      300 + (n % 2) * 55,
+      150,
+      18,
+      n % 2 ? "rgba(247,196,170,.08)" : "rgba(196,174,226,.08)",
+    );
+  }
   for (let n = 0; n < 10; n++) {
     const x = 90 + n * 170,
       y = 610 + Math.sin(n * 2) * 180;
@@ -712,6 +736,7 @@ export function paintLedgeDetails(
     for (let n = 0; n < Math.ceil(w / 180); n++) {
       const x = 22 + random(n) * (w - 44);
       crystal(c, x, top, 12, 17 + random(n + 5) * 15, 0.65);
+      crystal(c, x - 9, top, 7, 10 + random(n + 2) * 8, 0.55);
       c.beginPath();
       c.moveTo(x + 14, top + 19);
       c.lineTo(x + 14, top + 52);
@@ -731,6 +756,11 @@ export function paintLedgeDetails(
       c.stroke();
       bell(c, x - 2, top - 29, 7, true);
       leaf(c, x, top - 5, 15, 3, -0.6, "#90b58b");
+      // Amber bracket shelf-fungi on the stony edge
+      if (n % 2 === 0) {
+        ellipse(c, x + 18, top + 9, 9, 3.5, "rgba(237,193,130,.65)");
+        halo(c, x + 18, top + 9, 12, "rgba(255,212,150,.15)");
+      }
     }
     c.beginPath();
     c.moveTo(5, top + 12);

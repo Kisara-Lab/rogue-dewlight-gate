@@ -63,6 +63,7 @@ import { SfxEngine } from "./sfx";
 import { attractPickup } from "./pickups";
 import { GuardianArt } from "./boss-art";
 import {
+  coordinateTwins,
   createGuardian,
   stepGuardian,
   hitGuardian,
@@ -80,6 +81,18 @@ import {
 } from "./content/creatures.ts";
 import { ELITES, ELITE_KINDS } from "./content/elites.ts";
 import { drawMonument } from "./entities";
+import {
+  drawBead,
+  drawBossBarrier,
+  drawCombatProp,
+  drawEncounterSeal,
+  drawGroundPit,
+  drawMemory,
+  drawPortal,
+  drawPrism,
+  drawRoomGate,
+  drawSpringPad,
+} from "./world-props-art";
 import { CreatureDirector } from "./creature-art";
 import {
   coordinateCreatures,
@@ -1262,7 +1275,8 @@ class Journey extends Phaser.Scene {
     this.roomBannerAt = this.clock;
     this.hp = this.maxHp;
     this.energy = 100;
-    this.hurtAt = this.clock;
+    this.hurtAt = -999;
+    this.invulnUntil = this.clock + 1.5;
     this.attackAt = -999;
     this.dashAt = -999;
     this.bindAt = -999;
@@ -1455,6 +1469,16 @@ class Journey extends Phaser.Scene {
   }
 
   private stepBosses(now: number, dt: number) {
+    if (this.freezePreviewAi) return;
+    const twinSync = coordinateTwins(this.bosses, now, this);
+    if (twinSync.survivorEnraged) {
+      const s = twinSync.survivorEnraged;
+      this.effects.burst(s.x, s.y - 60, now, "awaken", reduced);
+      this.skillArt.wave(s.x, s.y, now, 1, true);
+      sfx.play("bossRoar");
+      toast(`${s.name}孤影狂怒 · 招式全面提速`);
+      if (!reduced && preferences.shake) this.cameras.main.shake(300, 0.009);
+    }
     for (const b of this.bosses) {
       if (b.hp <= 0 || b.phase === "defeated") continue;
       if (b.phase === "sleep" && Math.abs(this.x - b.arena.x) > 1500) continue;
@@ -1634,8 +1658,11 @@ class Journey extends Phaser.Scene {
   private spawnMirageClone(parent: Enemy, now: number) {
     const lo = parent.edgeMin ?? parent.home - 240;
     const hi = parent.edgeMax ?? parent.home + 240;
-    const awayDir = this.x < parent.x ? 1 : -1;
-    const cloneX = Phaser.Math.Clamp(this.x + awayDir * 120, lo + 20, hi - 20);
+    const oppSide = parent.x >= this.x ? -1 : 1;
+    let cloneX = Phaser.Math.Clamp(this.x + oppSide * 135, lo + 20, hi - 20);
+    if (Math.abs(cloneX - this.x) < 70) {
+      cloneX = Phaser.Math.Clamp(this.x - oppSide * 145, lo + 20, hi - 20);
+    }
     const clone: Enemy = {
       ...parent,
       id: `mirage-${parent.id}-${++this.projSerial}`,
@@ -2265,6 +2292,8 @@ class Journey extends Phaser.Scene {
   bindTarget = { x: 0, y: 0 };
   landingSpeed = 0;
   hurtAt = -999;
+  invulnUntil = -999;
+  private freezePreviewAi = false;
   hitDirection = 0;
   readonly doll = new DollHitController(HIT_PROFILES);
   private hitSerial = 0;
@@ -2341,8 +2370,16 @@ class Journey extends Phaser.Scene {
     }
     this.bosses = list;
     this.guardian = list.find((b) => b.bossId === "dew-crown")!;
-    while (this.guardianArts.length < list.length)
-      this.guardianArts.push(new GuardianArt(this));
+    while (this.guardianArts.length < list.length) {
+      const b = list[this.guardianArts.length];
+      const variant =
+        b.bossId === "twin"
+          ? b.id.endsWith("-right")
+            ? "twin-right"
+            : "twin-left"
+          : b.bossId;
+      this.guardianArts.push(new GuardianArt(this, variant));
+    }
     this.guardianArt = this.guardianArts[0];
     this.guardianArts.forEach((art, i) =>
       art.actor.setVisible(i < list.length),
@@ -2362,7 +2399,8 @@ class Journey extends Phaser.Scene {
     this.onGround = false;
     this.groundIndex = -1;
     this.safe = { x: this.x, y: this.y };
-    this.hurtAt = this.clock;
+    this.hurtAt = -999;
+    this.invulnUntil = this.clock + 1.5;
     this.attackAt = -999;
     this.dashAt = -999;
     this.bindAt = -999;
@@ -2704,6 +2742,127 @@ class Journey extends Phaser.Scene {
     syncBgm(0);
     if (quality === "webgpu") void applyGraphics("webgpu");
     render();
+    if (import.meta.env.DEV) {
+      const preview = new URLSearchParams(window.location.search).get("scene");
+      if (preview === "opening") {
+        start(false);
+      } else if (preview === "showcase") {
+        start(false);
+        this.freezePreviewAi = true;
+        this.training = false;
+        this.guideEnabled = false;
+        toastUntil = 0;
+        this.x = 580;
+        this.y = GROUND_Y;
+        this.facing = 1;
+        this.safe = { x: this.x, y: this.y };
+        this.enemies = ([0, 1, 2, 3, 4, 5] as const).map((type, idx) => {
+          const ex = 720 + idx * 88;
+          return {
+            x: ex,
+            y: type === 1 || type === 5 ? GROUND_Y - 78 : GROUND_Y,
+            home: ex,
+            floor: GROUND_Y,
+            type,
+            hp: creatureTuning({ type }).baseHp,
+            maxHp: creatureTuning({ type }).baseHp,
+            dir: -1,
+            bound: 0,
+            warn: 0,
+            cool: 999,
+            id: `showcase-${idx}`,
+            phase: "patrol" as const,
+            phaseAt: 0,
+            hurtAt: -999,
+            diedAt: -999,
+            attackDir: -1,
+            attackHit: false,
+            gait: 0,
+            minX: ex - 10,
+            maxX: ex + 10,
+            edgeMin: 600,
+            edgeMax: 1400,
+            inRangeAt: undefined,
+            seenAt: -999,
+          };
+        });
+        this.framing.reset();
+        render();
+      } else if (preview === "bosses") {
+        start(false);
+        this.freezePreviewAi = true;
+        this.training = false;
+        this.guideEnabled = false;
+        toastUntil = 0;
+        this.x = 460;
+        this.y = GROUND_Y;
+        this.facing = 1;
+        this.region = 1;
+        this.safe = { x: this.x, y: this.y };
+        this.enemies = [];
+        const specs: readonly [BossId, number, number][] = [
+          ["dew-crown", 0, 640],
+          ["twin", -150, 810],
+          ["twin", 150, 960],
+          ["mirror", 0, 1120],
+          ["final", 0, 1290],
+        ];
+        this.bosses = specs.map(([id, offset, bx]) => {
+          const b = createGuardian(false, save.difficulty, id, offset);
+          b.x = bx;
+          b.y = GROUND_Y;
+          b.arena = { ...b.arena, x: bx, y: GROUND_Y, left: 0, right: 2400 };
+          b.phase = "stalk";
+          b.phaseAt = this.clock;
+          b.until = 999;
+          b.facing = -1;
+          return b;
+        });
+        while (this.guardianArts.length < this.bosses.length)
+          this.guardianArts.push(new GuardianArt(this));
+        this.guardianArts.forEach((art, i) =>
+          art.actor.setVisible(i < this.bosses.length),
+        );
+        this.framing.reset();
+        render();
+      } else if (preview === "encounter") {
+        start(false);
+        this.x = encounters[0].x;
+        this.y = encounters[0].y;
+        this.safe = { x: this.x, y: this.y };
+        this.framing.reset();
+        render();
+      } else if (
+        preview === "twin" ||
+        preview === "mirror" ||
+        preview === "final"
+      ) {
+        start(false);
+        const profile = BOSSES[preview];
+        this.rematchBoss(preview);
+        toastUntil = 0;
+        for (const b of this.bosses) {
+          if (b.bossId === preview) {
+            b.phase = "stalk";
+            b.phaseAt = this.clock;
+            b.until = this.clock + 2.5;
+          }
+        }
+        this.x = profile.x - 240;
+        this.y = profile.y;
+        this.region = Math.min(2, Math.floor(profile.room / 2));
+        this.framing.reset();
+        render();
+      } else if (preview === "landmarks") {
+        start(false);
+        if (!save.stones.includes(0)) save.stones.push(0);
+        this.x = 3540;
+        this.y = GROUND_Y;
+        this.safe = { x: this.x, y: this.y };
+        this.framing.reset();
+        render();
+      }
+    }
   }
   clearInput() {
     this.doll.clearBuffer();
@@ -2779,6 +2938,8 @@ class Journey extends Phaser.Scene {
     this.vx = 0;
     this.vy = 0;
     this.hurtAt = -999;
+    this.invulnUntil = -999;
+    this.freezePreviewAi = false;
     this.attackAt = -999;
     this.dashAt = -999;
     this.bindAt = -999;
@@ -3583,7 +3744,7 @@ class Journey extends Phaser.Scene {
     }
     for (const hit of skillStep.hits) this.resolveSkillHit(hit);
     if (this.y > GROUND_Y + 190) {
-      if (this.clock - this.hurtAt < 1.5) {
+      if (this.clock < this.invulnUntil || this.clock - this.hurtAt < 1.5) {
         this.doll.reset();
         this.art.actor.reset();
         this.vx = 0;
@@ -3608,6 +3769,8 @@ class Journey extends Phaser.Scene {
     const view = this.enemyView;
     view.x = this.x;
     view.y = this.y;
+    view.vx = this.vx;
+    view.onGround = this.onGround;
     view.hp = this.hp;
     view.attacking = !!swing && swing.phase !== "recovery";
     view.casting =
@@ -3617,38 +3780,40 @@ class Journey extends Phaser.Scene {
     this.tickEncounters(now);
     this.tickRespawns(now);
     this.applyEliteAuras(now);
-    coordinateCreatures(
-      this.enemies.filter((e) => !e.dormant),
-      now,
-      view,
-    );
     const events: CreatureEvent[] = [];
-    this.enemies.forEach((e) => {
-      if (Math.abs(e.x - this.x) > 1300) {
-        // Out of the fight: forget it and head home.
-        if (e.phase !== "patrol") e.phase = "return";
-        e.warn = 0;
-        e.token = e.go = undefined;
-        e.cool = Math.max(e.cool, now + 0.3);
-        return;
-      }
-      const before = e.phase;
-      if (
-        stepCreature(e, now, dt, view, events) &&
-        this.damage(false, this.x - e.x, {
-          kind: creatureTuning(e).flying ? "flying" : "ground",
-          sourceX: e.x,
-          sourceY: e.y,
-          direction: e.attackDir,
-          instance: `${e.id}:strike:${e.phaseAt}`,
-        })
-      )
-        staggerCreature(e, now, e.x < this.x ? -1 : 1);
-      if (e.phase === "windup" && before !== "windup") {
-        sound(creatureTuning(e).flying ? 330 : 210);
-        if (creatureKind(e.type) === "stalker") sfx.play("blink");
-      }
-    });
+    if (!this.freezePreviewAi) {
+      coordinateCreatures(
+        this.enemies.filter((e) => !e.dormant),
+        now,
+        view,
+      );
+      this.enemies.forEach((e) => {
+        if (Math.abs(e.x - this.x) > 1300) {
+          // Out of the fight: forget it and head home.
+          if (e.phase !== "patrol") e.phase = "return";
+          e.warn = 0;
+          e.token = e.go = undefined;
+          e.cool = Math.max(e.cool, now + 0.3);
+          return;
+        }
+        const before = e.phase;
+        if (
+          stepCreature(e, now, dt, view, events) &&
+          this.damage(false, this.x - e.x, {
+            kind: creatureTuning(e).flying ? "flying" : "ground",
+            sourceX: e.x,
+            sourceY: e.y,
+            direction: e.attackDir,
+            instance: `${e.id}:strike:${e.phaseAt}`,
+          })
+        )
+          staggerCreature(e, now, e.x < this.x ? -1 : 1);
+        if (e.phase === "windup" && before !== "windup") {
+          sound(creatureTuning(e).flying ? 330 : 210);
+          if (creatureKind(e.type) === "stalker") sfx.play("blink");
+        }
+      });
+    }
     for (const bowl of stepCorpseCollisions(this.enemies, now)) {
       this.effects.burst(
         bowl.target.x,
@@ -3979,7 +4144,8 @@ class Journey extends Phaser.Scene {
     this.safe = { x: this.x, y: this.y };
     this.hp = this.maxHp;
     this.energy = 100;
-    this.hurtAt = this.clock;
+    this.hurtAt = -999;
+    this.invulnUntil = this.clock + 1.5;
     this.attackAt = -999;
     this.bindAt = -999;
     this.dashAt = -999;
@@ -4332,6 +4498,7 @@ class Journey extends Phaser.Scene {
     if (
       !fall &&
       (this.doll.state.active ||
+        this.clock < this.invulnUntil ||
         this.clock - this.hurtAt < 1.5 ||
         this.clock - this.dashAt < 0.22 ||
         // Gone for an instant: nothing can touch a blink.
@@ -4591,11 +4758,11 @@ class Journey extends Phaser.Scene {
       this.worldText(
         "训练光影 · Q 突进 → E 升锋 → R 空中回旋",
         470,
-        900,
+        858,
         13,
         0xe5e9bd,
       );
-      this.worldText("无奖励 · Tab 可跳过或重新练习", 500, 922, 11, 0xb7d8bf);
+      this.worldText("无奖励 · Tab 可跳过或重新练习", 500, 880, 11, 0xb7d8bf);
     }
     if (save.stones.length === 3) {
       g.lineStyle(3, 0xf9e8ac, 0.55);
@@ -4615,54 +4782,13 @@ class Journey extends Phaser.Scene {
       this.worldText(room.name, room.x + 85, GROUND_Y - 210, 15, 0xdde3b6);
       const i = rooms.indexOf(room),
         open = gateOpen(i);
-      const gx = room.gate;
-      // A tall living arch marks the transition; a glass curtain is the collider.
-      g.lineStyle(9, 0x3e6850, 0.85);
-      g.beginPath();
-      g.moveTo(gx - 22, GROUND_Y);
-      g.lineTo(gx - 22, 170);
-      g.lineTo(gx + 5, 125);
-      g.lineTo(gx + 32, 170);
-      g.lineTo(gx + 32, GROUND_Y);
-      g.strokePath();
-      g.lineStyle(1, 0xd3dfb0, 0.6);
-      g.lineBetween(gx - 17, 170, gx - 17, GROUND_Y);
-      for (let j = 0; j < 10; j++) {
-        g.fillStyle(0x95b37e, 0.8);
-        g.fillEllipse(gx + (j % 2 ? 35 : -25), 190 + j * 48, 25, 10);
-      }
-      if (!open) {
-        g.fillStyle(0xc9ead5, 0.16);
-        g.fillRect(gx - 14, 175, 38, GROUND_Y - 175);
-        g.lineStyle(1, 0xe3ebbf, 0.65);
-        g.lineBetween(gx + 5, 180, gx + 5, GROUND_Y);
-        g.fillStyle(0xf4dca1, 0.9);
-        g.fillCircle(gx + 5, 450, 5);
-      } else {
-        g.fillStyle(0xf4dfa7, 0.08);
-        g.fillEllipse(gx, 450, 60, 470);
-      }
+      drawRoomGate(g, room.gate, GROUND_Y, open, this.clock, reduced);
     }
     const seal = this.lockedEncounter;
     if (seal) {
       const left = seal.x - seal.width / 2 + 32,
         right = seal.x + seal.width / 2 - 32;
-      for (const x of [left, right]) {
-        g.fillStyle(0xb9e0a4, 0.07);
-        g.fillRect(x - 22, 175, 44, GROUND_Y - 175);
-        g.lineStyle(5, 0x4d7a4d, 0.9);
-        for (let n = 0; n < 3; n++) {
-          const base = x - 24 + n * 16;
-          g.beginPath();
-          g.moveTo(base, GROUND_Y);
-          for (let y = GROUND_Y - 40; y > 175; y -= 40)
-            g.lineTo(base + Math.sin(y * 0.05 + n) * 10, y);
-          g.strokePath();
-        }
-        g.fillStyle(0xe7d9a2, 0.85);
-        g.fillCircle(x, 260, 5);
-        g.fillCircle(x, 320, 4);
-      }
+      drawEncounterSeal(g, left, right, GROUND_Y, this.clock, reduced);
     }
     const bossArenas = [
       ...new Set(
@@ -4673,18 +4799,7 @@ class Journey extends Phaser.Scene {
     ];
     for (const a of bossArenas) {
       if (Math.abs(this.x - a.x) > 1600) continue;
-      for (const x of [a.left + 10, a.right - 10]) {
-        g.fillStyle(0xe8c184, 0.06);
-        g.fillRect(x - 18, 170, 36, GROUND_Y - 170);
-        g.lineStyle(3, 0xe8c184, 0.7);
-        for (let n = 0; n < 2; n++) {
-          g.beginPath();
-          g.moveTo(x - 10 + n * 12, GROUND_Y);
-          for (let y = GROUND_Y - 35; y > 170; y -= 35)
-            g.lineTo(x - 10 + n * 12 + Math.sin(y * 0.04 + n) * 8, y);
-          g.strokePath();
-        }
-      }
+      drawBossBarrier(g, a.left, a.right, GROUND_Y, this.clock, reduced);
     }
     for (const prism of prisms) {
       if (prism.x < cam.scrollX - 200 || prism.x > cam.scrollX + viewW + 200)
@@ -4695,40 +4810,20 @@ class Journey extends Phaser.Scene {
           save.lenses.includes(`lens-${prism.room}-${prism.order - 1}`);
       const px = prism.x,
         py = prism.y;
-      g.fillStyle(0x456d5c, 0.9);
-      g.fillRoundedRect(px - 12, py - 45, 24, 45, 4);
-      g.fillStyle(prism.order === 0 ? 0xf2d69b : 0xb6e5cf, ready ? 0.17 : 0.06);
-      g.fillCircle(px, py - 67, 34);
-      g.lineStyle(2, prism.order === 0 ? 0xf2d69b : 0xb6e5cf, ready ? 1 : 0.35);
-      g.strokeCircle(px, py - 67, 18);
-      g.fillStyle(prism.order === 0 ? 0xf5dfa7 : 0xc8eedc, active ? 0.9 : 0.3);
-      g.fillTriangle(px, py - 83, px - 11, py - 59, px + 11, py - 59);
+      drawPrism(
+        g,
+        px,
+        py,
+        prism.order,
+        prism.mechanic,
+        active,
+        ready,
+        save.angles[prism.id] ?? 0,
+        prism.direction,
+        this.clock,
+        reduced,
+      );
       this.worldText(`${prism.order + 1}`, px - 4, py - 120, 12, 0xe0deac);
-      if (prism.mechanic === "reflect") {
-        const pointer =
-            ((save.angles[prism.id] ?? 0) * Math.PI) / 2 - Math.PI / 2,
-          target = (prism.direction * Math.PI) / 2 - Math.PI / 2;
-        g.lineStyle(2, 0xf1d793, 0.8);
-        g.lineBetween(
-          px + Math.cos(target) * 22,
-          py - 67 + Math.sin(target) * 22,
-          px + Math.cos(target) * 28,
-          py - 67 + Math.sin(target) * 28,
-        );
-        g.lineStyle(2, 0xeef8da, 0.9);
-        g.lineBetween(
-          px,
-          py - 67,
-          px + Math.cos(pointer) * 14,
-          py - 67 + Math.sin(pointer) * 14,
-        );
-      } else if (prism.mechanic === "hold") {
-        g.fillStyle(0xaad39b, 0.9);
-        g.fillEllipse(px + 26, py - 68, 9, 15);
-      } else if (prism.mechanic === "guard") {
-        g.lineStyle(1, 0xecc699, 0.9);
-        g.strokeCircle(px + 26, py - 68, 6);
-      }
       if (active && prism.order < 3) {
         const other = prisms.find(
           (p) => p.room === prism.room && p.order === prism.order + 1,
@@ -4753,28 +4848,7 @@ class Journey extends Phaser.Scene {
     for (const pit of groundPits) {
       if (pit.right < cam.scrollX - 120 || pit.left > cam.scrollX + viewW + 120)
         continue;
-      const w = pit.right - pit.left;
-      g.fillStyle(0x06161d, 0.72);
-      g.fillRect(pit.left + 2, GROUND_Y + 4, w - 4, 240);
-      g.fillStyle(0x091d25, 0.42);
-      g.fillRect(pit.left + 2, GROUND_Y + 6, w - 4, 90);
-      for (let m = 0; m < 3; m++) {
-        const rise = reduced ? 0.45 : (this.clock * 0.28 + m * 0.33) % 1;
-        const mx = pit.left + ((m + 0.5) * w) / 3;
-        g.fillStyle(0xb7e8d8, (1 - rise) * 0.22);
-        g.fillEllipse(mx, GROUND_Y + 72 - rise * 78, w * 0.45, 16);
-      }
-      g.lineStyle(3, 0xd9f6c6, 0.85);
-      g.lineBetween(pit.left - 24, GROUND_Y + 1, pit.left, GROUND_Y + 1);
-      g.lineBetween(pit.right, GROUND_Y + 1, pit.right + 24, GROUND_Y + 1);
-      for (const lx of [pit.left - 14, pit.right + 14]) {
-        g.lineStyle(2, 0x5c8c77, 0.9);
-        g.lineBetween(lx, GROUND_Y, lx, GROUND_Y - 18);
-        g.fillStyle(0xffe6a3, 0.22);
-        g.fillCircle(lx, GROUND_Y - 22, 12);
-        g.fillStyle(0xfff1bf, 0.92);
-        g.fillCircle(lx, GROUND_Y - 22, 3.2);
-      }
+      drawGroundPit(g, pit.left, pit.right, GROUND_Y, this.clock, reduced);
     }
     const act1Ready = save.stones.includes(0) || bossCleared("dew-crown");
     for (const portal of [
@@ -4788,22 +4862,7 @@ class Journey extends Phaser.Scene {
       if (portal.x < cam.scrollX - 180 || portal.x > cam.scrollX + viewW + 180)
         continue;
       const px = portal.x;
-      const pulse = reduced ? 0 : Math.sin(this.clock * 2.5) * 4;
-      g.lineStyle(5, portal.ready ? 0x5b927a : 0x365249, 0.9);
-      g.beginPath();
-      g.moveTo(px - 36, GROUND_Y);
-      g.lineTo(px - 36, GROUND_Y - 78);
-      g.arc(px, GROUND_Y - 78, 36, Math.PI, Math.PI * 2);
-      g.lineTo(px + 36, GROUND_Y);
-      g.strokePath();
-      if (portal.ready) {
-        g.fillStyle(0x98f2cf, 0.14);
-        g.fillEllipse(px, GROUND_Y - 56, 56 + pulse, 102);
-        g.lineStyle(1.8, 0xf2e4ad, 0.82);
-        g.strokeCircle(px, GROUND_Y - 68, 22 + pulse * 0.4);
-        g.fillStyle(0xf8e7ae, 0.25);
-        g.fillEllipse(px, GROUND_Y - 2, 84, 10);
-      }
+      drawPortal(g, px, GROUND_Y, portal.ready, this.clock, reduced);
       this.worldText(
         portal.title,
         px - (portal.ready ? 32 : 44),
@@ -4814,10 +4873,7 @@ class Journey extends Phaser.Scene {
     }
     memories.forEach((m) => {
       if (m.x < cam.scrollX - 80 || m.x > cam.scrollX + viewW + 80) return;
-      g.fillStyle(0xdedaa0, 0.7);
-      g.fillTriangle(m.x, m.y - 60, m.x - 7, m.y - 48, m.x + 7, m.y - 48);
-      g.lineStyle(1, 0xe2e9bb, 0.3);
-      g.strokeCircle(m.x, m.y - 52, 15);
+      drawMemory(g, m.x, m.y, this.clock, reduced);
     });
     stones.forEach((s, i) => {
       const active = save.stones.includes(i);
@@ -4827,23 +4883,7 @@ class Journey extends Phaser.Scene {
     this.beads.forEach((b) => {
       if (b.x < cam.scrollX - 50 || b.x > cam.scrollX + viewW + 50) return;
       if (this.collected.has(b.id)) return;
-      const bob = reduced ? 0 : Math.sin(this.clock * 2 + b.x) * 4;
-      const by = b.y + bob;
-      g.fillStyle(0xc8f3e3, 0.035);
-      g.fillCircle(b.x, by, 9);
-      g.lineStyle(0.7, 0xd2f6ed, 0.65);
-      g.beginPath();
-      g.arc(b.x, by, 4.5, -0.8, 3.5);
-      g.strokePath();
-      g.fillStyle(0xb1e6df, 0.35);
-      g.fillCircle(b.x, by, 3.5);
-      g.fillStyle(0xfff8d7, 0.9);
-      g.fillCircle(b.x - 1, by - 1.8, 1.2);
-      if (!reduced && Math.sin(this.clock * 1.7 + b.x * 0.03) > 0.96) {
-        g.lineStyle(0.7, 0xe7f7db, 0.7);
-        g.lineBetween(b.x - 6, by, b.x + 6, by);
-        g.lineBetween(b.x, by - 6, b.x, by + 6);
-      }
+      drawBead(g, b.x, b.y, this.clock, reduced);
     });
     for (const pad of springPads) {
       if (pad.x < cam.scrollX - 80 || pad.x > cam.scrollX + viewW + 80)
@@ -4852,42 +4892,12 @@ class Journey extends Phaser.Scene {
         0,
         1 - (this.clock - (this.springAt.get(pad.id) ?? -999)) / 0.35,
       );
-      const pulse = reduced ? 0 : Math.sin(this.clock * 4 + pad.x) * 3;
-      const py = pad.y - 6 - bounce * 8 + pulse * 0.4;
-      g.fillStyle(0x9be8cf, 0.14 + bounce * 0.2);
-      g.fillEllipse(pad.x, pad.y - 4, 54, 18);
-      g.lineStyle(2, 0xc9f7df, 0.85);
-      g.strokeEllipse(pad.x, py, 36 + bounce * 8, 12);
-      g.fillStyle(0xf6e6a7, 0.88);
-      g.fillTriangle(pad.x, py - 16, pad.x - 7, py - 4, pad.x + 7, py - 4);
+      drawSpringPad(g, pad.x, pad.y, bounce, this.clock, reduced);
     }
     for (const cp of combatProps) {
       if (this.brokenProps.has(cp.id)) continue;
       if (cp.x < cam.scrollX - 80 || cp.x > cam.scrollX + viewW + 80) continue;
-      const pulse = reduced ? 0 : Math.sin(this.clock * 3.5 + cp.x) * 3;
-      g.fillStyle(0x285648, 0.9);
-      g.fillRoundedRect(cp.x - 14, cp.y - 10, 28, 10, 4);
-      g.fillStyle(0x9ff4d2, 0.16);
-      g.fillCircle(cp.x, cp.y - 30, 26 + pulse);
-      g.fillStyle(0xbcf7df, 0.86);
-      g.fillTriangle(
-        cp.x,
-        cp.y - 54 - pulse * 0.5,
-        cp.x - 11,
-        cp.y - 26,
-        cp.x + 11,
-        cp.y - 26,
-      );
-      g.fillTriangle(
-        cp.x,
-        cp.y - 8,
-        cp.x - 11,
-        cp.y - 26,
-        cp.x + 11,
-        cp.y - 26,
-      );
-      g.lineStyle(1.6, 0xfff0b2, 0.85);
-      g.strokeCircle(cp.x, cp.y - 28, 14);
+      drawCombatProp(g, cp.x, cp.y, this.clock, reduced);
     }
     for (const pool of this.venomPools) {
       const fade = Math.max(0.25, Math.min(1, (pool.until - this.clock) / 1.2));

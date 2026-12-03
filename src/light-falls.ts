@@ -48,6 +48,11 @@ export class LightFalls {
         c.fillStyle = `rgba(${color},${0.12 + (n % 4) * 0.07})`;
         c.fill();
       }
+      const splash = c.createRadialGradient(80, 622, 0, 80, 622, 54);
+      splash.addColorStop(0, `rgba(${color},.26)`);
+      splash.addColorStop(1, `rgba(${color},0)`);
+      c.fillStyle = splash;
+      c.fillRect(26, 568, 108, 72);
       texture.refresh();
       for (let room = region * 2; room < region * 2 + 2; room++) {
         const choices = platforms.filter(

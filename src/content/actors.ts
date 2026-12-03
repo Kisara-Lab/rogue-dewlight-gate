@@ -4,11 +4,17 @@ import type { Clip, RigDefinition } from "@dewlight/action-a";
 import { ACTION_TRAITS, type SkillPose } from "./actions.ts";
 import { swordBody, walkerBody, wingBody } from "./body-motion.ts";
 import { combatMask, combatMotion } from "./combat-motion.ts";
-import { createRig, getClip, type ActorKind } from "./rigs.ts";
+import {
+  applySkinVariant,
+  createRig,
+  getClip,
+  type ActorKind,
+  type SkinVariant,
+} from "./rigs.ts";
 import { skillFootOffset } from "./skill-body.ts";
 import { ensureSkin } from "./skin.ts";
 
-const definitions = new Map<ActorKind, RigDefinition>();
+const definitions = new Map<string, RigDefinition>();
 
 /** Rogue: every authored pose is pushed further from rest. The weapon arm is
  *  left alone (its hand is solved to the blade path) and so are the root and
@@ -56,11 +62,15 @@ function exaggerate(rig: ReturnType<typeof createRig>, action: string): Clip {
   return big;
 }
 
-/** The game's four characters as animation-engine definitions. */
-export function actorDefinition(kind: ActorKind): RigDefinition {
-  let definition = definitions.get(kind);
+/** The game's characters and archetype/boss skin variants as animation-engine definitions. */
+export function actorDefinition(
+  kind: ActorKind,
+  variant?: SkinVariant,
+): RigDefinition {
+  const key = `${kind}:${variant ?? ""}`;
+  let definition = definitions.get(key);
   if (!definition) {
-    const rig = createRig(kind);
+    const rig = applySkinVariant(createRig(kind), variant);
     definition = {
       ...rig,
       actions: ACTION_TRAITS,
@@ -74,7 +84,7 @@ export function actorDefinition(kind: ActorKind): RigDefinition {
             skillFootOffset(move as SkillPose, side, weight, out)
         : undefined,
     };
-    definitions.set(kind, definition);
+    definitions.set(key, definition);
   }
   return definition;
 }
@@ -84,9 +94,10 @@ export function createActor(
   kind: ActorKind,
   depth = 6,
   echoes = kind === "hero",
+  variant?: SkinVariant,
 ) {
   ensureSkin(scene);
-  const definition = actorDefinition(kind);
+  const definition = actorDefinition(kind, variant);
   return createPhaserActor(scene, definition, {
     texture: "action-a",
     depth,

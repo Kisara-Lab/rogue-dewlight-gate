@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  chooseMove,
+  coordinateTwins,
   createGuardian,
   stepGuardian,
   hitGuardian,
@@ -146,4 +148,97 @@ test("half health enrages once; new moves warn fairly and the garden keeps stand
   assert.equal(xs.length, 4);
   for (let i = 1; i < 4; i++)
     assert.ok(xs[i] - xs[i - 1] - 2 * b.hazards[0].radius >= 120);
+});
+
+test("twin guardians stagger telegraphs, take opposite flanks, and survivor enrages on ally fall", () => {
+  const left = createGuardian(false, "normal", "twin", -150);
+  const right = createGuardian(false, "normal", "twin", 150);
+  left.phase = right.phase = "stalk";
+  left.phaseAt = right.phaseAt = 1;
+  left.until = right.until = 1.4;
+  const hero = { x: 14700, y: 1100, onGround: true };
+  const warns: { who: string; at: number }[] = [];
+  let prevL = "",
+    prevR = "";
+  for (let now = 1.05; now < 6.5; now += 1 / 60) {
+    coordinateTwins([left, right], now, hero);
+    stepGuardian(left, now, 1 / 60, hero);
+    stepGuardian(right, now, 1 / 60, hero);
+    if (left.phase.endsWith("warn") && !prevL.endsWith("warn"))
+      warns.push({ who: "left", at: now });
+    if (right.phase.endsWith("warn") && !prevR.endsWith("warn"))
+      warns.push({ who: "right", at: now });
+    prevL = left.phase;
+    prevR = right.phase;
+  }
+  assert.ok(warns.length >= 2, "twins should launch attacks");
+  for (let i = 1; i < warns.length; i++) {
+    if (warns[i].who !== warns[i - 1].who) {
+      assert.ok(
+        warns[i].at - warns[i - 1].at >= 0.7 - 0.05,
+        `twin warns too close: ${warns[i].at - warns[i - 1].at}`,
+      );
+    }
+  }
+  // Defeating left twin enrages the surviving right twin.
+  left.phase = "defeated";
+  left.hp = 0;
+  right.phase = "stalk";
+  right.enraged = false;
+  const sync = coordinateTwins([left, right], 8, hero);
+  assert.equal(sync.survivorEnraged, right);
+  assert.equal(right.enraged, true);
+  assert.equal(right.phase, "rage");
+});
+
+test("mirror boss favors crystal while shielded and rebuilds one shield layer on half-hp rage", () => {
+  const mirror = createGuardian(false, "normal", "mirror");
+  const crown = createGuardian(false, "normal", "dew-crown");
+  let mirrorCrystals = 0,
+    crownCrystals = 0;
+  for (let atk = 1; atk <= 30; atk++) {
+    mirror.attacks = crown.attacks = atk;
+    mirror.recent = ["slam"];
+    crown.recent = ["slam"];
+    if (chooseMove(mirror, { x: mirror.x - 240, y: 1100 }) === "crystal")
+      mirrorCrystals++;
+    if (chooseMove(crown, { x: crown.x - 240, y: 1100 }) === "crystal")
+      crownCrystals++;
+  }
+  assert.ok(
+    mirrorCrystals > crownCrystals,
+    `shielded mirror should pick crystal more (${mirrorCrystals} vs ${crownCrystals})`,
+  );
+
+  mirror.shield = 0;
+  mirror.hp = mirror.maxHp / 2;
+  mirror.phase = "stalk";
+  mirror.until = 99;
+  const res = stepGuardian(mirror, 2, 1 / 120, { x: mirror.x - 200, y: 1100 });
+  assert.equal(res.enraged, true);
+  assert.equal(mirror.shield, 1);
+});
+
+test("repeated parries raise boss parry habit while preserving WARN_FLOOR", () => {
+  const b = createGuardian();
+  b.phase = "charge";
+  for (let i = 0; i < 3; i++) {
+    b.phase = "charge";
+    parryGuardian(b, 2 + i, {
+      kind: "charge",
+      sourceX: b.x,
+      sourceY: b.y,
+      direction: -1,
+      instance: `c:${i}`,
+    });
+  }
+  assert.ok((b.habit.parry ?? 0) >= 3);
+  b.attacks = 3;
+  const move = chooseMove(b, { x: b.x - 140, y: 1100, onGround: true });
+  assert.ok(["slam", "garden", "sweep", "leap", "crystal"].includes(move));
+  b.phase = "stalk";
+  b.until = 6;
+  b.plan = move;
+  stepGuardian(b, 6, 1 / 120, { x: b.x - 140, y: 1100 });
+  assert.ok(b.until - 6 >= WARN_FLOOR - 1e-9);
 });
