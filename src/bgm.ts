@@ -2,7 +2,18 @@ import type { BossPhase } from "./boss.ts";
 import type { BossId } from "./content/bosses.ts";
 
 export type BgmTrackId =
-  "theme" | "s1" | "s2" | "s3" | "s4" | "b1" | "b2" | "b3" | "b4" | "e00";
+  | "theme"
+  | "s1"
+  | "s2"
+  | "s3"
+  | "s4"
+  | "b1"
+  | "b2"
+  | "b3"
+  | "b4"
+  | "p1"
+  | "p2"
+  | "e00";
 
 export type BgmIntensity = "normal" | "enraged";
 
@@ -25,6 +36,7 @@ export interface BgmContext {
   bossId?: BossId;
   bossPhase?: BossPhase;
   bossEnraged?: boolean;
+  princessMode?: "dialog" | "combat" | "phase2";
   previewTrack?: BgmTrackId | null;
 }
 
@@ -135,6 +147,25 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackMeta> = {
     fadeOut: 1.2,
     loop: true,
   },
+  p1: {
+    id: "p1",
+    title: "Moonlit Descent · 王女降临",
+    src: "./audio/bgm/p1-moonlit-descent.mp3",
+    baseGain: 0.78,
+    fadeIn: 0.9,
+    fadeOut: 0.8,
+    loop: true,
+  },
+  p2: {
+    id: "p2",
+    title: "Sovereign of Twin Starlight · 双星王女",
+    src: "./audio/bgm/p2-sovereign-of-twin-starlight.mp3",
+    baseGain: 0.84,
+    enragedGain: 0.98,
+    fadeIn: 0.3,
+    fadeOut: 1.1,
+    loop: true,
+  },
   e00: {
     id: "e00",
     title: "晨光尽头",
@@ -158,7 +189,10 @@ export function resolveBgmCue(ctx: BgmContext): BgmCue {
   if (ctx.previewTrack) {
     return {
       track: ctx.previewTrack,
-      intensity: ctx.previewTrack === "b4" ? "enraged" : "normal",
+      intensity:
+        ctx.previewTrack === "b4" || ctx.previewTrack === "p2"
+          ? "enraged"
+          : "normal",
       ducked: false,
     };
   }
@@ -171,6 +205,16 @@ export function resolveBgmCue(ctx: BgmContext): BgmCue {
   }
   if (ctx.mode === "pause" && !ctx.started) {
     return { track: "theme", intensity: "normal", ducked: true };
+  }
+  if (ctx.princessMode === "dialog") {
+    return { track: "p1", intensity: "normal", ducked: false };
+  }
+  if (ctx.princessMode === "combat" || ctx.princessMode === "phase2") {
+    return {
+      track: "p2",
+      intensity: ctx.princessMode === "phase2" ? "enraged" : "normal",
+      ducked,
+    };
   }
   if (
     ctx.bossId &&

@@ -270,22 +270,28 @@ function currentBgmCue(): BgmCue {
       )
     : [];
   const awakeBoss = bossGroup.find((b) => b.phase !== "sleep");
+  const princessDialogActive = !!(
+    princessChoice || scene?.princess?.phase === "dialog"
+  );
   const activePrincess =
     scene?.princess && !["dialog", "defeated"].includes(scene.princess.phase)
       ? scene.princess
       : undefined;
   return resolveBgmCue({
-    mode: boonChoices || princessChoice || mode === "codex" ? "pause" : mode,
+    mode: boonChoices || mode === "codex" ? "pause" : mode,
     started: scene?.started ?? false,
     region: scene?.region ?? 0,
     inEncounter: scene?.inEncounter ?? false,
-    bossId: activePrincess ? "final" : awakeBoss?.bossId,
-    bossPhase: activePrincess
-      ? activePrincess.phase === "awaken"
-        ? "rage"
-        : "stalk"
-      : awakeBoss?.phase,
-    bossEnraged: activePrincess ? true : bossGroup.some((b) => b.enraged),
+    bossId: awakeBoss?.bossId,
+    bossPhase: awakeBoss?.phase,
+    bossEnraged: bossGroup.some((b) => b.enraged),
+    princessMode: princessDialogActive
+      ? "dialog"
+      : activePrincess
+        ? activePrincess.phase2
+          ? "phase2"
+          : "combat"
+        : undefined,
     previewTrack: mode === "codex" ? codexPreviewTrack : null,
   });
 }

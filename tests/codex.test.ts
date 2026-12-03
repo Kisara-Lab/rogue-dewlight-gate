@@ -10,13 +10,13 @@ import {
 import { renderCodexBody } from "../src/codex-ui.ts";
 import { fresh } from "../src/state.ts";
 
-test("晨露博物志生成 6 大卷宗共 70 篇独立词条且关联索引零断链", () => {
+test("晨露博物志生成 6 大卷宗共 72 篇独立词条且关联索引零断链", () => {
   assert.equal(CODEX_CATEGORIES.length, 6);
   const entries = buildCodexEntries(fresh(), { started: true });
-  assert.equal(entries.length, 70);
+  assert.equal(entries.length, 72);
 
   const ids = new Set(entries.map((e) => e.id));
-  assert.equal(ids.size, 70);
+  assert.equal(ids.size, 72);
 
   const counts = Object.fromEntries(
     CODEX_CATEGORIES.map((c) => [
@@ -30,8 +30,13 @@ test("晨露博物志生成 6 大卷宗共 70 篇独立词条且关联索引零�
     boons: 18,
     skills: 10,
     world: 9,
-    music: 10,
+    music: 12,
   });
+
+  const p1 = entries.find((e) => e.id === "bgm:p1");
+  const p2 = entries.find((e) => e.id === "bgm:p2");
+  assert.equal(p1?.action?.kind, "preview-bgm");
+  assert.equal(p2?.action?.kind, "preview-bgm");
 
   const princessEntry = entries.find((e) => e.id === "boss:elf-princess");
   assert.ok(princessEntry);

@@ -433,6 +433,19 @@ const TRACK_DETAILS: Record<
     palette: "开场即狂怒：铜管齐奏、疾速弦乐、重太鼓定音鼓与高音晨露变奏。",
     lore: "不再等待半血转阶段，从第 1 秒便把全部命运写进音符。",
   },
+  p1: {
+    bpm: 92,
+    cue: "隐藏对峙 · 晨星王女降临二选一",
+    palette: "月光圆舞曲：水晶竖琴、钟琴、温润大提琴与空灵女声轻吟。",
+    lore: "在决定致歉退避还是拔剑迎战的静默片刻里，优雅之中暗藏不容冒犯的王室威压。",
+  },
+  p2: {
+    bpm: 148,
+    cue: "隐藏首领战 · 晨星王女艾蕾诺亚决斗",
+    palette:
+      "空灵史诗女高音圣咏、疾速小提琴连奏、星光竖琴琶音、哥特管风琴与重太鼓冲击。",
+    lore: "双声部圣咏与星辉琶音交织出「双重咏唱」的窒息节奏，半血晨星觉醒时动态推升至最高能级。",
+  },
   e00: {
     bpm: 80,
     cue: "结局 · 击败终末守卫后触发",
@@ -738,7 +751,8 @@ export function buildCodexEntries(
       "elite:elf-blade",
       "elite:elf-chanter",
       "garden:4",
-      "bgm:b4",
+      "bgm:p1",
+      "bgm:p2",
       "skill:parry",
       "skill:bind",
     ],
@@ -1316,11 +1330,13 @@ export function buildCodexEntries(
       title: meta.title,
       subtitle: `${det.cue} · ${det.bpm} BPM${det.lyrics?.length ? " · 含原声歌词" : ""}`,
       tag: `TRACK ${(idx + 1).toString().padStart(2, "0")}`,
-      accent: trackId.startsWith("b")
-        ? "#ffba94"
-        : trackId === "s4"
-          ? "#ffd89a"
-          : "#b5f0d8",
+      accent: trackId.startsWith("p")
+        ? "#f4a4d6"
+        : trackId.startsWith("b")
+          ? "#ffba94"
+          : trackId === "s4"
+            ? "#ffd89a"
+            : "#b5f0d8",
       unlocked: true,
       owned: isPlayingThis,
       summary: det.palette,
@@ -1348,23 +1364,25 @@ export function buildCodexEntries(
         },
       ],
       relatedIds:
-        trackId === "b1"
-          ? ["boss:dew-crown"]
-          : trackId === "b2"
-            ? ["boss:twin"]
-            : trackId === "b3"
-              ? ["boss:mirror"]
-              : trackId === "b4"
-                ? ["boss:final"]
-                : trackId === "s1"
-                  ? ["garden:0", "garden:1"]
-                  : trackId === "s2"
-                    ? ["garden:2", "garden:3"]
-                    : trackId === "s3"
-                      ? ["garden:4", "garden:5"]
-                      : trackId === "s4"
-                        ? ["skill:props", "creature:spitter"]
-                        : ["monument:0"],
+        trackId === "p1" || trackId === "p2"
+          ? ["boss:elf-princess", "garden:4"]
+          : trackId === "b1"
+            ? ["boss:dew-crown"]
+            : trackId === "b2"
+              ? ["boss:twin"]
+              : trackId === "b3"
+                ? ["boss:mirror"]
+                : trackId === "b4"
+                  ? ["boss:final"]
+                  : trackId === "s1"
+                    ? ["garden:0", "garden:1"]
+                    : trackId === "s2"
+                      ? ["garden:2", "garden:3"]
+                      : trackId === "s3"
+                        ? ["garden:4", "garden:5"]
+                        : trackId === "s4"
+                          ? ["skill:props", "creature:spitter"]
+                          : ["monument:0"],
       action: isPlayingThis
         ? {
             kind: "stop-bgm",
