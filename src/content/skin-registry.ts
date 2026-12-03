@@ -1,0 +1,418 @@
+import type { RigDefinition } from "@dewlight/action-a";
+
+export type RigData = Omit<RigDefinition, "actions" | "clip">;
+export type Rig = RigData;
+
+export type ActorKind = "hero" | "moss" | "moth" | "guardian";
+export type SkinVariant =
+  | "moss"
+  | "moth"
+  | "spitter"
+  | "crusher"
+  | "stalker"
+  | "spore"
+  | "dew-crown"
+  | "twin-left"
+  | "twin-right"
+  | "mirror"
+  | "final"
+  | "thunder"
+  | "lotus"
+  | "knight";
+
+export interface SkinOverride {
+  texture: string;
+  width?: number;
+  height?: number;
+}
+
+export const SKIN_PARTS = [
+  "cape",
+  "tunic",
+  "shell",
+  "mossShell",
+  "guardianShell",
+  "limb",
+  "glove",
+  "hood",
+  "mask",
+  "mothHead",
+  "guardianHead",
+  "crown",
+  "sprout",
+  "wing",
+  "sword",
+  "lamp",
+  "leg",
+  "boot",
+  "joint",
+  "spitterShell",
+  "spitterHead",
+  "spitterCrown",
+  "spitterCape",
+  "crusherShell",
+  "crusherHead",
+  "crusherCrown",
+  "crusherCape",
+  "stalkerShell",
+  "stalkerHead",
+  "stalkerCrown",
+  "stalkerCape",
+  "sporeShell",
+  "sporeBulb",
+  "sporeHead",
+  "sporeCrown",
+  "sporeWing",
+  "sporeCape",
+  "twinShell",
+  "twinShellRight",
+  "twinHeadLeft",
+  "twinHeadRight",
+  "twinCrownLeft",
+  "twinCrownRight",
+  "twinCape",
+  "twinCapeRight",
+  "twinWingLeft",
+  "twinWingRight",
+  "twinBladeLeft",
+  "twinBladeRight",
+  "twinLimbLeft",
+  "twinLimbRight",
+  "twinBootLeft",
+  "twinBootRight",
+  "mirrorShell",
+  "mirrorHead",
+  "mirrorCrown",
+  "mirrorCape",
+  "mirrorWing",
+  "mirrorBlade",
+  "mirrorLimb",
+  "mirrorBoot",
+  "finalShell",
+  "finalHead",
+  "finalCrown",
+  "finalCape",
+  "finalWing",
+  "finalBlade",
+  "finalLimb",
+  "finalBoot",
+  "dewClub",
+  "thunderShell",
+  "thunderHead",
+  "thunderCrown",
+  "thunderCape",
+  "thunderBlade",
+  "heroScarf",
+  "heroCrest",
+  "heroArm",
+  "heroGlove",
+  "heroLeg",
+  "heroBoot",
+  "lotusShell",
+  "lotusHead",
+  "lotusCrown",
+  "lotusCape",
+  "lotusBow",
+  "knightShell",
+  "knightHead",
+  "knightCrown",
+  "knightCape",
+  "knightBlade",
+] as const;
+
+export const SKIN_VARIANTS: Record<
+  SkinVariant,
+  Partial<Record<string, SkinOverride>>
+> = {
+  moss: {},
+  moth: {},
+  spitter: {
+    torso: { texture: "spitterShell", width: 34, height: 34 },
+    head: { texture: "spitterHead", width: 28, height: 28 },
+    crown: { texture: "spitterCrown", width: 36, height: 28 },
+    cape: { texture: "spitterCape", width: 28, height: 26 },
+  },
+  crusher: {
+    torso: { texture: "crusherShell", width: 46, height: 38 },
+    head: { texture: "crusherHead", width: 32, height: 30 },
+    crown: { texture: "crusherCrown", width: 40, height: 26 },
+    cape: { texture: "crusherCape", width: 38, height: 30 },
+  },
+  stalker: {
+    torso: { texture: "stalkerShell", width: 34, height: 34 },
+    head: { texture: "stalkerHead", width: 28, height: 30 },
+    crown: { texture: "stalkerCrown", width: 38, height: 28 },
+    cape: { texture: "stalkerCape", width: 36, height: 34 },
+  },
+  spore: {
+    torso: { texture: "sporeShell", width: 42, height: 38 },
+    abdomen: { texture: "sporeBulb", width: 28, height: 30 },
+    head: { texture: "sporeHead", width: 32, height: 26 },
+    crown: { texture: "sporeCrown", width: 32, height: 22 },
+    wingBack: { texture: "sporeWing", width: 42, height: 36 },
+    wingFront: { texture: "sporeWing", width: 38, height: 32 },
+    cape: { texture: "sporeCape", width: 26, height: 22 },
+  },
+  "dew-crown": {},
+  "twin-left": {
+    torso: { texture: "twinShell", width: 58, height: 72 },
+    head: { texture: "twinHeadLeft", width: 50, height: 46 },
+    crown: { texture: "twinCrownLeft", width: 88, height: 54 },
+    cape: { texture: "twinCape", width: 54, height: 58 },
+    arm: { texture: "twinLimbLeft", width: 16, height: 25 },
+    armBack: { texture: "twinLimbLeft", width: 15, height: 25 },
+    fore: { texture: "twinLimbLeft", width: 17, height: 23 },
+    foreBack: { texture: "twinLimbLeft", width: 16, height: 23 },
+  },
+  "twin-right": {
+    torso: { texture: "twinShellRight", width: 58, height: 72 },
+    head: { texture: "twinHeadRight", width: 50, height: 46 },
+    crown: { texture: "twinCrownRight", width: 88, height: 54 },
+    cape: { texture: "twinCapeRight", width: 54, height: 58 },
+    arm: { texture: "twinLimbRight", width: 16, height: 25 },
+    armBack: { texture: "twinLimbRight", width: 15, height: 25 },
+    fore: { texture: "twinLimbRight", width: 17, height: 23 },
+    foreBack: { texture: "twinLimbRight", width: 16, height: 23 },
+  },
+  mirror: {
+    torso: { texture: "mirrorShell", width: 84, height: 84 },
+    head: { texture: "mirrorHead", width: 58, height: 58 },
+    crown: { texture: "mirrorCrown", width: 112, height: 64 },
+    cape: { texture: "mirrorCape", width: 66, height: 54 },
+    arm: { texture: "mirrorLimb", width: 18, height: 27 },
+    armBack: { texture: "mirrorLimb", width: 17, height: 27 },
+    fore: { texture: "mirrorLimb", width: 19, height: 25 },
+    foreBack: { texture: "mirrorLimb", width: 18, height: 25 },
+  },
+  final: {
+    torso: { texture: "finalShell", width: 102, height: 84 },
+    head: { texture: "finalHead", width: 66, height: 56 },
+    crown: { texture: "finalCrown", width: 122, height: 70 },
+    cape: { texture: "finalCape", width: 78, height: 60 },
+    arm: { texture: "finalLimb", width: 22, height: 29 },
+    armBack: { texture: "finalLimb", width: 21, height: 29 },
+    fore: { texture: "finalLimb", width: 24, height: 27 },
+    foreBack: { texture: "finalLimb", width: 22, height: 27 },
+  },
+  thunder: {
+    torso: { texture: "thunderShell", width: 36, height: 36 },
+    head: { texture: "thunderHead", width: 30, height: 30 },
+    crown: { texture: "thunderCrown", width: 42, height: 30 },
+    cape: { texture: "thunderCape", width: 40, height: 38 },
+  },
+  lotus: {
+    torso: { texture: "lotusShell", width: 38, height: 38 },
+    head: { texture: "lotusHead", width: 32, height: 32 },
+    crown: { texture: "lotusCrown", width: 46, height: 32 },
+    cape: { texture: "lotusCape", width: 42, height: 40 },
+  },
+  knight: {
+    torso: { texture: "knightShell", width: 46, height: 42 },
+    head: { texture: "knightHead", width: 34, height: 34 },
+    crown: { texture: "knightCrown", width: 52, height: 36 },
+    cape: { texture: "knightCape", width: 46, height: 42 },
+  },
+};
+
+export const SKIN_VARIANT_EXTRAS: Partial<
+  Record<SkinVariant, RigData["skin"]>
+> = {
+  thunder: [
+    {
+      bone: "weapon",
+      texture: "thunderBlade",
+      width: 18,
+      height: 56,
+      originY: 0.76,
+      depth: 5,
+    },
+  ],
+  lotus: [
+    {
+      bone: "weapon",
+      texture: "lotusBow",
+      width: 30,
+      height: 64,
+      originY: 0.52,
+      depth: 5,
+    },
+  ],
+  knight: [
+    {
+      bone: "weapon",
+      texture: "knightBlade",
+      width: 26,
+      height: 82,
+      originY: 0.78,
+      depth: 5,
+    },
+  ],
+  "dew-crown": [
+    {
+      bone: "weapon",
+      texture: "dewClub",
+      width: 32,
+      height: 76,
+      originY: 0.78,
+      depth: 5,
+    },
+  ],
+  "twin-left": [
+    {
+      bone: "wingBack",
+      texture: "twinWingLeft",
+      width: 106,
+      height: 84,
+      originY: 0.68,
+      depth: -5,
+    },
+    {
+      bone: "weapon",
+      texture: "twinBladeLeft",
+      width: 26,
+      height: 86,
+      originY: 0.78,
+      depth: 5,
+    },
+  ],
+  "twin-right": [
+    {
+      bone: "wingBack",
+      texture: "twinWingRight",
+      width: 106,
+      height: 84,
+      originY: 0.68,
+      depth: -5,
+    },
+    {
+      bone: "weapon",
+      texture: "twinBladeRight",
+      width: 26,
+      height: 86,
+      originY: 0.78,
+      depth: 5,
+    },
+  ],
+  mirror: [
+    {
+      bone: "wingBack",
+      texture: "mirrorWing",
+      width: 116,
+      height: 94,
+      originY: 0.58,
+      depth: -5,
+    },
+    {
+      bone: "wingFront",
+      texture: "mirrorWing",
+      width: 92,
+      height: 74,
+      originY: 0.58,
+      depth: -2,
+    },
+    {
+      bone: "weapon",
+      texture: "mirrorBlade",
+      width: 28,
+      height: 96,
+      originY: 0.78,
+      depth: 5,
+    },
+  ],
+  final: [
+    {
+      bone: "wingBack",
+      texture: "finalWing",
+      width: 122,
+      height: 102,
+      originY: 0.6,
+      depth: -5,
+    },
+    {
+      bone: "wingFront",
+      texture: "finalWing",
+      width: 98,
+      height: 82,
+      originY: 0.6,
+      depth: -2,
+    },
+    {
+      bone: "weapon",
+      texture: "finalBlade",
+      width: 34,
+      height: 104,
+      originY: 0.78,
+      depth: 5,
+    },
+  ],
+};
+
+export const SKIN_VARIANT_LEGS: Partial<
+  Record<SkinVariant, Partial<RigData["legSkin"]>>
+> = {
+  "twin-left": {
+    width: 14,
+    shin: 12,
+    knee: 15,
+    ankle: 12,
+    footWidth: 24,
+    footHeight: 15,
+    legFrame: "twinLimbLeft",
+    shinFrame: "twinLimbLeft",
+    bootFrame: "twinBootLeft",
+  },
+  "twin-right": {
+    width: 14,
+    shin: 12,
+    knee: 15,
+    ankle: 12,
+    footWidth: 24,
+    footHeight: 15,
+    legFrame: "twinLimbRight",
+    shinFrame: "twinLimbRight",
+    bootFrame: "twinBootRight",
+  },
+  mirror: {
+    legFrame: "mirrorLimb",
+    shinFrame: "mirrorLimb",
+    bootFrame: "mirrorBoot",
+  },
+  final: {
+    width: 22,
+    shin: 18,
+    knee: 22,
+    ankle: 16,
+    footWidth: 36,
+    footHeight: 20,
+    legFrame: "finalLimb",
+    shinFrame: "finalLimb",
+    bootFrame: "finalBoot",
+  },
+};
+
+export const ALL_SKIN_VARIANTS = Object.keys(SKIN_VARIANTS) as SkinVariant[];
+
+/** Apply an archetype/boss skin variant onto a base rig without duplicating bones. */
+export function applySkinVariant(rig: RigData, variant?: SkinVariant): RigData {
+  if (!variant) return rig;
+  const overrides = SKIN_VARIANTS[variant] ?? {};
+  const extras = SKIN_VARIANT_EXTRAS[variant] ?? [];
+  const legOv = SKIN_VARIANT_LEGS[variant];
+  if (!Object.keys(overrides).length && !extras.length && !legOv) return rig;
+  const baseSkin = rig.skin.map((entry) => {
+    const ov = overrides[entry.bone];
+    return ov
+      ? {
+          ...entry,
+          texture: ov.texture,
+          width: ov.width ?? entry.width,
+          height: ov.height ?? entry.height,
+        }
+      : entry;
+  });
+  return {
+    ...rig,
+    legSkin: legOv ? { ...rig.legSkin, ...legOv } : rig.legSkin,
+    skin: extras.length ? [...baseSkin, ...extras] : baseSkin,
+  };
+}

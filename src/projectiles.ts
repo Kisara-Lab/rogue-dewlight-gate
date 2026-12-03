@@ -9,6 +9,12 @@ export interface EnemyProjectile {
   life: number;
   reflected?: boolean;
   homing?: boolean;
+  crescent?: boolean;
+  pierce?: boolean;
+  armorBreak?: boolean;
+  lotus?: boolean;
+  snipe?: boolean;
+  facing?: number;
   damage: number;
   color: number;
   hitIds?: string[];
@@ -24,6 +30,8 @@ export interface GroundWave {
   born: number;
   life: number;
   hitPlayer?: boolean;
+  color?: number;
+  knight?: boolean;
 }
 
 export interface VenomPool {
@@ -48,12 +56,12 @@ export function reflectProjectile(
   bonusDamage = 0,
 ): EnemyProjectile {
   p.reflected = true;
-  p.vx = -p.vx * 1.45;
+  p.vx = -p.vx * (p.snipe ? 1.18 : 1.45);
   p.vy = -p.vy * 0.6;
   p.born = now;
   p.life = 2.4;
-  p.damage = Math.max(2, p.damage + bonusDamage);
-  p.color = 0xfff0b2;
+  p.damage = Math.max(p.snipe ? 3 : 2, p.damage + bonusDamage);
+  p.color = p.lotus ? 0xfff3b0 : 0xfff0b2;
   p.hitIds = [];
   return p;
 }

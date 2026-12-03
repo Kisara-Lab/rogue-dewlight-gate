@@ -10,13 +10,13 @@ import {
 import { renderCodexBody } from "../src/codex-ui.ts";
 import { fresh } from "../src/state.ts";
 
-test("晨露博物志生成 6 大卷宗共 62 篇独立词条且关联索引零断链", () => {
+test("晨露博物志生成 6 大卷宗共 65 篇独立词条且关联索引零断链", () => {
   assert.equal(CODEX_CATEGORIES.length, 6);
   const entries = buildCodexEntries(fresh(), { started: true });
-  assert.equal(entries.length, 62);
+  assert.equal(entries.length, 65);
 
   const ids = new Set(entries.map((e) => e.id));
-  assert.equal(ids.size, 62);
+  assert.equal(ids.size, 65);
 
   const counts = Object.fromEntries(
     CODEX_CATEGORIES.map((c) => [
@@ -26,7 +26,7 @@ test("晨露博物志生成 6 大卷宗共 62 篇独立词条且关联索引零�
   );
   assert.deepEqual(counts, {
     creatures: 6,
-    bosses: 9,
+    bosses: 12,
     boons: 18,
     skills: 10,
     world: 9,
@@ -80,8 +80,8 @@ test("百科检索、仅看已解锁筛选与全书完成度计算准确", () =>
 
   const comp = codexCompletion(s);
   assert.equal(comp.unlocked, 11);
-  assert.equal(comp.total, 60);
-  assert.equal(comp.pct, Math.round((11 / 60) * 100));
+  assert.equal(comp.total, 63);
+  assert.equal(comp.pct, Math.round((11 / 63) * 100));
 });
 
 test("百科原声试听正确覆写 BGM 裁决并支持清零恢复", () => {

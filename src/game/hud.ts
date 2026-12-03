@@ -1,0 +1,448 @@
+import { BGM_TRACKS, type BgmCue, type BgmTrackId } from "../bgm.ts";
+import {
+  BOONS,
+  activeSynergies,
+  pendingSynergyFor,
+  type BoonDef,
+  type BoonId,
+} from "../boons.ts";
+import type { DewGuardian, Difficulty } from "../boss.ts";
+import type { CodexCategoryId, CodexEntry } from "../codex-data.ts";
+import { renderCodexShell } from "../codex-ui.ts";
+import { BOSSES, BOSS_ORDER, type BossId } from "../content/bosses.ts";
+import { CREATURES, CREATURE_KINDS } from "../content/creatures.ts";
+import { ELITES, ELITE_KINDS } from "../content/elites.ts";
+import { SKILLS, type SkillId } from "../content/skills.ts";
+import { ROOM_WIDTH, encounters, rooms, stones } from "../level.ts";
+import {
+  formatTime,
+  names,
+  stories,
+  type EncounterGrade,
+  type Save,
+} from "../state.ts";
+import {
+  boonIconSvg,
+  creatureIconSvg,
+  musicBarsMarkup,
+  titleCrestSvg,
+} from "../ui-icons.ts";
+
+export const escapeHtml = (s: string) =>
+  s.replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ]!,
+  );
+
+export function gateRequiredBoss(room: number): BossId {
+  // Every two gardens form one act; its guardian holds the far gate.
+  const required: BossId[] = [
+    "dew-crown",
+    "dew-crown",
+    "twin",
+    "twin",
+    "mirror",
+    "mirror",
+  ];
+  return required[Math.max(0, Math.min(5, room))];
+}
+
+export function gateOpenForSave(
+  save: Pick<Save, "clearedBosses">,
+  room: number,
+) {
+  return save.clearedBosses.includes(gateRequiredBoss(room));
+}
+
+export function mapIllustration(index: number) {
+  const region = Math.floor(index / 2);
+  const motif =
+    region === 0
+      ? `<path d="M24 54Q40 27 30 8M30 27Q15 30 10 19M31 22Q46 20 53 6" fill="none" stroke="#83a68d" stroke-width="3"/><ellipse cx="19" cy="18" rx="14" ry="5" fill="#698f7f"/><ellipse cx="46" cy="8" rx="17" ry="6" fill="#8aaa8c"/><path d="M77 53V25Q93 1 109 25V53M83 52V28Q93 12 103 28V52" fill="none" stroke="#bfd0a4"/>`
+      : region === 1
+        ? `<path d="M22 54L33 7L48 31L41 54ZM64 54L74 22L89 3L99 54Z" fill="#7eb4ba" fill-opacity=".25" stroke="#acd3d0"/><path d="M33 7L34 54M74 22L86 54L89 3M18 34H52M63 37H102" fill="none" stroke="#d5e4d0" stroke-opacity=".5"/>`
+        : `<path d="M16 58Q61 20 39 3M31 34Q63 39 100 6" fill="none" stroke="#7d9a78" stroke-width="5"/><path d="M55 30V48M77 20V43M96 10V32" fill="none" stroke="#d4d6ac"/><path d="M50 48L55 40L60 48ZM72 43L77 35L82 43ZM91 32L96 24L101 32Z" fill="#d4d6ac" fill-opacity=".5"/><ellipse cx="35" cy="16" rx="13" ry="5" fill="#8ba585" transform="rotate(-35 35 16)"/>`;
+  return `<svg class="map-art" viewBox="0 0 130 65" aria-hidden="true"><path d="M2 55L16 48L42 52L60 46L86 51L113 45L128 53L115 63L72 58L31 64Z" fill="#789c87" fill-opacity=".16"/>${motif}<path d="M4 56Q65 49 126 54" fill="none" stroke="#b3c9a4" stroke-opacity=".5"/><circle cx="116" cy="9" r="3" fill="#e2d6a4"/></svg>`;
+}
+
+export function journeyMapHtml(
+  save: Pick<Save, "clearedBosses">,
+  currentX: number,
+  canWarp: boolean,
+) {
+  const current = Math.min(rooms.length - 1, Math.floor(currentX / ROOM_WIDTH));
+  const open = (room: number) => gateOpenForSave(save, room);
+  return (
+    '<div class="journey-map" aria-label="六座花园路线">' +
+    rooms
+      .map((r, i) => {
+        const unlocked = i === 0 || open(i - 1);
+        const warpable = canWarp && unlocked;
+        return (
+          '<div class="map-node ' +
+          (i === current ? "current " : "") +
+          (open(i) ? "visited " : "") +
+          (warpable ? "warpable" : "") +
+          '"' +
+          (warpable ? ` data-warp="${i}" title="点击传送至 ${r.name}"` : "") +
+          "><span>" +
+          mapIllustration(i) +
+          "</span><small>" +
+          r.name +
+          "</small><em>" +
+          (BOSS_ORDER.filter((id) => BOSSES[id].room === i)
+            .map((id) => (save.clearedBosses.includes(id) ? "●" : "○"))
+            .join(" ") || "·") +
+          (warpable ? " · 传送" : "") +
+          "</em></div>"
+        );
+      })
+      .join("") +
+    "</div>"
+  );
+}
+
+export function trialCardHtml(roomIndex: number, trials: readonly string[]) {
+  const room = Math.min(rooms.length - 1, Math.max(0, roomIndex));
+  return `<section class="trial-card"><div><small>可选 · 风之邀约</small><strong>${rooms[room].name}</strong></div><p>${trials.includes(`rise-${room}`) ? "✧" : "◇"} 借上升风登高一段　${trials.includes(`turn-${room}`) ? "✧" : "◇"} F 转动玻璃风花</p><small>${trials.includes(`seal-${room}`) ? "已获得风语玻璃签" : "完成两项，留下本庭的风语玻璃签。没有时限，可随时回来。"}</small></section>`;
+}
+
+export interface HudSkillSlotView {
+  id: SkillId;
+  key: string;
+  name: string;
+  actualCost: number;
+  reason: string;
+  again: boolean;
+  cooldownPct: number;
+}
+
+export interface HudSceneSnapshot {
+  started: boolean;
+  x: number;
+  region: number;
+  hp: number;
+  maxHp: number;
+  energy: number;
+  clock: number;
+  dashAt: number;
+  healAt: number;
+  riposteUntil: number;
+  dewShield: number;
+  snared: boolean;
+  snareRemaining: number;
+  dollActive: boolean;
+  dollRecoverReady: boolean;
+  killStreak: number;
+  lastKillAt: number;
+  pickupAt: number;
+  pickupCount: number;
+  roomBannerAt: number;
+  roomBannerIndex: number;
+  arena: boolean;
+  inEncounter: boolean;
+  arenaBoss?: DewGuardian;
+  bosses: readonly DewGuardian[];
+  bossTrailPct: (b: DewGuardian) => number;
+  encounterStatus?: { wave: number; remaining: number } | null;
+  encounterCleared: ReadonlySet<string>;
+  guideEnabled: boolean;
+  guideChangedAt: number;
+  guideObjective: { id: string; room: number; title: string; detail: string };
+  nextGuideStep: { action: string };
+  lensObjective: string;
+  training: boolean;
+  totalBeads: number;
+  stats: {
+    dashCooldown: number;
+    maxAirJumps: number;
+    bindCost: number;
+    streakDuration: number;
+  };
+  skillSlots: readonly HudSkillSlotView[];
+}
+
+export interface HudRenderInput {
+  mode: "title" | "play" | "pause" | "codex" | "end";
+  tab: string;
+  save: Save;
+  stored: Save | null;
+  storageOK: boolean;
+  selectedDifficulty: Difficulty;
+  preferences: { shake: boolean; contrast: boolean };
+  muted: boolean;
+  volume: number;
+  bgmVolume: number;
+  quality: "soft" | "dream" | "webgpu";
+  graphicsBusy: boolean;
+  reduced: boolean;
+  bgmCue: BgmCue;
+  boonChoices: BoonDef[] | null;
+  toastText: string;
+  toastVisible: boolean;
+  gradeBanner: {
+    room: string;
+    grade: EncounterGrade;
+    isNewBest: boolean;
+    detail: string;
+    until: number;
+  } | null;
+  nowReal: number;
+  scene?: HudSceneSnapshot;
+  codex?: {
+    dataSource: Save;
+    entries: CodexEntry[];
+    state: {
+      category: CodexCategoryId;
+      selectedId: string;
+      query: string;
+      unlockedOnly: boolean;
+      previewTrack: BgmTrackId | null;
+      started: boolean;
+    };
+  };
+}
+
+/** Build the HUD & overlay markup from pure snapshot state, keeping DOM identity stable. */
+export function buildHudMarkup(input: HudRenderInput): {
+  panel: string;
+  markup: string;
+} {
+  const { mode, tab, save, stored, storageOK, boonChoices, scene } = input;
+  const maxHp = scene?.maxHp ?? 5;
+  const hp = Math.min(maxHp, scene?.hp ?? maxHp);
+  const energy = scene?.energy ?? 100;
+  const bossCleared = (id: BossId) => save.clearedBosses.includes(id);
+
+  let panel = "";
+  if (mode === "title") {
+    panel = `${titleCrestSvg()}<div class="eyebrow">A SMALL ADVENTURE · 01</div><h1>晨露之门</h1><p>在世界醒来之前，借一束光出发。<br>穿过四幕战斗庭院，击败守关者，让晨光重回门后。</p><div class="actions"><button class="btn primary" data-action="new">开启旅程 →</button>${stored ? '<button class="btn" data-action="continue">继续旅程</button>' : ""}<button class="btn" data-action="codex">晨露博物志</button><button class="btn" data-action="help">操作说明</button></div>${stored ? `<p class="continue-summary">继续位置：${rooms[Math.max(0, Math.min(5, Math.floor((stored.position?.x ?? (stored.checkpoint ? stones[stored.checkpoint - 1].x : 130)) / ROOM_WIDTH)))].name} · ${stored.clearedBosses?.length ?? 0}/4 守关者 · ${formatTime(stored.elapsed)}</p>` : ""}<div class="title-now-playing">${musicBarsMarkup()}<span>曲目 · ${BGM_TRACKS[input.bgmCue.track].title}</span></div><p class="smallwarn">请使用电脑键盘游玩，推荐窗口宽度 1024 像素以上。</p>`;
+  }
+
+  if (mode === "pause" && scene) {
+    const unlockedSyn = activeSynergies(save.boons);
+    const synergyBlock = unlockedSyn.length
+      ? `<div class="synergies-block"><h4>已激活共鸣羁绊 (${unlockedSyn.length}/6)</h4><div class="cards">${unlockedSyn
+          .map(
+            (s) =>
+              `<div class="card synergy-card" style="--accent:${s.accent}"><div class="eyebrow">SYNERGY · ${s.requires.map((r) => BOONS[r].name).join(" + ")}</div><strong>✦ ${s.name}</strong><p>${s.summary}</p></div>`,
+          )
+          .join("")}</div></div>`
+      : "";
+    const boonCards = save.boons
+      .map((id) => BOONS[id])
+      .filter(Boolean)
+      .map(
+        (b) =>
+          `<div class="card boon-owned" style="--accent:${b.accent}"><div class="boon-owned-head"><span class="boon-mini-sigil">${boonIconSvg(b.id)}</span><div><div class="eyebrow">${b.tag}</div><strong>${b.name}</strong></div></div><p>${b.summary}</p></div>`,
+      )
+      .join("");
+    const bestiaryContent = `<div class="bestiary-section"><h4>庭院敌影 (${CREATURE_KINDS.filter((k) => (save.bestiary[k] ?? 0) > 0).length}/6)</h4><div class="bestiary-grid">${CREATURE_KINDS.map(
+      (k) => {
+        const spec = CREATURES[k];
+        const count = save.bestiary[k] ?? 0;
+        return `<div class="bestiary-card ${count ? "" : "locked"}"><div class="boon-owned-head"><span class="boon-mini-sigil">${creatureIconSvg(k)}</span><div><div class="eyebrow">${spec.role} · ${spec.baseHp} HP</div><strong>${count ? spec.name : `${spec.name}（未击败）`}</strong></div><small class="kill-count">击破 ${count}</small></div><p class="weakness-pill">${count ? `克制：${spec.weakness}` : "首次击败该敌影后记录弱点档案"}</p></div>`;
+      },
+    ).join(
+      "",
+    )}</div><h4>精英词缀 (${ELITE_KINDS.filter((k) => (save.bestiary[`elite:${k}`] ?? 0) > 0).length}/${ELITE_KINDS.length}) &amp; 守关者 (${BOSS_ORDER.filter((id) => bossCleared(id) || (save.bestiary[`boss:${id}`] ?? 0) > 0).length}/4)</h4><div class="bestiary-grid">${ELITE_KINDS.map(
+      (k) => {
+        const el = ELITES[k];
+        const count = save.bestiary[`elite:${k}`] ?? 0;
+        return `<div class="bestiary-card ${count ? "" : "locked"}"><div class="eyebrow">ELITE · 击破 ${count}</div><strong>${el.name}</strong><p>${el.summary}</p><p class="weakness-pill">${count ? `对策：${el.weakness}` : "击败对应精英后记录对策"}</p></div>`;
+      },
+    ).join("")}${BOSS_ORDER.map((id, i) => {
+      const p = BOSSES[id];
+      const count = save.bestiary[`boss:${id}`] ?? (bossCleared(id) ? 1 : 0);
+      return `<div class="bestiary-card ${count ? "" : "locked"}"><div class="eyebrow">ACT 0${i + 1} BOSS · 击败 ${count}</div><strong>${p.name}</strong><p>${count ? `${p.normalHp}/${p.challengeHp} HP · 招架冲锋或反弹晶刃可打出失衡，T 键束缚撕开防御。` : "击败该幕守关者后解锁档案与重战。"}</p></div>`;
+    }).join("")}</div></div>`;
+    const roomIdx = Math.min(
+      rooms.length - 1,
+      Math.floor(scene.x / ROOM_WIDTH),
+    );
+    const canWarp = scene.started && !scene.arena && !scene.inEncounter;
+    const content =
+      tab === "旅程"
+        ? `<div class="current-quest"><small>当前目标</small><h3>${escapeHtml(scene.guideObjective.title)}</h3><p>${escapeHtml(scene.guideObjective.detail)} · ${escapeHtml(scene.nextGuideStep.action)}</p><small>光箭头指向下一处落脚点；H 可显示或收起。点击路线图中已解锁的花园可快速传送，或随时重战已击败的守关者。</small></div>${journeyMapHtml(save, scene.x, canWarp)}${trialCardHtml(roomIdx, save.trials)}<p>主线不再要求点灯或唤醒石碑：击败每一幕的守关者，下一道门才会打开。棱镜、石碑和风语玻璃签会直接强化你的光能与生命上限。</p><div class="cards">${BOSS_ORDER.map((id, i) => `<div class="card"><div class="eyebrow">ACT 0${i + 1} / ${bossCleared(id) ? "CLEARED" : "WAITING"}</div><h3>${BOSSES[id].name}</h3><p>${["露水门廊 · 第一幕", "碎镜长桥 · 第二幕", "风铃树冠 · 第三幕", "彼此生长的花庭 · 终幕"][i]}</p><strong>${bossCleared(id) ? "✧ 已击败" : "◇ 守关中"}</strong>${bossCleared(id) ? `<button class="btn rematch-btn" data-rematch="${id}">再次挑战</button>` : ""}</div>`).join("")}</div><p>旅程时间 ${formatTime(save.elapsed)} · 守关者 ${save.clearedBosses.length}/4 · 祝福 ${save.boons.length}/12 · 羁绊 ${unlockedSyn.length}/6</p>`
+        : tab === "图鉴"
+          ? bestiaryContent
+          : tab === "日志"
+            ? `<ul class="logs">${save.logs.map((l) => `<li>${escapeHtml(l)}</li>`).join("")}</ul>`
+            : tab === "背包"
+              ? `${synergyBlock}<div class="cards"><div class="card"><strong>◈ ${save.beads.length} 玻璃珠</strong><p>清晨留下的碎光。每 20 颗永久提升 5% 光能恢复。</p></div><div class="card"><strong>✧ ${save.trials.filter((t) => t.startsWith("seal-")).length} / 6 风语玻璃签</strong><p>集齐 3 枚风语签额外提升 1 点生命上限，并加速滑翔。</p></div><div class="card"><strong>✦ ${save.lenses.length} / 24 棱镜</strong><p>每点亮一盏棱镜回复生命并永久提升 2% 光能恢复。</p></div>${boonCards}${save.stones.map((i) => `<div class="card"><strong>${names[i]}印记</strong><p>${stories[i]}</p></div>`).join("")}</div>`
+              : `<p>A / D 或 ← / →：移动（按住 C 慢行）　　空格：跳跃 / 空中二段跳（激活「青空舞者」可三段跳）　　S / ↓ + 空格：穿下平台<br>风场与机关：踩踏「弹跳露苞」可高跃；击碎庭院「爆裂露晶」引爆范围破甲波；借上升风登高，F 反转横风 8 秒<br>左键：攻击（三段重斩与空中剑舞破甲）　　Shift：冲刺（冷却 ${scene.stats.dashCooldown.toFixed(2)} 秒）<br>右键：招架（反弹敌方刺棘晶针与守卫晶刃，并获得反击势能；弹反突刺直接打出失衡）<br>V：凝露回春（45 光能回复 1 点生命）　　T：藤蔓束缚（${scene.stats.bindCost} 光能，可破镜盾并净化周围毒池）　　F：交互<br>Tab：旅程 / 图鉴页（支持花园传送与 Boss 重战）　　Esc：暂停 / 返回　　H：显示 / 收起引导</p><p>肃清庭院遭遇战与击败守关者触发「晨露祝福 · 三选一」，可按 1 / 2 / 3 快速选取；集齐特定双祝福自动觉醒共鸣羁绊。坠落返回安全地面，倒下返回石碑，不丢失玻璃珠、祝福与图鉴。</p>`;
+    panel = `<div class="eyebrow">TAKE A BREATH</div><h2>暂停 · 旅程手记</h2><div class="tabs">${["旅程", "图鉴", "日志", "背包", "操作"].map((t) => `<button class="btn ${tab === t ? "active" : ""}" data-tab="${t}">${t}</button>`).join("")}</div><div class="page-content">${content}</div><div class="actions"><button class="btn primary" data-action="${scene.started ? "resume" : "title"}">${scene.started ? "继续探索 →" : "返回标题"}</button><button class="btn" data-action="codex">晨露博物志 (B)</button>${scene.started ? '<button class="btn" data-action="checkpoint" title="保留所有收集和任务进度">回到检查点</button>' : ""}<button class="btn" data-action="restart">重新开始</button><button class="btn" data-action="title">回到标题</button></div>`;
+  }
+
+  if (mode === "end" && scene) {
+    panel = `<div class="eyebrow">THE MORNING REMEMBERS</div><h1>清晨，为你醒来</h1><p>四道守关的阴影已经安息。露珠滑落，藤蔓舒展，沉默的庭院终于重新呼吸。<br>谢谢你，替这个世界带回温柔。</p><div class="cards"><div class="card"><strong>${save.clearedBosses.length} / 4</strong><p>守关者已全部击败</p></div><div class="card"><strong>${save.beads.length} / ${scene.totalBeads}</strong><p>收集的玻璃珠（含敌人与精英掉落）</p></div><div class="card"><strong>${formatTime(save.elapsed)}</strong><p>与你一起走过的时间</p></div></div><div class="actions"><button class="btn primary" data-action="resume">继续漫步 →</button><button class="btn" data-action="restart">再走一次</button></div>`;
+  }
+
+  if (mode === "play" && boonChoices) {
+    panel = `<div class="eyebrow">DEWLIGHT BLESSING · 选择一份构筑</div><h2>晨露祝福 · 三选一</h2><p>庭院回响着你的剑锋。任选一项祝福融入本次旅程（按 1 / 2 / 3 或点击选择）。</p><div class="boon-cards" data-ids="${boonChoices.map((b) => b.id).join(",")}">${boonChoices
+      .map((b, idx) => {
+        const syn = pendingSynergyFor(save.boons, b.id);
+        return `<button class="boon-card" data-boon="${b.id}" style="--accent:${b.accent};--i:${idx}"><div class="boon-head"><span class="boon-sigil-wrap">${boonIconSvg(b.id)}</span><span class="boon-tag">${b.tag}</span><kbd>${idx + 1}</kbd></div><strong>${b.name}</strong><p>${b.summary}</p>${syn ? `<div class="synergy-hint">✦ 可激活羁绊：${syn.name} · ${syn.summary}</div>` : ""}<span class="boon-pick">点击或按 ${idx + 1} 融入祝福 →</span></button>`;
+      })
+      .join("")}</div>`;
+  }
+
+  const dashCd = scene ? scene.stats.dashCooldown : 0.7;
+  const dashReady = scene
+    ? Math.min(1, (scene.clock - scene.dashAt) / dashCd)
+    : 1;
+  const bannerRoom = rooms[scene?.roomBannerIndex ?? 0];
+  const showRoomBanner = !!(
+    scene?.started &&
+    mode === "play" &&
+    !boonChoices &&
+    !scene.arena &&
+    !scene.inEncounter &&
+    bannerRoom &&
+    scene.clock - scene.roomBannerAt < 3.2
+  );
+  const roomBanner =
+    showRoomBanner && scene
+      ? `<div class="room-banner" aria-live="polite"><small>${["FIRST GARDEN", "SECOND GARDEN", "GLASS TERRACE", "CONSERVATORY", "BELL CANOPY", "FINAL BLOOM"][scene.roomBannerIndex] ?? "GARDEN"}</small><strong>${bannerRoom.name}</strong><span>${["晨露庭院", "玻璃阶地", "藤冠高台"][bannerRoom.region] ?? ""}</span></div>`
+      : "";
+  const guide = scene?.guideObjective;
+  const guidance =
+    guide &&
+    scene.started &&
+    mode === "play" &&
+    !boonChoices &&
+    !showRoomBanner &&
+    scene.guideEnabled &&
+    save.clearedBosses.length < 4 &&
+    !scene.arena &&
+    !scene.inEncounter
+      ? `<aside class="quest-banner ${scene.clock - scene.guideChangedAt < 6 ? "unfurled" : "settled"}" aria-label="当前旅程目标"><div class="quest-wings" aria-hidden="true"><svg viewBox="0 0 300 36"><g fill="none" stroke="#dcd7ae" stroke-width=".8" opacity=".7"><path d="M20 26Q82 33 136 17M280 26Q218 33 164 17M40 27Q44 13 59 20Q49 29 40 27M70 26Q76 10 88 17Q82 27 70 26M101 22Q109 8 119 14Q114 22 101 22M260 27Q256 13 241 20Q251 29 260 27M230 26Q224 10 212 17Q218 27 230 26M199 22Q191 8 181 14Q186 22 199 22"/></g><path d="M150 4L159 16L150 29L141 16Z" fill="#bfe6d52e" stroke="#e8dfb6" stroke-width=".9"/><path d="M150 4V29M141 16H159" stroke="#d1ead4" stroke-width=".6" opacity=".7"/><circle cx="130" cy="19" r="1.5" fill="#ded9ab"/><circle cx="170" cy="19" r="1.5" fill="#ded9ab"/></svg></div><small>循光而行 · ${rooms[guide.room].name}</small><strong>${escapeHtml(guide.title)}</strong><div class="quest-detail">${escapeHtml(guide.detail)}</div><div class="quest-pips" aria-label="守关进度">${BOSS_ORDER.map((id) => `<i class="${bossCleared(id) ? "lit" : ""}"></i>`).join("")}<span>Tab 查看守关 · H 收起</span></div></aside>`
+      : "";
+  const activeArenaBoss = scene?.arenaBoss;
+  const bossHud =
+    scene?.started && mode === "play" && activeArenaBoss
+      ? (() => {
+          const group = scene.bosses.filter(
+            (b) => b.bossId === activeArenaBoss.bossId,
+          );
+          return `<aside class="boss-hud" aria-label="守关者状态"><div class="boss-bars">${group
+            .map((b, idx) => {
+              const pct = Math.max(0, Math.min(100, (b.hp / b.maxHp) * 100));
+              const trailPct = scene.bossTrailPct(b);
+              const label =
+                group.length > 1
+                  ? `${b.name} · ${idx === 0 ? "左影" : "右影"}`
+                  : b.name;
+              const shields =
+                b.shield && b.shield > 0
+                  ? `<span class="boss-shields">${"◈".repeat(b.shield)} 镜盾（招架晶刃 / T破盾）</span>`
+                  : "";
+              return `<div class="boss-bar ${b.enraged ? "enraged" : ""} ${b.hp <= 0 ? "down" : ""}"><div class="boss-meta"><strong>${label}${b.enraged ? '<em class="rage-tag">狂怒</em>' : ""}</strong>${shields}<span>${b.hp} / ${b.maxHp}</span></div><div class="boss-hp"><u class="boss-trail" style="width:${trailPct}%"></u><i style="width:${pct}%"></i><b class="boss-half" title="半血狂怒线"></b></div></div>`;
+            })
+            .join("")}</div></aside>`;
+        })()
+      : "";
+  const encInfo = scene?.encounterStatus;
+  const encounterHud =
+    scene?.started && mode === "play" && encInfo
+      ? `<div class="encounter-hud" role="status">✦ 藤蔓封路 · 第 ${encInfo.wave}/2 波 · 剩余 ${encInfo.remaining} 敌</div>`
+      : "";
+  const curRoom = Math.min(
+    rooms.length - 1,
+    Math.floor((scene?.x ?? 0) / ROOM_WIDTH),
+  );
+  const progressRail =
+    scene?.started && mode === "play"
+      ? (() => {
+          const rx = rooms[curRoom].x;
+          const pct = (x: number) =>
+            Math.max(2, Math.min(98, ((x - rx) / ROOM_WIDTH) * 100));
+          const markers = [
+            ...encounters
+              .filter((e) => e.room === curRoom)
+              .map(
+                (e) =>
+                  `<i class="rail-enc ${scene.encounterCleared.has(e.id) ? "done" : ""}" style="left:${pct(e.x)}%" title="战斗庭院"></i>`,
+              ),
+            ...BOSS_ORDER.filter((id) => BOSSES[id].room === curRoom).map(
+              (id) =>
+                `<i class="rail-boss ${bossCleared(id) ? "done" : ""}" style="left:${pct(BOSSES[id].x)}%" title="${BOSSES[id].name}"></i>`,
+            ),
+          ].join("");
+          return `<div class="progress-rail" aria-hidden="true">${markers}<b class="rail-hero" style="left:${pct(scene.x)}%"></b></div>`;
+        })()
+      : "";
+  const boonStrip =
+    scene?.started && mode === "play" && save.boons.length > 0
+      ? `<span class="boon-strip" title="${save.boons.map((id) => BOONS[id]?.name).join(" · ")}">✦ 祝福 <strong>${save.boons.length}</strong></span>`
+      : "";
+  const skillbar = scene?.started
+    ? (() => {
+        const healCd = 0.7;
+        const healLeft = Math.max(0, healCd - (scene.clock - scene.healAt));
+        const healFull = hp >= maxHp;
+        const healReady = !healFull && energy >= 45 && healLeft <= 0;
+        const healUrgent = healReady && hp <= 2;
+        const healStatus = healFull
+          ? "生命已满"
+          : healLeft > 0
+            ? `${healLeft.toFixed(1)} 秒`
+            : energy < 45
+              ? "45 光 · 不足"
+              : "45 光 · 回 1 心";
+        const healSlot = `<div class="skill-slot heal-slot ${healReady ? "ready" : "unavailable"} ${healUrgent ? "urgent" : ""}" data-skill="heal"><kbd>V</kbd><strong>凝露回春</strong><small>${healStatus}</small><i style="--cool:${(100 * healLeft) / Math.max(0.1, healCd)}%"></i></div>`;
+        return `<aside class="skillbar" aria-label="剑舞技能">${scene.skillSlots
+          .map(
+            (s) =>
+              `<div class="skill-slot ${s.again ? "again" : s.reason ? "unavailable" : "ready"}" data-skill="${s.id}"><kbd>${s.key}</kbd><strong>${s.name}</strong><small>${s.again ? "再按一次 · 瞬" : `${s.actualCost} 光 · ${s.reason || "就绪"}`}</small><i style="--cool:${s.cooldownPct}%"></i></div>`,
+          )
+          .join("")}${healSlot}</aside>`;
+      })()
+    : "";
+
+  if (panel && mode !== "end" && !boonChoices) {
+    panel += `<section class="skill-guide"><h3>剑舞连携 · Q → E → R · V 回血</h3><p>Q ${SKILLS.branch.name}：突进斩。E ${SKILLS.rise.name}：上挑升空，每次离地一次。R ${SKILLS.bloom.name}：仅空中三段剑舞。V 凝露回春：消耗 45 光能回复 1 点生命。按键会被记住并在可用时放出；命中后可立刻接下一招、冲刺或跳跃。</p><p>敌人不会因技能被自动锁定；每次施放保留当前朝向。庭院的训练光影可以反复练习，不提供资源奖励。</p><button class="btn" data-action="training">${scene?.training ? "跳过" : "重开"}训练光影</button></section>`;
+  }
+
+  const difficultyLocked = !!scene?.arena;
+  const difficultySettings = `<label>守卫难度 <select id="difficulty" aria-label="守卫难度" ${difficultyLocked ? "disabled" : ""}><option value="normal" ${(scene?.started ? save.difficulty : input.selectedDifficulty) !== "challenge" ? "selected" : ""}>普通 · 标准</option><option value="challenge" ${(scene?.started ? save.difficulty : input.selectedDifficulty) === "challenge" ? "selected" : ""}>挑战 · 高压</option></select></label>${difficultyLocked ? "<small>战斗中不可切换。先回到检查点，再选择难度。</small>" : ""}`;
+  const streakMarkup =
+    scene &&
+    mode === "play" &&
+    scene.killStreak >= 3 &&
+    scene.clock - scene.lastKillAt < scene.stats.streakDuration
+      ? `<span class="streak">连斩 ×${scene.killStreak}</span>`
+      : "";
+  const shieldBadge =
+    scene?.started && scene.dewShield > 0
+      ? `<span class="dew-shield-badge" title="晨露护盾：抵挡一次伤害">◈ 护盾</span>`
+      : "";
+  const snareBadge =
+    scene?.started && mode === "play" && scene.snared
+      ? `<span class="streak" style="background:rgba(128,44,218,.48);border-color:#d88cff;color:#f5dbff" title="已被魔链禁锢：连按空格/Shift挣脱或右键弹反">⛓ 禁锢 ${scene.snareRemaining.toFixed(1)}s</span>`
+      : "";
+  const gradeBanner = input.gradeBanner;
+  const gradeMarkup =
+    scene?.started &&
+    mode === "play" &&
+    gradeBanner &&
+    input.nowReal < gradeBanner.until
+      ? `<aside class="grade-banner rank-${gradeBanner.grade.toLowerCase()}" aria-live="polite"><small>${escapeHtml(gradeBanner.room)} · 庭院结算</small><strong>RANK ${gradeBanner.grade}${gradeBanner.isNewBest ? " <em>NEW</em>" : ""}</strong><span>${escapeHtml(gradeBanner.detail)}</span></aside>`
+      : "";
+  const codexMarkup =
+    mode === "codex" && input.codex
+      ? renderCodexShell(
+          input.codex.dataSource,
+          input.codex.entries,
+          input.codex.state,
+          escapeHtml,
+        )
+      : "";
+
+  const markup = `<div class="screen-aura" aria-hidden="true"></div>${skillbar}${bossHud}${encounterHud}${guidance}${roomBanner}${gradeMarkup}${progressRail}<header class="topbar"><div class="brand">晨露之门<small>ROGUE / DEWLIGHT / GATE</small></div><div class="hud"><span class="hearts" aria-label="生命 ${hp} / ${maxHp}">${Array.from({ length: maxHp }, (_, i) => `<svg class="heart ${i < hp ? "full" : "empty"}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C8 17 2 13 2 7.5C2 2 9 1 12 6C15 1 22 2 22 7.5C22 13 16 17 12 21Z"/></svg>`).join("")}</span>${shieldBadge}${snareBadge}<span>光能 <strong>${Math.floor(energy)}</strong><span class="energy"><i style="width:${energy}%"></i></span></span><span>◈ <strong>${save.beads.length.toString().padStart(2, "0")}</strong></span><span>守关 <strong>${save.clearedBosses.length}/4</strong></span>${boonStrip}${streakMarkup}<button class="iconbtn" data-action="pause" aria-label="暂停旅程">Ⅱ</button></div></header><div class="location"><span>THE DEWBOUND JOURNEY</span><b>${["晨露庭院", "玻璃阶地", "藤冠高台"][scene?.region ?? 0]}</b><p>${save.clearedBosses.length >= 4 ? "晨光已经归来，继续寻找遗漏的微光。" : `${rooms[curRoom].name} · ${scene?.lensObjective ?? "前往下一幕"}`}</p></div><footer class="bottom"><div class="keys"><span><kbd>A D</kbd>移动 / C 慢行</span><span><kbd>SPACE</kbd>跳跃 / ${scene?.stats.maxAirJumps === 2 ? "三段跳" : "二段跳"}</span><span><kbd>左/右键</kbd>攻·招架</span><span><kbd class="dash-key" style="--ready:${dashReady * 100}%" title="${dashReady >= 1 ? "冲刺已就绪" : "冲刺恢复中"}">SHIFT</kbd>冲刺</span><span><kbd>T</kbd>束缚</span><span><kbd>F</kbd>交互</span><span><kbd>B / TAB</kbd>博物志·旅程</span></div><div class="chapter">${scene?.snared ? "⛓ 魔链禁锢 · 连按 空格 / Shift 挣脱，或右键绝境弹反破链" : scene?.dollActive ? (scene.dollRecoverReady ? "\u7a7a\u683c / Shift \u00b7 \u53d7\u8eab" : "\u5931\u8861\u4e2d \u00b7 \u7a0d\u540e\u53ef\u53d7\u8eab") : scene && scene.clock < scene.riposteUntil ? "✦ 反击势能就绪 · 下击强化" : "\u2727 \u8ba9\u5fae\u5c0f\u7684\u5149\uff0c\u5e26\u4f60\u5411\u524d"}</div></footer>${scene?.started && mode === "play" && (hp <= 2 || energy < 25) ? `<div class="resource-status" role="status">${hp <= 2 ? "生命偏低 · V 消耗 45 光能回血，或石碑休憩" : "光能恢复中 · 束缚需要光能"}</div>` : ""}${scene?.started && mode === "play" && scene.clock - scene.pickupAt < 1.2 ? `<div class="pickup-note" aria-label="收集反馈">✧ +${scene.pickupCount} 玻璃珠</div>` : ""}${input.toastVisible ? `<div class="toast" role="status">${escapeHtml(input.toastText)}</div>` : ""}${codexMarkup || (panel ? `<div class="overlay"><section class="panel">${panel}${boonChoices ? "" : `<div class="settings"><div class="settings-group"><small class="group-title">战斗与引导</small>${difficultySettings}<label><input id="guidance" type="checkbox" ${scene?.guideEnabled ? "checked" : ""}>寻路引导</label><label><input id="shake" type="checkbox" ${input.preferences.shake ? "checked" : ""}>镜头震动</label></div><div class="settings-group"><small class="group-title">声音与曲目</small><label><input id="mute" type="checkbox" ${input.muted ? "checked" : ""}>静音</label><label>音效音量 <input id="volume" type="range" min="0" max="1" step=".05" value="${input.volume}"></label><label>音乐音量 <input id="bgm-volume" type="range" min="0" max="1" step=".05" value="${input.bgmVolume}"></label></div><div class="settings-group"><small class="group-title">画面与舒适度</small><label>画质 <select id="quality" aria-label="画质" ${input.graphicsBusy ? "disabled" : ""}><option value="soft" ${input.quality === "soft" ? "selected" : ""}>轻盈 · 兼容</option><option value="dream" ${input.quality === "dream" ? "selected" : ""}>绮梦 · 推荐</option><option value="webgpu" ${input.quality === "webgpu" ? "selected" : ""}>绮梦 · WebGPU</option></select></label><label><input id="motion" type="checkbox" ${input.reduced ? "checked" : ""}>减少动态效果</label><label><input id="contrast" type="checkbox" ${input.preferences.contrast ? "checked" : ""}>清晰界面</label></div><div class="settings-foot"><small class="graphics-status" role="status">${input.graphicsBusy ? "正在准备 WebGPU 光影…" : input.quality === "webgpu" ? "WebGPU 光影已启用 · 多重光晕与细微折射" : input.quality === "soft" ? "减少飘花、悬露与雾层，保留场景完整美术" : "完整花园层次与光效 · WebGPU 档需浏览器支持"}</small><small class="bgm-status" role="status">${musicBarsMarkup()}当前曲目：${BGM_TRACKS[input.bgmCue.track].title}</small></div></div>${storageOK ? "" : '<div class="notice">浏览器无法保存进度，本次旅程仍可正常游玩。</div>'}`}</section></div>` : "")}`;
+
+  return { panel, markup };
+}

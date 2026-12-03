@@ -178,7 +178,7 @@ test("18 处弹跳露苞均落在安全地面且避开训练区、遭遇战与�
   }
 });
 
-test("全地图涵盖 6 种敌影与 5 种精英，且 22 枚爆裂露晶全部位于遭遇战安全地面", () => {
+test("全地图涵盖 6 种敌影与 8 种精英（含疾雷影刺、红莲魔弓与魔剑骑士），且 22 枚爆裂露晶全部位于遭遇战安全地面", () => {
   const allCreatures = [
     ...enemySpawns,
     ...wildSpawns,
@@ -187,7 +187,25 @@ test("全地图涵盖 6 种敌影与 5 种精英，且 22 枚爆裂露晶全部�
   assert.equal(new Set(allCreatures.map((c) => c.type)).size, 6);
   assert.equal(
     new Set(allCreatures.map((c) => c.elite).filter(Boolean)).size,
-    5,
+    8,
+  );
+  assert.ok(
+    allCreatures.some((e) => e.elite === "knight"),
+    "expected Runeblade Knight elite spawns in level",
+  );
+  assert.ok(
+    allCreatures.some((e) => e.elite === "lotus"),
+    "expected Crimson Lotus Archer elite spawns in level",
+  );
+  assert.ok(
+    encounters.some(
+      (a) => a.wave2.filter((e) => e.elite === "thunder").length >= 2,
+    ),
+    "expected a paired thunder assassin duo in an encounter wave",
+  );
+  assert.ok(
+    wildSpawns.filter((e) => e.room === 5 && e.elite === "thunder").length >= 2,
+    "expected a roaming paired thunder assassin duo in room 5",
   );
   assert.equal(combatProps.length, encounters.length * 2);
   for (const prop of combatProps) {

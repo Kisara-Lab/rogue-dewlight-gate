@@ -196,6 +196,21 @@ const ELITE_META: Record<
     lore: "折光镜影在生命过半时从躯壳裂解出一道 1 HP 青蓝残影协同夹击，唯有用锐利爆发直取本体。",
     related: ["skill:bloom", "boon:spore-chain", "garden:3"],
   },
+  thunder: {
+    accent: "#7ceeff",
+    lore: "双雷冠隐者常独行试剑，或结对从左右两侧错峰拔刀发动穿身雷霆斩；唯有迎刃弹反，方能截断其二段折返与落雷余威。",
+    related: ["skill:parry", "creature:stalker", "boon:mirror-riposte"],
+  },
+  lotus: {
+    accent: "#ff6b6b",
+    lore: "执掌暗金魔弓的炽焰巡猎者，既能以扇形三连魔矢与贯空狙击封锁全场，又会在被近身时踏焰后撤种下红莲业火印；唯有用精准弹反将炽矢返还其身，方能强行打断蓄力。",
+    related: ["skill:parry", "creature:spitter", "boon:mirror-riposte"],
+  },
+  knight: {
+    accent: "#c484ff",
+    lore: "身披黑曜重甲的黑金魔剑士，以「虚空剑狱·魔链禁锢」封锁对手身法后无缝衔接霸体「暗蚀裂空斩」；连按空格与 Shift 可震松魔链，而原地绝境弹反重劈更能直接震碎禁锢、逆转战局。",
+    related: ["skill:parry", "creature:crusher", "skill:bind"],
+  },
 };
 
 const BOSS_META: Record<

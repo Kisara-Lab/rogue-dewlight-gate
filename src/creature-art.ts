@@ -3,6 +3,7 @@ import { createActor } from "./content/actors.ts";
 import { creatureAction } from "./action-drivers";
 import Phaser from "phaser";
 import { creatureKind, type CreatureKind } from "./content/creatures.ts";
+import type { SkinVariant } from "./content/rigs.ts";
 import { creatureTuning, type Enemy } from "./creature";
 
 function drawParryGlint(
@@ -26,7 +27,7 @@ function drawParryGlint(
 export class CreatureDirector {
   private actors = new Map<
     string,
-    { actor: ActionActor; flying: boolean; variant: CreatureKind }
+    { actor: ActionActor; flying: boolean; variant: SkinVariant }
   >();
   private ink: Phaser.GameObjects.Graphics;
   constructor(private scene: Phaser.Scene) {
@@ -93,8 +94,20 @@ export class CreatureDirector {
       const bound = e.bound > time,
         hurt = time - e.hurtAt < 0.2;
       let entry = this.actors.get(e.id);
-      const isStalker = kind === "stalker";
-      if (!entry || entry.flying !== tune.flying || entry.variant !== kind) {
+      const isStalker =
+        kind === "stalker" ||
+        e.elite === "thunder" ||
+        e.elite === "lotus" ||
+        e.elite === "knight";
+      const variant: SkinVariant =
+        e.elite === "thunder"
+          ? "thunder"
+          : e.elite === "lotus"
+            ? "lotus"
+            : e.elite === "knight"
+              ? "knight"
+              : kind;
+      if (!entry || entry.flying !== tune.flying || entry.variant !== variant) {
         entry?.actor.setVisible(false);
         entry = {
           actor: createActor(
@@ -102,10 +115,10 @@ export class CreatureDirector {
             tune.flying ? "moth" : "moss",
             4,
             isStalker,
-            kind,
+            variant,
           ),
           flying: tune.flying,
-          variant: kind,
+          variant,
         };
         this.actors.set(e.id, entry);
       }
@@ -135,7 +148,7 @@ export class CreatureDirector {
       }
       if (dead) return;
       // Subtle ambient details integrated with bespoke Canvas 2D skins.
-      if (kind === "spitter") {
+      if (kind === "spitter" && e.elite !== "lotus") {
         const mx = e.x + e.dir * 16,
           my = e.y - 38;
         const charge =
@@ -144,7 +157,7 @@ export class CreatureDirector {
         g.fillCircle(mx, my, 6 + charge * 6);
         g.fillStyle(0xeaffd8, 0.85);
         g.fillCircle(mx, my, 2.2 + charge * 2.2);
-      } else if (kind === "crusher") {
+      } else if (kind === "crusher" && e.elite !== "knight") {
         if (e.phase === "windup" && !bound) {
           const u = 1 - e.warn / tune.windup;
           g.lineStyle(2, 0xffe299, 0.4 + u * 0.45);
@@ -256,6 +269,46 @@ export class CreatureDirector {
         g.lineStyle(1.5, 0x8ae8ff, 0.5);
         g.strokeEllipse(e.x - sway, e.y - 30, 38, 52);
         g.strokeEllipse(e.x + sway, e.y - 30, 38, 52);
+      } else if (e.elite === "thunder") {
+        g.lineStyle(1.8, 0x7ceeff, 0.65);
+        g.strokeEllipse(e.x, e.y - 30, 48, 58);
+        if (!reduced) {
+          for (let n = 0; n < 3; n++) {
+            const a = time * 8 + n * 2.1;
+            const ax = e.x + Math.cos(a) * 24;
+            const ay = e.y - 30 + Math.sin(a * 1.4) * 22;
+            g.lineStyle(1.6, n % 2 ? 0xfff2a8 : 0x9ef6ff, 0.88);
+            g.lineBetween(ax, ay, ax + Math.cos(a + 1.2) * 11, ay - 9);
+          }
+        }
+      } else if (e.elite === "lotus") {
+        // Rotating crimson-gold lotus halo + rising ember motes
+        const rot = reduced ? 0 : time * 2.2;
+        g.lineStyle(1.6, 0xff6b59, 0.68);
+        g.strokeEllipse(e.x, e.y - 32, 52, 62);
+        if (!reduced) {
+          for (let n = 0; n < 4; n++) {
+            const a = rot + (n * Math.PI) / 2;
+            const px = e.x + Math.cos(a) * 26;
+            const py = e.y - 32 + Math.sin(a) * 20;
+            g.fillStyle(n % 2 ? 0xff705a : 0xffde88, 0.85);
+            g.fillTriangle(px, py - 4, px + 3, py, px - 3, py + 4);
+          }
+        }
+      } else if (e.elite === "knight") {
+        // Heavy violet-gold runic aura & orbiting runes
+        const rot = reduced ? 0 : time * 1.8;
+        g.lineStyle(2, 0xb874ff, 0.72);
+        g.strokeEllipse(e.x, e.y - 34, 60, 72);
+        if (!reduced) {
+          for (let n = 0; n < 4; n++) {
+            const a = rot + (n * Math.PI) / 2;
+            const rx = e.x + Math.cos(a) * 30;
+            const ry = e.y - 34 + Math.sin(a) * 24;
+            g.fillStyle(n % 2 ? 0xffe49c : 0xd08aff, 0.88);
+            g.fillCircle(rx, ry, 2.4);
+          }
+        }
       }
 
       g.fillStyle(
@@ -269,13 +322,115 @@ export class CreatureDirector {
         tune.flying ? 5 : 8,
       );
       if (e.phase === "windup" && !bound) {
-        const p = Math.max(0, Math.min(1, 1 - e.warn / tune.windup)),
+        const lotusSnipe = e.elite === "lotus" && e.lotusMode === "snipe";
+        const knightSnare = e.elite === "knight" && e.knightSkill === "snare";
+        const windupDur = e.thunderSlash
+          ? (e.thunderChain ?? 0) === 0
+            ? 0.52
+            : 0.62
+          : e.elite === "lotus"
+            ? lotusSnipe
+              ? 0.72
+              : 0.66
+            : e.elite === "knight"
+              ? knightSnare
+                ? 0.56
+                : 0.78
+              : tune.windup;
+        const p = Math.max(0, Math.min(1, 1 - e.warn / windupDur)),
           dir = e.attackDir;
         const unparryable =
-          tune.attackMode === "slam" || tune.attackMode === "explode";
-        const arcColor = unparryable ? 0xff5e57 : 0xffe999;
-        const markerColor = unparryable ? 0xff9482 : 0xfff7d1;
-        if (tune.attackMode === "ranged") {
+          (tune.attackMode === "slam" && e.elite !== "knight") ||
+          tune.attackMode === "explode" ||
+          knightSnare;
+        const arcColor = unparryable
+          ? knightSnare
+            ? 0xc878ff
+            : 0xff5e57
+          : e.thunderSlash
+            ? 0x8ceeff
+            : e.elite === "lotus"
+              ? 0xff7059
+              : e.elite === "knight"
+                ? 0xd99cff
+                : 0xffe999;
+        const markerColor = unparryable
+          ? knightSnare
+            ? 0xe8bdff
+            : 0xff9482
+          : 0xfff7d1;
+        if (e.thunderSlash && e.thunderToX !== undefined) {
+          // Horizontal lightning cross-slash telegraph line + landing ring
+          const tx = e.thunderToX;
+          g.lineStyle(6, 0x45c8ff, 0.22 + p * 0.24);
+          g.lineBetween(e.x, e.y - 28, tx, e.y - 28);
+          g.lineStyle(2.2, p > 0.55 ? 0xfff8c7 : 0x9ef6ff, 0.72 + p * 0.28);
+          g.lineBetween(e.x, e.y - 28, tx, e.y - 28);
+          g.lineStyle(1.8, 0x9ef6ff, 0.78);
+          g.strokeCircle(tx, e.y - 28, 12 + (1 - p) * 14);
+        } else if (e.elite === "lotus") {
+          const sx = e.x + dir * 24;
+          const sy = e.y - 34;
+          const aimX = e.lotusAimX ?? e.x + dir * 320;
+          const aimY = e.lotusAimY ?? e.y - 34;
+          const dx = aimX - sx;
+          const dy = Math.max(-170, Math.min(170, aimY - sy));
+          const len = Math.max(1, Math.hypot(dx, dy));
+          const ux = dx / len;
+          const uy = dy / len;
+          if (lotusSnipe) {
+            const locked = time - e.phaseAt >= 0.45;
+            const beamLen = 780;
+            g.lineStyle(
+              locked ? 8 : 5,
+              0xff4942,
+              locked ? 0.34 : 0.18 + p * 0.16,
+            );
+            g.lineBetween(sx, sy, sx + ux * beamLen, sy + uy * beamLen);
+            g.lineStyle(
+              locked ? 2.6 : 1.6,
+              locked ? 0xfff7cc : 0xff8a75,
+              locked ? 0.96 : 0.72,
+            );
+            g.lineBetween(sx, sy, sx + ux * beamLen, sy + uy * beamLen);
+            g.lineStyle(2, 0xffd088, 0.85);
+            g.strokeCircle(aimX, e.floor - 4, 10 + (1 - p) * 26);
+          } else {
+            for (const spread of [-0.17, 0, 0.17]) {
+              const cos = Math.cos(spread);
+              const sin = Math.sin(spread);
+              const rx = ux * cos - uy * sin;
+              const ry = ux * sin + uy * cos;
+              g.lineStyle(2, 0xff7d66, 0.36 + p * 0.45);
+              g.lineBetween(sx, sy, sx + rx * 410, sy + ry * 410);
+            }
+          }
+          g.fillStyle(0xff6b59, 0.45 + p * 0.4);
+          g.fillCircle(sx, sy, 5 + p * 5);
+        } else if (e.elite === "knight") {
+          if (knightSnare) {
+            const tx = e.knightSnareX ?? e.x + dir * 160;
+            g.lineStyle(5, 0x8433eb, 0.3 + p * 0.35);
+            g.lineBetween(e.x + dir * 18, e.y - 36, tx, e.floor - 4);
+            g.lineStyle(1.8, 0xf0d0ff, 0.8 + p * 0.2);
+            g.lineBetween(e.x + dir * 18, e.y - 36, tx, e.floor - 4);
+          } else {
+            // Super-armor heavy greatsword cleave telegraph
+            g.lineStyle(2.8, 0xc878ff, 0.78);
+            g.strokeRoundedRect(e.x - 32, e.y - 72, 64, 62, 12);
+            g.fillStyle(0xb768ff, 0.14 + p * 0.18);
+            g.fillTriangle(
+              e.x,
+              e.y - 18,
+              e.x + dir * 138,
+              e.y - 54,
+              e.x + dir * 138,
+              e.y + 4,
+            );
+            g.lineStyle(2.4, 0xffe69c, 0.82);
+            g.lineBetween(e.x + dir * 24, e.y - 56, e.x + dir * 138, e.y - 4);
+          }
+        } else if (tune.attackMode === "ranged") {
           g.lineStyle(1.8, 0xffe999, 0.48 + p * 0.45);
           g.lineBetween(e.x + dir * 20, e.y - 34, e.x + dir * 340, e.y - 34);
           g.fillStyle(0xfff7d1, 0.92);
@@ -361,6 +516,29 @@ export class CreatureDirector {
           -Math.PI / 2 + Math.min(1, remaining / 3) * Math.PI * 2,
         );
         g.strokePath();
+      }
+      if (
+        !reduced &&
+        e.thunderSlashAt !== undefined &&
+        time - e.thunderSlashAt < 0.48 &&
+        e.thunderFromX !== undefined &&
+        e.thunderToX !== undefined
+      ) {
+        const fade = 1 - (time - e.thunderSlashAt) / 0.48;
+        const fx = e.thunderFromX,
+          tx = e.thunderToX,
+          yMid = e.y - 28;
+        g.lineStyle(10, 0x5cd8ff, 0.24 * fade);
+        g.lineBetween(fx, yMid, tx, yMid);
+        g.lineStyle(3.2, 0xffffff, 0.9 * fade);
+        const segs = 6;
+        for (let s = 0; s < segs; s++) {
+          const x0 = fx + ((tx - fx) * s) / segs;
+          const x1 = fx + ((tx - fx) * (s + 1)) / segs;
+          const j0 = s === 0 ? 0 : (s % 2 ? 1 : -1) * 9;
+          const j1 = s === segs - 1 ? 0 : ((s + 1) % 2 ? 1 : -1) * 9;
+          g.lineBetween(x0, yMid + j0, x1, yMid + j1);
+        }
       }
       if (e.phase === "recover" && !bound && !hurt) {
         const progress = Math.min(1, (time - e.phaseAt) / 0.45);

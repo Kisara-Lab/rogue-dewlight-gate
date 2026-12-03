@@ -30,35 +30,21 @@ import { guideLanding, type GuideObjective } from "./navigation";
 import { recordWindTrial } from "./trials";
 import { GuideArt } from "./guide-art";
 import { parsePreferences } from "./preferences";
-import {
-  BGM_TRACKS,
-  BgmPlayer,
-  resolveBgmCue,
-  type BgmCue,
-  type BgmTrackId,
-} from "./bgm";
+import { BgmPlayer, resolveBgmCue, type BgmCue, type BgmTrackId } from "./bgm";
 import {
   buildCodexEntries,
   filterCodexEntries,
   type CodexCategoryId,
 } from "./codex-data";
-import { renderCodexBody, renderCodexShell } from "./codex-ui";
+import { renderCodexBody } from "./codex-ui";
 import {
   BOONS,
-  SYNERGIES,
   activeSynergies,
-  pendingSynergyFor,
   computeBoonStats,
   pickBoonChoices,
   type BoonDef,
   type BoonId,
 } from "./boons";
-import {
-  boonIconSvg,
-  creatureIconSvg,
-  musicBarsMarkup,
-  titleCrestSvg,
-} from "./ui-icons";
 import { SfxEngine } from "./sfx";
 import { attractPickup } from "./pickups";
 import { GuardianArt } from "./boss-art";
@@ -74,25 +60,8 @@ import { Effects } from "./effects";
 import { DollHitController } from "@dewlight/action-a";
 import { HIT_PROFILES, type Hit as HitContext } from "./content/hits.ts";
 import { BOSSES, BOSS_ORDER, type BossId } from "./content/bosses.ts";
-import {
-  CREATURES,
-  CREATURE_KINDS,
-  creatureKind,
-} from "./content/creatures.ts";
-import { ELITES, ELITE_KINDS } from "./content/elites.ts";
-import { drawMonument } from "./entities";
-import {
-  drawBead,
-  drawBossBarrier,
-  drawCombatProp,
-  drawEncounterSeal,
-  drawGroundPit,
-  drawMemory,
-  drawPortal,
-  drawPrism,
-  drawRoomGate,
-  drawSpringPad,
-} from "./world-props-art";
+import { creatureKind } from "./content/creatures.ts";
+import { ELITES } from "./content/elites.ts";
 import { CreatureDirector } from "./creature-art";
 import {
   coordinateCreatures,
@@ -145,6 +114,20 @@ import {
 } from "./projectiles";
 import { createDrop, stepDrops, type CombatDrop } from "./drops";
 import {
+  buildHudMarkup,
+  escapeHtml,
+  gateOpenForSave,
+  gateRequiredBoss,
+} from "./game/hud.ts";
+import {
+  drawCombatHazards,
+  type KnightSnare,
+  type LotusMine,
+  type ThunderBolt,
+} from "./game/hazards.ts";
+import { applyPreviewScene } from "./game/preview-scenes.ts";
+import { drawWorldInteractables } from "./game/world-draw.ts";
+import {
   fresh,
   parseSave,
   collect,
@@ -153,7 +136,6 @@ import {
   KEY,
   names,
   stories,
-  formatTime,
   type EncounterGrade,
   type Save,
 } from "./state";
@@ -296,65 +278,8 @@ const pixelRatio = () => Math.min(window.devicePixelRatio || 1, 2);
 function bossCleared(id: BossId) {
   return save.clearedBosses.includes(id);
 }
-function gateRequiredBoss(room: number): BossId {
-  // Every two gardens form one act; its guardian holds the far gate.
-  const required: BossId[] = [
-    "dew-crown",
-    "dew-crown",
-    "twin",
-    "twin",
-    "mirror",
-    "mirror",
-  ];
-  return required[Math.max(0, Math.min(5, room))];
-}
 function gateOpen(room: number) {
-  return bossCleared(gateRequiredBoss(room));
-}
-function mapIllustration(index: number) {
-  const region = Math.floor(index / 2);
-  const motif =
-    region === 0
-      ? `<path d="M24 54Q40 27 30 8M30 27Q15 30 10 19M31 22Q46 20 53 6" fill="none" stroke="#83a68d" stroke-width="3"/><ellipse cx="19" cy="18" rx="14" ry="5" fill="#698f7f"/><ellipse cx="46" cy="8" rx="17" ry="6" fill="#8aaa8c"/><path d="M77 53V25Q93 1 109 25V53M83 52V28Q93 12 103 28V52" fill="none" stroke="#bfd0a4"/>`
-      : region === 1
-        ? `<path d="M22 54L33 7L48 31L41 54ZM64 54L74 22L89 3L99 54Z" fill="#7eb4ba" fill-opacity=".25" stroke="#acd3d0"/><path d="M33 7L34 54M74 22L86 54L89 3M18 34H52M63 37H102" fill="none" stroke="#d5e4d0" stroke-opacity=".5"/>`
-        : `<path d="M16 58Q61 20 39 3M31 34Q63 39 100 6" fill="none" stroke="#7d9a78" stroke-width="5"/><path d="M55 30V48M77 20V43M96 10V32" fill="none" stroke="#d4d6ac"/><path d="M50 48L55 40L60 48ZM72 43L77 35L82 43ZM91 32L96 24L101 32Z" fill="#d4d6ac" fill-opacity=".5"/><ellipse cx="35" cy="16" rx="13" ry="5" fill="#8ba585" transform="rotate(-35 35 16)"/>`;
-  return `<svg class="map-art" viewBox="0 0 130 65" aria-hidden="true"><path d="M2 55L16 48L42 52L60 46L86 51L113 45L128 53L115 63L72 58L31 64Z" fill="#789c87" fill-opacity=".16"/>${motif}<path d="M4 56Q65 49 126 54" fill="none" stroke="#b3c9a4" stroke-opacity=".5"/><circle cx="116" cy="9" r="3" fill="#e2d6a4"/></svg>`;
-}
-function journeyMap() {
-  const current = Math.min(
-    rooms.length - 1,
-    Math.floor((scene?.x ?? 0) / ROOM_WIDTH),
-  );
-  const canWarp = scene?.started && !scene?.arena && !scene?.inEncounter;
-  return (
-    '<div class="journey-map" aria-label="六座花园路线">' +
-    rooms
-      .map((r, i) => {
-        const unlocked = i === 0 || gateOpen(i - 1);
-        const warpable = canWarp && unlocked;
-        return (
-          '<div class="map-node ' +
-          (i === current ? "current " : "") +
-          (gateOpen(i) ? "visited " : "") +
-          (warpable ? "warpable" : "") +
-          '"' +
-          (warpable ? ` data-warp="${i}" title="点击传送至 ${r.name}"` : "") +
-          "><span>" +
-          mapIllustration(i) +
-          "</span><small>" +
-          r.name +
-          "</small><em>" +
-          (BOSS_ORDER.filter((id) => BOSSES[id].room === i)
-            .map((id) => (bossCleared(id) ? "●" : "○"))
-            .join(" ") || "·") +
-          (warpable ? " · 传送" : "") +
-          "</em></div>"
-        );
-      })
-      .join("") +
-    "</div>"
-  );
+  return gateOpenForSave(save, room);
 }
 
 function persist() {
@@ -477,14 +402,6 @@ function start(load: boolean) {
   syncBgm(0);
   render();
 }
-const escapeHtml = (s: string) =>
-  s.replace(
-    /[&<>"']/g,
-    (c) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        c
-      ]!,
-  );
 function codexState() {
   return {
     category: codexCategory,
@@ -574,231 +491,103 @@ function stepCodexSelection(delta: number) {
     block: "nearest",
   });
 }
-function trialCard() {
-  const room = Math.min(
-    rooms.length - 1,
-    Math.floor((scene?.x ?? 0) / ROOM_WIDTH),
-  );
-  return `<section class="trial-card"><div><small>可选 · 风之邀约</small><strong>${rooms[room].name}</strong></div><p>${save.trials.includes(`rise-${room}`) ? "✧" : "◇"} 借上升风登高一段　${save.trials.includes(`turn-${room}`) ? "✧" : "◇"} F 转动玻璃风花</p><small>${save.trials.includes(`seal-${room}`) ? "已获得风语玻璃签" : "完成两项，留下本庭的风语玻璃签。没有时限，可随时回来。"}</small></section>`;
-}
 function render() {
   const maxHp = scene?.maxHp ?? 5,
-    hp = Math.min(maxHp, scene?.hp ?? maxHp),
-    energy = scene?.energy ?? 100;
-  let panel = "";
-  if (mode === "title")
-    panel = `${titleCrestSvg()}<div class="eyebrow">A SMALL ADVENTURE · 01</div><h1>晨露之门</h1><p>在世界醒来之前，借一束光出发。<br>穿过四幕战斗庭院，击败守关者，让晨光重回门后。</p><div class="actions"><button class="btn primary" data-action="new">开启旅程 →</button>${stored ? '<button class="btn" data-action="continue">继续旅程</button>' : ""}<button class="btn" data-action="codex">晨露博物志</button><button class="btn" data-action="help">操作说明</button></div>${stored ? `<p class="continue-summary">继续位置：${rooms[Math.max(0, Math.min(5, Math.floor((stored.position?.x ?? (stored.checkpoint ? stones[stored.checkpoint - 1].x : 130)) / ROOM_WIDTH)))].name} · ${stored.clearedBosses?.length ?? 0}/4 守关者 · ${formatTime(stored.elapsed)}</p>` : ""}<div class="title-now-playing">${musicBarsMarkup()}<span>曲目 · ${BGM_TRACKS[currentBgmCue().track].title}</span></div><p class="smallwarn">请使用电脑键盘游玩，推荐窗口宽度 1024 像素以上。</p>`;
-  if (mode === "pause") {
-    const unlockedSyn = activeSynergies(save.boons);
-    const synergyBlock = unlockedSyn.length
-      ? `<div class="synergies-block"><h4>已激活共鸣羁绊 (${unlockedSyn.length}/6)</h4><div class="cards">${unlockedSyn
-          .map(
-            (s) =>
-              `<div class="card synergy-card" style="--accent:${s.accent}"><div class="eyebrow">SYNERGY · ${s.requires.map((r) => BOONS[r].name).join(" + ")}</div><strong>✦ ${s.name}</strong><p>${s.summary}</p></div>`,
-          )
-          .join("")}</div></div>`
-      : "";
-    const boonCards = save.boons
-      .map((id) => BOONS[id])
-      .filter(Boolean)
-      .map(
-        (b) =>
-          `<div class="card boon-owned" style="--accent:${b.accent}"><div class="boon-owned-head"><span class="boon-mini-sigil">${boonIconSvg(b.id)}</span><div><div class="eyebrow">${b.tag}</div><strong>${b.name}</strong></div></div><p>${b.summary}</p></div>`,
-      )
-      .join("");
-    const bestiaryContent = `<div class="bestiary-section"><h4>庭院敌影 (${CREATURE_KINDS.filter((k) => (save.bestiary[k] ?? 0) > 0).length}/6)</h4><div class="bestiary-grid">${CREATURE_KINDS.map(
-      (k) => {
-        const spec = CREATURES[k];
-        const count = save.bestiary[k] ?? 0;
-        return `<div class="bestiary-card ${count ? "" : "locked"}"><div class="boon-owned-head"><span class="boon-mini-sigil">${creatureIconSvg(k)}</span><div><div class="eyebrow">${spec.role} · ${spec.baseHp} HP</div><strong>${count ? spec.name : `${spec.name}（未击败）`}</strong></div><small class="kill-count">击破 ${count}</small></div><p class="weakness-pill">${count ? `克制：${spec.weakness}` : "首次击败该敌影后记录弱点档案"}</p></div>`;
-      },
-    ).join(
-      "",
-    )}</div><h4>精英词缀 (${ELITE_KINDS.filter((k) => (save.bestiary[`elite:${k}`] ?? 0) > 0).length}/5) &amp; 守关者 (${BOSS_ORDER.filter((id) => bossCleared(id) || (save.bestiary[`boss:${id}`] ?? 0) > 0).length}/4)</h4><div class="bestiary-grid">${ELITE_KINDS.map(
-      (k) => {
-        const el = ELITES[k];
-        const count = save.bestiary[`elite:${k}`] ?? 0;
-        return `<div class="bestiary-card ${count ? "" : "locked"}"><div class="eyebrow">ELITE · 击破 ${count}</div><strong>${el.name}</strong><p>${el.summary}</p><p class="weakness-pill">${count ? `对策：${el.weakness}` : "击败对应精英后记录对策"}</p></div>`;
-      },
-    ).join("")}${BOSS_ORDER.map((id, i) => {
-      const p = BOSSES[id];
-      const count = save.bestiary[`boss:${id}`] ?? (bossCleared(id) ? 1 : 0);
-      return `<div class="bestiary-card ${count ? "" : "locked"}"><div class="eyebrow">ACT 0${i + 1} BOSS · 击败 ${count}</div><strong>${p.name}</strong><p>${count ? `${p.normalHp}/${p.challengeHp} HP · 招架冲锋或反弹晶刃可打出失衡，T 键束缚撕开防御。` : "击败该幕守关者后解锁档案与重战。"}</p></div>`;
-    }).join("")}</div></div>`;
-    const content =
-      tab === "旅程"
-        ? `<div class="current-quest"><small>当前目标</small><h3>${escapeHtml(scene.guideObjective.title)}</h3><p>${escapeHtml(scene.guideObjective.detail)} · ${escapeHtml(scene.nextGuideStep.action)}</p><small>光箭头指向下一处落脚点；H 可显示或收起。点击路线图中已解锁的花园可快速传送，或随时重战已击败的守关者。</small></div>${journeyMap()}${trialCard()}<p>主线不再要求点灯或唤醒石碑：击败每一幕的守关者，下一道门才会打开。棱镜、石碑和风语玻璃签会直接强化你的光能与生命上限。</p><div class="cards">${BOSS_ORDER.map((id, i) => `<div class="card"><div class="eyebrow">ACT 0${i + 1} / ${bossCleared(id) ? "CLEARED" : "WAITING"}</div><h3>${BOSSES[id].name}</h3><p>${["露水门廊 · 第一幕", "碎镜长桥 · 第二幕", "风铃树冠 · 第三幕", "彼此生长的花庭 · 终幕"][i]}</p><strong>${bossCleared(id) ? "✧ 已击败" : "◇ 守关中"}</strong>${bossCleared(id) ? `<button class="btn rematch-btn" data-rematch="${id}">再次挑战</button>` : ""}</div>`).join("")}</div><p>旅程时间 ${formatTime(save.elapsed)} · 守关者 ${save.clearedBosses.length}/4 · 祝福 ${save.boons.length}/12 · 羁绊 ${unlockedSyn.length}/6</p>`
-        : tab === "图鉴"
-          ? bestiaryContent
-          : tab === "日志"
-            ? `<ul class="logs">${save.logs.map((l) => `<li>${escapeHtml(l)}</li>`).join("")}</ul>`
-            : tab === "背包"
-              ? `${synergyBlock}<div class="cards"><div class="card"><strong>◈ ${save.beads.length} 玻璃珠</strong><p>清晨留下的碎光。每 20 颗永久提升 5% 光能恢复。</p></div><div class="card"><strong>✧ ${save.trials.filter((t) => t.startsWith("seal-")).length} / 6 风语玻璃签</strong><p>集齐 3 枚风语签额外提升 1 点生命上限，并加速滑翔。</p></div><div class="card"><strong>✦ ${save.lenses.length} / 24 棱镜</strong><p>每点亮一盏棱镜回复生命并永久提升 2% 光能恢复。</p></div>${boonCards}${save.stones.map((i) => `<div class="card"><strong>${names[i]}印记</strong><p>${stories[i]}</p></div>`).join("")}</div>`
-              : `<p>A / D 或 ← / →：移动（按住 C 慢行）　　空格：跳跃 / 空中二段跳（激活「青空舞者」可三段跳）　　S / ↓ + 空格：穿下平台<br>风场与机关：踩踏「弹跳露苞」可高跃；击碎庭院「爆裂露晶」引爆范围破甲波；借上升风登高，F 反转横风 8 秒<br>左键：攻击（三段重斩与空中剑舞破甲）　　Shift：冲刺（冷却 ${scene ? scene.stats.dashCooldown.toFixed(2) : "0.70"} 秒）<br>右键：招架（反弹敌方刺棘晶针与守卫晶刃，并获得反击势能；弹反突刺直接打出失衡）<br>V：凝露回春（45 光能回复 1 点生命）　　T：藤蔓束缚（${scene ? scene.stats.bindCost : 25} 光能，可破镜盾并净化周围毒池）　　F：交互<br>Tab：旅程 / 图鉴页（支持花园传送与 Boss 重战）　　Esc：暂停 / 返回　　H：显示 / 收起引导</p><p>肃清庭院遭遇战与击败守关者触发「晨露祝福 · 三选一」，可按 1 / 2 / 3 快速选取；集齐特定双祝福自动觉醒共鸣羁绊。坠落返回安全地面，倒下返回石碑，不丢失玻璃珠、祝福与图鉴。</p>`;
-    panel = `<div class="eyebrow">TAKE A BREATH</div><h2>暂停 · 旅程手记</h2><div class="tabs">${["旅程", "图鉴", "日志", "背包", "操作"].map((t) => `<button class="btn ${tab === t ? "active" : ""}" data-tab="${t}">${t}</button>`).join("")}</div><div class="page-content">${content}</div><div class="actions"><button class="btn primary" data-action="${scene.started ? "resume" : "title"}">${scene.started ? "继续探索 →" : "返回标题"}</button><button class="btn" data-action="codex">晨露博物志 (B)</button>${scene.started ? '<button class="btn" data-action="checkpoint" title="保留所有收集和任务进度">回到检查点</button>' : ""}<button class="btn" data-action="restart">重新开始</button><button class="btn" data-action="title">回到标题</button></div>`;
-  }
-  if (mode === "end")
-    panel = `<div class="eyebrow">THE MORNING REMEMBERS</div><h1>清晨，为你醒来</h1><p>四道守关的阴影已经安息。露珠滑落，藤蔓舒展，沉默的庭院终于重新呼吸。<br>谢谢你，替这个世界带回温柔。</p><div class="cards"><div class="card"><strong>${save.clearedBosses.length} / 4</strong><p>守关者已全部击败</p></div><div class="card"><strong>${save.beads.length} / ${scene.totalBeads}</strong><p>收集的玻璃珠（含敌人与精英掉落）</p></div><div class="card"><strong>${formatTime(save.elapsed)}</strong><p>与你一起走过的时间</p></div></div><div class="actions"><button class="btn primary" data-action="resume">继续漫步 →</button><button class="btn" data-action="restart">再走一次</button></div>`;
-  if (mode === "play" && boonChoices) {
-    panel = `<div class="eyebrow">DEWLIGHT BLESSING · 选择一份构筑</div><h2>晨露祝福 · 三选一</h2><p>庭院回响着你的剑锋。任选一项祝福融入本次旅程（按 1 / 2 / 3 或点击选择）。</p><div class="boon-cards" data-ids="${boonChoices.map((b) => b.id).join(",")}">${boonChoices
-      .map((b, idx) => {
-        const syn = pendingSynergyFor(save.boons, b.id);
-        return `<button class="boon-card" data-boon="${b.id}" style="--accent:${b.accent};--i:${idx}"><div class="boon-head"><span class="boon-sigil-wrap">${boonIconSvg(b.id)}</span><span class="boon-tag">${b.tag}</span><kbd>${idx + 1}</kbd></div><strong>${b.name}</strong><p>${b.summary}</p>${syn ? `<div class="synergy-hint">✦ 可激活羁绊：${syn.name} · ${syn.summary}</div>` : ""}<span class="boon-pick">点击或按 ${idx + 1} 融入祝福 →</span></button>`;
-      })
-      .join("")}</div>`;
-  }
-  const dashCd = scene ? scene.stats.dashCooldown : 0.7;
-  const dashReady = scene
-    ? Math.min(1, (scene.clock - scene.dashAt) / dashCd)
-    : 1;
-  const bannerRoom = rooms[scene?.roomBannerIndex ?? 0];
-  const showRoomBanner = !!(
-    scene?.started &&
-    mode === "play" &&
-    !boonChoices &&
-    !scene.arena &&
-    !scene.inEncounter &&
-    bannerRoom &&
-    scene.clock - scene.roomBannerAt < 3.2
-  );
-  const roomBanner = showRoomBanner
-    ? `<div class="room-banner" aria-live="polite"><small>${["FIRST GARDEN", "SECOND GARDEN", "GLASS TERRACE", "CONSERVATORY", "BELL CANOPY", "FINAL BLOOM"][scene.roomBannerIndex] ?? "GARDEN"}</small><strong>${bannerRoom.name}</strong><span>${["晨露庭院", "玻璃阶地", "藤冠高台"][bannerRoom.region] ?? ""}</span></div>`
-    : "";
-  const guide = scene?.guideObjective;
-  const guidance =
-    guide &&
-    scene.started &&
-    mode === "play" &&
-    !boonChoices &&
-    !showRoomBanner &&
-    scene.guideEnabled &&
-    save.clearedBosses.length < 4 &&
-    !scene.arena &&
-    !scene.inEncounter
-      ? `<aside class="quest-banner ${scene.clock - scene.guideChangedAt < 6 ? "unfurled" : "settled"}" aria-label="当前旅程目标"><div class="quest-wings" aria-hidden="true"><svg viewBox="0 0 300 36"><g fill="none" stroke="#dcd7ae" stroke-width=".8" opacity=".7"><path d="M20 26Q82 33 136 17M280 26Q218 33 164 17M40 27Q44 13 59 20Q49 29 40 27M70 26Q76 10 88 17Q82 27 70 26M101 22Q109 8 119 14Q114 22 101 22M260 27Q256 13 241 20Q251 29 260 27M230 26Q224 10 212 17Q218 27 230 26M199 22Q191 8 181 14Q186 22 199 22"/></g><path d="M150 4L159 16L150 29L141 16Z" fill="#bfe6d52e" stroke="#e8dfb6" stroke-width=".9"/><path d="M150 4V29M141 16H159" stroke="#d1ead4" stroke-width=".6" opacity=".7"/><circle cx="130" cy="19" r="1.5" fill="#ded9ab"/><circle cx="170" cy="19" r="1.5" fill="#ded9ab"/></svg></div><small>循光而行 · ${rooms[guide.room].name}</small><strong>${escapeHtml(guide.title)}</strong><div class="quest-detail">${escapeHtml(guide.detail)}</div><div class="quest-pips" aria-label="守关进度">${BOSS_ORDER.map((id) => `<i class="${bossCleared(id) ? "lit" : ""}"></i>`).join("")}<span>Tab 查看守关 · H 收起</span></div></aside>`
-      : "";
+    hp = Math.min(maxHp, scene?.hp ?? maxHp);
   const activeArenaBoss = scene?.arenaBoss;
-  const bossHud =
-    scene?.started && mode === "play" && activeArenaBoss
-      ? (() => {
-          const group = scene.bosses.filter(
-            (b) => b.bossId === activeArenaBoss.bossId,
-          );
-          return `<aside class="boss-hud" aria-label="守关者状态"><div class="boss-bars">${group
-            .map((b, idx) => {
-              const pct = Math.max(0, Math.min(100, (b.hp / b.maxHp) * 100));
-              const trailPct = scene.bossTrailPct(b);
-              const label =
-                group.length > 1
-                  ? `${b.name} · ${idx === 0 ? "左影" : "右影"}`
-                  : b.name;
-              const shields =
-                b.shield && b.shield > 0
-                  ? `<span class="boss-shields">${"◈".repeat(b.shield)} 镜盾（招架晶刃 / T破盾）</span>`
-                  : "";
-              return `<div class="boss-bar ${b.enraged ? "enraged" : ""} ${b.hp <= 0 ? "down" : ""}"><div class="boss-meta"><strong>${label}${b.enraged ? '<em class="rage-tag">狂怒</em>' : ""}</strong>${shields}<span>${b.hp} / ${b.maxHp}</span></div><div class="boss-hp"><u class="boss-trail" style="width:${trailPct}%"></u><i style="width:${pct}%"></i><b class="boss-half" title="半血狂怒线"></b></div></div>`;
-            })
-            .join("")}</div></aside>`;
-        })()
-      : "";
-  const encInfo = scene?.encounterStatus;
-  const encounterHud =
-    scene?.started && mode === "play" && encInfo
-      ? `<div class="encounter-hud" role="status">✦ 藤蔓封路 · 第 ${encInfo.wave}/2 波 · 剩余 ${encInfo.remaining} 敌</div>`
-      : "";
-  const curRoom = Math.min(
-    rooms.length - 1,
-    Math.floor((scene?.x ?? 0) / ROOM_WIDTH),
-  );
-  const progressRail =
-    scene?.started && mode === "play"
-      ? (() => {
-          const rx = rooms[curRoom].x;
-          const pct = (x: number) =>
-            Math.max(2, Math.min(98, ((x - rx) / ROOM_WIDTH) * 100));
-          const markers = [
-            ...encounters
-              .filter((e) => e.room === curRoom)
-              .map(
-                (e) =>
-                  `<i class="rail-enc ${scene.encounterCleared.has(e.id) ? "done" : ""}" style="left:${pct(e.x)}%" title="战斗庭院"></i>`,
-              ),
-            ...BOSS_ORDER.filter((id) => BOSSES[id].room === curRoom).map(
-              (id) =>
-                `<i class="rail-boss ${bossCleared(id) ? "done" : ""}" style="left:${pct(BOSSES[id].x)}%" title="${BOSSES[id].name}"></i>`,
-            ),
-          ].join("");
-          return `<div class="progress-rail" aria-hidden="true">${markers}<b class="rail-hero" style="left:${pct(scene.x)}%"></b></div>`;
-        })()
-      : "";
-  const boonStrip =
-    scene?.started && mode === "play" && save.boons.length > 0
-      ? `<span class="boon-strip" title="${save.boons.map((id) => BOONS[id]?.name).join(" · ")}">✦ 祝福 <strong>${save.boons.length}</strong></span>`
-      : "";
-  const skillbar = scene?.started
-    ? (() => {
-        const healCd = 0.7;
-        const healLeft = Math.max(0, healCd - (scene.clock - scene.healAt));
-        const healFull = hp >= maxHp;
-        const healReady = !healFull && energy >= 45 && healLeft <= 0;
-        const healUrgent = healReady && hp <= 2;
-        const healStatus = healFull
-          ? "生命已满"
-          : healLeft > 0
-            ? `${healLeft.toFixed(1)} 秒`
-            : energy < 45
-              ? "45 光 · 不足"
-              : "45 光 · 回 1 心";
-        const healSlot = `<div class="skill-slot heal-slot ${healReady ? "ready" : "unavailable"} ${healUrgent ? "urgent" : ""}" data-skill="heal"><kbd>V</kbd><strong>凝露回春</strong><small>${healStatus}</small><i style="--cool:${(100 * healLeft) / Math.max(0.1, healCd)}%"></i></div>`;
-        return `<aside class="skillbar" aria-label="剑舞技能">${SKILL_IDS.map(
-          (id) => {
-            const d = SKILLS[id],
-              actualCost = Math.round(d.cost * scene.skillCostScaleNow()),
-              reason = skillBlockText(
-                scene.skills.reason(id, scene.skillInput()),
-                scene.skills.cooldowns[id],
-              ),
-              second = SECOND_STAGE[id],
-              again =
-                !!second &&
-                scene.skills.reason(second, scene.skillInput()) === null;
-            return `<div class="skill-slot ${again ? "again" : reason ? "unavailable" : "ready"}" data-skill="${id}"><kbd>${d.key}</kbd><strong>${d.name}</strong><small>${again ? "再按一次 · 瞬" : `${actualCost} 光 · ${reason || "就绪"}`}</small><i style="--cool:${(100 * scene.skills.cooldowns[id]) / d.cooldown}%"></i></div>`;
-          },
-        ).join("")}${healSlot}</aside>`;
-      })()
-    : "";
-  if (panel && mode !== "end" && !boonChoices)
-    panel += `<section class="skill-guide"><h3>剑舞连携 · Q → E → R · V 回血</h3><p>Q ${SKILLS.branch.name}：突进斩。E ${SKILLS.rise.name}：上挑升空，每次离地一次。R ${SKILLS.bloom.name}：仅空中三段剑舞。V 凝露回春：消耗 45 光能回复 1 点生命。按键会被记住并在可用时放出；命中后可立刻接下一招、冲刺或跳跃。</p><p>敌人不会因技能被自动锁定；每次施放保留当前朝向。庭院的训练光影可以反复练习，不提供资源奖励。</p><button class="btn" data-action="training">${scene?.training ? "跳过" : "重开"}训练光影</button></section>`;
-  const difficultyLocked = !!scene?.arena;
-  const difficultySettings = `<label>守卫难度 <select id="difficulty" aria-label="守卫难度" ${difficultyLocked ? "disabled" : ""}><option value="normal" ${(scene?.started ? save.difficulty : selectedDifficulty) !== "challenge" ? "selected" : ""}>普通 · 标准</option><option value="challenge" ${(scene?.started ? save.difficulty : selectedDifficulty) === "challenge" ? "selected" : ""}>挑战 · 高压</option></select></label>${difficultyLocked ? "<small>战斗中不可切换。先回到检查点，再选择难度。</small>" : ""}`;
-  const streakMarkup =
-    scene &&
-    mode === "play" &&
-    scene.killStreak >= 3 &&
-    scene.clock - scene.lastKillAt < scene.stats.streakDuration
-      ? `<span class="streak">连斩 ×${scene.killStreak}</span>`
-      : "";
-  const shieldBadge =
-    scene?.started && scene.dewShield > 0
-      ? `<span class="dew-shield-badge" title="晨露护盾：抵挡一次伤害">◈ 护盾</span>`
-      : "";
-  const gradeMarkup =
-    scene?.started &&
-    mode === "play" &&
-    gradeBanner &&
-    performance.now() < gradeBanner.until
-      ? `<aside class="grade-banner rank-${gradeBanner.grade.toLowerCase()}" aria-live="polite"><small>${escapeHtml(gradeBanner.room)} · 庭院结算</small><strong>RANK ${gradeBanner.grade}${gradeBanner.isNewBest ? " <em>NEW</em>" : ""}</strong><span>${escapeHtml(gradeBanner.detail)}</span></aside>`
-      : "";
-  const codexMarkup =
-    mode === "codex"
-      ? renderCodexShell(
-          codexDataSource(),
-          currentCodexEntries(),
-          codexState(),
-          escapeHtml,
-        )
-      : "";
-  const markup = `<div class="screen-aura" aria-hidden="true"></div>${skillbar}${bossHud}${encounterHud}${guidance}${roomBanner}${gradeMarkup}${progressRail}<header class="topbar"><div class="brand">晨露之门<small>ROGUE / DEWLIGHT / GATE</small></div><div class="hud"><span class="hearts" aria-label="生命 ${hp} / ${maxHp}">${Array.from({ length: maxHp }, (_, i) => `<svg class="heart ${i < hp ? "full" : "empty"}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C8 17 2 13 2 7.5C2 2 9 1 12 6C15 1 22 2 22 7.5C22 13 16 17 12 21Z"/></svg>`).join("")}</span>${shieldBadge}<span>光能 <strong>${Math.floor(energy)}</strong><span class="energy"><i style="width:${energy}%"></i></span></span><span>◈ <strong>${save.beads.length.toString().padStart(2, "0")}</strong></span><span>守关 <strong>${save.clearedBosses.length}/4</strong></span>${boonStrip}${streakMarkup}<button class="iconbtn" data-action="pause" aria-label="暂停旅程">Ⅱ</button></div></header><div class="location"><span>THE DEWBOUND JOURNEY</span><b>${["晨露庭院", "玻璃阶地", "藤冠高台"][scene?.region ?? 0]}</b><p>${save.clearedBosses.length >= 4 ? "晨光已经归来，继续寻找遗漏的微光。" : `${rooms[curRoom].name} · ${scene?.lensObjective ?? "前往下一幕"}`}</p></div><footer class="bottom"><div class="keys"><span><kbd>A D</kbd>移动 / C 慢行</span><span><kbd>SPACE</kbd>跳跃 / ${scene?.stats.maxAirJumps === 2 ? "三段跳" : "二段跳"}</span><span><kbd>左/右键</kbd>攻·招架</span><span><kbd class="dash-key" style="--ready:${dashReady * 100}%" title="${dashReady >= 1 ? "冲刺已就绪" : "冲刺恢复中"}">SHIFT</kbd>冲刺</span><span><kbd>T</kbd>束缚</span><span><kbd>F</kbd>交互</span><span><kbd>B / TAB</kbd>博物志·旅程</span></div><div class="chapter">${scene?.doll.state.active ? (scene.doll.state.recoverReady ? "\u7a7a\u683c / Shift \u00b7 \u53d7\u8eab" : "\u5931\u8861\u4e2d \u00b7 \u7a0d\u540e\u53ef\u53d7\u8eab") : scene && scene.clock < scene.riposteUntil ? "✦ 反击势能就绪 · 下击强化" : "\u2727 \u8ba9\u5fae\u5c0f\u7684\u5149\uff0c\u5e26\u4f60\u5411\u524d"}</div></footer>${scene?.started && mode === "play" && (hp <= 2 || energy < 25) ? `<div class="resource-status" role="status">${hp <= 2 ? "生命偏低 · V 消耗 45 光能回血，或石碑休憩" : "光能恢复中 · 束缚需要光能"}</div>` : ""}${scene?.started && mode === "play" && scene.clock - scene.pickupAt < 1.2 ? `<div class="pickup-note" aria-label="收集反馈">✧ +${scene.pickupCount} 玻璃珠</div>` : ""}${performance.now() < toastUntil ? `<div class="toast" role="status">${escapeHtml(toastText)}</div>` : ""}${codexMarkup || (panel ? `<div class="overlay"><section class="panel">${panel}${boonChoices ? "" : `<div class="settings"><div class="settings-group"><small class="group-title">战斗与引导</small>${difficultySettings}<label><input id="guidance" type="checkbox" ${scene?.guideEnabled ? "checked" : ""}>寻路引导</label><label><input id="shake" type="checkbox" ${preferences.shake ? "checked" : ""}>镜头震动</label></div><div class="settings-group"><small class="group-title">声音与曲目</small><label><input id="mute" type="checkbox" ${muted ? "checked" : ""}>静音</label><label>音效音量 <input id="volume" type="range" min="0" max="1" step=".05" value="${volume}"></label><label>音乐音量 <input id="bgm-volume" type="range" min="0" max="1" step=".05" value="${bgmVolume}"></label></div><div class="settings-group"><small class="group-title">画面与舒适度</small><label>画质 <select id="quality" aria-label="画质" ${graphicsBusy ? "disabled" : ""}><option value="soft" ${quality === "soft" ? "selected" : ""}>轻盈 · 兼容</option><option value="dream" ${quality === "dream" ? "selected" : ""}>绮梦 · 推荐</option><option value="webgpu" ${quality === "webgpu" ? "selected" : ""}>绮梦 · WebGPU</option></select></label><label><input id="motion" type="checkbox" ${reduced ? "checked" : ""}>减少动态效果</label><label><input id="contrast" type="checkbox" ${preferences.contrast ? "checked" : ""}>清晰界面</label></div><div class="settings-foot"><small class="graphics-status" role="status">${graphicsBusy ? "正在准备 WebGPU 光影…" : quality === "webgpu" ? "WebGPU 光影已启用 · 多重光晕与细微折射" : quality === "soft" ? "减少飘花、悬露与雾层，保留场景完整美术" : "完整花园层次与光效 · WebGPU 档需浏览器支持"}</small><small class="bgm-status" role="status">${musicBarsMarkup()}当前曲目：${BGM_TRACKS[currentBgmCue().track].title}</small></div></div>${storageOK ? "" : '<div class="notice">浏览器无法保存进度，本次旅程仍可正常游玩。</div>'}`}</section></div>` : "")}`;
+  const nowReal = performance.now();
+  const { panel, markup } = buildHudMarkup({
+    mode,
+    tab,
+    save,
+    stored,
+    storageOK,
+    selectedDifficulty,
+    preferences,
+    muted,
+    volume,
+    bgmVolume,
+    quality,
+    graphicsBusy,
+    reduced,
+    bgmCue: currentBgmCue(),
+    boonChoices,
+    toastText,
+    toastVisible: nowReal < toastUntil,
+    gradeBanner,
+    nowReal,
+    codex:
+      mode === "codex"
+        ? {
+            dataSource: codexDataSource(),
+            entries: currentCodexEntries(),
+            state: codexState(),
+          }
+        : undefined,
+    scene: scene
+      ? {
+          started: scene.started,
+          x: scene.x,
+          region: scene.region,
+          hp: scene.hp,
+          maxHp: scene.maxHp,
+          energy: scene.energy,
+          clock: scene.clock,
+          dashAt: scene.dashAt,
+          healAt: scene.healAt,
+          riposteUntil: scene.riposteUntil,
+          dewShield: scene.dewShield,
+          snared: scene.snared,
+          snareRemaining: scene.snareRemaining,
+          dollActive: scene.doll.state.active,
+          dollRecoverReady: !!scene.doll.state.recoverReady,
+          killStreak: scene.killStreak,
+          lastKillAt: scene.lastKillAt,
+          pickupAt: scene.pickupAt,
+          pickupCount: scene.pickupCount,
+          roomBannerAt: scene.roomBannerAt,
+          roomBannerIndex: scene.roomBannerIndex,
+          arena: !!scene.arena,
+          inEncounter: !!scene.inEncounter,
+          arenaBoss: activeArenaBoss,
+          bosses: scene.bosses,
+          bossTrailPct: (b) => scene.bossTrailPct(b),
+          encounterStatus: scene.encounterStatus,
+          encounterCleared: scene.encounterCleared,
+          guideEnabled: scene.guideEnabled,
+          guideChangedAt: scene.guideChangedAt,
+          guideObjective: scene.guideObjective,
+          nextGuideStep: scene.nextGuideStep,
+          lensObjective: scene.lensObjective,
+          training: scene.training,
+          totalBeads: scene.totalBeads,
+          stats: scene.stats,
+          skillSlots: scene.started
+            ? SKILL_IDS.map((id) => {
+                const d = SKILLS[id],
+                  actualCost = Math.round(d.cost * scene.skillCostScaleNow()),
+                  reason = skillBlockText(
+                    scene.skills.reason(id, scene.skillInput()),
+                    scene.skills.cooldowns[id],
+                  ),
+                  second = SECOND_STAGE[id],
+                  again =
+                    !!second &&
+                    scene.skills.reason(second, scene.skillInput()) === null;
+                return {
+                  id,
+                  key: d.key,
+                  name: d.name,
+                  actualCost,
+                  reason,
+                  again,
+                  cooldownPct: (100 * scene.skills.cooldowns[id]) / d.cooldown,
+                };
+              })
+            : [],
+        }
+      : undefined,
+  });
   ui.dataset.mode = mode;
   ui.dataset.motion = reduced ? "reduced" : "full";
   ui.dataset.contrast = preferences.contrast ? "high" : "normal";
@@ -1141,8 +930,12 @@ class Journey extends Phaser.Scene {
   private punchAt = -999;
   private punchPower = 0;
   airJumps = 1;
+  airJumpAt = -999;
+  dashLungeAt = -999;
   healAt = -999;
   riposteUntil = -999;
+  private riposteSwingAt = -999;
+  private riposteSwingId?: string;
   speedBoostUntil = -999;
   dewShield = 0;
   private postDashUntil = -999;
@@ -1155,6 +948,11 @@ class Journey extends Phaser.Scene {
   private projectiles: EnemyProjectile[] = [];
   private groundWaves: GroundWave[] = [];
   private venomPools: VenomPool[] = [];
+  private thunderBolts: ThunderBolt[] = [];
+  snaredUntil = -999;
+  private snareBreakUntil = -999;
+  private lotusMines: LotusMine[] = [];
+  private knightSnares: KnightSnare[] = [];
   private drops: CombatDrop[] = [];
   private brokenProps = new Set<string>();
   private projSerial = 0;
@@ -1174,6 +972,11 @@ class Journey extends Phaser.Scene {
     this.projectiles = [];
     this.groundWaves = [];
     this.venomPools = [];
+    this.thunderBolts = [];
+    this.lotusMines = [];
+    this.knightSnares = [];
+    this.snaredUntil = -999;
+    this.snareBreakUntil = -999;
     this.drops = [];
   }
   private purgeMirageClones() {
@@ -1344,6 +1147,7 @@ class Journey extends Phaser.Scene {
     }
     this.effects.burst(x, y, now, "hit", reduced, this.facing);
     this.skillArt.impact(x, y, now, this.facing, 1);
+    this.skillArt.parryBurst(x, y, now, this.facing);
     this.skillArt.wave(x, y, now, 1, false);
     this.spawnFloatText("弹反!", x, y - 34, "#fff2b2");
     sfx.play("parry");
@@ -1360,6 +1164,17 @@ class Journey extends Phaser.Scene {
   trainingHits = new Set<SkillId>();
   get riposteActive() {
     return this.clock < this.riposteUntil;
+  }
+  get snared() {
+    return this.clock < this.snaredUntil;
+  }
+  get snareRemaining() {
+    return Math.max(0, this.snaredUntil - this.clock);
+  }
+  get parryGuardAge() {
+    return this.skills.active?.skill === "parry"
+      ? this.skills.active.age
+      : undefined;
   }
   get streakActive() {
     return (
@@ -1766,7 +1581,12 @@ class Journey extends Phaser.Scene {
           }
         }
       }
-      if (e.elite === "venom" || e.elite === "mirage" || e.elite === "warden") {
+      if (
+        e.elite === "venom" ||
+        e.elite === "mirage" ||
+        e.elite === "warden" ||
+        e.elite === "thunder"
+      ) {
         this.drops.push(
           createDrop(
             e.elite === "venom" || this.hp < this.maxHp
@@ -1885,7 +1705,12 @@ class Journey extends Phaser.Scene {
     let landed = 0,
       heavy = false,
       riposteUsed = false;
-    const riposteReady = now < this.riposteUntil;
+    const riposteWave =
+      now - this.riposteSwingAt < 0.25 && this.riposteSwingId
+        ? this.projectiles.find((p) => p.id === this.riposteSwingId)
+        : undefined;
+    const riposteReady =
+      now < this.riposteUntil || now - this.riposteSwingAt < 0.25;
     const heavyBonus =
       hit.skill === "slash3" || hit.skill === "rise2"
         ? stats.heavyBonusDamage
@@ -1932,9 +1757,15 @@ class Journey extends Phaser.Scene {
         spark(b.x, b.y - 45);
         if (b.lastDamage > 0) {
           let extra = 0;
-          if (riposteReady && !riposteUsed) {
+          const bossWaveId = `boss:${b.id}`;
+          if (
+            riposteReady &&
+            !riposteUsed &&
+            !riposteWave?.hitIds?.includes(bossWaveId)
+          ) {
             extra += stats.riposteBonus;
             riposteUsed = true;
+            riposteWave?.hitIds?.push(bossWaveId);
             this.spawnFloatText(
               `反击 +${stats.riposteBonus}`,
               b.x,
@@ -2030,8 +1861,14 @@ class Journey extends Phaser.Scene {
       if (wasBound && stats.bindHitEnergy > 0) {
         this.energy = Math.min(100, this.energy + stats.bindHitEnergy);
       }
-      if (riposteReady && !riposteUsed && e.hp > 0) {
+      if (
+        riposteReady &&
+        !riposteUsed &&
+        e.hp > 0 &&
+        !riposteWave?.hitIds?.includes(e.id)
+      ) {
         riposteUsed = true;
+        riposteWave?.hitIds?.push(e.id);
         for (let k = 0; k < stats.riposteBonus && e.hp > 0; k++) {
           hurtCreature(e, now, hit.facing, 12, true);
         }
@@ -2293,7 +2130,7 @@ class Journey extends Phaser.Scene {
   landingSpeed = 0;
   hurtAt = -999;
   invulnUntil = -999;
-  private freezePreviewAi = false;
+  freezePreviewAi = false;
   hitDirection = 0;
   readonly doll = new DollHitController(HIT_PROFILES);
   private hitSerial = 0;
@@ -2744,124 +2581,26 @@ class Journey extends Phaser.Scene {
     render();
     if (import.meta.env.DEV) {
       const preview = new URLSearchParams(window.location.search).get("scene");
-      if (preview === "opening") {
-        start(false);
-      } else if (preview === "showcase") {
-        start(false);
-        this.freezePreviewAi = true;
-        this.training = false;
-        this.guideEnabled = false;
-        toastUntil = 0;
-        this.x = 580;
-        this.y = GROUND_Y;
-        this.facing = 1;
-        this.safe = { x: this.x, y: this.y };
-        this.enemies = ([0, 1, 2, 3, 4, 5] as const).map((type, idx) => {
-          const ex = 720 + idx * 88;
-          return {
-            x: ex,
-            y: type === 1 || type === 5 ? GROUND_Y - 78 : GROUND_Y,
-            home: ex,
-            floor: GROUND_Y,
-            type,
-            hp: creatureTuning({ type }).baseHp,
-            maxHp: creatureTuning({ type }).baseHp,
-            dir: -1,
-            bound: 0,
-            warn: 0,
-            cool: 999,
-            id: `showcase-${idx}`,
-            phase: "patrol" as const,
-            phaseAt: 0,
-            hurtAt: -999,
-            diedAt: -999,
-            attackDir: -1,
-            attackHit: false,
-            gait: 0,
-            minX: ex - 10,
-            maxX: ex + 10,
-            edgeMin: 600,
-            edgeMax: 1400,
-            inRangeAt: undefined,
-            seenAt: -999,
-          };
-        });
-        this.framing.reset();
-        render();
-      } else if (preview === "bosses") {
-        start(false);
-        this.freezePreviewAi = true;
-        this.training = false;
-        this.guideEnabled = false;
-        toastUntil = 0;
-        this.x = 460;
-        this.y = GROUND_Y;
-        this.facing = 1;
-        this.region = 1;
-        this.safe = { x: this.x, y: this.y };
-        this.enemies = [];
-        const specs: readonly [BossId, number, number][] = [
-          ["dew-crown", 0, 640],
-          ["twin", -150, 810],
-          ["twin", 150, 960],
-          ["mirror", 0, 1120],
-          ["final", 0, 1290],
-        ];
-        this.bosses = specs.map(([id, offset, bx]) => {
-          const b = createGuardian(false, save.difficulty, id, offset);
-          b.x = bx;
-          b.y = GROUND_Y;
-          b.arena = { ...b.arena, x: bx, y: GROUND_Y, left: 0, right: 2400 };
-          b.phase = "stalk";
-          b.phaseAt = this.clock;
-          b.until = 999;
-          b.facing = -1;
-          return b;
-        });
-        while (this.guardianArts.length < this.bosses.length)
-          this.guardianArts.push(new GuardianArt(this));
-        this.guardianArts.forEach((art, i) =>
-          art.actor.setVisible(i < this.bosses.length),
-        );
-        this.framing.reset();
-        render();
-      } else if (preview === "encounter") {
-        start(false);
-        this.x = encounters[0].x;
-        this.y = encounters[0].y;
-        this.safe = { x: this.x, y: this.y };
-        this.framing.reset();
-        render();
-      } else if (
-        preview === "twin" ||
-        preview === "mirror" ||
-        preview === "final"
-      ) {
-        start(false);
-        const profile = BOSSES[preview];
-        this.rematchBoss(preview);
-        toastUntil = 0;
-        for (const b of this.bosses) {
-          if (b.bossId === preview) {
-            b.phase = "stalk";
-            b.phaseAt = this.clock;
-            b.until = this.clock + 2.5;
-          }
-        }
-        this.x = profile.x - 240;
-        this.y = profile.y;
-        this.region = Math.min(2, Math.floor(profile.room / 2));
-        this.framing.reset();
-        render();
-      } else if (preview === "landmarks") {
-        start(false);
-        if (!save.stones.includes(0)) save.stones.push(0);
-        this.x = 3540;
-        this.y = GROUND_Y;
-        this.safe = { x: this.x, y: this.y };
-        this.framing.reset();
-        render();
-      }
+      applyPreviewScene(preview, this, {
+        difficulty: save.difficulty ?? selectedDifficulty,
+        startFresh: () => start(false),
+        clearToast: () => {
+          toastUntil = 0;
+        },
+        syncGuardianArts: (count) => {
+          while (this.guardianArts.length < count)
+            this.guardianArts.push(new GuardianArt(this));
+          this.guardianArts.forEach((art, i) =>
+            art.actor.setVisible(i < count),
+          );
+        },
+        rematchBoss: (id) => this.rematchBoss(id),
+        unlockStoneZero: () => {
+          if (!save.stones.includes(0)) save.stones.push(0);
+        },
+        resetFraming: () => this.framing.reset(),
+        renderHud: () => render(),
+      });
     }
   }
   clearInput() {
@@ -2919,8 +2658,12 @@ class Journey extends Phaser.Scene {
     this.brakeAt = -999;
     this.previousMove = 0;
     this.airJumps = this.stats.maxAirJumps;
+    this.airJumpAt = -999;
+    this.dashLungeAt = -999;
     this.healAt = -999;
     this.riposteUntil = -999;
+    this.riposteSwingAt = -999;
+    this.riposteSwingId = undefined;
     this.speedBoostUntil = -999;
     this.dewShield = 0;
     this.postDashUntil = -999;
@@ -3131,6 +2874,7 @@ class Journey extends Phaser.Scene {
     const now = this.clock;
     const previousX = this.x;
     const locked = this.doll.state.active;
+    const snared = !locked && now < this.snaredUntil;
     if (locked) {
       const jump = this.pressed("SPACE"),
         dash = this.pressed("SHIFT");
@@ -3160,6 +2904,10 @@ class Journey extends Phaser.Scene {
     // through a swing, a dash or the tail of a stagger.
     for (const id of SKILL_IDS) {
       if (!this.pressed(SKILLS[id].key) || locked) continue;
+      if (snared && (id === "branch" || id === "rise")) {
+        toast("已被魔链禁锢 · 连按 空格 / Shift 挣脱，或右键弹反破链");
+        continue;
+      }
       const input = this.skillInput(),
         second = SECOND_STAGE[id];
       // Inside its window the same key performs the second stage.
@@ -3219,6 +2967,42 @@ class Journey extends Phaser.Scene {
           this.attackStyle = event.skill === "slash2" ? 1 : 0;
           if (event.skill === "pogo")
             this.skillArt.pogo(this.x, this.y, now, this.facing);
+          if (now - this.dashAt >= 0.08 && now - this.dashAt < 0.42) {
+            this.dashLungeAt = now;
+            this.vx = this.facing * Math.max(Math.abs(this.vx), 370);
+            this.effects.burst(this.x, this.y - 26, now, "dash", reduced);
+          }
+          if (now < this.riposteUntil) {
+            const waveId = `riposte-${++this.projSerial}`;
+            this.riposteSwingAt = now;
+            this.riposteSwingId = waveId;
+            this.riposteUntil = -999;
+            this.projectiles.push({
+              id: waveId,
+              x: this.x + this.facing * 26,
+              y: this.y - 30,
+              vx: this.facing * 720,
+              vy: 0,
+              radius: 26,
+              born: now,
+              life: 0.36,
+              reflected: true,
+              crescent: true,
+              pierce: true,
+              armorBreak: true,
+              facing: this.facing,
+              damage: 1 + this.stats.riposteBonus,
+              color: 0xffe48a,
+              hitIds: [],
+            });
+            this.skillArt.wave(
+              this.x + this.facing * 38,
+              this.y - 30,
+              now,
+              0.85,
+              false,
+            );
+          }
           sfx.play(event.skill === "slash3" ? "heavySlash" : "slash");
         } else {
           sfx.play("slash");
@@ -3302,7 +3086,7 @@ class Journey extends Phaser.Scene {
     // A sword swing never stops a jump; a skill does until its hit lands.
     const canJump =
       !moving || moving.kind === "attack" || this.skills.allows("jump");
-    if (!locked && this.pressed("SPACE") && canJump) {
+    if (!locked && !snared && this.pressed("SPACE") && canJump) {
       if (moving?.kind === "skill") this.skills.cancel();
       if (
         (this.down("S") || this.down("DOWN")) &&
@@ -3318,6 +3102,18 @@ class Journey extends Phaser.Scene {
         this.lastGround = -999;
         this.jumpAt = -999;
       } else this.jumpAt = now;
+    }
+    if (snared && (this.pressed("SPACE") || this.pressed("SHIFT"))) {
+      this.snaredUntil -= 0.38;
+      this.effects.burst(this.x, this.y - 26, now, "hit", reduced);
+      sfx.play("ui", 620);
+      if (this.snaredUntil <= now) {
+        this.snaredUntil = -999;
+        this.snareBreakUntil = now + 0.35;
+        this.spawnFloatText("挣脱魔链!", this.x, this.y - 76, "#e8bdff");
+      } else {
+        this.spawnFloatText("挣脱中!", this.x, this.y - 68, "#d49eff");
+      }
     }
     if (
       !locked &&
@@ -3340,10 +3136,11 @@ class Journey extends Phaser.Scene {
         render();
       }
     }
-    const move = locked
-      ? 0
-      : Number(this.down("D") || this.down("RIGHT")) -
-        Number(this.down("A") || this.down("LEFT"));
+    const move =
+      locked || snared
+        ? 0
+        : Number(this.down("D") || this.down("RIGHT")) -
+          Number(this.down("A") || this.down("LEFT"));
     if (this.onGround && now - this.dashAt > 0.3) {
       if (
         move &&
@@ -3358,9 +3155,10 @@ class Journey extends Phaser.Scene {
     this.previousMove = move;
     if (move && !this.skills.active && now - this.attackAt > 0.23)
       this.facing = move;
-    if (!locked && this.pressed("SHIFT")) this.dashInputAt = now;
+    if (!locked && !snared && this.pressed("SHIFT")) this.dashInputAt = now;
     const stats = this.stats;
     if (
+      !snared &&
       now - this.dashInputAt < 0.2 &&
       now - this.dashAt > stats.dashCooldown &&
       this.skills.allows("dash")
@@ -3371,7 +3169,7 @@ class Journey extends Phaser.Scene {
       this.effects.burst(this.x, this.y - 25, now, "dash", reduced);
       sfx.play("dash");
     }
-    const dash = !locked && dashing;
+    const dash = !locked && !snared && dashing;
     if (this.wasDashing && !dash) {
       this.postDashUntil = now + 1.2;
       if (stats.dashBurst) this.pulseWaveDamage(this.x, this.y, 135, now);
@@ -3419,12 +3217,14 @@ class Journey extends Phaser.Scene {
     }
     this.vx = locked
       ? this.doll.drag(this.vx, dt, this.onGround)
-      : now < this.shoveUntil
-        ? this.shoveVx
-        : dash
-          ? this.facing * 760
-          : this.vx +
-            Phaser.Math.Clamp(targetSpeed - this.vx, -3200 * dt, 3200 * dt);
+      : snared
+        ? this.vx * Math.exp(-dt * 18)
+        : now < this.shoveUntil
+          ? this.shoveVx
+          : dash
+            ? this.facing * 760
+            : this.vx +
+              Phaser.Math.Clamp(targetSpeed - this.vx, -3200 * dt, 3200 * dt);
     if (!locked && now - this.jumpAt < 0.16) {
       if (this.onGround || now - this.lastGround < 0.15) {
         this.effects.burst(this.x, this.y, now, "jump", reduced);
@@ -3437,6 +3237,7 @@ class Journey extends Phaser.Scene {
         sfx.play("jump");
       } else if (this.airJumps > 0) {
         this.airJumps--;
+        this.airJumpAt = now;
         this.launchAt = now;
         this.vy = stats.doubleJumpSpeed;
         this.jumpCuttable = true;
@@ -3797,17 +3598,47 @@ class Journey extends Phaser.Scene {
           return;
         }
         const before = e.phase;
+        const isKnightCleave =
+          e.elite === "knight" && e.knightSkill === "cleave";
         if (
           stepCreature(e, now, dt, view, events) &&
-          this.damage(false, this.x - e.x, {
-            kind: creatureTuning(e).flying ? "flying" : "ground",
-            sourceX: e.x,
-            sourceY: e.y,
-            direction: e.attackDir,
-            instance: `${e.id}:strike:${e.phaseAt}`,
-          })
-        )
+          this.damage(
+            false,
+            this.x - e.x,
+            {
+              kind: creatureTuning(e).flying ? "flying" : "ground",
+              sourceX: e.x,
+              sourceY: e.y,
+              direction: e.attackDir,
+              instance: `${e.id}:strike:${e.phaseAt}`,
+            },
+            true,
+            isKnightCleave ? 2 : 1,
+          )
+        ) {
+          const parriedThunder = e.elite === "thunder" && !!e.thunderSlash;
           staggerCreature(e, now, e.x < this.x ? -1 : 1);
+          if (isKnightCleave) {
+            for (let wi = this.groundWaves.length - 1; wi >= 0; wi--) {
+              if (this.groundWaves[wi].knight) this.groundWaves.splice(wi, 1);
+            }
+            if (now < this.snaredUntil) {
+              this.snaredUntil = -999;
+              this.snareBreakUntil = now + 0.8;
+              this.energy = Math.min(100, this.energy + 15);
+              this.effects.burst(this.x, this.y - 30, now, "awaken", reduced);
+              this.spawnFloatText("破链反制!", this.x, this.y - 82, "#f2d4ff");
+            } else {
+              this.energy = Math.min(100, this.energy + 12);
+              this.spawnFloatText("魔剑弹破!", e.x, e.y - 82, "#d88cff");
+            }
+            sfx.play("shieldBreak");
+          } else if (parriedThunder) {
+            this.energy = Math.min(100, this.energy + 10);
+            this.spawnFloatText("雷斩弹破!", e.x, e.y - 78, "#9ef6ff");
+            sfx.play("shieldBreak");
+          }
+        }
         if (e.phase === "windup" && before !== "windup") {
           sound(creatureTuning(e).flying ? 330 : 210);
           if (creatureKind(e.type) === "stalker") sfx.play("blink");
@@ -3892,6 +3723,93 @@ class Journey extends Phaser.Scene {
         });
       } else if (ev.kind === "mirage-split") {
         this.spawnMirageClone(ev.enemy, now);
+      } else if (ev.kind === "thunder-charge") {
+        sfx.play("thunderCharge");
+      } else if (ev.kind === "thunder-slash") {
+        sfx.play("thunderSlash");
+        this.effects.burst(
+          (ev.fromX + ev.toX) * 0.5,
+          ev.y,
+          now,
+          "hit",
+          reduced,
+          Math.sign(ev.toX - ev.fromX) || 1,
+        );
+        this.skillArt.wave(ev.fromX, ev.y + 20, now, 0.75, false);
+        if (!reduced && preferences.shake) this.cameras.main.shake(110, 0.006);
+      } else if (ev.kind === "thunder-aftershock") {
+        this.thunderBolts.push({
+          id: `tbolt-${++this.projSerial}`,
+          x: ev.x,
+          y: ev.y,
+          radius: ev.radius,
+          born: now,
+          at: now + 0.42,
+          end: now + 0.62,
+          hit: false,
+        });
+      } else if (ev.kind === "lotus-charge") {
+        sfx.play("lotusDraw");
+      } else if (ev.kind === "lotus-shot") {
+        this.projectiles.push({
+          id: `lotus-${++this.projSerial}`,
+          x: ev.x,
+          y: ev.y,
+          vx: ev.vx,
+          vy: ev.vy,
+          radius: ev.snipe ? 10 : 7,
+          born: now,
+          life: 2.2,
+          lotus: true,
+          snipe: ev.snipe,
+          damage: 1,
+          color: ev.snipe ? 0xff5a4f : 0xff7b66,
+        });
+        if (!ev.snipe || ev.enemy.lotusShotCount !== undefined)
+          sfx.play("lotusShot");
+      } else if (ev.kind === "lotus-mine") {
+        this.lotusMines.push({
+          id: `lmine-${++this.projSerial}`,
+          x: ev.x,
+          y: ev.y,
+          radius: ev.radius,
+          born: now,
+          at: now + 0.85,
+          end: now + 1.15,
+          hit: false,
+        });
+      } else if (ev.kind === "knight-snare-cast") {
+        sfx.play("knightChain");
+        this.knightSnares.push({
+          id: `ksnare-${++this.projSerial}`,
+          x: ev.targetX,
+          y: ev.y,
+          radius: ev.radius,
+          born: now,
+          at: now + 0.62,
+          end: now + 0.92,
+          hit: false,
+          sourceId: ev.enemy.id,
+        });
+      } else if (ev.kind === "knight-cleave-charge") {
+        sfx.play("knightCharge");
+      } else if (ev.kind === "knight-cleave") {
+        sfx.play("knightCleave");
+        if (!reduced && preferences.shake) this.cameras.main.shake(150, 0.008);
+        this.effects.burst(ev.x, ev.y - 28, now, "hit", reduced, ev.dir);
+        this.skillArt.wave(ev.x, ev.y - 20, now, 0.9, false);
+        this.groundWaves.push({
+          id: `kwave-${++this.projSerial}`,
+          x: ev.x,
+          y: ev.y,
+          vx: ev.dir * 460,
+          radius: 34,
+          height: 48,
+          born: now,
+          life: 0.9,
+          color: 0xb774ff,
+          knight: true,
+        });
       }
     }
     this.stepCombatSystems(now, dt);
@@ -4151,8 +4069,12 @@ class Journey extends Phaser.Scene {
     this.dashAt = -999;
     this.pickupAt = -999;
     this.airJumps = this.stats.maxAirJumps;
+    this.airJumpAt = -999;
+    this.dashLungeAt = -999;
     this.healAt = -999;
     this.riposteUntil = -999;
+    this.riposteSwingAt = -999;
+    this.riposteSwingId = undefined;
     this.speedBoostUntil = -999;
     this.dewShield = 0;
     this.postDashUntil = -999;
@@ -4225,22 +4147,51 @@ class Journey extends Phaser.Scene {
               if (r === "blocked") break;
             }
             this.effects.burst(e.x, e.y - 24, now, "hit", reduced, dir);
-            this.spawnFloatText(`反弹 -${p.damage}`, e.x, e.y - 68, "#fff0b5");
+            this.skillArt.impact(
+              e.x,
+              e.y - 24,
+              now,
+              dir,
+              p.crescent ? 0.9 : 0.6,
+            );
+            const brokenLotus =
+              !p.crescent && p.lotus && e.elite === "lotus" && e.hp > 0;
+            if (brokenLotus) {
+              e.cool = Math.max(e.cool, now + 1.6);
+              e.lotusMode = undefined;
+              e.phase = "recover";
+              sfx.play("shieldBreak");
+            }
+            this.spawnFloatText(
+              p.crescent
+                ? "反击破势!"
+                : brokenLotus
+                  ? "破弓反弹!"
+                  : `反弹 -${p.damage}`,
+              e.x,
+              e.y - 68,
+              "#fff0b5",
+            );
             if (e.hp <= 0) this.onEnemyDefeated(e, now);
             if (stats.reflectSplash) {
               this.damageEnemiesInRadius(e.x, e.y - 24, 115, 1, 30, now, e.id);
             }
-            hitSomething = true;
-            break;
+            if (!p.pierce) {
+              hitSomething = true;
+              break;
+            }
           }
         }
         if (!hitSomething) {
           for (const b of this.bosses) {
+            const bossWaveId = `boss:${b.id}`;
+            if (p.hitIds?.includes(bossWaveId)) continue;
             if (
               b.hp > 0 &&
               !["sleep", "intro", "defeated"].includes(b.phase) &&
               Math.hypot(p.x - b.x, p.y - (b.y - 55)) < p.radius + 44
             ) {
+              (p.hitIds ??= []).push(bossWaveId);
               if (hitGuardian(b, now, true)) {
                 this.effects.burst(
                   b.x,
@@ -4252,8 +4203,10 @@ class Journey extends Phaser.Scene {
                 );
                 this.finishBoss(b, false);
               }
-              hitSomething = true;
-              break;
+              if (!p.pierce) {
+                hitSomething = true;
+                break;
+              }
             }
           }
         }
@@ -4305,6 +4258,80 @@ class Journey extends Phaser.Scene {
       }
     }
     stepVenomPools(this.venomPools, now);
+    for (const bolt of this.thunderBolts) {
+      if (bolt.hit || now < bolt.at || now > bolt.end) continue;
+      if (
+        Math.abs(this.x - bolt.x) < bolt.radius &&
+        this.y > bolt.y - 220 &&
+        this.y <= bolt.y + 30
+      ) {
+        bolt.hit = true;
+        this.damage(
+          false,
+          this.x < bolt.x ? -1 : 1,
+          {
+            kind: "wave",
+            sourceX: bolt.x,
+            sourceY: bolt.y,
+            direction: this.x < bolt.x ? -1 : 1,
+            instance: bolt.id,
+          },
+          false,
+        );
+      }
+    }
+    this.thunderBolts = this.thunderBolts.filter((b) => b.end >= now);
+    for (const mine of this.lotusMines) {
+      if (mine.hit || now < mine.at || now > mine.end) continue;
+      mine.hit = true;
+      sfx.play("lotusBloom");
+      this.effects.burst(mine.x, mine.y - 24, now, "hit", reduced);
+      if (!reduced && preferences.shake) this.cameras.main.shake(120, 0.007);
+      if (
+        Math.abs(this.x - mine.x) < mine.radius &&
+        Math.abs(this.y - mine.y) < 88
+      ) {
+        this.damage(
+          false,
+          this.x < mine.x ? -1 : 1,
+          {
+            kind: "wave",
+            sourceX: mine.x,
+            sourceY: mine.y,
+            direction: this.x < mine.x ? -1 : 1,
+            instance: mine.id,
+          },
+          false,
+        );
+      }
+    }
+    this.lotusMines = this.lotusMines.filter((m) => m.end >= now);
+    for (const s of this.knightSnares) {
+      if (s.hit || now < s.at || now > s.end) continue;
+      s.hit = true;
+      sfx.play("knightChain");
+      if (
+        !this.doll.state.active &&
+        now >= this.snareBreakUntil &&
+        now - this.dashAt >= 0.22 &&
+        now - this.blinkAt >= 0.12 &&
+        Math.abs(this.x - s.x) < s.radius &&
+        Math.abs(this.y - s.y) < 78
+      ) {
+        this.snaredUntil = now + 1.75;
+        this.vx = 0;
+        this.effects.burst(this.x, this.y - 26, now, "hit", reduced);
+        this.spawnFloatText("⛓ 魔链禁锢!", this.x, this.y - 80, "#e5b8ff");
+        const caster = this.enemies.find(
+          (e) => e.id === s.sourceId && e.hp > 0,
+        );
+        if (caster) {
+          caster.cool = Math.min(caster.cool, now + 0.12);
+        }
+        render();
+      }
+    }
+    this.knightSnares = this.knightSnares.filter((s) => s.end >= now);
     for (const pool of this.venomPools) {
       if (
         this.onGround &&
@@ -4483,7 +4510,13 @@ class Journey extends Phaser.Scene {
     }
   }
 
-  damage(fall: boolean, direction = 0, hit?: HitContext, parryable = true) {
+  damage(
+    fall: boolean,
+    direction = 0,
+    hit?: HitContext,
+    parryable = true,
+    amount = 1,
+  ) {
     const guard = this.skills.active;
     if (
       !fall &&
@@ -4519,7 +4552,7 @@ class Journey extends Phaser.Scene {
     this.skills.cancel();
 
     this.attackAt = -999;
-    this.hp--;
+    this.hp = Math.max(0, this.hp - amount);
     if (this.encounterMetrics) this.encounterMetrics.hits++;
     this.hitDirection = hit?.direction ?? direction;
     this.hurtAt = this.clock;
@@ -4555,6 +4588,8 @@ class Journey extends Phaser.Scene {
       }
       this.x = cp.x - (arena || save.checkpointAt ? 0 : 65);
       this.y = cp.y;
+      this.snaredUntil = -999;
+      this.snareBreakUntil = -999;
       this.hp = this.maxHp;
       this.energy = 100;
       this.safe = { x: this.x, y: this.y };
@@ -4754,218 +4789,50 @@ class Journey extends Phaser.Scene {
     this.usedTexts.clear();
     g.clear();
     cg.clear();
-    if (this.training && this.x < 1100) {
-      this.worldText(
-        "训练光影 · Q 突进 → E 升锋 → R 空中回旋",
-        470,
-        858,
-        13,
-        0xe5e9bd,
-      );
-      this.worldText("无奖励 · Tab 可跳过或重新练习", 500, 880, 11, 0xb7d8bf);
-    }
-    if (save.stones.length === 3) {
-      g.lineStyle(3, 0xf9e8ac, 0.55);
-      for (let i = 0; i < stones.length - 1; i++)
-        g.lineBetween(
-          stones[i].x,
-          stones[i].y - 75,
-          stones[i + 1].x,
-          stones[i + 1].y - 75,
-        );
-      g.fillStyle(0xf5e6ab, 0.045);
-      g.fillRect(stones[0].x, GROUND_Y - 130, stones[2].x - stones[0].x, 110);
-    }
-    for (const room of rooms) {
-      if (room.x + ROOM_WIDTH < cam.scrollX || room.x > cam.scrollX + viewW)
-        continue;
-      this.worldText(room.name, room.x + 85, GROUND_Y - 210, 15, 0xdde3b6);
-      const i = rooms.indexOf(room),
-        open = gateOpen(i);
-      drawRoomGate(g, room.gate, GROUND_Y, open, this.clock, reduced);
-    }
-    const seal = this.lockedEncounter;
-    if (seal) {
-      const left = seal.x - seal.width / 2 + 32,
-        right = seal.x + seal.width / 2 - 32;
-      drawEncounterSeal(g, left, right, GROUND_Y, this.clock, reduced);
-    }
-    const bossArenas = [
-      ...new Set(
-        this.bosses
-          .filter((b) => b.hp > 0 && b.phase !== "sleep")
-          .map((b) => b.arena),
+    const worldText = (
+      text: string,
+      x: number,
+      y: number,
+      size: number,
+      color: number,
+    ) => this.worldText(text, x, y, size, color);
+    drawWorldInteractables(g, {
+      camScrollX: cam.scrollX,
+      viewW,
+      clock: this.clock,
+      reduced,
+      x: this.x,
+      training: this.training,
+      save,
+      gateOpen,
+      lockedEncounter: this.lockedEncounter,
+      bosses: this.bosses,
+      bossCleared,
+      beads: this.beads,
+      collected: this.collected,
+      springAt: this.springAt,
+      brokenProps: this.brokenProps,
+      worldText,
+    });
+    drawCombatHazards(cg, {
+      clock: this.clock,
+      reduced,
+      x: this.x,
+      y: this.y,
+      dollRecoveryActive: !!(
+        this.doll.state.active &&
+        this.doll.state.recoverReady &&
+        !this.doll.state.recovered
       ),
-    ];
-    for (const a of bossArenas) {
-      if (Math.abs(this.x - a.x) > 1600) continue;
-      drawBossBarrier(g, a.left, a.right, GROUND_Y, this.clock, reduced);
-    }
-    for (const prism of prisms) {
-      if (prism.x < cam.scrollX - 200 || prism.x > cam.scrollX + viewW + 200)
-        continue;
-      const active = save.lenses.includes(prism.id),
-        ready =
-          prism.order === 0 ||
-          save.lenses.includes(`lens-${prism.room}-${prism.order - 1}`);
-      const px = prism.x,
-        py = prism.y;
-      drawPrism(
-        g,
-        px,
-        py,
-        prism.order,
-        prism.mechanic,
-        active,
-        ready,
-        save.angles[prism.id] ?? 0,
-        prism.direction,
-        this.clock,
-        reduced,
-      );
-      this.worldText(`${prism.order + 1}`, px - 4, py - 120, 12, 0xe0deac);
-      if (active && prism.order < 3) {
-        const other = prisms.find(
-          (p) => p.room === prism.room && p.order === prism.order + 1,
-        )!;
-        g.lineStyle(2, 0xf0dda1, 0.45);
-        g.lineBetween(px, py - 67, other.x, other.y - 67);
-        g.fillStyle(0xf1e3aa, 0.04);
-        g.fillTriangle(
-          px,
-          py - 73,
-          other.x,
-          other.y - 73,
-          other.x,
-          other.y - 50,
-        );
-      }
-      if (active && prism.order === 3) {
-        g.lineStyle(1, 0xcce9c5, 0.4);
-        g.lineBetween(px, py - 67, rooms[prism.room].gate, 160);
-      }
-    }
-    for (const pit of groundPits) {
-      if (pit.right < cam.scrollX - 120 || pit.left > cam.scrollX + viewW + 120)
-        continue;
-      drawGroundPit(g, pit.left, pit.right, GROUND_Y, this.clock, reduced);
-    }
-    const act1Ready = save.stones.includes(0) || bossCleared("dew-crown");
-    for (const portal of [
-      {
-        x: 3600,
-        ready: act1Ready,
-        title: act1Ready ? "✦ 晨光之门" : "未启晨光之门",
-      },
-      ...(act1Ready ? [{ x: 12080, ready: true, title: "✦ 庭院回廊" }] : []),
-    ]) {
-      if (portal.x < cam.scrollX - 180 || portal.x > cam.scrollX + viewW + 180)
-        continue;
-      const px = portal.x;
-      drawPortal(g, px, GROUND_Y, portal.ready, this.clock, reduced);
-      this.worldText(
-        portal.title,
-        px - (portal.ready ? 32 : 44),
-        GROUND_Y - 148,
-        12,
-        portal.ready ? 0xf2e4ad : 0x9ab8a8,
-      );
-    }
-    memories.forEach((m) => {
-      if (m.x < cam.scrollX - 80 || m.x > cam.scrollX + viewW + 80) return;
-      drawMemory(g, m.x, m.y, this.clock, reduced);
+      venomPools: this.venomPools,
+      thunderBolts: this.thunderBolts,
+      lotusMines: this.lotusMines,
+      knightSnares: this.knightSnares,
+      groundWaves: this.groundWaves,
+      projectiles: this.projectiles,
+      drops: this.drops,
+      worldText,
     });
-    stones.forEach((s, i) => {
-      const active = save.stones.includes(i);
-      drawMonument(g, s.x, s.y, active, i, this.clock, reduced);
-      this.worldText(`0${i + 1}`, s.x - 9, s.y - 121, 12, 0xd6d9af);
-    });
-    this.beads.forEach((b) => {
-      if (b.x < cam.scrollX - 50 || b.x > cam.scrollX + viewW + 50) return;
-      if (this.collected.has(b.id)) return;
-      drawBead(g, b.x, b.y, this.clock, reduced);
-    });
-    for (const pad of springPads) {
-      if (pad.x < cam.scrollX - 80 || pad.x > cam.scrollX + viewW + 80)
-        continue;
-      const bounce = Math.max(
-        0,
-        1 - (this.clock - (this.springAt.get(pad.id) ?? -999)) / 0.35,
-      );
-      drawSpringPad(g, pad.x, pad.y, bounce, this.clock, reduced);
-    }
-    for (const cp of combatProps) {
-      if (this.brokenProps.has(cp.id)) continue;
-      if (cp.x < cam.scrollX - 80 || cp.x > cam.scrollX + viewW + 80) continue;
-      drawCombatProp(g, cp.x, cp.y, this.clock, reduced);
-    }
-    for (const pool of this.venomPools) {
-      const fade = Math.max(0.25, Math.min(1, (pool.until - this.clock) / 1.2));
-      cg.fillStyle(0x74d966, 0.28 * fade);
-      cg.fillEllipse(pool.x, pool.y - 2, pool.radius * 2, 18);
-      cg.lineStyle(2, 0xb8ff8f, 0.78 * fade);
-      cg.strokeEllipse(pool.x, pool.y - 2, pool.radius * 1.9, 15);
-    }
-    for (const w of this.groundWaves) {
-      const dir = Math.sign(w.vx) || 1;
-      cg.fillStyle(0xff6b5e, 0.52);
-      cg.fillTriangle(
-        w.x - dir * 16,
-        w.y,
-        w.x,
-        w.y - w.height,
-        w.x + dir * 16,
-        w.y,
-      );
-      cg.lineStyle(2.5, 0xffd0c4, 0.94);
-      cg.strokeEllipse(w.x, w.y - 12, w.radius * 1.2, 24);
-    }
-    if (
-      this.doll.state.active &&
-      this.doll.state.recoverReady &&
-      !this.doll.state.recovered
-    ) {
-      const pulse = reduced ? 0.85 : 0.72 + 0.28 * Math.sin(this.clock * 18);
-      const radius = 34 + (reduced ? 0 : Math.sin(this.clock * 18) * 4);
-      cg.lineStyle(6, 0x9ef5c8, 0.24 * pulse);
-      cg.strokeCircle(this.x, this.y - 28, radius + 4);
-      cg.lineStyle(2.2, 0xffe99c, 0.92 * pulse);
-      cg.strokeCircle(this.x, this.y - 28, radius);
-      this.worldText("空格/Shift 受身", this.x - 42, this.y - 84, 12, 0xbefae0);
-    }
-    for (const p of this.projectiles) {
-      cg.fillStyle(0x0c2426, 0.55);
-      cg.fillCircle(p.x, p.y, p.radius * 1.35);
-      cg.fillStyle(p.color, 0.28);
-      cg.fillCircle(p.x, p.y, p.radius * 1.95);
-      cg.fillStyle(p.color, 0.96);
-      cg.fillCircle(p.x, p.y, p.radius);
-      cg.lineStyle(2, p.reflected ? 0xfff7c7 : 0xe4ffec, 0.9);
-      cg.lineBetween(p.x, p.y, p.x - p.vx * 0.045, p.y - p.vy * 0.045);
-    }
-    for (const d of this.drops) {
-      const glow = d.kind === "dew-heart" ? 0x8cf5be : 0xffe494;
-      const core = d.kind === "dew-heart" ? 0xd8ffea : 0xfff8d2;
-      cg.fillStyle(0x0d2628, 0.5);
-      cg.fillCircle(d.x, d.y, 11.5);
-      cg.fillStyle(glow, 0.3);
-      cg.fillCircle(d.x, d.y, 16);
-      cg.fillStyle(core, 0.96);
-      cg.fillCircle(d.x, d.y, 7.5);
-      cg.lineStyle(1.5, glow, 0.92);
-      cg.strokeCircle(d.x, d.y, 10.5);
-    }
-    if (!reduced) {
-      g.fillStyle(0xf5edb4, 0.5);
-      for (let i = 0; i < 65; i++) {
-        const px =
-            cam.scrollX -
-            100 +
-            ((i * 97 + Math.sin(this.clock * 0.25 + i) * 30) % (viewW + 200)),
-          py = 100 + ((i * 79) % 580) + Math.sin(this.clock * 0.5 + i) * 13;
-        g.fillCircle(px, py, i % 3 === 0 ? 2 : 1);
-      }
-    }
     const nowReal = performance.now();
     this.floats = this.floats.filter((f) => {
       const age = (nowReal - f.born) / 850;

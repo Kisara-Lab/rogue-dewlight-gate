@@ -1,5 +1,13 @@
 /** Elite modifiers reuse the base rigs while adding tactical affixes and visual accents. */
-export type EliteKind = "thorn" | "gale" | "warden" | "venom" | "mirage";
+export type EliteKind =
+  | "thorn"
+  | "gale"
+  | "warden"
+  | "venom"
+  | "mirage"
+  | "thunder"
+  | "lotus"
+  | "knight";
 
 export interface EliteSpec {
   kind: EliteKind;
@@ -24,6 +32,9 @@ export const ELITE_KINDS: readonly EliteKind[] = [
   "warden",
   "venom",
   "mirage",
+  "thunder",
+  "lotus",
+  "knight",
 ];
 
 export const ELITES: Record<EliteKind, EliteSpec> = {
@@ -81,6 +92,45 @@ export const ELITES: Record<EliteKind, EliteSpec> = {
     speed: 1.15,
     cooldown: 0.85,
     dropEnergy: 15,
+    dropBead: true,
+  },
+  thunder: {
+    kind: "thunder",
+    name: "疾雷影刺",
+    summary:
+      "刺客型高压精英，蓄雷发动穿身雷霆斩；未弹反时立即折返二斩并引爆延迟雷柱，常单只或双只结对夹击。",
+    weakness:
+      "盯紧雷线与刀柄金白四芒闪光右键精准弹反，可瞬间截停穿身、取消二段折返并打出 2 秒重失衡。",
+    hp: 2,
+    speed: 1.25,
+    cooldown: 0.78,
+    dropEnergy: 18,
+    dropBead: true,
+  },
+  lotus: {
+    kind: "lotus",
+    name: "红莲魔弓",
+    summary:
+      "高机动远程控场精英，交替施放扇形三连红莲魔矢与超高速贯空红莲狙击；近身时会踏焰后撤并在地面布下延迟爆裂的红莲业火印。",
+    weakness:
+      "所有红莲魔矢与激光狙击箭均可右键精准弹反回射，命中本体可强行打断蓄力并打出重硬直；红莲业火印不可弹反，需以冲刺、跳跃或 T 束缚破局。",
+    hp: 3,
+    speed: 1.18,
+    cooldown: 0.82,
+    dropEnergy: 20,
+    dropBead: true,
+  },
+  knight: {
+    kind: "knight",
+    name: "魔剑骑士",
+    summary:
+      "重甲霸体控杀型精英，先以「虚空剑狱·魔链禁锢」封锁玩家移动、跳跃与位移技能，随后无缝衔接 2 点高伤「魔剑断岳·暗蚀裂空斩」与暗紫裂波。",
+    weakness:
+      "受控时连按空格/Shift 可快速挣脱，或沉着迎着巨剑落下的金紫四芒闪光右键精准弹反——直接震碎自身魔链、取消裂波并打出 2.1 秒重失衡破防。",
+    hp: 2,
+    speed: 1.15,
+    cooldown: 0.88,
+    dropEnergy: 24,
     dropBead: true,
   },
 };

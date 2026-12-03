@@ -23,6 +23,9 @@ import { sanctuaryTexture } from "./sanctuary";
 import { LightFalls } from "./light-falls";
 import { GardenArchitecture } from "./garden-architecture";
 import { ActionLight } from "./action-light";
+import { drawHeroAura, type HeroPose } from "./hero-aura.ts";
+
+export type { HeroPose };
 
 type C = CanvasRenderingContext2D;
 function random(seed: number) {
@@ -696,44 +699,6 @@ function paintGate(c: C) {
   c.fillText("GATE", -33, -334);
 }
 
-export interface HeroPose {
-  skillPose?: import("./content/skills.ts").SkillPose;
-  movePose?: import("./content/skills.ts").MovePose;
-  strikeAt?: number;
-  intentTarget?: import("@dewlight/action-a").IntentTarget;
-  dollPose?: Readonly<DollHitState> | null;
-  dollFloor?: number;
-  support?: {
-    id: string | number;
-    x: number;
-    y: number;
-    left?: number;
-    right?: number;
-  };
-  landingSpeed?: number;
-  groundIndex?: number;
-  turnAt?: number;
-  brakeAt?: number;
-  launchAt?: number;
-  landAt?: number;
-  attackStyle?: number;
-  stride?: number;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  facing: number;
-  onGround: boolean;
-  clock: number;
-  dashAt: number;
-  attackAt: number;
-  bindAt: number;
-  hurtAt: number;
-  hitDirection?: number;
-  blinkAt?: number;
-  riposteActive?: boolean;
-  streakActive?: boolean;
-}
 export class ArtDirector {
   private dream: Dreamscape;
   private falls: LightFalls;
@@ -754,6 +719,7 @@ export class ArtDirector {
     facing: number;
   } | null = null;
   private contact: Phaser.GameObjects.Graphics;
+  private heroAura: Phaser.GameObjects.Graphics;
   private wasGrounded = true;
   private landedAt = -999;
   private lantern: Phaser.GameObjects.Image;
@@ -779,6 +745,7 @@ export class ArtDirector {
       ),
     );
     this.contact = scene.add.graphics().setDepth(5);
+    this.heroAura = scene.add.graphics().setDepth(6.4);
     this.air = scene.add
       .graphics()
       .setDepth(-4)
@@ -960,6 +927,8 @@ export class ArtDirector {
           blinkAt: pose.blinkAt,
           riposteActive: pose.riposteActive,
           streakActive: pose.streakActive,
+          parryGuardAge: pose.parryGuardAge,
+          dashLungeAt: pose.dashLungeAt,
           landAt: this.landedAt,
           support: platform
             ? {
@@ -974,10 +943,34 @@ export class ArtDirector {
         reduced,
       ),
     );
+    const lowHpPulse =
+      !title && pose.hp !== undefined && pose.hp > 0 && pose.hp <= 2
+        ? 0.5 + 0.5 * Math.sin(pose.clock * 8)
+        : 0;
+    const healAge = pose.clock - (pose.healAt ?? -999);
+    const healFlash =
+      !title && healAge >= 0 && healAge < 0.6
+        ? Math.sin((healAge / 0.6) * Math.PI)
+        : 0;
     this.lantern
       .setPosition(pose.x - pose.facing * 10, pose.y - 14)
-      .setScale(0.5 + (reduced ? 0 : Math.sin(pose.clock * 3) * 0.025));
+      .setTint(
+        healFlash > 0.1
+          ? 0xa4ffd6
+          : lowHpPulse > 0.45
+            ? 0xffa66b
+            : pose.riposteActive
+              ? 0xffe48f
+              : 0xffffff,
+      )
+      .setScale(
+        0.5 +
+          (reduced ? 0 : Math.sin(pose.clock * 3) * 0.025) +
+          healFlash * 0.24 +
+          lowHpPulse * 0.09,
+      );
     this.halo.setPosition(pose.x, pose.y - 35).setScale(0.9);
+    drawHeroAura(this.heroAura, pose, title, reduced);
     this.gate.setVisible(title || cam.scrollX < 500).setPosition(100, 1100);
     if (title) {
       const x = cam.scrollX + worldW * 0.76,

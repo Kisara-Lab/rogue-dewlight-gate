@@ -1,0 +1,267 @@
+import type { DollHitController } from "@dewlight/action-a";
+import {
+  CREATURES,
+  creatureKind,
+  type CreatureTuning,
+} from "../content/creatures.ts";
+import { ELITES, type EliteKind } from "../content/elites.ts";
+import type { HitKind } from "../content/hits.ts";
+
+/** patrol: unaware, pacing at home. alert: just noticed the player.
+ *  engage: fighting for position. windup, strike, recover: one attack.
+ *  hop, pass: harmless repositioning. return: walking home. */
+export type CreaturePhase =
+  | "patrol"
+  | "alert"
+  | "engage"
+  | "windup"
+  | "strike"
+  | "recover"
+  | "hop"
+  | "pass"
+  | "return";
+/** What a creature can know about the player. */
+export interface PlayerView {
+  x: number;
+  y: number;
+  vx?: number;
+  onGround?: boolean;
+  hp?: number;
+  /** A sword swing or skill is winding up or hitting right now. */
+  attacking?: boolean;
+  /** Instance of the skill being wound up, while it can still be read. */
+  casting?: number;
+}
+/** A defeated creature's body, knocked away and left to settle; fast flings bowl living foes. */
+export interface Corpse {
+  doll: DollHitController<HitKind>;
+  vx: number;
+  vy: number;
+  /** Where it was defeated; reduced motion keeps the body there. */
+  x: number;
+  y: number;
+  /** Time the body came to rest; it fades from then on. */
+  restAt?: number;
+  /** Living enemies already bowled over during this fling. */
+  struck?: Set<string>;
+}
+export interface Enemy {
+  x: number;
+  y: number;
+  home: number;
+  floor: number;
+  type: number;
+  hp: number;
+  /** Hit points it was created with, for the health pips in the HUD layer. */
+  maxHp?: number;
+  dir: number;
+  bound: number;
+  warn: number;
+  cool: number;
+  id: string;
+  guard?: string;
+  phase: CreaturePhase;
+  phaseAt: number;
+  hurtAt: number;
+  hitDirection?: number;
+  diedAt: number;
+  attackDir: number;
+  attackHit: boolean;
+  /** The stretch it paces while unaware. */
+  minX: number;
+  maxX: number;
+  gait: number;
+  liftVy?: number;
+  liftOffset?: number;
+  /** How far a knocked-out body may travel on its platform. */
+  edgeMin?: number;
+  edgeMax?: number;
+  corpse?: Corpse;
+  /** Remaining knock-back speed. */
+  shove?: number;
+  /** Slammed while airborne: bounces once on landing. */
+  rebound?: boolean;
+  /** When it last saw the player. */
+  seenAt?: number;
+  /** Since when the player has been inside its strike box. */
+  inRangeAt?: number;
+  /** Squad coordination: holds an attack slot / may begin its telegraph this
+   *  frame. Undefined while nobody coordinates it. */
+  token?: boolean;
+  go?: boolean;
+  /** Altitude slot among flying creatures sharing a fight. */
+  slot?: number;
+  /** Current height offset easing toward that slot. */
+  stackY?: number;
+  /** The last skill wind-up it noticed, and when it will act on it. */
+  sawCast?: number;
+  dodgeAt?: number;
+  /** A companion just fell nearby. */
+  scareAt?: number;
+  mourned?: boolean;
+  hopAt?: number;
+  hopDir?: number;
+  passAt?: number;
+  passTo?: number;
+  /** Ambient and wave creatures never award a collectible bead. */
+  wild?: boolean;
+  /** Ambient creatures return after a rest; authored shadows stay defeated. */
+  ambient?: boolean;
+  /** Elite modifier reusing the base rig. */
+  elite?: EliteKind;
+  eliteName?: string;
+  /** A warden's light shield, spent on the next hit. */
+  wardShield?: number;
+  wardedBy?: string;
+  wardAt?: number;
+  /** Last time a thorn shell or light shield turned a blade aside. */
+  blockedAt?: number;
+  /** Last wound whose alarm this creature already passed on. */
+  heardAt?: number;
+  /** Held out of sight and fight until its encounter is entered. */
+  dormant?: boolean;
+  /** Encounter that wakes this creature. */
+  arena?: string;
+  /** Which wave of the encounter it belongs to. */
+  wave?: number;
+  /** Simulated time at which an ambient creature may come back. */
+  respawnAt?: number;
+  /** Stalker blink origin & timestamp for trail visuals. */
+  blinkFromX?: number;
+  blinkAt?: number;
+  /** Spore self-destruct fuse start time & completion flag. */
+  fuseAt?: number;
+  exploded?: boolean;
+  /** Mirage split tracking & parent link for summoned clones. */
+  splitDone?: boolean;
+  miragePending?: boolean;
+  mirageOf?: string;
+  /** Squad flanking & separation hints assigned by coordinateCreatures. */
+  flankSide?: -1 | 1;
+  sepPush?: number;
+  supportX?: number;
+  altOffset?: number;
+  /** Thunder assassin cross-slash skill state & paired coordination. */
+  thunderSlash?: boolean;
+  thunderChain?: number;
+  thunderFromX?: number;
+  thunderToX?: number;
+  thunderSlashAt?: number;
+  thunderCooldown?: number;
+  thunderSide?: -1 | 1;
+  /** Crimson Lotus archer burst/snipe state, mine cooldown & paired flank. */
+  lotusShotCount?: number;
+  lotusMode?: "volley" | "snipe";
+  lotusAimX?: number;
+  lotusAimY?: number;
+  lotusMineCooldown?: number;
+  lotusSide?: -1 | 1;
+  /** Runeblade Knight snare+cleave state. */
+  knightSkill?: "snare" | "cleave";
+  knightSnareCooldown?: number;
+  knightSnareX?: number;
+  knightFollowup?: boolean;
+}
+
+export type CreatureEvent =
+  | {
+      kind: "projectile";
+      enemy: Enemy;
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+    }
+  | { kind: "shockwave"; enemy: Enemy; x: number; y: number }
+  | { kind: "explode"; enemy: Enemy; x: number; y: number; radius: number }
+  | { kind: "venom"; enemy: Enemy; x: number; y: number }
+  | { kind: "mirage-split"; enemy: Enemy; x: number; y: number }
+  | { kind: "thunder-charge"; enemy: Enemy; x: number; y: number }
+  | {
+      kind: "thunder-slash";
+      enemy: Enemy;
+      fromX: number;
+      toX: number;
+      y: number;
+    }
+  | {
+      kind: "thunder-aftershock";
+      enemy: Enemy;
+      x: number;
+      y: number;
+      radius: number;
+    }
+  | {
+      kind: "lotus-charge";
+      enemy: Enemy;
+      x: number;
+      y: number;
+      mode: "volley" | "snipe";
+    }
+  | {
+      kind: "lotus-shot";
+      enemy: Enemy;
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      snipe: boolean;
+    }
+  | {
+      kind: "lotus-mine";
+      enemy: Enemy;
+      x: number;
+      y: number;
+      radius: number;
+    }
+  | {
+      kind: "knight-snare-cast";
+      enemy: Enemy;
+      x: number;
+      y: number;
+      targetX: number;
+      radius: number;
+    }
+  | { kind: "knight-cleave-charge"; enemy: Enemy; x: number; y: number }
+  | {
+      kind: "knight-cleave";
+      enemy: Enemy;
+      x: number;
+      y: number;
+      dir: number;
+    };
+
+export function creatureTuning(e: {
+  type: number;
+  elite?: EliteKind;
+}): CreatureTuning {
+  const base = CREATURES[creatureKind(e.type)];
+  const spec = e.elite ? ELITES[e.elite] : undefined;
+  if (!spec) return base;
+  return {
+    ...base,
+    walk: base.walk * spec.speed,
+    chase: base.chase * spec.speed,
+    cooldown: base.cooldown * spec.cooldown,
+    lowCooldown: base.lowCooldown * spec.cooldown,
+  };
+}
+
+export const clamp = (v: number, min: number, max: number) =>
+  Math.max(min, Math.min(max, v));
+
+export function roamMin(e: Enemy, t: CreatureTuning) {
+  const edge = (e.edgeMin ?? e.minX - 16) + 16;
+  return e.arena ? edge : Math.max(e.home - t.leash, edge);
+}
+
+export function roamMax(e: Enemy, t: CreatureTuning) {
+  const edge = (e.edgeMax ?? e.maxX + 16) - 16;
+  return e.arena ? edge : Math.min(e.home + t.leash, edge);
+}
+
+export const GRAVITY = 1350;
+/** A shove decays at this rate per second; its travel is speed / rate. */
+export const SHOVE_RATE = 10;
+
+export type HurtResult = "hit" | "blocked" | "dead";
