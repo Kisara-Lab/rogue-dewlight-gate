@@ -92,6 +92,11 @@ export class SkillRuntime<Id extends string = string> {
   clearBuffer() {
     this.queued = null;
   }
+  /** Restore one-per-air skill charges mid-air (e.g. on an aerial pogo bounce). */
+  restoreAir(skill?: Id) {
+    if (skill !== undefined) this.spent.delete(skill);
+    else this.spent.clear();
+  }
   /** Whether `skill` could start now as far as the active skill is
    *  concerned: nothing is active, it is recovering, or a landed hit lets
    *  `skill` cancel it. Cost and cooldown are `reason`'s business. */

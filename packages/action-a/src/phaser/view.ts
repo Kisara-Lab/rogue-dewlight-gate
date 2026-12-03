@@ -1,6 +1,10 @@
 import Phaser from "phaser";
 import { RigPart } from "../part.ts";
-import { attachCanvasRig, type PhaserPart } from "./canvas.ts";
+import {
+  attachCanvasRig,
+  type PhaserPart,
+  type RigRenderStyle,
+} from "./canvas.ts";
 import type { WeaponGrip } from "../stages/grip.ts";
 import type { ActorInput, ActorState } from "../stages/state.ts";
 import type { WeaponTrail } from "../stages/trail.ts";
@@ -11,6 +15,7 @@ import { traitsOf } from "../definition.ts";
 interface Echo {
   container: Phaser.GameObjects.Container;
   images: PhaserPart[];
+  style: RigRenderStyle;
   born: number;
 }
 
@@ -21,11 +26,12 @@ export class PhaserActorView implements ActorView {
   readonly debug: Phaser.GameObjects.Graphics;
   readonly trail: Phaser.GameObjects.Graphics;
   readonly accents: Phaser.GameObjects.Graphics;
-  /** Dash afterimages. */
+  /** Dash and blink afterimages. */
   readonly echoes: Echo[] = [];
   showBones = false;
   private echoAt = -999;
   private state: ActorState;
+  private style: RigRenderStyle = { tintAlpha: 0.34 };
   /** `texture` is the atlas key whose frames the rig skin names. */
   constructor(
     scene: Phaser.Scene,
@@ -39,7 +45,7 @@ export class PhaserActorView implements ActorView {
 
     this.container = scene.add.container(0, 0).setDepth(depth);
     const drawn: PhaserPart[] = [];
-    attachCanvasRig(this.container, () => drawn, rig.extent);
+    attachCanvasRig(this.container, () => drawn, rig.extent, this.style);
     this.trail = scene.add.graphics().setDepth(depth + 0.15);
     this.accents = scene.add.graphics().setDepth(depth - 0.1);
     this.debug = scene.add.graphics().setDepth(depth + 1);
@@ -72,18 +78,20 @@ export class PhaserActorView implements ActorView {
       .sort((a, b) => (a.depth ?? 0) - (b.depth ?? 0)))
       add(s.bone, s.texture, s.width, s.height, s.originY);
     if (echoes)
-      for (let i = 0; i < 2; i++) {
+      for (let i = 0; i < 5; i++) {
         const container = scene.add
           .container(0, 0)
           .setDepth(depth - 0.2)
           .setVisible(false);
         const images = drawn.map((source) =>
-          new RigPart(source.frame)
-            .setOrigin(source.originX, source.originY)
-            .setTint(0xb9e5d4),
+          new RigPart(source.frame).setOrigin(source.originX, source.originY),
         );
-        attachCanvasRig(container, () => images);
-        this.echoes.push({ container, images, born: -999 });
+        const echoStyle: RigRenderStyle = {
+          tint: 0xb9e5d4,
+          tintAlpha: 0.62,
+        };
+        attachCanvasRig(container, () => images, rig.extent, echoStyle);
+        this.echoes.push({ container, images, style: echoStyle, born: -999 });
       }
   }
   reset() {
@@ -112,17 +120,26 @@ export class PhaserActorView implements ActorView {
         .setAlpha(t.alpha)
         .setMatrix(t.a, t.b, t.c, t.d);
     }
-    this.container.setPosition(input.x, input.y).setScale(input.facing, 1);
+    const sx = input.scaleX ?? 1;
+    const sy = input.scaleY ?? 1;
+    this.style.tint = input.tint;
+    this.style.hitFlash = input.hitFlash ?? 0;
+    this.container
+      .setPosition(input.x, input.y)
+      .setScale(input.facing * sx, sy);
     if (
-      traitsOf(rig, input.action).echo &&
+      (traitsOf(rig, input.action).echo || input.echo) &&
       !input.reduced &&
-      input.clock - this.echoAt > 0.045 &&
+      input.clock - this.echoAt > 0.035 &&
       this.echoes.length
     ) {
       const echo = this.echoes.reduce((a, b) => (a.born < b.born ? a : b));
       echo.born = input.clock;
+      echo.style.tint = input.echoColor ?? input.tint ?? 0xb9e5d4;
       this.echoAt = input.clock;
-      echo.container.setPosition(input.x, input.y).setScale(input.facing, 1);
+      echo.container
+        .setPosition(input.x, input.y)
+        .setScale(input.facing * sx, sy);
       let i = 0;
       for (const source of parts.values())
         echo.images[i++]
@@ -143,9 +160,11 @@ export class PhaserActorView implements ActorView {
   render(input: ActorInput, trail: WeaponTrail, grip: WeaponGrip) {
     const state = this.state,
       { rig, world } = state;
+    const fillCol = input.trailColor ?? 0xc9eee0;
+    const edgeCol = input.trailEdgeColor ?? 0xfff4ce;
     const g = this.trail;
     g.clear();
-    if (!input.reduced)
+    if (!input.reduced) {
       for (let n = 1; n < trail.history.length; n++) {
         const a = trail.history[n - 1],
           b = trail.history[n];
@@ -154,7 +173,7 @@ export class PhaserActorView implements ActorView {
           Math.max(0.001, b.time - a.time);
         const force = clamp(speed / 900, 0.15, 1);
         const alpha = clamp(1 - (input.clock - b.time) / 0.2) * 0.5 * force;
-        g.fillStyle(0xc9eee0, alpha);
+        g.fillStyle(fillCol, alpha);
         g.fillTriangle(a.tip.x, a.tip.y, b.tip.x, b.tip.y, b.base.x, b.base.y);
         g.fillTriangle(
           a.tip.x,
@@ -164,14 +183,42 @@ export class PhaserActorView implements ActorView {
           a.base.x,
           a.base.y,
         );
-        g.lineStyle(1 + force * 2.6, 0xfff4ce, alpha * 2);
+        g.lineStyle(1 + force * 2.6, edgeCol, alpha * 2);
         g.lineBetween(a.tip.x, a.tip.y, b.tip.x, b.tip.y);
       }
+      const glow = input.weaponGlow ?? 0;
+      if (glow > 0.01 && rig.armed) {
+        const pulse = 0.78 + 0.22 * Math.sin(input.clock * 14);
+        g.lineStyle(9, edgeCol, 0.16 * glow * pulse);
+        g.lineBetween(trail.base.x, trail.base.y, trail.tip.x, trail.tip.y);
+        g.lineStyle(3.2, fillCol, 0.4 * glow * pulse);
+        g.lineBetween(trail.base.x, trail.base.y, trail.tip.x, trail.tip.y);
+        const glint = 4 + glow * 5;
+        g.lineStyle(1.4, 0xfffdf0, 0.75 * glow * pulse);
+        g.lineBetween(
+          trail.tip.x - glint,
+          trail.tip.y,
+          trail.tip.x + glint,
+          trail.tip.y,
+        );
+        g.lineBetween(
+          trail.tip.x,
+          trail.tip.y - glint,
+          trail.tip.x,
+          trail.tip.y + glint,
+        );
+      }
+    }
     const a = this.accents;
     a.clear();
     if (input.grounded) {
       a.fillStyle(0x102d32, 0.22);
-      a.fillEllipse(input.x, input.y + 2, rig.motion.shadowWidth, 5);
+      a.fillEllipse(
+        input.x,
+        input.y + 2,
+        rig.motion.shadowWidth * (input.scaleX ?? 1),
+        5,
+      );
     }
     if (!input.reduced)
       for (const p of state.motes) {
@@ -227,8 +274,8 @@ export class PhaserActorView implements ActorView {
         .setVisible(
           input.visible !== false &&
             !input.reduced &&
-            input.clock - e.born < 0.17,
+            input.clock - e.born < 0.22,
         )
-        .setAlpha(clamp(1 - (input.clock - e.born) / 0.17) * 0.18);
+        .setAlpha(clamp(1 - (input.clock - e.born) / 0.22) * 0.34);
   }
 }

@@ -4,7 +4,7 @@ import type {
   SkillPose as Pose,
 } from "@dewlight/action-skill";
 
-export type AttackId = "slash1" | "slash2" | "slash3" | "air";
+export type AttackId = "slash1" | "slash2" | "slash3" | "air" | "pogo";
 export type SkillId = "branch" | "rise" | "bloom";
 export type BlinkId = "branch2" | "rise2";
 export type MoveId = AttackId | SkillId | BlinkId | "parry";
@@ -65,7 +65,7 @@ const SWING = {
   hitCancel: { after: 0.11, into: ["*", "dash", "jump"] },
 } as const;
 const light: HitFeel = {
-  hitstop: 0.08,
+  hitstop: 0.04,
   shake: 0.004,
   energy: 2,
   push: 44,
@@ -103,7 +103,7 @@ export const SWORD_ATTACKS: Record<AttackId, GameMove> = {
     hits: [{ at: 0.1, end: 0.1, reach: 146, height: 110 }],
     movement: { start: 0.03, end: 0.13, distance: 78 },
     feel: {
-      hitstop: 0.15,
+      hitstop: 0.1,
       shake: 0.009,
       energy: 4,
       push: 150,
@@ -119,6 +119,16 @@ export const SWORD_ATTACKS: Record<AttackId, GameMove> = {
     airOnly: true,
     hits: [{ at: 0.07, end: 0.07, reach: 112, height: 100 }],
     feel: light,
+  },
+  pogo: {
+    ...SWING,
+    id: "pogo",
+    kind: "attack",
+    action: "pogo",
+    airOnly: true,
+    bothSides: true,
+    hits: [{ at: 0.06, end: 0.12, reach: 82, height: 112 }],
+    feel: { ...light, sound: 118, push: 24 },
   },
 };
 export const SKILLS: Record<SkillId, GameSkill> = {
@@ -138,7 +148,7 @@ export const SKILLS: Record<SkillId, GameSkill> = {
     hits: [{ at: 0.1, end: 0.24, reach: 128, height: 95 }],
     movement: { start: 0.1, end: 0.26, distance: 215 },
     feel: {
-      hitstop: 0.085,
+      hitstop: 0.055,
       shake: 0.0045,
       energy: 8,
       push: 95,
@@ -167,7 +177,7 @@ export const SKILLS: Record<SkillId, GameSkill> = {
     hits: [{ at: 0.14, end: 0.14, reach: 124, height: 165 }],
     launch: { at: 0.14, speed: -560 },
     feel: {
-      hitstop: 0.095,
+      hitstop: 0.06,
       shake: 0.005,
       energy: 8,
       push: 30,
@@ -202,7 +212,7 @@ export const SKILLS: Record<SkillId, GameSkill> = {
     })),
     gravity: { end: 0.48, scale: 0.2 },
     feel: {
-      hitstop: 0.07,
+      hitstop: 0.045,
       shake: 0.0045,
       energy: 6,
       push: 60,
@@ -235,7 +245,7 @@ export const BLINKS: Record<BlinkId, GameMove> = {
     blink: { at: 0.04, dx: 260, dy: 0 },
     hits: [{ at: 0.07, end: 0.07, reach: 300, height: 110 }],
     feel: {
-      hitstop: 0.16,
+      hitstop: 0.11,
       shake: 0.011,
       energy: 6,
       push: 170,
@@ -261,7 +271,7 @@ export const BLINKS: Record<BlinkId, GameMove> = {
     launch: { at: 0.06, speed: 980 },
     hits: [{ at: 0.08, end: 0.34, reach: 125, height: 165 }],
     feel: {
-      hitstop: 0.15,
+      hitstop: 0.105,
       shake: 0.012,
       energy: 6,
       push: 90,
@@ -288,7 +298,7 @@ export const PARRY: GameMove = {
   recovery: PARRY_WINDOW,
   hits: [],
   feel: {
-    hitstop: 0.16,
+    hitstop: 0.13,
     shake: 0.009,
     energy: 0,
     push: 90,
@@ -319,8 +329,9 @@ export function nextAttack(
   grounded: boolean,
   last: MoveId | undefined,
   sinceLast: number,
+  downHeld = false,
 ): AttackId {
-  if (!grounded) return "air";
+  if (!grounded) return downHeld ? "pogo" : "air";
   const previous = sinceLast < COMBO_WINDOW ? last : undefined;
   return previous === "slash1"
     ? "slash2"

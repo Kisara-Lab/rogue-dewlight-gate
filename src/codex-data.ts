@@ -118,6 +118,7 @@ export interface CodexEntry {
   summary: string;
   tactics: string;
   lore: string;
+  lyrics?: readonly (readonly string[])[];
   stats: CodexStat[];
   relatedIds: string[];
   action?: CodexAction;
@@ -289,15 +290,65 @@ const GARDEN_META = [
   },
 ];
 
+const THEME_CHORUS_LINES: readonly string[] = [
+  "No one pruned the branches",
+  "Still the harvest came",
+  "Heavy through the morning mist",
+  "Wild and unashamed",
+  "Tart upon a quiet tongue",
+  "Sweet beneath the bruise",
+  "Everything we left behind",
+  "Still knew how to bloom",
+  "(Oooooh, ooooh)",
+];
+
+const THEME_LYRICS: readonly (readonly string[])[] = [
+  [
+    "Rust along the iron garden gate",
+    "Clover soaking through my boots",
+    "Years ago we left this field to frost",
+    "Left the orchard to its tangled roots",
+  ],
+  THEME_CHORUS_LINES,
+  [
+    "Small hands used to reach the lowest limb",
+    "Basket swinging in the shade",
+    "Now the grass is taller than my knees",
+    "All our old stone markers fell away",
+  ],
+  THEME_CHORUS_LINES,
+  [
+    "I thought loss would leave the hillside bare",
+    "Thought the winter took it all",
+    "Funny how a seed remembers light",
+    "Even buried by a fallen wall",
+  ],
+  THEME_CHORUS_LINES,
+  [
+    "One crisp apple in my coat",
+    "Salt and rain upon my sleeve",
+    "Morning clears across the ridge",
+    "I am whole enough to leave",
+    "(Oooooh, mmm)",
+  ],
+];
+
 const TRACK_DETAILS: Record<
   BgmTrackId,
-  { bpm: number; cue: string; palette: string; lore: string }
+  {
+    bpm: number;
+    cue: string;
+    palette: string;
+    lore: string;
+    lyrics?: readonly (readonly string[])[];
+  }
 > = {
   theme: {
     bpm: 92,
     cue: "标题页面 · 启程主题曲",
     palette: "独奏钢琴、竖琴拨弦与温暖弦乐层叠出Wild Orchard意象。",
     lore: "未曾醒来的果园主题旋律，将在结局《晨光尽头》中重新回归。",
+    lyrics: THEME_LYRICS,
   },
   s1: {
     bpm: 88,
@@ -1163,7 +1214,7 @@ export function buildCodexEntries(
       kind: "bgm",
       artKey: trackId,
       title: meta.title,
-      subtitle: `${det.cue} · ${det.bpm} BPM`,
+      subtitle: `${det.cue} · ${det.bpm} BPM${det.lyrics?.length ? " · 含原声歌词" : ""}`,
       tag: `TRACK ${(idx + 1).toString().padStart(2, "0")}`,
       accent: trackId.startsWith("b")
         ? "#ffba94"
@@ -1175,6 +1226,7 @@ export function buildCodexEntries(
       summary: det.palette,
       tactics: `点击下方留声机按钮即可直接在百科内全音量试听《${meta.title}》；合上博物志后自动平滑淡回当前游戏场景音乐。`,
       lore: det.lore,
+      ...(det.lyrics ? { lyrics: det.lyrics } : {}),
       stats: [
         {
           label: "节拍速率",
@@ -1229,6 +1281,8 @@ export function buildCodexEntries(
         det.cue,
         det.palette,
         det.lore,
+        det.lyrics?.length ? "歌词 lyrics" : undefined,
+        ...(det.lyrics?.flat() ?? []),
         `${det.bpm}`,
         trackId,
       ]),

@@ -49,6 +49,21 @@ export class SkillArt {
     ground: true,
   }));
   private waveCursor = 0;
+  private pogos = Array.from({ length: 4 }, () => ({
+    x: 0,
+    y: 0,
+    at: -999,
+    facing: 1,
+  }));
+  private pogoCursor = 0;
+  /** Downward pogo crescent at (x, y). */
+  pogo(x: number, y: number, now: number, facing: number) {
+    const p = this.pogos[this.pogoCursor++ % this.pogos.length];
+    p.x = x;
+    p.y = y;
+    p.at = now;
+    p.facing = facing;
+  }
   /** Darken the world and flash its edges; `power` 0..1. */
   flash(now: number, power: number) {
     this.flashAt = now;
@@ -187,6 +202,21 @@ export class SkillArt {
         g.fillTriangle(sx, sy - 7, sx + 4, sy, sx - 4, sy + 5);
       }
     }
+    for (const p of this.pogos) {
+      const age = now - p.at;
+      if (age < 0 || age > 0.24) continue;
+      const t = age / 0.24;
+      const fade = (1 - t) ** 1.8;
+      const radius = 56 + t * 20;
+      g.lineStyle(12 * (1 - t * 0.4), 0xb8f5a8, 0.34 * fade);
+      g.beginPath();
+      g.arc(p.x, p.y + 8, radius, Math.PI * 0.14, Math.PI * 0.86);
+      g.strokePath();
+      g.lineStyle(3 * (1 - t * 0.5) + 1, 0xfffbe6, 0.95 * fade);
+      g.beginPath();
+      g.arc(p.x, p.y + 8, radius + 3, Math.PI * 0.12, Math.PI * 0.88);
+      g.strokePath();
+    }
   }
   constructor(scene: Phaser.Scene) {
     this.g = scene.add.graphics().setDepth(6.2);
@@ -197,6 +227,7 @@ export class SkillArt {
     for (const m of this.marks) m.at = -999;
     for (const b of this.blinks) b.at = -999;
     for (const w of this.waves) w.at = -999;
+    for (const p of this.pogos) p.at = -999;
     this.flashAt = -999;
     this.dim.clear();
     this.g.clear();

@@ -6,13 +6,33 @@ import type { DewGuardian } from "./boss";
 import { BIND_COOLDOWN, SWEEP_REACH } from "./boss";
 import { projectileAngle, warningProgress } from "./boss";
 
+function drawBossParryGlint(
+  g: Phaser.GameObjects.Graphics,
+  x: number,
+  y: number,
+  r: number,
+  alpha: number,
+) {
+  g.lineStyle(2.8, 0xfff9dc, alpha);
+  g.lineBetween(x - r, y, x + r, y);
+  g.lineBetween(x, y - r, x, y + r);
+  g.lineStyle(1.6, 0xffde70, alpha * 0.9);
+  const d = r * 0.58;
+  g.lineBetween(x - d, y - d, x + d, y + d);
+  g.lineBetween(x - d, y + d, x + d, y - d);
+  g.fillStyle(0xffffff, alpha);
+  g.fillCircle(x, y, r * 0.24);
+}
+
 export class GuardianArt {
   readonly actor: ActionActor;
   private g: Phaser.GameObjects.Graphics;
   private title: Phaser.GameObjects.Text;
   private hit: Phaser.GameObjects.Text;
+  private lastShield = 0;
+  private shatterAt = -999;
   constructor(scene: Phaser.Scene) {
-    this.actor = createActor(scene, "guardian", 5.6);
+    this.actor = createActor(scene, "guardian", 5.6, true);
     this.g = scene.add.graphics().setDepth(5.6);
     this.title = scene.add
       .text(0, 0, "", {
@@ -90,6 +110,31 @@ export class GuardianArt {
       g.fillStyle(0xd8fff2, 0.16 + flash * 0.35);
       g.fillCircle(x, y - 62, 12 + flash * 10);
     }
+    const curShield = b.shield ?? 0;
+    if (curShield < this.lastShield) this.shatterAt = time;
+    this.lastShield = curShield;
+    const shatterAge = time - this.shatterAt;
+    if (shatterAge >= 0 && shatterAge < 0.45 && !reduced) {
+      const u = shatterAge / 0.45;
+      const fade = (1 - u) ** 1.5;
+      g.lineStyle(3 * (1 - u) + 1, 0xd6f4ff, fade * 0.9);
+      g.strokeCircle(x, y - 62, 36 + u * 110);
+      for (let s = 0; s < 12; s++) {
+        const a = (s / 12) * Math.PI * 2 + 0.2;
+        const r = 34 + u * 125;
+        const sx = x + Math.cos(a) * r;
+        const sy = y - 62 + Math.sin(a) * r * 0.82;
+        g.fillStyle(s % 2 ? 0xd6f4ff : 0xffffff, fade * 0.92);
+        g.fillTriangle(sx, sy - 7, sx + 5, sy + 4, sx - 5, sy + 3);
+      }
+    }
+    if (b.bossId === "final" && active) {
+      const top = y - b.lift - 148;
+      g.lineStyle(2.4, 0xffd088, 0.72);
+      g.strokeEllipse(x, top, 54 + (reduced ? 0 : pulse * 4), 14);
+      g.lineStyle(1.4, 0xfff3cb, 0.55);
+      g.strokeEllipse(x, top - 8, 36, 9);
+    }
     if (b.phase === "intro" || b.phase === "rage") {
       // A roar: rings thrown outward from the crown.
       const span = b.phase === "rage" ? 1.2 : 1.5,
@@ -132,21 +177,21 @@ export class GuardianArt {
       }
     }
     if (b.phase === "leap-warn" || b.phase === "leap") {
-      // Where it will come down, and the roots that follow.
+      // Where it will come down, and the roots that follow (unparryable crimson).
       const u = b.phase === "leap" ? 1 : Math.min(1, age / 0.7),
         tx = b.leapTo;
-      g.fillStyle(0xef9a72, 0.14 + u * 0.14);
+      g.fillStyle(0xff6259, 0.16 + u * 0.16);
       g.fillEllipse(tx, y - 2, 170, 22);
-      g.lineStyle(3, 0xffc19a, 0.5 + u * 0.45);
+      g.lineStyle(3, 0xff9b8a, 0.55 + u * 0.45);
       g.strokeEllipse(tx, y - 2, 170, 22);
       g.strokeEllipse(tx, y - 2, 170 * (1.6 - u * 0.6), 22 * (1.6 - u * 0.6));
-      g.lineStyle(2, 0xf3d8a3, 0.7);
+      g.lineStyle(2, 0xff9b8a, 0.78);
       for (const dir of [-1, 1]) {
         g.lineBetween(tx + dir * 95, y - 5, tx + dir * 250, y - 5);
         g.lineBetween(tx + dir * 250, y - 5, tx + dir * 238, y - 12);
       }
       if (b.phase === "leap-warn") {
-        g.lineStyle(1.5, 0xffc19a, 0.5);
+        g.lineStyle(1.5, 0xff8a7a, 0.6);
         for (let n = 0; n < 10; n += 2) {
           const p = n / 10,
             q = (n + 1) / 10;
@@ -160,12 +205,12 @@ export class GuardianArt {
       }
     }
     if (b.phase === "sweep-warn" || b.phase === "sweep") {
-      // The sweep takes both sides at once.
+      // Parryable sweep in radiant parry gold.
       const live = b.phase === "sweep",
         u = live ? 1 : Math.min(1, age / 0.6);
-      g.fillStyle(live ? 0xffd9a0 : 0xef9a72, live ? 0.3 : 0.1 + u * 0.14);
+      g.fillStyle(live ? 0xffe999 : 0xffdb78, live ? 0.3 : 0.12 + u * 0.14);
       g.fillEllipse(x, y - 4, SWEEP_REACH * 2, 30);
-      g.lineStyle(live ? 6 : 3, live ? 0xfff1cf : 0xffc19a, 0.5 + u * 0.45);
+      g.lineStyle(live ? 6 : 3, live ? 0xfff6cf : 0xffe999, 0.55 + u * 0.45);
       g.beginPath();
       g.arc(
         x,
@@ -176,10 +221,12 @@ export class GuardianArt {
       );
       g.strokePath();
       if (live) {
-        g.lineStyle(14, 0xfff1cf, 0.22);
+        g.lineStyle(14, 0xfff6cf, 0.22);
         g.beginPath();
         g.arc(x, y - 30, SWEEP_REACH - 12, Math.PI, Math.PI * 2);
         g.strokePath();
+      } else if (u > 0.52 && !reduced) {
+        drawBossParryGlint(g, x, y - 108, 13 + (u - 0.52) * 16, 0.6 + u * 0.4);
       }
     }
     if (b.phase === "slam") {
@@ -221,22 +268,31 @@ export class GuardianArt {
       }
     }
     if (warning) {
-      g.fillStyle(0xef9a72, 0.2);
+      g.fillStyle(0xffe999, 0.22);
       const end = b.chargeEnd;
       g.fillRect(Math.min(x, end) - 40, y - 10, Math.abs(end - x) + 80, 10);
-      g.lineStyle(2, 0xffc19a, 0.85);
+      g.lineStyle(2.2, 0xfff6cf, 0.9);
       g.lineBetween(x, y - 8, end, y - 8);
       for (let n = 1; n < 5; n++) {
         const tx = x + ((end - x) * n) / 5;
         g.lineBetween(tx - b.facing * 9, y - 20, tx, y - 13);
         g.lineBetween(tx, y - 13, tx - b.facing * 9, y - 6);
       }
+      if (windup > 0.52 && !reduced) {
+        drawBossParryGlint(
+          g,
+          x + b.facing * 36,
+          y - 78,
+          14 + (windup - 0.52) * 18,
+          0.6 + windup * 0.4,
+        );
+      }
     }
     if (b.phase === "slam-warn") {
-      g.lineStyle(3, 0xffdda3, 0.4 + slamWind * 0.5);
+      g.lineStyle(3, 0xff6259, 0.5 + slamWind * 0.5);
       g.strokeEllipse(x, y, 120 + slamWind * 100, 15);
       for (const dir of [-1, 1]) {
-        g.lineStyle(2, 0xf3d8a3, 0.7);
+        g.lineStyle(2.4, 0xff9b8a, 0.8);
         g.lineBetween(x + dir * 65, y - 5, x + dir * 260, y - 5);
       }
     }
@@ -258,9 +314,12 @@ export class GuardianArt {
         : 0.9;
       if (h.kind === "crystal") {
         if (waiting) {
-          g.lineStyle(1.5, 0xefbf8e, alpha);
+          g.lineStyle(1.8, 0xffe999, alpha);
           g.lineBetween(h.x, h.y, h.x + h.vx * 1.8, h.y + h.vy * 1.8);
           g.strokeCircle(h.x + h.vx * 0.25, h.y + h.vy * 0.25, h.radius);
+          if (progress > 0.55 && !reduced) {
+            drawBossParryGlint(g, h.x, h.y, 10, 0.75);
+          }
         } else {
           const angle = projectileAngle(h.vx, h.vy);
           const dx = Math.cos(angle),
@@ -289,13 +348,13 @@ export class GuardianArt {
         }
       } else {
         const height = h.kind === "radiance" ? 380 : 90;
-        g.fillStyle(waiting ? 0xeab980 : 0x91d4bb, waiting ? 0.12 : 0.35);
+        g.fillStyle(waiting ? 0xff6259 : 0x91d4bb, waiting ? 0.14 : 0.35);
         g.fillRect(h.x - h.radius, h.y - height, h.radius * 2, height);
-        g.lineStyle(2, 0xffd99f, alpha);
+        g.lineStyle(2, waiting ? 0xff9b8a : 0xffd99f, alpha);
         g.strokeRect(h.x - h.radius, h.y - height, h.radius * 2, height);
         g.strokeEllipse(h.x, h.y - 3, h.radius * 2, 13);
         if (waiting) {
-          g.lineStyle(3, 0xffe2ad, 0.8);
+          g.lineStyle(3, 0xff8577, 0.85);
           g.lineBetween(
             h.x - h.radius,
             h.y - 3,
@@ -345,13 +404,25 @@ export class GuardianArt {
       g.lineStyle(3, 0xc5e7ab, 0.9);
       for (let n = 0; n < 3; n++) g.strokeEllipse(x, y - 60 + n * 15, 105, 22);
     }
+    if (b.phase === "recover" || b.phase === "bound") {
+      const reticlePulse = reduced ? 1 : 1 + Math.sin(time * 12) * 0.12;
+      const r = 24 * reticlePulse;
+      g.lineStyle(2.4, 0xffe99c, 0.92);
+      g.strokePoints(
+        [
+          { x, y: y - 62 - r },
+          { x: x + r, y: y - 62 },
+          { x, y: y - 62 + r },
+          { x: x - r, y: y - 62 },
+        ],
+        true,
+      );
+    }
     if (time < b.hurtUntil) {
       g.lineStyle(2, 0xffefc2, 0.7);
       g.strokeEllipse(x, y - 65, 100, 100);
     }
-    const center = b.arena.twin
-      ? b.x
-      : (b.arena.left + b.arena.right) / 2;
+    const center = b.arena.twin ? b.x : (b.arena.left + b.arena.right) / 2;
     this.title
       .setPosition(center, y - 235)
       .setText(

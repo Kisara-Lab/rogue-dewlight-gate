@@ -37,6 +37,24 @@ export interface ActorInput {
   visible?: boolean;
   /** Whole-body opacity, multiplied into the pose. */
   alpha?: number;
+  /** Intentional blink/teleport displacement (>180px) that skips full reset. */
+  teleport?: boolean;
+  /** Brief white impact flash intensity, 0..1. */
+  hitFlash?: number;
+  /** Optional 0xRRGGBB silhouette wash for archetype/boss differentiation. */
+  tint?: number;
+  /** Per-actor scale multipliers (defaults to 1). */
+  scaleX?: number;
+  scaleY?: number;
+  /** Dynamic WeaponTrail ribbon fill and tip-edge colors. */
+  trailColor?: number;
+  trailEdgeColor?: number;
+  /** Weapon aura glow intensity, 0..1 (e.g. Riposte-ready / streak). */
+  weaponGlow?: number;
+  /** Force afterimage emission even when the action lacks traits.echo. */
+  echo?: boolean;
+  /** Afterimage tint override (defaults to 0xb9e5d4). */
+  echoColor?: number;
 }
 export interface Point {
   x: number;

@@ -470,7 +470,7 @@ export function getClip(rig: Rig, action: string): Clip {
     const torso = up
       ? [0, 0.24, 0.12, -0.05, -0.3, -0.1, 0]
       : [0, -0.32, -0.1, 0.2, 0.36, 0.12, 0];
-    const airborne = action === "air-slash";
+    const airborne = action === "air-slash" || action === "pogo";
     const roll = airborne
       ? [0, -0.24, -0.08, 0.12, 0.28, 0.05, 0]
       : times.map(() => 0);

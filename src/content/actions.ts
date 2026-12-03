@@ -32,6 +32,7 @@ export const ACTIONS = [
   "slash",
   "rising-slash",
   "air-slash",
+  "pogo",
   "finisher",
   "dash",
   "bind",
@@ -52,7 +53,13 @@ export type Action = (typeof ACTIONS)[number];
 const group = (...actions: Action[]): ReadonlySet<string> => new Set(actions);
 
 /** Sword attacks: one latched instance, three-phase timing. */
-export const ATTACKS = group("slash", "rising-slash", "air-slash", "finisher");
+export const ATTACKS = group(
+  "slash",
+  "rising-slash",
+  "air-slash",
+  "pogo",
+  "finisher",
+);
 /** Played on the combat layer. */
 export const COMBAT_ACTIONS = group(
   "skill-branch",
@@ -70,6 +77,7 @@ export const COMBAT_ACTIONS = group(
   "slash",
   "rising-slash",
   "air-slash",
+  "pogo",
   "finisher",
   "bind",
   "dash",
@@ -101,6 +109,7 @@ export const UPPER_BODY_COMBAT = group(
   "slash",
   "rising-slash",
   "air-slash",
+  "pogo",
   "bind",
 );
 /** The root carries the body; feet neither plant nor step. */
@@ -143,6 +152,7 @@ export const IMPULSIVE = group(
   "slash",
   "rising-slash",
   "air-slash",
+  "pogo",
   "finisher",
   "dash",
   "strike",
@@ -154,6 +164,7 @@ export const RECOVERY_CANCEL = group(
   "slash",
   "rising-slash",
   "air-slash",
+  "pogo",
   "finisher",
   "dash",
   "bind",
@@ -237,7 +248,11 @@ export const ACTION_TRAITS: Record<string, ActionTraits> = Object.fromEntries(
         recoveryCancel: RECOVERY_CANCEL.has(action),
         latched: attack,
         mirrorsHit: action === "hurt",
-        echo: action === "dash",
+        echo:
+          action === "dash" ||
+          action === "skill-branch" ||
+          action === "skill-branch2" ||
+          action === "skill-rise2",
         phases: attack
           ? [TIMING.attackRelease, TIMING.attackRecovery]
           : undefined,

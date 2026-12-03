@@ -56,6 +56,13 @@ export const COMBAT_MOTIONS = {
   slash: definition(false),
   "rising-slash": definition(true),
   "air-slash": definition(false),
+  pogo: skillMotion(
+    [0, 0.04, 0.08, 0.14, 0.24, TIMING.attack],
+    [0.04, 0.2],
+    [6, -12, 0, 14, 10, 6],
+    [19, 18, 34, 30, 23, 19],
+    [0.4, 2.2, 3.1, 4.1, 2.4, 0.4],
+  ),
   // Raised overhead, then driven down past the front foot.
   finisher: skillMotion(
     [0, 0.05, SLASH3.hits[0].at, 0.18, 0.32, SLASH3.duration],

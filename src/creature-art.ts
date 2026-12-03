@@ -5,8 +5,29 @@ import Phaser from "phaser";
 import { creatureKind } from "./content/creatures.ts";
 import { creatureTuning, type Enemy } from "./creature";
 
+function drawParryGlint(
+  g: Phaser.GameObjects.Graphics,
+  x: number,
+  y: number,
+  r: number,
+  alpha: number,
+) {
+  g.lineStyle(2.5, 0xfff9db, alpha);
+  g.lineBetween(x - r, y, x + r, y);
+  g.lineBetween(x, y - r, x, y + r);
+  g.lineStyle(1.4, 0xffdf78, alpha * 0.85);
+  const d = r * 0.55;
+  g.lineBetween(x - d, y - d, x + d, y + d);
+  g.lineBetween(x - d, y + d, x + d, y - d);
+  g.fillStyle(0xffffff, alpha * 0.9);
+  g.fillCircle(x, y, r * 0.22);
+}
+
 export class CreatureDirector {
-  private actors = new Map<string, { actor: ActionActor; flying: boolean }>();
+  private actors = new Map<
+    string,
+    { actor: ActionActor; flying: boolean; stalker: boolean }
+  >();
   private ink: Phaser.GameObjects.Graphics;
   constructor(private scene: Phaser.Scene) {
     this.ink = scene.add.graphics().setDepth(4.2);
@@ -66,11 +87,22 @@ export class CreatureDirector {
       const bound = e.bound > time,
         hurt = time - e.hurtAt < 0.2;
       let entry = this.actors.get(e.id);
-      if (!entry || entry.flying !== tune.flying) {
+      const isStalker = kind === "stalker";
+      if (
+        !entry ||
+        entry.flying !== tune.flying ||
+        entry.stalker !== isStalker
+      ) {
         entry?.actor.setVisible(false);
         entry = {
-          actor: createActor(this.scene, tune.flying ? "moth" : "moss", 4),
+          actor: createActor(
+            this.scene,
+            tune.flying ? "moth" : "moss",
+            4,
+            isStalker,
+          ),
           flying: tune.flying,
+          stalker: isStalker,
         };
         this.actors.set(e.id, entry);
       }
@@ -190,32 +222,36 @@ export class CreatureDirector {
       g.fillEllipse(
         e.x,
         e.floor + 2,
-        tune.flying ? 34 : kind === "crusher" ? 74 : 58,
+        tune.flying ? 34 : kind === "crusher" ? 88 : 58,
         tune.flying ? 5 : 8,
       );
       if (e.phase === "windup" && !bound) {
         const p = Math.max(0, Math.min(1, 1 - e.warn / tune.windup)),
           dir = e.attackDir;
+        const unparryable =
+          tune.attackMode === "slam" || tune.attackMode === "explode";
+        const arcColor = unparryable ? 0xff5e57 : 0xffe999;
+        const markerColor = unparryable ? 0xff9482 : 0xfff7d1;
         if (tune.attackMode === "ranged") {
-          g.lineStyle(1.8, 0x9ef5b9, 0.45 + p * 0.45);
+          g.lineStyle(1.8, 0xffe999, 0.48 + p * 0.45);
           g.lineBetween(e.x + dir * 20, e.y - 34, e.x + dir * 340, e.y - 34);
-          g.fillStyle(0xd9ffe6, 0.9);
+          g.fillStyle(0xfff7d1, 0.92);
           g.fillCircle(e.x + dir * 22, e.y - 34, 4 + p * 4);
         } else if (tune.attackMode === "slam") {
-          g.lineStyle(3, 0xffd18a, 0.75);
-          g.strokeRoundedRect(e.x - 28, e.y - 58, 56, 50, 12);
-          g.fillStyle(0xf4b780, 0.1 + p * 0.14);
+          g.lineStyle(3, 0xff5e57, 0.85);
+          g.strokeRoundedRect(e.x - 30, e.y - 68, 60, 58, 12);
+          g.fillStyle(0xff5e57, 0.12 + p * 0.18);
           g.fillEllipse(e.x, e.floor, 150 * p + 60, 18);
-          g.lineStyle(2, 0xffe2aa, 0.7);
+          g.lineStyle(2.4, 0xff9482, 0.85);
           g.lineBetween(e.x - 160, e.floor - 4, e.x + 160, e.floor - 4);
         } else if (tune.attackMode === "explode") {
           const rad = tune.explosionRadius ?? 138;
-          g.fillStyle(0xff845c, 0.08 + p * 0.18);
+          g.fillStyle(0xff5e57, 0.1 + p * 0.22);
           g.fillCircle(e.x, e.y - 24, rad * p);
-          g.lineStyle(2, 0xffc47e, 0.7);
+          g.lineStyle(2.2, 0xff9482, 0.85);
           g.strokeCircle(e.x, e.y - 24, rad);
         } else {
-          g.fillStyle(kind === "stalker" ? 0xf27ea8 : 0xf4b780, 0.08 + p * 0.1);
+          g.fillStyle(0xffe999, 0.09 + p * 0.12);
           g.fillTriangle(
             e.x,
             e.y - 14,
@@ -225,7 +261,7 @@ export class CreatureDirector {
             e.y + 1,
           );
         }
-        g.lineStyle(2, kind === "stalker" ? 0xff94b8 : 0xf2c08b, 0.8);
+        g.lineStyle(2.2, arcColor, 0.88);
         g.beginPath();
         g.arc(
           e.x,
@@ -235,8 +271,17 @@ export class CreatureDirector {
           -Math.PI / 2 + p * Math.PI * 2,
         );
         g.strokePath();
-        g.fillStyle(0xffe2aa);
+        g.fillStyle(markerColor);
         g.fillTriangle(e.x, e.y - 74, e.x - 4, e.y - 66, e.x + 4, e.y - 66);
+        if (!unparryable && p > 0.52 && !reduced) {
+          drawParryGlint(
+            g,
+            e.x + dir * 24,
+            e.y - 34,
+            8 + (p - 0.52) * 14,
+            0.55 + (p - 0.52) * 0.9,
+          );
+        }
       }
       if (e.phase === "alert" && !bound) {
         const p = Math.min(1, (time - e.phaseAt) / tune.alert);
@@ -290,14 +335,23 @@ export class CreatureDirector {
       ) {
         const barW = (totalHp - 1) * 9 + 7;
         const startX = e.x - barW / 2;
+        const barY =
+          e.y -
+          (kind === "crusher"
+            ? 84
+            : kind === "spitter" || kind === "stalker"
+              ? 74
+              : kind === "spore"
+                ? 70
+                : 65);
         g.fillStyle(0x0c2228, 0.68);
-        g.fillRoundedRect(startX - 4, e.y - 65, barW + 8, 9, 3);
+        g.fillRoundedRect(startX - 4, barY - 3, barW + 8, 9, 3);
         for (let n = 0; n < totalHp; n++) {
           g.fillStyle(
             n < e.hp ? (e.elite ? 0xffd28a : 0xddd7a5) : 0x36585a,
             0.94,
           );
-          g.fillRoundedRect(startX + n * 9, e.y - 62, 7, 3, 1);
+          g.fillRoundedRect(startX + n * 9, barY, 7, 3, 1);
         }
       }
     });

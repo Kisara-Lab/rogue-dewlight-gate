@@ -83,13 +83,13 @@ export function createActor(
   scene: Phaser.Scene,
   kind: ActorKind,
   depth = 6,
-  echoes = true,
+  echoes = kind === "hero",
 ) {
   ensureSkin(scene);
   const definition = actorDefinition(kind);
   return createPhaserActor(scene, definition, {
     texture: "action-a",
     depth,
-    echoes: echoes && definition.armed,
+    echoes,
   });
 }
