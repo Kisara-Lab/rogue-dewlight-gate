@@ -34,10 +34,11 @@ const BASE_KIND: Record<SkinVariant, ActorKind> = {
   "elf-archer": "elf",
   "elf-chanter": "elf-float",
   "elf-blade": "elf",
+  "elf-princess": "elf-princess",
 };
 
-test("all base rigs and 18 enemy/boss skin variants resolve valid textures in SKIN_PARTS", () => {
-  assert.equal(ALL_SKIN_VARIANTS.length, 18);
+test("all base rigs and 19 enemy/boss skin variants resolve valid textures in SKIN_PARTS", () => {
+  assert.equal(ALL_SKIN_VARIANTS.length, 19);
   for (const kind of [
     "hero",
     "moss",
@@ -45,6 +46,7 @@ test("all base rigs and 18 enemy/boss skin variants resolve valid textures in SK
     "guardian",
     "elf",
     "elf-float",
+    "elf-princess",
   ] as const) {
     const rig = createRig(kind);
     for (const s of rig.skin) {

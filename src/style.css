@@ -1722,6 +1722,132 @@ input[type="checkbox"]:checked::after {
   font-size: 11px;
   border-color: #e6d39a66;
 }
+/* Elven Princess Royal Dialog & Dual-Slot HUD */
+.princess-dialog-layout {
+  display: grid;
+  grid-template-columns: 224px 1fr;
+  gap: 20px;
+  align-items: center;
+}
+.princess-portrait-frame {
+  border-radius: 12px;
+  overflow: hidden;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  background: #120926;
+  border: 1px solid #f0a8d844;
+  box-shadow:
+    0 12px 28px #0a041ab8,
+    0 0 24px #f4a4d628;
+}
+.princess-portrait-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.codex-specimen-wrap .princess-portrait-svg {
+  max-height: 206px;
+  width: auto;
+  margin: 0 auto;
+}
+.princess-dialog-main h2 {
+  margin-top: 4px;
+}
+.princess-restore-pill {
+  margin-top: 8px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #2d184cf0, #1f3c42ee);
+  border: 1px solid #f4a4d688;
+  color: #ffe8f6;
+  font-size: 12px;
+  letter-spacing: 0.4px;
+}
+.princess-quote {
+  margin-top: 10px;
+  padding-left: 12px;
+  border-left: 2px solid #f4a4d6aa;
+  color: #f6e8ff !important;
+  font-style: italic;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.princess-choices {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+  margin-top: 14px;
+}
+.princess-card {
+  padding: 14px 14px 12px;
+  gap: 8px;
+}
+.princess-card.apologize {
+  --accent: #9cf5ca;
+}
+.princess-card.provoke {
+  --accent: #f48cc8;
+  background: linear-gradient(160deg, #3c1846f5, #1b102ef7);
+}
+.boss-bar.princess {
+  background: linear-gradient(165deg, #281446eb, #140a29f2);
+  border-color: #f4a4d688;
+  box-shadow:
+    inset 0 1px 0 #ffe8f71a,
+    0 10px 30px #16062c99;
+}
+.boss-bar.princess.phase2 {
+  border-color: #ffe294cc;
+  box-shadow:
+    inset 0 1px 0 #fff4c433,
+    0 0 28px #f484c455;
+}
+.boss-bar.princess .boss-hp i {
+  background: linear-gradient(90deg, #d69eff, #f6a6da, #ffe69c);
+}
+.princess-shields {
+  color: #ffdcf0 !important;
+}
+.princess-tag {
+  background: #f48cc833;
+  border-color: #f9a4dc99;
+  color: #ffe4f6;
+}
+.chant-tag {
+  font-style: normal;
+  font-size: 10px;
+  margin-left: 7px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: #ffe28a33;
+  border: 1px solid #ffe49cbb;
+  color: #fff6cf;
+}
+.princess-slots {
+  display: flex;
+  gap: 8px;
+  margin-top: 7px;
+  flex-wrap: wrap;
+}
+.princess-slot-pill {
+  font-size: 11px;
+  padding: 2px 9px;
+  border-radius: 99px;
+  border: 1px solid
+    color-mix(in srgb, var(--slot-accent, #f4a4d6) 70%, transparent);
+  background: color-mix(in srgb, var(--slot-accent, #f4a4d6) 16%, #140c28);
+  color: #fff5fb;
+}
+.princess-slot-pill.empty {
+  border-color: #ffffff28;
+  background: #ffffff0a;
+  color: #b7add4;
+}
+.princess-slot-pill.chanting {
+  box-shadow: 0 0 10px
+    color-mix(in srgb, var(--slot-accent, #ffe596) 55%, transparent);
+}
 #ui[data-contrast="high"] .grade-banner,
 #ui[data-contrast="high"] .bestiary-card,
 #ui[data-contrast="high"] .synergy-card {

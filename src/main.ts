@@ -48,6 +48,18 @@ import {
 import { SfxEngine } from "./sfx";
 import { attractPickup } from "./pickups";
 import { GuardianArt } from "./boss-art";
+import { PrincessArt } from "./princess-art";
+import {
+  bindElvenPrincess,
+  createElvenPrincess,
+  hitElvenPrincess,
+  parryElvenPrincess,
+  shouldTriggerPrincess,
+  startPrincessDuel,
+  stepElvenPrincess,
+  type ElvenPrincess,
+  type PrincessEvent,
+} from "./princess";
 import {
   coordinateTwins,
   createGuardian,
@@ -227,6 +239,17 @@ let selectedDifficulty: Difficulty = stored?.difficulty ?? "normal";
 let scene: Journey;
 let boonChoices: BoonDef[] | null = null;
 let boonOfferCount = 0;
+let princessChoice: {
+  title: string;
+  subtitle: string;
+  dialogue: string;
+  restored: boolean;
+} | null = null;
+let pendingPrincessBoonSeed: number | null = null;
+function choosePrincessOption(choice: "apologize" | "provoke") {
+  if (!princessChoice) return;
+  scene.resolvePrincessChoice(choice);
+}
 let gradeBanner: {
   room: string;
   grade: EncounterGrade;
@@ -247,6 +270,13 @@ function currentBgmCue(): BgmCue {
       )
     : [];
   const awakeBoss = bossGroup.find((b) => b.phase !== "sleep");
+  const princessDialogActive = !!(
+    princessChoice || scene?.princess?.phase === "dialog"
+  );
+  const activePrincess =
+    scene?.princess && !["dialog", "defeated"].includes(scene.princess.phase)
+      ? scene.princess
+      : undefined;
   return resolveBgmCue({
     mode: boonChoices || mode === "codex" ? "pause" : mode,
     started: scene?.started ?? false,
@@ -255,6 +285,13 @@ function currentBgmCue(): BgmCue {
     bossId: awakeBoss?.bossId,
     bossPhase: awakeBoss?.phase,
     bossEnraged: bossGroup.some((b) => b.enraged),
+    princessMode: princessDialogActive
+      ? "dialog"
+      : activePrincess
+        ? activePrincess.phase2
+          ? "phase2"
+          : "combat"
+        : undefined,
     previewTrack: mode === "codex" ? codexPreviewTrack : null,
   });
 }
@@ -457,7 +494,7 @@ function refreshCodexBody() {
   });
 }
 function openCodex(initialCategory?: CodexCategoryId, initialId?: string) {
-  if (boonChoices) return;
+  if (boonChoices || princessChoice) return;
   if (mode !== "codex") codexReturnMode = mode;
   if (initialCategory) codexCategory = initialCategory;
   if (initialId) codexSelectedId = initialId;
@@ -514,6 +551,7 @@ function render() {
     reduced,
     bgmCue: currentBgmCue(),
     boonChoices,
+    princessChoice,
     toastText,
     toastVisible: nowReal < toastUntil,
     gradeBanner,
@@ -556,6 +594,8 @@ function render() {
           arenaBoss: activeArenaBoss,
           bosses: scene.bosses,
           bossTrailPct: (b) => scene.bossTrailPct(b),
+          princess: scene.princess,
+          princessTrailPct: scene.princessTrailPct(),
           encounterStatus: scene.encounterStatus,
           encounterCleared: scene.encounterCleared,
           guideEnabled: scene.guideEnabled,
@@ -625,6 +665,14 @@ function render() {
   )
     return;
   if (
+    mode === "play" &&
+    princessChoice &&
+    ui
+      .querySelector(".princess-choices")
+      ?.getAttribute("data-princess-dialog") === "1"
+  )
+    return;
+  if (
     !panel &&
     mode === "play" &&
     ui.querySelector(".topbar") &&
@@ -682,7 +730,7 @@ function render() {
 }
 ui.addEventListener("click", (e) => {
   const el = (e.target as HTMLElement).closest<HTMLElement>(
-    "[data-action],[data-tab],[data-boon],[data-warp],[data-rematch],[data-codex-cat],[data-codex-id],[data-codex-toggle],[data-codex-clear],[data-codex-bgm]",
+    "[data-action],[data-tab],[data-boon],[data-princess-choice],[data-warp],[data-rematch],[data-codex-cat],[data-codex-id],[data-codex-toggle],[data-codex-clear],[data-codex-bgm]",
   );
   if (!el) return;
   sfx.play("ui", 400);
@@ -737,12 +785,22 @@ ui.addEventListener("click", (e) => {
     chooseBoon(el.dataset.boon as BoonId);
     return;
   }
+  if (el.dataset.princessChoice) {
+    choosePrincessOption(
+      el.dataset.princessChoice === "provoke" ? "provoke" : "apologize",
+    );
+    return;
+  }
   if (el.dataset.rematch) {
     if (scene.inEncounter) {
       toast("遭遇战封锁中，清场后即可重战守关者。");
       return;
     }
-    scene.rematchBoss(el.dataset.rematch as BossId);
+    if (el.dataset.rematch === "elf-princess") {
+      scene.rematchPrincess();
+    } else {
+      scene.rematchBoss(el.dataset.rematch as BossId);
+    }
     if (mode === "codex") closeCodex(true);
     else resume();
     return;
@@ -872,7 +930,17 @@ document.addEventListener("keydown", (e) => {
       return;
     }
   }
-  if (e.code === "KeyB" && !typing && !boonChoices) {
+  if (mode === "play" && princessChoice) {
+    if (e.code === "Digit1") {
+      choosePrincessOption("apologize");
+      return;
+    }
+    if (e.code === "Digit2") {
+      choosePrincessOption("provoke");
+      return;
+    }
+  }
+  if (e.code === "KeyB" && !typing && !boonChoices && !princessChoice) {
     if (mode === "codex") closeCodex();
     else openCodex();
     return;
@@ -888,14 +956,24 @@ document.addEventListener("keydown", (e) => {
       return;
     }
   }
-  if (e.code === "KeyY" && mode === "play" && !boonChoices && scene.arena)
+  if (
+    e.code === "KeyY" &&
+    mode === "play" &&
+    !boonChoices &&
+    !princessChoice &&
+    scene.arena
+  )
     scene.retryGuardian();
-  if (e.code === "KeyH" && mode === "play" && !boonChoices) {
+  if (e.code === "KeyH" && mode === "play" && !boonChoices && !princessChoice) {
     scene.guideEnabled = !scene.guideEnabled;
     storePreferences();
     render();
   }
-  if ((e.code === "Tab" || e.code === "Escape") && !boonChoices) {
+  if (
+    (e.code === "Tab" || e.code === "Escape") &&
+    !boonChoices &&
+    !princessChoice
+  ) {
     if (mode === "play") pause();
     else if (mode === "pause" && scene.started) resume();
     else if (mode === "pause") {
@@ -963,6 +1041,11 @@ class Journey extends Phaser.Scene {
   private brokenProps = new Set<string>();
   private projSerial = 0;
   private activeRematch?: BossId;
+  princess: ElvenPrincess | null = null;
+  private princessArt?: PrincessArt;
+  private princessTrail = 100;
+  private princessTriggered = new Set<string>();
+  private princessDefeatOfferAt = -999;
   private encounterMetrics?: {
     id: string;
     startedAt: number;
@@ -970,6 +1053,14 @@ class Journey extends Phaser.Scene {
     parries: number;
     maxStreak: number;
   };
+  princessTrailPct(): number {
+    if (!this.princess) return 100;
+    const pct = Math.max(
+      0,
+      Math.min(100, (this.princess.hp / this.princess.maxHp) * 100),
+    );
+    return Math.max(pct, this.princessTrail);
+  }
   bossTrailPct(b: DewGuardian): number {
     const pct = Math.max(0, Math.min(100, (b.hp / b.maxHp) * 100));
     return Math.max(pct, this.bossTrail.get(String(b.id)) ?? pct);
@@ -986,6 +1077,11 @@ class Journey extends Phaser.Scene {
     this.snareBreakUntil = -999;
     this.chilledUntil = -999;
     this.drops = [];
+    this.princess = null;
+    this.princessArt?.hide();
+    this.princessDefeatOfferAt = -999;
+    princessChoice = null;
+    pendingPrincessBoonSeed = null;
   }
   private purgeMirageClones() {
     this.enemies = this.enemies.filter((e) => !e.mirageOf);
@@ -1064,6 +1160,120 @@ class Journey extends Phaser.Scene {
     persist();
     sfx.play("boon");
     toast(`已传送至 · ${r.name}`);
+  }
+  rematchPrincess() {
+    const a =
+      encounters.find((e) =>
+        e.wave2.some((w) => w.elite?.startsWith("elf-")),
+      ) ?? encounters[encounters.length - 1];
+    const bounds = encounterBounds(a);
+    this.activeRematch = undefined;
+    this.lockedEncounter = undefined;
+    this.clearTransientCombat();
+    this.purgeMirageClones();
+    this.spawnBosses();
+    this.x = bounds.left + 120;
+    this.y = a.y;
+    this.vx = 0;
+    this.vy = 0;
+    this.onGround = false;
+    this.groundIndex = -1;
+    this.airJumps = this.stats.maxAirJumps;
+    this.safe = { x: this.x, y: this.y };
+    this.lastRoom = a.room;
+    this.roomBannerIndex = a.room;
+    this.roomBannerAt = this.clock;
+    this.clearInput();
+    this.effects.reset();
+    this.resetAnimations();
+    this.framing.reset();
+    this.spawnPrincess(a.id, bounds, false, null);
+    syncBgm(0);
+    toast("晨星王女应约降临 · 准备迎战！");
+  }
+  spawnPrincess(
+    encounterId: string,
+    arena: { left: number; right: number },
+    startInDialog: boolean,
+    boonSeed: number | null,
+  ) {
+    this.hp = this.maxHp;
+    this.energy = 100;
+    this.chilledUntil = -999;
+    this.snaredUntil = -999;
+    this.invulnUntil = this.clock + 1.2;
+    this.princessTrail = 100;
+    this.princessDefeatOfferAt = -999;
+    const spawnX = Math.max(
+      arena.left + 140,
+      Math.min(arena.right - 140, this.x + 210),
+    );
+    this.princess = createElvenPrincess({
+      id: `princess-${encounterId}`,
+      encounterId,
+      x: spawnX,
+      y: GROUND_Y,
+      arena,
+      difficulty: save.difficulty,
+      clock: this.clock,
+      startInDialog,
+    });
+    this.princess.facing = this.x <= this.princess.x ? -1 : 1;
+    this.princessArt ??= new PrincessArt(this);
+    this.effects.burst(
+      this.princess.x,
+      this.princess.y - 60,
+      this.clock,
+      "awaken",
+      reduced,
+    );
+    sfx.play("princessIntro");
+    if (startInDialog) {
+      pendingPrincessBoonSeed = boonSeed;
+      princessChoice = {
+        title: "晨星王女 · 艾蕾诺亚",
+        subtitle: "ELVEN SOVEREIGN",
+        dialogue:
+          "「区区晨露剑士，倒也能击溃我麾下的半个仪仗军团。莫说本宫以大欺小——趁你伤疲已尽数复原，向星冠致歉退下，还是敢挥剑挑衅本宫？」",
+        restored: true,
+      };
+      this.clearInput();
+      syncBgm(0);
+      render();
+    } else {
+      princessChoice = null;
+      pendingPrincessBoonSeed = boonSeed;
+      syncBgm(0);
+      render();
+    }
+  }
+  resolvePrincessChoice(choice: "apologize" | "provoke") {
+    const p = this.princess;
+    princessChoice = null;
+    if (choice === "apologize") {
+      this.princess = null;
+      this.princessArt?.hide();
+      const entry =
+        "晨星王女 · 艾蕾诺亚：你敛剑致礼退避，王女冷哼离去，高庭恢复宁静。";
+      if (!save.logs.includes(entry)) save.logs.push(entry);
+      persist();
+      sfx.play("ui", 520);
+      syncBgm(0);
+      toast("王女冷哼离去，晨露庭院重归平静。");
+      const seed = pendingPrincessBoonSeed;
+      pendingPrincessBoonSeed = null;
+      if (seed !== null) offerBoon(seed);
+      else render();
+      return;
+    }
+    if (p) {
+      startPrincessDuel(p, this.clock);
+      this.safe = { x: p.arena.left + 80, y: GROUND_Y };
+    }
+    sfx.play("bossRoar");
+    syncBgm(0);
+    toast("晨星王女拔剑迎战！重击/T 可打断双重咏唱 · 右键招架突袭");
+    render();
   }
   rematchBoss(bossId: BossId) {
     const profile = BOSSES[bossId];
@@ -1708,6 +1918,24 @@ class Journey extends Phaser.Scene {
         this.finishBoss(b, false);
       }
     }
+    if (
+      this.princess &&
+      this.princess.hp > 0 &&
+      !["dialog", "defeated", "awaken", "blink"].includes(
+        this.princess.phase,
+      ) &&
+      Math.abs(this.princess.x - x) <= radius + 34 &&
+      Math.abs(this.princess.y - this.princess.lift - y) <= 135
+    ) {
+      const p = this.princess;
+      const dir = Math.sign(p.x - x) || this.facing;
+      const res = hitElvenPrincess(p, 2, dir, now, { heavy: true });
+      this.handlePrincessEvents(p, res.events, now);
+      if (res.dealt > 0 || res.shieldBroken || res.chantInterrupted) {
+        this.effects.burst(p.x, p.y - p.lift - 45, now, "hit", reduced, dir);
+      }
+      if (res.defeated) this.onPrincessDefeated(p, now);
+    }
   }
 
   resolveSkillHit(hit: SkillHit<MoveId>) {
@@ -1820,6 +2048,53 @@ class Journey extends Phaser.Scene {
         if (attack) this.energy = Math.min(100, this.energy + 5);
         this.finishBoss(b, attack);
       }
+    }
+    if (
+      this.princess &&
+      this.princess.hp > 0 &&
+      !["dialog", "defeated", "awaken", "blink"].includes(
+        this.princess.phase,
+      ) &&
+      inRange(this.princess.x, this.princess.y - this.princess.lift, true) &&
+      this.skills.claim(hit, `princess:${this.princess.id}`)
+    ) {
+      const pr = this.princess;
+      const dir = hit.facing || (pr.x >= this.x ? 1 : -1);
+      const isHeavyMove =
+        !attack || hit.skill === "slash3" || hit.skill === "rise2";
+      let rawDmg =
+        (isHeavyMove ? 2 : 1) +
+        (pr.phase === "bound" || pr.phase === "recover" ? 1 : 0) +
+        heavyBonus +
+        aerialBonus;
+      if (
+        riposteReady &&
+        !riposteUsed &&
+        !riposteWave?.hitIds?.includes(`princess:${pr.id}`)
+      ) {
+        rawDmg += stats.riposteBonus;
+        riposteUsed = true;
+        riposteWave?.hitIds?.push(`princess:${pr.id}`);
+        this.spawnFloatText(
+          `反击 +${stats.riposteBonus}`,
+          pr.x,
+          pr.y - pr.lift - 108,
+          "#fff0b5",
+        );
+      }
+      const res = hitElvenPrincess(pr, rawDmg, dir, now, {
+        heavy: isHeavyMove || streakBreak,
+        lightCombo: attack && hit.skill !== "slash3",
+      });
+      spark(pr.x, pr.y - pr.lift - 45);
+      this.handlePrincessEvents(pr, res.events, now);
+      if (res.dealt > 0 || res.shieldBroken || res.chantInterrupted) {
+        landed++;
+        heavy =
+          heavy || isHeavyMove || res.shieldBroken || res.chantInterrupted;
+        if (attack) this.energy = Math.min(100, this.energy + 5);
+      }
+      if (res.defeated) this.onPrincessDefeated(pr, now);
     }
     for (const e of this.enemies) {
       if (e.dormant || !inRange(e.x, e.y)) continue;
@@ -2109,7 +2384,10 @@ class Journey extends Phaser.Scene {
   encounterCleared = new Set<string>();
   private lockedEncounter?: Encounter;
   get inEncounter() {
-    return !!this.lockedEncounter;
+    return (
+      !!this.lockedEncounter ||
+      !!(this.princess && !["dialog", "defeated"].includes(this.princess.phase))
+    );
   }
   get bgmState() {
     return bgm.getState();
@@ -2204,9 +2482,19 @@ class Journey extends Phaser.Scene {
   }
   get arena() {
     const b = this.arenaBoss;
-    return b
-      ? { left: b.arena.left, right: b.arena.right, floor: b.arena.y }
-      : undefined;
+    if (b)
+      return { left: b.arena.left, right: b.arena.right, floor: b.arena.y };
+    if (
+      this.princess &&
+      !["dialog", "defeated"].includes(this.princess.phase)
+    ) {
+      return {
+        left: this.princess.arena.left,
+        right: this.princess.arena.right,
+        floor: this.princess.floorY,
+      };
+    }
+    return undefined;
   }
   guardianArt!: GuardianArt;
   resetAnimations() {
@@ -2218,6 +2506,7 @@ class Journey extends Phaser.Scene {
     this.art?.reset();
     this.creatures?.reset();
     this.guardianArts.forEach((art) => art.actor.reset());
+    this.princessArt?.actor.reset();
   }
   spawnBosses() {
     const list: DewGuardian[] = [];
@@ -2248,6 +2537,13 @@ class Journey extends Phaser.Scene {
     );
   }
   retryGuardian() {
+    if (
+      this.princess &&
+      !["dialog", "defeated"].includes(this.princess.phase)
+    ) {
+      this.rematchPrincess();
+      return;
+    }
     const active = this.arenaBoss;
     if (!active) return;
     const profile = BOSSES[active.bossId];
@@ -2620,6 +2916,64 @@ class Journey extends Phaser.Scene {
           );
         },
         rematchBoss: (id) => this.rematchBoss(id),
+        spawnPrincessPreview: (dialogMode) => {
+          const a =
+            encounters.find((e) =>
+              e.wave2.some((w) => w.elite?.startsWith("elf-")),
+            ) ?? encounters[encounters.length - 1];
+          this.encountered.add(a.id);
+          this.encounterCleared.add(a.id);
+          this.lockedEncounter = undefined;
+          this.enemies = [];
+          this.creatures?.prune(new Set());
+          this.bosses.forEach((b) => {
+            b.phase = "defeated";
+            b.hp = 0;
+            b.arena = { ...b.arena, x: -9999 };
+          });
+          this.guardianArts.forEach((art) => art.actor.setVisible(false));
+          this.roomBannerAt = -999;
+          this.spawnPrincess(
+            a.id,
+            encounterBounds(a),
+            dialogMode === "dialog",
+            dialogMode === "dialog" ? 77 : null,
+          );
+          if (dialogMode === "combat" && this.princess) {
+            this.princess.slots = [
+              {
+                element: "flame",
+                mode: "enchant",
+                expiresAt: this.clock + 12,
+              },
+              {
+                element: "storm",
+                mode: "enchant",
+                expiresAt: this.clock + 12,
+              },
+            ];
+            this.princess.phase = "chant";
+            this.princess.phaseAt = this.clock;
+            this.princess.until = this.clock + 2.0;
+            this.princess.pendingChant = {
+              mode: "dual-spell",
+              slots: [
+                {
+                  element: "frost",
+                  mode: "spell",
+                  spell: "frost-nova",
+                  expiresAt: this.clock + 5,
+                },
+                {
+                  element: "starlight",
+                  mode: "spell",
+                  spell: "star-prison",
+                  expiresAt: this.clock + 5,
+                },
+              ],
+            };
+          }
+        },
         unlockStoneZero: () => {
           if (!save.stones.includes(0)) save.stones.push(0);
         },
@@ -2696,6 +3050,7 @@ class Journey extends Phaser.Scene {
     this.springAt.clear();
     this.clearFloats();
     this.clearTransientCombat();
+    this.princessTriggered.clear();
     this.brokenProps.clear();
     this.encounterMetrics = undefined;
     this.activeRematch = undefined;
@@ -2863,7 +3218,7 @@ class Journey extends Phaser.Scene {
   }
   update(_t: number, delta: number) {
     syncBgm(Math.min(delta, 100) / 1000);
-    if (mode === "play" && !boonChoices) {
+    if (mode === "play" && !boonChoices && !princessChoice) {
       const frameTime = Math.min(delta, 250) / 1000;
       const held = Math.min(frameTime, this.hitPause);
       this.hitPause -= held;
@@ -2877,6 +3232,7 @@ class Journey extends Phaser.Scene {
       while (
         this.accumulator >= 1 / 120 &&
         mode === "play" &&
+        !princessChoice &&
         this.hitPause <= 0
       ) {
         this.clock += 1 / 120;
@@ -2892,7 +3248,7 @@ class Journey extends Phaser.Scene {
     uiClock += delta;
     if (uiClock > 150) {
       uiClock = 0;
-      if (mode === "play" && !boonChoices) render();
+      if (mode === "play" && !boonChoices && !princessChoice) render();
     }
   }
   step(dt: number) {
@@ -3322,6 +3678,36 @@ class Journey extends Phaser.Scene {
             ? "藤蔓绞碎一层镜盾 · 再用招架反弹晶刃，或继续束缚"
             : "藤蔓打开破绽 · 2.1 秒，攻击造成双倍伤害！",
         );
+      } else if (
+        this.princess &&
+        this.princess.hp > 0 &&
+        !["dialog", "defeated", "awaken", "blink"].includes(
+          this.princess.phase,
+        ) &&
+        Math.abs(this.princess.x - this.x) < 320 &&
+        Math.abs(this.princess.y - this.princess.lift - this.y) < 165 &&
+        this.energy >= stats.bindCost
+      ) {
+        const pr = this.princess;
+        this.energy -= stats.bindCost;
+        this.bindAt = now;
+        this.bindTarget = { x: pr.x, y: pr.y - pr.lift - 45 };
+        this.effects.burst(pr.x, pr.y - pr.lift - 45, now, "bind", reduced);
+        cleanseVenomPools(this.venomPools, this.x, this.y, 260);
+        const bindEvents = bindElvenPrincess(pr, now, 1.8);
+        const br = hitElvenPrincess(pr, 2, this.facing, now, { heavy: true });
+        this.handlePrincessEvents(pr, [...bindEvents, ...br.events], now);
+        sfx.play(
+          br.shieldBroken || br.chantInterrupted ? "shieldBreak" : "bind",
+        );
+        toast(
+          br.chantInterrupted
+            ? "藤蔓强断双重咏唱 · 王女破绽大开！"
+            : br.shieldBroken
+              ? "藤蔓震碎一层星穹护盾并束缚王女！"
+              : "藤蔓束缚晨星王女 1.8 秒 · 趁机输出！",
+        );
+        if (br.defeated) this.onPrincessDefeated(pr, now);
       } else {
         const targets = [
           ...this.enemies
@@ -4012,6 +4398,7 @@ class Journey extends Phaser.Scene {
         });
       }
     }
+    this.stepPrincess(now, dt);
     this.stepCombatSystems(now, dt);
 
     this.beads.forEach((b) => {
@@ -4282,6 +4669,7 @@ class Journey extends Phaser.Scene {
     this.springAt.clear();
     this.clearFloats();
     this.clearTransientCombat();
+    this.princessTriggered.clear();
     this.brokenProps.clear();
     this.encounterMetrics = undefined;
     this.activeRematch = undefined;
@@ -4312,8 +4700,351 @@ class Journey extends Phaser.Scene {
   }
   private encounterSeal() {
     const a = this.lockedEncounter;
-    if (!a) return undefined;
-    return encounterBounds(a);
+    if (a) return encounterBounds(a);
+    if (
+      this.princess &&
+      !["dialog", "defeated"].includes(this.princess.phase)
+    ) {
+      return this.princess.arena;
+    }
+    return undefined;
+  }
+
+  private handlePrincessEvents(
+    p: ElvenPrincess,
+    events: readonly PrincessEvent[],
+    now: number,
+  ) {
+    for (const ev of events) {
+      switch (ev.kind) {
+        case "chant-start":
+          sfx.play("princessChant");
+          this.spawnFloatText(
+            ev.mode === "dual-enchant"
+              ? "✦ 双重附魔!"
+              : ev.mode === "hybrid"
+                ? "✦ 魔武共咏!"
+                : "✦ 双重法阵!",
+            p.x,
+            p.y - p.lift - 108,
+            "#ffe49c",
+          );
+          break;
+        case "chant-complete":
+          sfx.play("elfEnchant");
+          break;
+        case "chant-interrupted":
+          this.princessArt?.addBurst({
+            kind: "chant-interrupted",
+            x: ev.x,
+            y: ev.y,
+            born: now,
+            dur: 0.45,
+            color: 0xc292ff,
+          });
+          this.spawnFloatText("咏唱打断!", ev.x, ev.y - p.lift - 96, "#ffe49c");
+          sfx.play("shieldBreak");
+          break;
+        case "shield-up":
+          sfx.play("elfChant");
+          this.spawnFloatText(
+            "◈ 星穹护盾!",
+            ev.x,
+            ev.y - p.lift - 92,
+            "#f9b8e6",
+          );
+          break;
+        case "shield-break":
+          sfx.play("shieldBreak");
+          this.spawnFloatText("✦ 破盾!", ev.x, ev.y - p.lift - 92, "#fff2b8");
+          break;
+        case "heal":
+          this.princessArt?.addBurst({
+            kind: "heal",
+            x: ev.x,
+            y: ev.y,
+            born: now,
+            dur: 0.55,
+            color: 0xffe8a6,
+          });
+          this.spawnFloatText(
+            `+${ev.amount} ♥ 星穹愈合`,
+            ev.x,
+            ev.y - p.lift - 112,
+            "#ffe8a6",
+          );
+          sfx.play("heal");
+          break;
+        case "melee":
+        case "verdict-slash": {
+          if (ev.kind === "verdict-slash") {
+            this.princessArt?.addBurst({
+              kind: "verdict-slash",
+              x: ev.x,
+              y: ev.y,
+              dir: ev.dir,
+              born: now,
+              dur: 0.36,
+              color: 0xf9a4d8,
+            });
+            sfx.play("princessVerdict");
+          } else {
+            sfx.play("heavySlash");
+          }
+          const reach = ev.kind === "verdict-slash" ? 132 : ev.range;
+          if (
+            Math.abs(this.x - ev.x) <= reach &&
+            Math.abs(this.y - ev.y) <= 105
+          ) {
+            const parried = this.damage(
+              false,
+              ev.dir,
+              {
+                kind: "ground",
+                sourceX: ev.x,
+                sourceY: ev.y,
+                direction: ev.dir,
+                instance: `princess:${ev.kind}:${now.toFixed(3)}`,
+              },
+              ev.kind === "melee",
+              ev.damage,
+            );
+            if (parried && ev.kind === "melee") {
+              const pe = parryElvenPrincess(p, now);
+              if (pe) {
+                this.handlePrincessEvents(p, pe, now);
+                this.princessArt?.addBurst({
+                  kind: "parried",
+                  x: p.x,
+                  y: p.y - p.lift,
+                  born: now,
+                  dur: 0.45,
+                  color: 0xfff0b2,
+                });
+                this.energy = Math.min(100, this.energy + 18);
+                sfx.play("parry");
+                toast("完美弹反王女！2.2 秒硬直破绽！");
+              }
+            } else if (!parried && ev.kind === "melee" && ev.enchanted.frost) {
+              this.chilledUntil = Math.max(this.chilledUntil, now + 2.0);
+              this.spawnFloatText("❄ 霜寒", this.x, this.y - 76, "#80e8ff");
+            }
+          }
+          break;
+        }
+        case "parried":
+          this.spawnFloatText(
+            "弹反破势!",
+            ev.x,
+            ev.y - p.lift - 102,
+            "#fff2b2",
+          );
+          break;
+        case "flame-trail":
+          this.elfHazards.push({
+            id: `pflame-${++this.projSerial}`,
+            kind: "flame-trail",
+            x: ev.x,
+            y: ev.y,
+            radius: 32,
+            born: now,
+            at: now + 0.5,
+            end: now + 1.0,
+            hit: false,
+            sourceId: p.id,
+          });
+          break;
+        case "frost-nova":
+          this.elfHazards.push({
+            id: `pfrost-${++this.projSerial}`,
+            kind: "frost-pulse",
+            x: ev.x,
+            y: ev.y,
+            radius: ev.radius,
+            born: now,
+            at: now,
+            end: now + 0.45,
+            hit: false,
+            sourceId: p.id,
+          });
+          break;
+        case "storm-bolt":
+          this.thunderBolts.push({
+            id: `pbolt-${++this.projSerial}`,
+            x: ev.x,
+            y: ev.y,
+            radius: 46,
+            born: now,
+            at: now + 0.58,
+            end: now + 0.86,
+            hit: false,
+          });
+          sfx.play("thunderCharge");
+          break;
+        case "star-prison":
+          this.knightSnares.push({
+            id: `psnare-${++this.projSerial}`,
+            x: ev.x,
+            y: ev.y,
+            radius: ev.radius,
+            born: now,
+            at: now + 0.58,
+            end: now + 0.92,
+            hit: false,
+            sourceId: p.id,
+          });
+          sfx.play("knightChain");
+          break;
+        case "star-orb":
+          this.projectiles.push({
+            id: `porb-${++this.projSerial}`,
+            x: ev.x,
+            y: ev.y,
+            vx: ev.vx,
+            vy: ev.vy,
+            radius: 10,
+            born: now,
+            life: 2.8,
+            arcaneOrb: true,
+            sourceId: p.id,
+            damage: ev.damage,
+            color: 0xf7b0e0,
+          });
+          sfx.play("spit");
+          break;
+        case "blade-wave":
+          this.projectiles.push({
+            id: `pwave-${++this.projSerial}`,
+            x: ev.x,
+            y: ev.y,
+            vx: ev.dir * ev.speed,
+            vy: 0,
+            radius: 24,
+            born: now,
+            life: 1.5,
+            elfBladeWave: true,
+            enchant: ev.frost ? "frost" : "arcane",
+            facing: ev.dir,
+            sourceId: p.id,
+            damage: ev.damage,
+            color: ev.frost ? 0x80e8ff : 0xffe596,
+          });
+          sfx.play("heavySlash");
+          break;
+        case "star-pull":
+          this.princessArt?.addBurst({
+            kind: "star-pull",
+            x: ev.x,
+            y: ev.y,
+            born: now,
+            dur: 0.45,
+            color: 0xc792ff,
+          });
+          sfx.play("bind");
+          if (
+            Math.abs(this.x - ev.x) <= ev.radius &&
+            now - this.dashAt >= 0.22 &&
+            !this.doll.state.active
+          ) {
+            this.vx += Math.sign(ev.x - this.x) * 280;
+            this.spawnFloatText("✦ 星穹牵引", this.x, this.y - 76, "#e4bdff");
+          }
+          break;
+        case "arrow-rain":
+          this.elfHazards.push({
+            id: `prain-${++this.projSerial}`,
+            kind: "arrow-rain",
+            x: ev.x,
+            y: ev.y,
+            radius: 44,
+            born: now,
+            at: now + 0.65,
+            end: now + 1.05,
+            hit: false,
+            sourceId: p.id,
+          });
+          sfx.play("elfArrowRain");
+          break;
+        case "blink-flash":
+          this.princessArt?.addBurst({
+            kind: "blink-flash",
+            fromX: ev.fromX,
+            x: ev.toX,
+            y: ev.y,
+            born: now,
+            dur: 0.32,
+            color: 0xf7b0e0,
+          });
+          sfx.play("blink");
+          break;
+        case "awaken":
+          sfx.play("bossRoar");
+          sfx.play("princessVerdict");
+          this.spawnFloatText(
+            "✧ 晨星觉醒!",
+            ev.x,
+            ev.y - p.lift - 115,
+            "#f9a4d8",
+          );
+          toast("晨星王女进入第二阶段 · 绝技「晨星裁决」解锁！");
+          if (!reduced) {
+            this.hitPause = Math.max(this.hitPause, 0.18);
+            this.slowLeft = Math.max(this.slowLeft, 0.3);
+            this.skillArt.flash(now, 1);
+            if (preferences.shake) this.cameras.main.shake(380, 0.011);
+          }
+          break;
+        case "defeated":
+          this.onPrincessDefeated(p, now);
+          break;
+      }
+    }
+  }
+
+  private onPrincessDefeated(p: ElvenPrincess, now: number) {
+    if (this.princessDefeatOfferAt > 0) return;
+    recordBestiary(save, "boss:elf-princess");
+    for (let k = 0; k < 10; k++) collect(save, `princess-bead-${k}`);
+    const entry =
+      "晨星王女 · 艾蕾诺亚：双槽共鸣在晨露剑舞前崩散，王女收剑轻叹：「竟能接下星冠双咏……记住今夜的名字。」";
+    if (!save.logs.includes(entry)) save.logs.push(entry);
+    this.hp = this.maxHp;
+    this.energy = 100;
+    this.effects.burst(p.x, p.y - 45, now, "awaken", reduced);
+    sfx.play("victory");
+    if (!reduced) {
+      this.slowLeft = Math.max(this.slowLeft, 0.45);
+      this.skillArt.flash(now, 1);
+    }
+    this.princessDefeatOfferAt = now + 1.1;
+    persist();
+    syncBgm(0);
+    toast("✧ 击败隐藏首领 · 晨星王女艾蕾诺亚！玻璃珠 +10 · 图鉴已解锁");
+    render();
+  }
+
+  private stepPrincess(now: number, dt: number) {
+    const p = this.princess;
+    if (!p) return;
+    const pct = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100));
+    this.princessTrail = Math.max(pct, this.princessTrail - dt * 18);
+    if (p.phase === "defeated") {
+      stepElvenPrincess(p, { x: this.x, y: this.y }, dt, now);
+      if (this.princessDefeatOfferAt > 0 && now >= this.princessDefeatOfferAt) {
+        const seed = pendingPrincessBoonSeed;
+        this.princessDefeatOfferAt = -999;
+        this.princess = null;
+        this.princessArt?.hide();
+        pendingPrincessBoonSeed = null;
+        syncBgm(0);
+        if (seed !== null) offerBoon(seed);
+        else render();
+      }
+      return;
+    }
+    if (this.freezePreviewAi) return;
+    const events = stepElvenPrincess(p, { x: this.x, y: this.y }, dt, now);
+    this.handlePrincessEvents(p, events, now);
   }
 
   private onChantInterrupted(e: Enemy, now: number, dir: number) {
@@ -4445,6 +5176,38 @@ class Journey extends Phaser.Scene {
               }
             }
           }
+        }
+        if (
+          !hitSomething &&
+          this.princess &&
+          this.princess.hp > 0 &&
+          !["dialog", "defeated", "awaken", "blink"].includes(
+            this.princess.phase,
+          ) &&
+          !p.hitIds?.includes(`princess:${this.princess.id}`) &&
+          Math.hypot(
+            p.x - this.princess.x,
+            p.y - (this.princess.y - this.princess.lift - 48),
+          ) <
+            p.radius + 42
+        ) {
+          const pr = this.princess;
+          (p.hitIds ??= []).push(`princess:${pr.id}`);
+          const dir = Math.sign(p.vx) || 1;
+          const res = hitElvenPrincess(pr, Math.max(1, p.damage), dir, now, {
+            heavy: true,
+          });
+          this.handlePrincessEvents(pr, res.events, now);
+          this.effects.burst(
+            pr.x,
+            pr.y - pr.lift - 48,
+            now,
+            "hit",
+            reduced,
+            dir,
+          );
+          if (res.defeated) this.onPrincessDefeated(pr, now);
+          if (!p.pierce) hitSomething = true;
         }
         if (hitSomething) {
           this.projectiles.splice(i, 1);
@@ -4751,6 +5514,22 @@ class Journey extends Phaser.Scene {
       };
       persist();
       sfx.play("grade");
+      const isLegion = a.wave2.some((w) => w.elite?.startsWith("elf-"));
+      if (
+        isLegion &&
+        !this.princessTriggered.has(a.id) &&
+        shouldTriggerPrincess()
+      ) {
+        this.princessTriggered.add(a.id);
+        this.spawnPrincess(
+          a.id,
+          encounterBounds(a),
+          true,
+          encounters.indexOf(a) * 19 + 7,
+        );
+        toast("✦ 星辉垂落！晨星王女艾蕾诺亚降临庭院");
+        continue;
+      }
       toast(`${rooms[a.room].name} · 庭院肃清 [RANK ${grade}] · 藤蔓退去`);
       offerBoon(encounters.indexOf(a) * 19 + 7);
     }
@@ -5014,6 +5793,17 @@ class Journey extends Phaser.Scene {
         { id: "hero", x: this.x, y: this.y, threat: true },
       ),
     );
+    if (this.princess && this.started && mode !== "title") {
+      this.princessArt ??= new PrincessArt(this);
+      this.princessArt.draw(
+        this.princess,
+        { id: "hero", x: this.x, y: this.y, threat: true },
+        this.clock,
+        reduced,
+      );
+    } else {
+      this.princessArt?.hide();
+    }
     this.guideArt.draw(
       this.clock,
       cam,

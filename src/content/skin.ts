@@ -46,7 +46,15 @@ export function ensureSkin(scene: Phaser.Scene) {
       height: Math.max(previous.height, Math.min(124, h)),
     };
   };
-  for (const kind of ["hero", "moss", "moth", "guardian"] as const) {
+  for (const kind of [
+    "hero",
+    "moss",
+    "moth",
+    "guardian",
+    "elf",
+    "elf-float",
+    "elf-princess",
+  ] as const) {
     const baseRig = createRig(kind);
     for (const skin of baseRig.skin)
       registerSize(skin.texture, skin.width, skin.height);

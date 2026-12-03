@@ -1,6 +1,11 @@
 import type { HeroPose } from "./art.ts";
 import { creatureTuning, type Enemy } from "./creature.ts";
 import type { DewGuardian } from "./boss.ts";
+import {
+  hasPrincessEnchant,
+  PRINCESS_ELEMENTS,
+  type ElvenPrincess,
+} from "./princess.ts";
 import type { ActorInput } from "@dewlight/action-a";
 import { TIMING, type Action } from "./content/actions.ts";
 import type { BossId } from "./content/bosses.ts";
@@ -442,5 +447,110 @@ export function guardianAction(
     hitFlash,
     echo: b.phase === "charge" || b.phase === "leap",
     echoColor,
+  };
+}
+
+export function princessAction(
+  p: ElvenPrincess,
+  clock: number,
+  reduced = false,
+  visible = true,
+  target?: import("@dewlight/action-a").IntentTarget,
+): ActorInput {
+  const map: Record<string, Action> = {
+    dialog: "idle",
+    stalk: Math.abs(p.vx) > 20 ? "walk" : "idle",
+    chant: "slam-warn",
+    "flurry-warn": "windup",
+    flurry: "strike",
+    "rise-warn": "slam-warn",
+    rise: "slam",
+    "dash-warn": "windup",
+    dash: "strike",
+    blink: "dash",
+    awaken: "slam-warn",
+    "verdict-warn": "slam-warn",
+    verdict: "strike",
+    recover: "recover",
+    bound: "bound",
+    defeated: "defeat",
+  };
+  const u = (clock - p.flinchAt) / 0.22;
+  const flinch =
+    reduced || u < 0 || u >= 1
+      ? 0
+      : p.flinchDir * 8 * p.flinchPower * Math.sin(Math.PI * u) * (1 - u);
+  const hitFlash =
+    clock < p.hurtUntil
+      ? Math.min(1, Math.max(0, (p.hurtUntil - clock) / 0.16))
+      : 0;
+  const activeSlot =
+    p.slots.find(
+      (s) => s !== null && s.mode === "enchant" && clock < s.expiresAt,
+    ) ??
+    p.pendingChant?.slots[0] ??
+    null;
+  const flameOn = hasPrincessEnchant(p, "flame", clock);
+  const stormOn = hasPrincessEnchant(p, "storm", clock);
+  const frostOn = hasPrincessEnchant(p, "frost", clock);
+  const starOn = hasPrincessEnchant(p, "starlight", clock);
+  const echoColor = activeSlot
+    ? PRINCESS_ELEMENTS[activeSlot.element].tint
+    : p.phase2
+      ? 0xf7a4d6
+      : 0xffe49c;
+  const glowOn =
+    flameOn ||
+    frostOn ||
+    stormOn ||
+    starOn ||
+    p.phase === "chant" ||
+    p.phase === "flurry-warn" ||
+    p.phase === "flurry" ||
+    p.phase === "dash" ||
+    p.phase === "verdict-warn" ||
+    p.phase === "verdict";
+  return {
+    intentTarget:
+      p.phase !== "dialog" && p.phase !== "defeated" ? target : undefined,
+    lockedDirection: [
+      "flurry-warn",
+      "flurry",
+      "dash-warn",
+      "dash",
+      "rise-warn",
+      "rise",
+      "verdict",
+    ].includes(p.phase)
+      ? p.facing
+      : undefined,
+    x: p.x + flinch,
+    y: p.y - p.lift,
+    clock,
+    facing: p.facing,
+    action: map[p.phase] ?? "idle",
+    instance: `princess:${p.phase}:${p.phaseAt}:${p.comboStep}:${p.verdictStep}`,
+    age: clock - p.phaseAt,
+    vx: p.vx,
+    grounded: p.lift < 4,
+    support: {
+      id: `${p.id}-floor`,
+      x: p.arena.left,
+      y: p.floorY,
+      left: p.arena.left,
+      right: p.arena.right,
+    },
+    reduced,
+    visible: visible && p.phase !== "blink",
+    scaleX: p.phase2 ? 1.06 : 1,
+    scaleY: p.phase2 ? 1.06 : 1,
+    hitFlash,
+    echo:
+      p.phase === "dash" ||
+      p.phase === "flurry" ||
+      p.phase === "verdict" ||
+      stormOn,
+    echoColor,
+    weaponGlow: glowOn ? (p.phase2 ? 0.96 : 0.85) : 0.42,
   };
 }

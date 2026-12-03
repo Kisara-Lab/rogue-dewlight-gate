@@ -4,7 +4,7 @@ export type RigData = Omit<RigDefinition, "actions" | "clip">;
 export type Rig = RigData;
 
 export type ActorKind =
-  "hero" | "moss" | "moth" | "guardian" | "elf" | "elf-float";
+  "hero" | "moss" | "moth" | "guardian" | "elf" | "elf-float" | "elf-princess";
 export type SkinVariant =
   | "moss"
   | "moth"
@@ -23,7 +23,8 @@ export type SkinVariant =
   | "elf-shield"
   | "elf-archer"
   | "elf-chanter"
-  | "elf-blade";
+  | "elf-blade"
+  | "elf-princess";
 
 export interface SkinOverride {
   texture: string;
@@ -148,6 +149,16 @@ export const SKIN_PARTS = [
   "elfLeg",
   "elfBoot",
   "elfStarWing",
+  "princessShell",
+  "princessHead",
+  "princessCrown",
+  "princessCape",
+  "princessWing",
+  "princessBlade",
+  "princessArm",
+  "princessGlove",
+  "princessLeg",
+  "princessBoot",
 ] as const;
 
 export const SKIN_VARIANTS: Record<
@@ -265,6 +276,16 @@ export const SKIN_VARIANTS: Record<
     head: { texture: "elfBladeHead", width: 32, height: 36 },
     crown: { texture: "elfBladeCrown", width: 36, height: 26 },
     cape: { texture: "elfBladeCape", width: 42, height: 54 },
+  },
+  "elf-princess": {
+    torso: { texture: "princessShell", width: 44, height: 74 },
+    head: { texture: "princessHead", width: 40, height: 48 },
+    crown: { texture: "princessCrown", width: 42, height: 28 },
+    cape: { texture: "princessCape", width: 62, height: 80 },
+    arm: { texture: "princessArm", width: 8, height: 18 },
+    armBack: { texture: "princessArm", width: 7.5, height: 18 },
+    fore: { texture: "princessGlove", width: 8, height: 17 },
+    foreBack: { texture: "princessGlove", width: 7.5, height: 17 },
   },
 };
 
@@ -439,6 +460,16 @@ export const SKIN_VARIANT_EXTRAS: Partial<
       depth: 5,
     },
   ],
+  "elf-princess": [
+    {
+      bone: "weapon",
+      texture: "princessBlade",
+      width: 24,
+      height: 108,
+      originY: 0.8,
+      depth: 6,
+    },
+  ],
 };
 
 export const SKIN_VARIANT_LEGS: Partial<
@@ -525,6 +556,17 @@ export const SKIN_VARIANT_LEGS: Partial<
     legFrame: "elfLeg",
     shinFrame: "elfLeg",
     bootFrame: "elfBoot",
+  },
+  "elf-princess": {
+    width: 5.5,
+    shin: 4.5,
+    knee: 5.5,
+    ankle: 4.5,
+    footWidth: 14,
+    footHeight: 8,
+    legFrame: "princessLeg",
+    shinFrame: "princessLeg",
+    bootFrame: "princessBoot",
   },
 };
 

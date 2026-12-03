@@ -30,7 +30,8 @@ export function getClip(rig: Rig, action: string, variant?: SkinVariant): Clip {
     return authoredSkill;
   }
   const hero = rig.kind === "hero",
-    elf = rig.kind === "elf" || rig.kind === "elf-float",
+    princess = rig.kind === "elf-princess" || variant === "elf-princess",
+    elf = rig.kind === "elf" || rig.kind === "elf-float" || princess,
     boss = rig.kind === "guardian";
   const creature =
     rig.kind === "moss" || rig.kind === "moth"
@@ -53,11 +54,11 @@ export function getClip(rig: Rig, action: string, variant?: SkinVariant): Clip {
     start: TIMING.start,
     launch: TIMING.launch,
     land: TIMING.land,
-    windup: rig.kind === "moth" ? 0.85 : boss ? 0.95 : 0.7,
-    strike: boss ? 1.15 : 0.22,
+    windup: princess ? 0.56 : rig.kind === "moth" ? 0.85 : boss ? 0.95 : 0.7,
+    strike: princess ? 0.24 : boss ? 1.15 : 0.22,
     recover: TIMING.recover,
-    "slam-warn": TIMING.slamWarn,
-    slam: boss ? 0.22 : 0.35,
+    "slam-warn": princess ? 0.58 : TIMING.slamWarn,
+    slam: princess ? 0.24 : boss ? 0.22 : 0.35,
   };
   const d = durations[action] ?? 1;
   const clip: Clip = {
@@ -534,12 +535,17 @@ export function getClip(rig: Rig, action: string, variant?: SkinVariant): Clip {
         replace("arm", "rotation", [-0.46, -0.52, -0.46]);
         replace("fore", "rotation", [-0.38, -0.34, -0.38]);
         replace("weapon", "rotation", [1.45, 1.48, 1.45]);
+      } else if (princess) {
+        replace("arm", "rotation", [-0.52, -0.58, -0.52]);
+        replace("fore", "rotation", [-0.42, -0.38, -0.42]);
+        replace("weapon", "rotation", [1.42, 1.46, 1.42]);
+        replace("armBack", "rotation", [0.35, 0.48, 0.35]);
       }
     } else if (action === "windup") {
       replace("hip", "y", [
         hip,
-        hip + (variant === "elf-chanter" ? -3 : 4),
-        hip + (variant === "elf-chanter" ? -5 : 5),
+        hip + (variant === "elf-chanter" || princess ? -4 : 4),
+        hip + (variant === "elf-chanter" || princess ? -7 : 5),
       ]);
       if (variant === "elf-shield") {
         replace("torso", "rotation", [0, -0.1, -0.18]);
@@ -569,6 +575,15 @@ export function getClip(rig: Rig, action: string, variant?: SkinVariant): Clip {
         replace("fore", "rotation", [-0.4, -0.65, -0.75]);
         replace("weapon", "rotation", [1.45, 1.75, 1.95]);
         replace("armBack", "rotation", [0.2, 0.9, 1.25]);
+      } else if (princess) {
+        replace("torso", "rotation", [0, -0.2, -0.32]);
+        replace("head", "rotation", [0, -0.08, -0.14]);
+        replace("arm", "rotation", [-0.55, -1.7, -2.05]);
+        replace("fore", "rotation", [-0.4, -0.55, -0.65]);
+        replace("weapon", "rotation", [1.42, 1.85, 2.08]);
+        replace("armBack", "rotation", [0.35, 1.15, 1.5]);
+        replace("wingBack", "scaleX", [1, 1.15, 1.26]);
+        replace("wingFront", "scaleX", [1, 1.15, 1.26]);
       }
     } else if (action === "strike") {
       if (variant === "elf-shield") {
@@ -593,7 +608,29 @@ export function getClip(rig: Rig, action: string, variant?: SkinVariant): Clip {
         replace("fore", "rotation", [-0.75, -0.15, 0.1, -0.35]);
         replace("weapon", "rotation", [1.95, 1.65, 1.85, 1.48]);
         replace("armBack", "rotation", [1.25, 0.85, 0.4, 0.2]);
+      } else if (princess) {
+        replace("torso", "rotation", [-0.28, 0.46, 0.32, 0.14]);
+        replace("arm", "rotation", [-2.0, -0.5, -0.15, -0.48]);
+        replace("fore", "rotation", [-0.65, -0.1, 0.15, -0.38]);
+        replace("weapon", "rotation", [2.05, 1.65, 1.9, 1.44]);
+        replace("armBack", "rotation", [1.45, 0.95, 0.45, 0.3]);
       }
+    } else if (princess && action === "slam-warn") {
+      replace("hip", "y", [hip, hip - 7, hip - 12]);
+      replace("torso", "rotation", [0, -0.06, -0.1]);
+      replace("head", "rotation", [0, 0.04, 0.06]);
+      replace("arm", "rotation", [-0.45, -0.58, -0.66]);
+      replace("fore", "rotation", [-0.35, -0.22, -0.18]);
+      replace("weapon", "rotation", [1.35, 2.05, 2.35]);
+      replace("armBack", "rotation", [0.35, 1.05, 1.35]);
+      replace("wingBack", "scaleX", [1, 1.12, 1.2]);
+      replace("wingFront", "scaleX", [1, 1.12, 1.2]);
+    } else if (princess && action === "slam") {
+      replace("hip", "y", [hip - 14, hip + 6, hip + 2]);
+      replace("torso", "rotation", [-0.2, 0.45, 0.18]);
+      replace("arm", "rotation", [-2.7, -0.45, -0.1]);
+      replace("fore", "rotation", [-0.2, -0.1, -0.35]);
+      replace("weapon", "rotation", [2.4, 1.6, 1.45]);
     } else if (action === "recover") {
       replace("hip", "y", [hip + 3, hip + 2, hip]);
       replace("torso", "rotation", [0.12, 0.06, 0]);

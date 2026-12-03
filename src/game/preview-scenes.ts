@@ -29,6 +29,7 @@ export interface PreviewSceneOps {
   clearToast: () => void;
   syncGuardianArts: (count: number) => void;
   rematchBoss: (id: BossId) => void;
+  spawnPrincessPreview?: (mode: "dialog" | "combat") => void;
   unlockStoneZero: () => void;
   resetFraming: () => void;
   renderHud: () => void;
@@ -523,6 +524,23 @@ export function applyPreviewScene(
         seenAt: 0,
       },
     ];
+    ops.resetFraming();
+    ops.renderHud();
+    return true;
+  }
+  if (preview === "elf-princess-dialog" || preview === "elf-princess") {
+    ops.startFresh();
+    target.training = false;
+    target.guideEnabled = false;
+    ops.clearToast();
+    target.x = 34020;
+    target.y = GROUND_Y;
+    target.facing = 1;
+    target.region = 2;
+    target.safe = { x: target.x, y: target.y };
+    ops.spawnPrincessPreview?.(
+      preview === "elf-princess-dialog" ? "dialog" : "combat",
+    );
     ops.resetFraming();
     ops.renderHud();
     return true;

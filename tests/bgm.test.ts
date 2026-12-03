@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { BGM_TRACKS, resolveBgmCue, type BgmTrackId } from "../src/bgm.ts";
 import { defaultPreferences, parsePreferences } from "../src/preferences.ts";
 
-test("BGM 清单包含全部 10 首曲目且路径与增益合法", () => {
+test("BGM 清单包含全部 12 首曲目且路径与增益合法", () => {
   const expected: BgmTrackId[] = [
     "theme",
     "s1",
@@ -14,6 +14,8 @@ test("BGM 清单包含全部 10 首曲目且路径与增益合法", () => {
     "b2",
     "b3",
     "b4",
+    "p1",
+    "p2",
     "e00",
   ];
   assert.deepEqual(Object.keys(BGM_TRACKS).sort(), [...expected].sort());
@@ -223,5 +225,40 @@ test("偏好设置兼容并正确校验 bgmVolume", () => {
   assert.equal(
     parsePreferences(JSON.stringify({ bgmVolume: 0.75 })).bgmVolume,
     0.75,
+  );
+});
+
+test("晨星王女对峙圆舞曲 p1 与战斗双曲 p2 裁决正确", () => {
+  assert.deepEqual(
+    resolveBgmCue({
+      mode: "play",
+      started: true,
+      region: 2,
+      inEncounter: false,
+      princessMode: "dialog",
+    }),
+    { track: "p1", intensity: "normal", ducked: false },
+  );
+
+  assert.deepEqual(
+    resolveBgmCue({
+      mode: "play",
+      started: true,
+      region: 2,
+      inEncounter: true,
+      princessMode: "combat",
+    }),
+    { track: "p2", intensity: "normal", ducked: false },
+  );
+
+  assert.deepEqual(
+    resolveBgmCue({
+      mode: "play",
+      started: true,
+      region: 2,
+      inEncounter: true,
+      princessMode: "phase2",
+    }),
+    { track: "p2", intensity: "enraged", ducked: false },
   );
 });

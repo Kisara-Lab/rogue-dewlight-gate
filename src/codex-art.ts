@@ -1,5 +1,6 @@
 import type { BoonId } from "./boons.ts";
 import type { CodexEntry } from "./codex-data.ts";
+import { princessPortraitSvg } from "./princess-portrait.ts";
 import { boonIconSvg, creatureIconSvg, musicBarsMarkup } from "./ui-icons.ts";
 
 export function codexCrestSvg(): string {
@@ -38,6 +39,16 @@ function bossSpecimenGraphic(
       <circle cx="110" cy="74" r="14" fill="#ffe2aa33" />
     </g>`;
   }
+  if (artKey === "elf-princess") {
+    return `<g stroke="${accent}" fill="none" stroke-width="1.8" opacity="${opacity}">
+      <path d="M74 88L96 34L110 60L124 34L146 88Z" fill="#7044a836" />
+      <path d="M58 64Q84 46 98 76M162 64Q136 46 122 76" stroke="#f7b2e0" stroke-width="2" />
+      <line x1="110" y1="22" x2="110" y2="122" stroke="#fff6d6" stroke-width="2.2" />
+      <circle cx="70" cy="48" r="10" stroke="#ff8c52" fill="#ff8c5233" />
+      <circle cx="150" cy="48" r="10" stroke="#80e8ff" fill="#80e8ff33" />
+      <polygon points="110,22 117,34 110,46 103,34" fill="#ffe596" stroke="#fff9de" />
+    </g>`;
+  }
   return `<g stroke="${accent}" fill="none" stroke-width="1.8" opacity="${opacity}">
     <path d="M82 96C82 60 95 36 110 30C125 36 138 60 138 96Z" fill="${accent}22" />
     <path d="M76 58L94 42L110 54L126 42L144 58" />
@@ -50,6 +61,7 @@ function creatureSpecimenGraphic(entry: CodexEntry): string {
   const accent = entry.accent;
   const stroke = locked ? "#7da697" : accent;
   const fill = locked ? "#1a423d55" : `${accent}24`;
+
   let body = "";
   switch (entry.artKey) {
     case "spitter":
@@ -129,6 +141,10 @@ export function codexSpecimenSvg(entry: CodexEntry): string {
       </svg>
       ${entry.owned ? `<div class="codex-disc-eq">${musicBarsMarkup()}</div>` : ""}
     </div>`;
+  }
+
+  if (entry.kind === "boss" && entry.artKey === "elf-princess") {
+    return `<div class="codex-specimen-wrap">${princessPortraitSvg({ locked: !entry.unlocked })}</div>`;
   }
 
   let body = "";
