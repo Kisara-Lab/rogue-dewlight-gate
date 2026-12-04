@@ -8,7 +8,7 @@ import {
   type Enemy,
   type PlayerView,
 } from "../src/creature.ts";
-import { ELITES } from "../src/content/elites.ts";
+import { ELITES, computeEliteMaxHp } from "../src/content/elites.ts";
 import { stepProjectiles, type EnemyProjectile } from "../src/projectiles.ts";
 
 function makeElf(
@@ -25,7 +25,7 @@ function makeElf(
           ? 1
           : 4;
   const baseHp = type === 0 ? 3 : type === 1 || type === 2 ? 2 : 3;
-  const hp = baseHp + (ELITES[elite].hp ?? 0);
+  const hp = computeEliteMaxHp(baseHp, elite, "normal", 5);
   return {
     x,
     y: elite === "elf-chanter" ? 538 : 600,
@@ -76,29 +76,31 @@ function advance(
 
 test("银壁盾士：正面轻斩触发格挡并打开反击窗，绕背或重斩破甲可击碎护盾", () => {
   const shield = makeElf("elf-shield", 1000);
+  const startHp = shield.hp;
+  assert.equal(startHp, 24);
   shield.dir = -1; // Facing left toward player at x=900
 
   // Frontal light hit (direction +1 hitting a left-facing shield) -> blocked!
   const blocked = hurtCreature(shield, 1.0, 1, 20, false);
   assert.equal(blocked, "blocked");
-  assert.equal(shield.hp, 6);
+  assert.equal(shield.hp, startHp);
   assert.ok((shield.counterUntil ?? 0) > 1.0);
 
   // Backstab light hit (direction -1 from behind) -> lands cleanly!
   const backHit = hurtCreature(shield, 1.2, -1, 20, false);
   assert.equal(backHit, "hit");
-  assert.equal(shield.hp, 5);
+  assert.equal(shield.hp, startHp - 1);
 
   // Heavy armorBreak frontal hit -> breaks shield for 1.8s
   const heavyBreak = hurtCreature(shield, 1.5, 1, 45, true);
   assert.equal(heavyBreak, "hit");
-  assert.equal(shield.hp, 4);
+  assert.equal(shield.hp, startHp - 2);
   assert.ok((shield.elfShieldBrokenUntil ?? 0) >= 3.2);
 
   // Follow-up frontal light hit during shield break lands without blocking
   const follow = hurtCreature(shield, 2.0, 1, 20, false);
   assert.equal(follow, "hit");
-  assert.equal(shield.hp, 3);
+  assert.equal(shield.hp, startHp - 3);
 });
 
 test("精灵箭手：交替发射带预判的二连银箭与 3 点覆盖箭雨", () => {
@@ -230,4 +232,26 @@ test("精灵国军团编队协同：盾士居前护卫箭手与咏使，咏使�
     (archer.elfFormationX ?? 0) < (chanter.elfFormationX ?? 0),
     "chanter should hold furthest rear position",
   );
+});
+
+test("精灵国军团全员在普通与挑战难度下具备匹配终末区的总血池（86 / 112 HP）", () => {
+  const legion: readonly [
+    "elf-shield" | "elf-archer" | "elf-chanter" | "elf-blade",
+    number,
+  ][] = [
+    ["elf-shield", 3],
+    ["elf-archer", 2],
+    ["elf-chanter", 2],
+    ["elf-blade", 3],
+  ];
+  const normalTotal = legion.reduce(
+    (sum, [k, base]) => sum + computeEliteMaxHp(base, k, "normal", 5),
+    0,
+  );
+  const challengeTotal = legion.reduce(
+    (sum, [k, base]) => sum + computeEliteMaxHp(base, k, "challenge", 5),
+    0,
+  );
+  assert.equal(normalTotal, 86);
+  assert.equal(challengeTotal, 112);
 });

@@ -1,4 +1,5 @@
 import { DollHitController } from "@dewlight/action-a";
+import { isMajorOrLegionElite } from "./content/elites.ts";
 import { HIT_PROFILES } from "./content/hits.ts";
 import {
   juggleCorpse,
@@ -187,7 +188,11 @@ export function hurtCreature(
       ? time + 1.4
       : e.poiseEscape
         ? Math.min(e.cool, time + 0.25)
-        : time + 0.65;
+        : isMajorOrLegionElite(e.elite)
+          ? time + 0.42
+          : e.elite
+            ? time + 0.52
+            : time + 0.65;
     e.token = false;
     resetEliteCombatState(e);
     e.x = clamp(e.x + direction * 12, roamMin(e, t), roamMax(e, t));
@@ -246,6 +251,7 @@ export function reviveCreature(e: Enemy, time: number) {
   e.hurtAt = -999;
   e.diedAt = -999;
   e.bound = 0;
+  e.bindReadyAt = undefined;
   e.warn = 0;
   e.cool = 0;
   e.seenAt = undefined;

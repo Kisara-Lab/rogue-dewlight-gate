@@ -8,6 +8,7 @@ import {
   SKILLS,
   SKILL_IDS,
   SECOND_STAGE,
+  isArmorBreakingMove,
   isSkill,
   nextAttack,
   skillBlockText,
@@ -73,7 +74,12 @@ import { DollHitController } from "@dewlight/action-a";
 import { HIT_PROFILES, type Hit as HitContext } from "./content/hits.ts";
 import { BOSSES, BOSS_ORDER, type BossId } from "./content/bosses.ts";
 import { creatureKind } from "./content/creatures.ts";
-import { ELITES } from "./content/elites.ts";
+import {
+  ELITES,
+  computeEliteMaxHp,
+  isMajorOrLegionElite,
+} from "./content/elites.ts";
+import { resetEliteCombatState } from "./ai/elites.ts";
 import { isElfLegion } from "./ai/elf-legion.ts";
 import { CreatureDirector } from "./creature-art";
 import {
@@ -905,6 +911,7 @@ ui.addEventListener("change", (e) => {
     if (scene?.started) {
       save.difficulty = selectedDifficulty;
       scene.spawnBosses();
+      scene.rescaleElitesForDifficulty();
       persist();
     }
     render();
@@ -2126,11 +2133,12 @@ class Journey extends Phaser.Scene {
         e.elite === "elf-chanter" &&
         e.phase === "windup" &&
         e.elfChantMode === "buff";
-      const armorBreak =
-        !attack ||
-        hit.section === move.hits.length - 1 ||
-        streakBreak ||
-        riposteReady;
+      const armorBreak = isArmorBreakingMove(
+        move.kind,
+        hit.skill,
+        streakBreak,
+        riposteReady,
+      );
       const result = hurtCreature(
         e,
         now,
@@ -2535,6 +2543,21 @@ class Journey extends Phaser.Scene {
     this.guardianArts.forEach((art, i) =>
       art.actor.setVisible(i < list.length),
     );
+  }
+  rescaleElitesForDifficulty() {
+    for (const e of this.enemies) {
+      if (!e.elite || e.mirageOf || e.hp <= 0) continue;
+      if (!e.dormant && e.hp < (e.maxHp ?? e.hp)) continue;
+      const room = e.room ?? Math.max(0, Math.floor(e.x / ROOM_WIDTH));
+      const nextHp = computeEliteMaxHp(
+        creatureTuning(e).baseHp,
+        e.elite,
+        save.difficulty,
+        room,
+      );
+      e.hp = nextHp;
+      e.maxHp = nextHp;
+    }
   }
   retryGuardian() {
     if (
@@ -3118,10 +3141,13 @@ class Journey extends Phaser.Scene {
       );
       const elite = e.elite ? ELITES[e.elite] : undefined;
       const baseHp = creatureTuning(e).baseHp;
-      const hp = extra.hp ?? baseHp + (elite?.hp ?? 0);
+      const room = extra.room ?? Math.max(0, Math.floor(e.x / ROOM_WIDTH));
+      const hp =
+        extra.hp ?? computeEliteMaxHp(baseHp, e.elite, save.difficulty, room);
       return {
         ...e,
         ...extra,
+        room,
         home: e.x,
         floor: e.y,
         hp,
@@ -3156,6 +3182,7 @@ class Journey extends Phaser.Scene {
         makeEnemy(e, `wild-${i}`, {
           wild: true,
           ambient: true,
+          room: e.room,
         }),
       ),
       ...encounters.flatMap((a) => {
@@ -3165,6 +3192,7 @@ class Journey extends Phaser.Scene {
             const enemy = makeEnemy(e, `wave-${a.id}-${waveIndex + 1}-${i}`, {
               wild: true,
               arena: a.id,
+              room: a.room,
               wave: waveIndex + 1,
               dormant: true,
             });
@@ -3751,11 +3779,46 @@ class Journey extends Phaser.Scene {
             this.y,
             260,
           );
+          let bindResisted = false;
           if (t) {
             this.bindTarget = { x: t.x, y: t.y - 15 };
             this.effects.burst(t.x, t.y - 15, now, "bind", reduced);
             if (t.enemy) {
-              t.enemy.bound = now + 3;
+              if (t.enemy.elite === "elf-shield") {
+                t.enemy.elfShieldBrokenUntil = Math.max(
+                  t.enemy.elfShieldBrokenUntil ?? 0,
+                  now + 1.8,
+                );
+              }
+              if (
+                t.enemy.elite === "elf-chanter" &&
+                t.enemy.phase === "windup" &&
+                t.enemy.elfChantMode === "buff"
+              ) {
+                this.onChantInterrupted(t.enemy, now, this.facing);
+                t.enemy.phase = "recover";
+                t.enemy.phaseAt = now;
+                t.enemy.warn = 0;
+                t.enemy.cool = now + 1.4;
+                t.enemy.token = false;
+                resetEliteCombatState(t.enemy);
+              }
+              if (isMajorOrLegionElite(t.enemy.elite)) {
+                if (now < (t.enemy.bindReadyAt ?? -999)) {
+                  bindResisted = true;
+                  this.spawnFloatText(
+                    "藤缚抗性",
+                    t.enemy.x,
+                    t.enemy.y - 68,
+                    "#c6e8a6",
+                  );
+                } else {
+                  t.enemy.bound = now + 2.0;
+                  t.enemy.bindReadyAt = now + 4.5;
+                }
+              } else {
+                t.enemy.bound = now + 3;
+              }
               if (stats.synergyRootQuake && t.enemy.hp > 0) {
                 hurtCreature(t.enemy, now, this.facing, 12, true);
                 this.spawnFloatText(
@@ -3777,7 +3840,11 @@ class Journey extends Phaser.Scene {
             this.spawnFloatText("净化毒池!", this.x, this.y - 72, "#a8f7dc");
           toast(
             t?.enemy
-              ? "藤蔓轻轻缠住了影子 · 3 秒"
+              ? bindResisted
+                ? "高阶敌影触发藤缚抗性 · 破盾与打断仍生效"
+                : isMajorOrLegionElite(t.enemy.elite)
+                  ? "藤蔓缠住了强敌 · 2 秒"
+                  : "藤蔓轻轻缠住了影子 · 3 秒"
               : t?.platform
                 ? "藤蔓托住了玻璃平台 · 5 秒"
                 : "藤蔓净化了地面毒露 · 恢复安全区",
@@ -4291,9 +4358,11 @@ class Journey extends Phaser.Scene {
           a.wardShield = 1;
           a.elfBuffUntil = now + 3.5;
           if (!a.elfHealedOnce && a.hp < (a.maxHp ?? a.hp)) {
-            a.hp += 1;
+            const max = a.maxHp ?? a.hp;
+            const heal = Math.max(2, Math.round(max * 0.2));
+            a.hp = Math.min(max, a.hp + heal);
             a.elfHealedOnce = true;
-            this.spawnFloatText("+1 ♥ 星辉", a.x, a.y - 72, "#ffe694");
+            this.spawnFloatText(`+${heal} ♥ 星辉`, a.x, a.y - 72, "#ffe694");
           } else {
             this.spawnFloatText("星辉祝福!", a.x, a.y - 72, "#f3d67a");
           }

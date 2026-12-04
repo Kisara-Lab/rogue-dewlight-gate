@@ -1,6 +1,6 @@
 import { createGuardian, type DewGuardian, type Difficulty } from "../boss.ts";
 import { BOSSES, type BossId } from "../content/bosses.ts";
-import { ELITES } from "../content/elites.ts";
+import { ELITES, computeEliteMaxHp } from "../content/elites.ts";
 import { creatureTuning, type Enemy } from "../creature.ts";
 import { encounters, GROUND_Y } from "../level.ts";
 
@@ -144,6 +144,12 @@ export function applyPreviewScene(
     target.facing = 1;
     target.region = 1;
     target.safe = { x: target.x, y: target.y };
+    const thunderHp = computeEliteMaxHp(
+      creatureTuning({ type: 4 }).baseHp,
+      "thunder",
+      ops.difficulty,
+      2,
+    );
     target.enemies = [-240, 240].map((offset, idx) => {
       const ex = 1280 + offset;
       return {
@@ -152,8 +158,8 @@ export function applyPreviewScene(
         home: ex,
         floor: GROUND_Y,
         type: 4,
-        hp: 5,
-        maxHp: 5,
+        hp: thunderHp,
+        maxHp: thunderHp,
         elite: "thunder" as const,
         eliteName: ELITES.thunder.name,
         dir: offset < 0 ? 1 : -1,
@@ -235,6 +241,12 @@ export function applyPreviewScene(
     target.facing = 1;
     target.region = 1;
     target.safe = { x: target.x, y: target.y };
+    const lotusHp = computeEliteMaxHp(
+      creatureTuning({ type: 2 }).baseHp,
+      "lotus",
+      ops.difficulty,
+      2,
+    );
     target.enemies = [-310, 310].map((offset, idx) => {
       const ex = 1280 + offset;
       return {
@@ -243,8 +255,8 @@ export function applyPreviewScene(
         home: ex,
         floor: GROUND_Y,
         type: 2,
-        hp: 5,
-        maxHp: 5,
+        hp: lotusHp,
+        maxHp: lotusHp,
         elite: "lotus" as const,
         eliteName: ELITES.lotus.name,
         dir: offset < 0 ? 1 : -1,
@@ -280,6 +292,12 @@ export function applyPreviewScene(
     target.facing = 1;
     target.region = 2;
     target.safe = { x: target.x, y: target.y };
+    const knightHp = computeEliteMaxHp(
+      creatureTuning({ type: 3 }).baseHp,
+      "knight",
+      ops.difficulty,
+      3,
+    );
     target.enemies = [
       {
         x: 1520,
@@ -287,8 +305,8 @@ export function applyPreviewScene(
         home: 1520,
         floor: GROUND_Y,
         type: 3,
-        hp: 7,
-        maxHp: 7,
+        hp: knightHp,
+        maxHp: knightHp,
         elite: "knight" as const,
         eliteName: ELITES.knight.name,
         dir: -1,
@@ -328,7 +346,6 @@ export function applyPreviewScene(
     const specs: readonly {
       elite: "elf-shield" | "elf-archer" | "elf-chanter" | "elf-blade";
       type: number;
-      hp: number;
       ex: number;
       y: number;
       extra?: Partial<Enemy>;
@@ -336,21 +353,18 @@ export function applyPreviewScene(
       {
         elite: "elf-shield",
         type: 0,
-        hp: 6,
         ex: 33830,
         y: GROUND_Y,
       },
       {
         elite: "elf-archer",
         type: 2,
-        hp: 4,
         ex: 33935,
         y: GROUND_Y,
       },
       {
         elite: "elf-chanter",
         type: 1,
-        hp: 4,
         ex: 34045,
         y: GROUND_Y - 56,
         extra: { phase: "windup", elfChantMode: "buff", warn: 0.6 },
@@ -358,41 +372,48 @@ export function applyPreviewScene(
       {
         elite: "elf-blade",
         type: 4,
-        hp: 8,
         ex: 34155,
         y: GROUND_Y,
         extra: { elfEnchant: "arcane", elfEnchantUntil: 999 },
       },
     ];
-    target.enemies = specs.map((s, idx) => ({
-      x: s.ex,
-      y: s.y,
-      home: s.ex,
-      floor: GROUND_Y,
-      type: s.type,
-      hp: s.hp,
-      maxHp: s.hp,
-      elite: s.elite,
-      eliteName: ELITES[s.elite].name,
-      dir: -1,
-      bound: 0,
-      warn: 0,
-      cool: 999,
-      id: `elf-showcase-${idx}`,
-      phase: "idle" as unknown as Enemy["phase"],
-      phaseAt: 0,
-      hurtAt: -999,
-      diedAt: -999,
-      attackDir: -1,
-      attackHit: false,
-      gait: 0,
-      minX: 33580,
-      maxX: 34660,
-      edgeMin: 33560,
-      edgeMax: 34680,
-      seenAt: 0,
-      ...s.extra,
-    }));
+    target.enemies = specs.map((s, idx) => {
+      const hp = computeEliteMaxHp(
+        creatureTuning({ type: s.type }).baseHp,
+        s.elite,
+        ops.difficulty,
+        5,
+      );
+      return {
+        x: s.ex,
+        y: s.y,
+        home: s.ex,
+        floor: GROUND_Y,
+        type: s.type,
+        hp,
+        maxHp: hp,
+        elite: s.elite,
+        eliteName: ELITES[s.elite].name,
+        dir: -1,
+        bound: 0,
+        warn: 0,
+        cool: 999,
+        id: `elf-showcase-${idx}`,
+        phase: "idle" as unknown as Enemy["phase"],
+        phaseAt: 0,
+        hurtAt: -999,
+        diedAt: -999,
+        attackDir: -1,
+        attackHit: false,
+        gait: 0,
+        minX: 33580,
+        maxX: 34660,
+        edgeMin: 33560,
+        edgeMax: 34680,
+        seenAt: 0,
+        ...s.extra,
+      };
+    });
     // Normalize phase to engage unless explicitly overridden
     for (const e of target.enemies) {
       if ((e.phase as string) === "idle") e.phase = "engage";
@@ -414,7 +435,6 @@ export function applyPreviewScene(
     const legionSpecs: readonly {
       elite: "elf-shield" | "elf-blade" | "elf-archer" | "elf-chanter";
       type: number;
-      hp: number;
       ex: number;
       y: number;
       cool: number;
@@ -422,7 +442,6 @@ export function applyPreviewScene(
       {
         elite: "elf-shield",
         type: 0,
-        hp: 6,
         ex: 34040,
         y: GROUND_Y,
         cool: 0.45,
@@ -430,7 +449,6 @@ export function applyPreviewScene(
       {
         elite: "elf-blade",
         type: 4,
-        hp: 8,
         ex: 34140,
         y: GROUND_Y,
         cool: 0.25,
@@ -438,7 +456,6 @@ export function applyPreviewScene(
       {
         elite: "elf-archer",
         type: 2,
-        hp: 4,
         ex: 34250,
         y: GROUND_Y,
         cool: 0.55,
@@ -446,40 +463,47 @@ export function applyPreviewScene(
       {
         elite: "elf-chanter",
         type: 1,
-        hp: 4,
         ex: 34360,
         y: GROUND_Y - 62,
         cool: 0.2,
       },
     ];
-    target.enemies = legionSpecs.map((s, idx) => ({
-      x: s.ex,
-      y: s.y,
-      home: s.ex,
-      floor: GROUND_Y,
-      type: s.type,
-      hp: s.hp,
-      maxHp: s.hp,
-      elite: s.elite,
-      eliteName: ELITES[s.elite].name,
-      dir: -1,
-      bound: 0,
-      warn: 0,
-      cool: s.cool,
-      id: `elf-legion-preview-${idx}`,
-      phase: "engage" as const,
-      phaseAt: 0,
-      hurtAt: -999,
-      diedAt: -999,
-      attackDir: -1,
-      attackHit: false,
-      gait: 0,
-      minX: 33600,
-      maxX: 34620,
-      edgeMin: 33560,
-      edgeMax: 34680,
-      seenAt: 0,
-    }));
+    target.enemies = legionSpecs.map((s, idx) => {
+      const hp = computeEliteMaxHp(
+        creatureTuning({ type: s.type }).baseHp,
+        s.elite,
+        ops.difficulty,
+        5,
+      );
+      return {
+        x: s.ex,
+        y: s.y,
+        home: s.ex,
+        floor: GROUND_Y,
+        type: s.type,
+        hp,
+        maxHp: hp,
+        elite: s.elite,
+        eliteName: ELITES[s.elite].name,
+        dir: -1,
+        bound: 0,
+        warn: 0,
+        cool: s.cool,
+        id: `elf-legion-preview-${idx}`,
+        phase: "engage" as const,
+        phaseAt: 0,
+        hurtAt: -999,
+        diedAt: -999,
+        attackDir: -1,
+        attackHit: false,
+        gait: 0,
+        minX: 33600,
+        maxX: 34620,
+        edgeMin: 33560,
+        edgeMax: 34680,
+        seenAt: 0,
+      };
+    });
     ops.resetFraming();
     ops.renderHud();
     return true;
@@ -494,6 +518,12 @@ export function applyPreviewScene(
     target.facing = 1;
     target.region = 2;
     target.safe = { x: target.x, y: target.y };
+    const bladeHp = computeEliteMaxHp(
+      creatureTuning({ type: 4 }).baseHp,
+      "elf-blade",
+      ops.difficulty,
+      5,
+    );
     target.enemies = [
       {
         x: 34180,
@@ -501,8 +531,8 @@ export function applyPreviewScene(
         home: 34180,
         floor: GROUND_Y,
         type: 4,
-        hp: 8,
-        maxHp: 8,
+        hp: bladeHp,
+        maxHp: bladeHp,
         elite: "elf-blade" as const,
         eliteName: ELITES["elf-blade"].name,
         dir: -1,
