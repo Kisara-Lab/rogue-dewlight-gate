@@ -576,7 +576,7 @@ export function buildCodexEntries(
       kind: "elite",
       artKey: ek,
       title: `精英 · ${el.name}`,
-      subtitle: `词缀强化 · +${el.hp} HP · 击破奖励 ${el.dropEnergy} 光能`,
+      subtitle: `词缀强化 · +${el.hp} HP（挑战 1.3×） · 击破奖励 ${el.dropEnergy} 光能`,
       tag: "ELITE AFFIX",
       accent: em.accent,
       unlocked,
@@ -589,8 +589,8 @@ export function buildCodexEntries(
       stats: [
         {
           label: "额外生命",
-          value: `+${el.hp} HP`,
-          pct: Math.round((el.hp / 2) * 100),
+          value: `+${el.hp} HP（挑战 1.3×）`,
+          pct: Math.min(100, Math.round((el.hp / 27) * 100)),
           tone: "gold",
         },
         {

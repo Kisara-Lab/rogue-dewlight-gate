@@ -5,6 +5,7 @@ import Phaser from "phaser";
 import { creatureKind, type CreatureKind } from "./content/creatures.ts";
 import type { ActorKind, SkinVariant } from "./content/rigs.ts";
 import { elfWindupDuration, isElfLegion } from "./ai/elf-legion.ts";
+import { isMajorOrLegionElite } from "./content/elites.ts";
 import {
   drawElfChanterLinks,
   drawElfUnitVfx,
@@ -595,8 +596,6 @@ export class CreatureDirector {
         Math.abs(e.x - playerX) < 480 &&
         (e.hp < totalHp || e.phase !== "patrol" || bound || !!e.elite)
       ) {
-        const barW = (totalHp - 1) * 9 + 7;
-        const startX = e.x - barW / 2;
         const barY =
           e.y -
           (isElfLegion(e)
@@ -608,14 +607,64 @@ export class CreatureDirector {
                 : kind === "spore"
                   ? 70
                   : 65);
-        g.fillStyle(0x0c2228, 0.68);
-        g.fillRoundedRect(startX - 4, barY - 3, barW + 8, 9, 3);
-        for (let n = 0; n < totalHp; n++) {
-          g.fillStyle(
-            n < e.hp ? (e.elite ? 0xffd28a : 0xddd7a5) : 0x36585a,
-            0.94,
-          );
-          g.fillRoundedRect(startX + n * 9, barY, 7, 3, 1);
+        if (totalHp <= 8) {
+          const barW = (totalHp - 1) * 9 + 7;
+          const startX = e.x - barW / 2;
+          g.fillStyle(0x0c2228, 0.68);
+          g.fillRoundedRect(startX - 4, barY - 3, barW + 8, 9, 3);
+          for (let n = 0; n < totalHp; n++) {
+            g.fillStyle(
+              n < e.hp ? (e.elite ? 0xffd28a : 0xddd7a5) : 0x36585a,
+              0.94,
+            );
+            g.fillRoundedRect(startX + n * 9, barY, 7, 3, 1);
+          }
+        } else {
+          const barW =
+            e.elite === "elf-blade"
+              ? 74
+              : isElfLegion(e)
+                ? 68
+                : isMajorOrLegionElite(e.elite)
+                  ? 64
+                  : 54;
+          const barH = 5;
+          const startX = e.x - barW / 2;
+          g.fillStyle(0x0c2228, 0.78);
+          g.fillRoundedRect(startX - 2, barY - 2, barW + 4, barH + 4, 2.5);
+          const borderColor = isElfLegion(e)
+            ? 0xe5cf94
+            : isMajorOrLegionElite(e.elite)
+              ? 0xf2b97e
+              : 0xdcc28c;
+          g.lineStyle(1.1, borderColor, 0.62);
+          g.strokeRoundedRect(startX - 2, barY - 2, barW + 4, barH + 4, 2.5);
+          if ((e.wardShield ?? 0) > 0) {
+            g.lineStyle(1.8, 0x8cf7dc, 0.9);
+            g.strokeRoundedRect(
+              startX - 3.5,
+              barY - 3.5,
+              barW + 7,
+              barH + 7,
+              3.5,
+            );
+          }
+          const ratio = Math.max(0, Math.min(1, e.hp / totalHp));
+          const fillW = Math.max(e.hp > 0 ? 3 : 0, Math.round(barW * ratio));
+          if (fillW > 0) {
+            const fillColor = isElfLegion(e)
+              ? 0xf2d179
+              : isMajorOrLegionElite(e.elite)
+                ? 0xffae66
+                : 0xffd28a;
+            g.fillStyle(fillColor, 0.95);
+            g.fillRoundedRect(startX, barY, fillW, barH, 1.5);
+          }
+          g.lineStyle(1, 0x0c2228, 0.55);
+          for (let mark = 5; mark < totalHp; mark += 5) {
+            const mx = startX + (barW * mark) / totalHp;
+            g.lineBetween(mx, barY, mx, barY + barH);
+          }
         }
       }
     });

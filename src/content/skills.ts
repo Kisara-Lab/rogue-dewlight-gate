@@ -321,6 +321,22 @@ export const SKILL_IDS: readonly SkillId[] = ["branch", "rise", "bloom"];
 export const isSkill = (id: MoveId): id is SkillId =>
   MOVES[id].kind === "skill";
 
+/** Whether a player strike cracks frontal shields, super-armor, and resets light-hit poise buildup. */
+export function isArmorBreakingMove(
+  kind: GameMove["kind"],
+  skill: MoveId,
+  streakBreak = false,
+  riposteReady = false,
+): boolean {
+  return (
+    kind !== "attack" ||
+    skill === "slash3" ||
+    skill === "pogo" ||
+    streakBreak ||
+    riposteReady
+  );
+}
+
 /** Seconds after a swing starts in which the next press continues the combo. */
 const COMBO_WINDOW = 0.85;
 /** Which sword attack the next press performs: three ground swings in a row

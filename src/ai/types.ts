@@ -128,6 +128,10 @@ export interface Enemy {
   dormant?: boolean;
   /** Encounter that wakes this creature. */
   arena?: string;
+  /** World room index used for late-region scaling. */
+  room?: number;
+  /** Cooldown timestamp before major/legion elites may be bound again. */
+  bindReadyAt?: number;
   /** Which wave of the encounter it belongs to. */
   wave?: number;
   /** Simulated time at which an ambient creature may come back. */

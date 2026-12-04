@@ -10,6 +10,8 @@ import {
   type Enemy,
 } from "../src/creature.ts";
 import { CREATURES } from "../src/content/creatures.ts";
+import { computeEliteMaxHp } from "../src/content/elites.ts";
+import { isArmorBreakingMove } from "../src/content/skills.ts";
 
 const spawn = (id: string): Enemy => ({
   x: 1000,
@@ -477,4 +479,49 @@ test("runeblade knight gains temporary poise armor after 3 consecutive light hit
   // Heavy armorBreak still cracks through poise armor cleanly.
   hurtCreature(knight, 1.8, 1, 30, true);
   assert.equal(knight.phase, "recover");
+});
+
+test("isArmorBreakingMove distinguishes light swings from finishers, pogo, skills, and ripostes", () => {
+  assert.equal(isArmorBreakingMove("attack", "slash1"), false);
+  assert.equal(isArmorBreakingMove("attack", "slash2"), false);
+  assert.equal(isArmorBreakingMove("attack", "air"), false);
+  assert.equal(isArmorBreakingMove("attack", "slash3"), true);
+  assert.equal(isArmorBreakingMove("attack", "pogo"), true);
+  assert.equal(isArmorBreakingMove("skill", "branch"), true);
+  assert.equal(isArmorBreakingMove("blink", "branch2"), true);
+  assert.equal(isArmorBreakingMove("attack", "slash1", true, false), true);
+  assert.equal(isArmorBreakingMove("attack", "slash2", false, true), true);
+});
+
+test("computeEliteMaxHp scales classic elites by region & difficulty and major elites by difficulty", () => {
+  assert.equal(computeEliteMaxHp(3, undefined, "challenge", 5), 3);
+  assert.equal(computeEliteMaxHp(3, "thorn", "normal", 0), 12);
+  assert.equal(computeEliteMaxHp(3, "thorn", "normal", 5), 14);
+  assert.equal(computeEliteMaxHp(3, "thorn", "challenge", 5), 18);
+  assert.equal(computeEliteMaxHp(3, "thunder", "normal", 2), 18);
+  assert.equal(computeEliteMaxHp(3, "thunder", "challenge", 2), 23);
+  assert.equal(computeEliteMaxHp(5, "knight", "normal", 3), 26);
+  assert.equal(computeEliteMaxHp(5, "knight", "challenge", 3), 34);
+});
+
+test("post-hit recovery cooldown tightens for classic and major/legion elites", () => {
+  const mob = spawn("mob-cool");
+  mob.hp = 6;
+  mob.maxHp = 6;
+  hurtCreature(mob, 10, 1, 12, false);
+  assert.ok(Math.abs(mob.cool - 10.65) < 1e-6);
+
+  const classic = spawn("classic-cool");
+  classic.elite = "venom";
+  classic.hp = 10;
+  classic.maxHp = 10;
+  hurtCreature(classic, 10, 1, 12, false);
+  assert.ok(Math.abs(classic.cool - 10.52) < 1e-6);
+
+  const major = spawn("major-cool");
+  major.elite = "knight";
+  major.hp = 26;
+  major.maxHp = 26;
+  hurtCreature(major, 10, 1, 12, false);
+  assert.ok(Math.abs(major.cool - 10.42) < 1e-6);
 });
