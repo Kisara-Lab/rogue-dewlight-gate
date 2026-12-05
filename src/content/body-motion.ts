@@ -210,3 +210,44 @@ export function lotusBody(pose: Pose, input: ActorInput, state: ActorState) {
     pose.head.rotation += kick * 0.65;
   }
 }
+
+/** Starlight Chanter: buoyant arcane float, pulsing chant wings, and staff focus lean. */
+export function chanterBody(pose: Pose, input: ActorInput, state: ActorState) {
+  elfFloatBody(pose, input, state);
+  const cast = clamp(input.castCharge ?? 0, 0, 1);
+  if (cast > 0.04 && state.layers.reaction.weight < 0.35) {
+    const pulse = input.reduced ? 0 : Math.sin(input.clock * 8.2);
+    pose.wingBack.rotation -= 0.18 * cast + pulse * 0.08 * cast;
+    pose.wingFront.rotation += 0.18 * cast + pulse * 0.08 * cast;
+  }
+}
+
+/** Runeblade Knight: heavy armored gait stride and greatsword momentum follow-through. */
+export function knightBody(pose: Pose, input: ActorInput, state: ActorState) {
+  const { rig, gait, layers } = state;
+  const reaction = layers.reaction.weight;
+  const phase = gait * Math.PI * 2;
+  const moving = clamp(Math.abs(input.vx) / rig.motion.swaySpeed);
+  const weight = moving * (1 - reaction);
+  pose.hip.x += Math.sin(phase) * weight * rig.motion.swayAmount;
+  pose.torso.rotation -= Math.sin(phase - 0.25) * weight * 0.05;
+  if ((input.hitFlash ?? 0) > 0 && !input.reduced && reaction < 0.25) {
+    const side = -Math.sign((input.hitDirection ?? 1) * input.facing || -1);
+    pose.torso.rotation += (input.hitFlash ?? 0) * 0.08 * side;
+  }
+}
+
+/** Silverwall Shieldbearer: braced phalanx stance & flinch dampened behind tower shield. */
+export function shieldBody(pose: Pose, input: ActorInput, state: ActorState) {
+  const { rig, gait, layers } = state;
+  const reaction = layers.reaction.weight;
+  const phase = gait * Math.PI * 2;
+  const moving = clamp(Math.abs(input.vx) / rig.motion.swaySpeed);
+  const weight = moving * (1 - reaction);
+  pose.hip.x += Math.sin(phase) * weight * rig.motion.swayAmount * 0.7;
+  const brace = clamp(input.guardBrace ?? 0, 0, 1);
+  if (brace > 0.05 && !input.guardBroken && reaction < 0.35) {
+    pose.hip.y += 2.2 * brace;
+    pose.torso.rotation += 0.09 * brace;
+  }
+}

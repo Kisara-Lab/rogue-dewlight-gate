@@ -141,6 +141,8 @@ export function emitEliteWindupEvents(
   }
   if (t.attackMode === "slam" && e.elite === "knight") {
     e.windupDur = undefined;
+    if (e.knightSkill === "snare" || e.knightSkill === "cleave")
+      e.knightLastSkill = e.knightSkill;
     if (e.knightSkill === "cleave") {
       events?.push({
         kind: "knight-cleave",

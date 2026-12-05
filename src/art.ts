@@ -18,7 +18,7 @@ import { createActor } from "./content/actors.ts";
 import { heroAction } from "./action-drivers";
 import type { DollHitState } from "@dewlight/action-a";
 import type { Platform } from "./level";
-import { stones } from "./level";
+import { stones, samplePlatformHeight } from "./level";
 import { sanctuaryTexture } from "./sanctuary";
 import { LightFalls } from "./light-falls";
 import { GardenArchitecture } from "./garden-architecture";
@@ -930,15 +930,22 @@ export class ArtDirector {
           parryGuardAge: pose.parryGuardAge,
           dashLungeAt: pose.dashLungeAt,
           landAt: this.landedAt,
-          support: platform
-            ? {
-                id: pose.groundIndex!,
-                x: platform.x,
-                y: platform.y,
-                left: platform.x,
-                right: platform.x + platform.w,
-              }
-            : undefined,
+          support:
+            pose.support ??
+            (platform
+              ? {
+                  id: pose.groundIndex!,
+                  x: platform.x,
+                  y: platform.y,
+                  left: platform.x,
+                  right: platform.x + platform.w,
+                  slope: platform.slope,
+                  heightAt:
+                    platform.slope || platform.steps
+                      ? (wx: number) => samplePlatformHeight(platform, wx)
+                      : undefined,
+                }
+              : undefined),
         },
         reduced,
       ),

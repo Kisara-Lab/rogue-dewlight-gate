@@ -140,6 +140,7 @@ export function hurtCreature(
     e.elite === "elf-chanter" &&
     e.phase === "windup" &&
     e.elfChantMode === "buff";
+  if (chantBroken) e.elfChantInterruptedUntil = time + 1.15;
   const liveSporeFuse =
     t.attackMode === "explode" &&
     e.phase === "windup" &&
@@ -331,6 +332,7 @@ export function staggerCreature(e: Enemy, time: number, direction: number) {
   const parriedElfShield = e.elite === "elf-shield";
   const parriedElfBlade = e.elite === "elf-blade";
   if (parriedElfShield) e.elfShieldBrokenUntil = time + 2.2;
+  if (parriedKnight) e.knightStaggerUntil = time + 1.8;
   e.hurtAt = time;
   e.hitDirection = direction;
   e.phase = "recover";
@@ -557,6 +559,7 @@ export function stepCreature(
               ? 0.12
               : 0.35
             : t.cooldown * (low ? t.lowCooldown : 1));
+        e.knightLastSkill = knightSnare ? "snare" : "cleave";
         e.knightSkill = undefined;
         e.token = false;
         const postAway = player.x < e.x ? 1 : -1;

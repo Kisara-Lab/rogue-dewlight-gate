@@ -99,6 +99,7 @@ import {
 } from "./creature";
 import {
   platforms,
+  samplePlatformHeight,
   beadId,
   stones,
   prisms,
@@ -147,6 +148,7 @@ import {
 } from "./game/hazards.ts";
 import { applyPreviewScene } from "./game/preview-scenes.ts";
 import { drawWorldInteractables } from "./game/world-draw.ts";
+import type { HeroPose } from "./hero-aura.ts";
 import {
   fresh,
   parseSave,
@@ -1040,7 +1042,10 @@ class Journey extends Phaser.Scene {
   private thunderBolts: ThunderBolt[] = [];
   snaredUntil = -999;
   private snareBreakUntil = -999;
+  snareStruggleAt = -999;
+  snareBreakAt = -999;
   chilledUntil = -999;
+  statusPreview?: HeroPose["statusPreview"];
   private lotusMines: LotusMine[] = [];
   private knightSnares: KnightSnare[] = [];
   private elfHazards: ElfHazard[] = [];
@@ -1082,7 +1087,10 @@ class Journey extends Phaser.Scene {
     this.elfHazards = [];
     this.snaredUntil = -999;
     this.snareBreakUntil = -999;
+    this.snareStruggleAt = -999;
+    this.snareBreakAt = -999;
     this.chilledUntil = -999;
+    this.statusPreview = undefined;
     this.drops = [];
     this.princess = null;
     this.princessArt?.hide();
@@ -2445,6 +2453,10 @@ class Journey extends Phaser.Scene {
   freezePreviewAi = false;
   previewLotusPose: string | null = null;
   private previewLotusCycleAt = -999;
+  terrainPreviewMode?: "steps" | "slope" | "edge" | "wall";
+  terrainG?: Phaser.GameObjects.Graphics;
+  support?: HeroPose["support"];
+  wallContact?: HeroPose["wallContact"];
   hitDirection = 0;
   readonly doll = new DollHitController(HIT_PROFILES);
   private hitSerial = 0;
@@ -3108,6 +3120,9 @@ class Journey extends Phaser.Scene {
     this.freezePreviewAi = false;
     this.previewLotusPose = null;
     this.previewLotusCycleAt = -999;
+    this.terrainPreviewMode = undefined;
+    this.support = undefined;
+    this.wallContact = undefined;
     this.attackAt = -999;
     this.dashAt = -999;
     this.bindAt = -999;
@@ -3303,6 +3318,9 @@ class Journey extends Phaser.Scene {
   }
   step(dt: number) {
     const now = this.clock;
+    if (this.freezePreviewAi && this.terrainPreviewMode) {
+      return;
+    }
     const previousX = this.x;
     const locked = this.doll.state.active;
     const snared = !locked && now < this.snaredUntil;
@@ -3535,12 +3553,14 @@ class Journey extends Phaser.Scene {
       } else this.jumpAt = now;
     }
     if (snared && (this.pressed("SPACE") || this.pressed("SHIFT"))) {
+      this.snareStruggleAt = now;
       this.snaredUntil -= 0.38;
       this.effects.burst(this.x, this.y - 26, now, "hit", reduced);
       sfx.play("ui", 620);
       if (this.snaredUntil <= now) {
         this.snaredUntil = -999;
         this.snareBreakUntil = now + 0.35;
+        this.snareBreakAt = now;
         this.spawnFloatText("挣脱魔链!", this.x, this.y - 76, "#e8bdff");
       } else {
         this.spawnFloatText("挣脱中!", this.x, this.y - 68, "#d49eff");
@@ -3667,6 +3687,20 @@ class Journey extends Phaser.Scene {
         this.onGround = false;
         this.lastGround = -999;
         this.jumpAt = -999;
+        sfx.play("jump");
+      } else if (this.wallContact && !snared) {
+        const pushDir = -this.wallContact.side;
+        this.vx = pushDir * 340;
+        this.vy = -510;
+        this.facing = pushDir;
+        this.jumpCuttable = true;
+        this.onGround = false;
+        this.groundIndex = -1;
+        this.lastGround = -999;
+        this.launchAt = now;
+        this.jumpAt = -999;
+        this.wallContact = undefined;
+        this.effects.burst(this.x, this.y - 24, now, "jump", reduced);
         sfx.play("jump");
       } else if (this.airJumps > 0) {
         this.airJumps--;
@@ -3817,6 +3851,7 @@ class Journey extends Phaser.Scene {
                 t.enemy.phase === "windup" &&
                 t.enemy.elfChantMode === "buff"
               ) {
+                t.enemy.elfChantInterruptedUntil = now + 1.25;
                 this.onChantInterrupted(t.enemy, now, this.facing);
                 t.enemy.phase = "recover";
                 t.enemy.phaseAt = now;
@@ -3911,8 +3946,16 @@ class Journey extends Phaser.Scene {
             this.x = boss.x + 48;
         }
     const arena = this.arena;
-    if (!locked && arena)
-      this.x = Phaser.Math.Clamp(this.x, arena.left + 15, arena.right - 15);
+    let detectedWall: { side: -1 | 1; x: number } | undefined;
+    if (!locked && arena) {
+      if (this.x <= arena.left + 15) {
+        this.x = arena.left + 15;
+        if (move < 0) detectedWall = { side: -1, x: arena.left };
+      } else if (this.x >= arena.right - 15) {
+        this.x = arena.right - 15;
+        if (move > 0) detectedWall = { side: 1, x: arena.right };
+      }
+    }
     if (dollArena) {
       const bounded = Phaser.Math.Clamp(
         this.x,
@@ -3934,6 +3977,7 @@ class Journey extends Phaser.Scene {
       ) {
         this.x = room.gate - 15;
         if (locked) this.vx = 0;
+        if (move > 0) detectedWall = { side: 1, x: room.gate };
         this.notifyClosedGate(roomIndex, now);
       }
       if (
@@ -3950,6 +3994,10 @@ class Journey extends Phaser.Scene {
       if (sealed !== this.x) {
         this.x = sealed;
         this.vx = locked ? this.doll.wall(this.vx) : 0;
+        if (sealed === seal.left && move < 0)
+          detectedWall = { side: -1, x: seal.left - 15 };
+        else if (sealed === seal.right && move > 0)
+          detectedWall = { side: 1, x: seal.right + 15 };
       }
     }
     if (skillStep.launch !== null) {
@@ -3976,24 +4024,33 @@ class Journey extends Phaser.Scene {
     this.groundIndex = -1;
     if (this.vy >= 0) {
       let landing = -1;
+      let landingY = 0;
       for (let i = 0; i < platforms.length; i++) {
         const p = platforms[i];
         if (i === this.dropIndex && now < this.dropUntil) continue;
+        const py = p.slope || p.steps ? samplePlatformHeight(p, this.x) : p.y;
+        const prevPy =
+          p.slope || p.steps
+            ? samplePlatformHeight(p, previousX)
+            : (p.prevY ?? p.y);
         if (
           this.x + 13 > p.x &&
           this.x - 13 < p.x + p.w &&
-          oldY <= Math.max(p.y, p.prevY ?? p.y) + 9 &&
-          this.y >= p.y
+          oldY <= Math.max(py, prevPy) + 9 &&
+          this.y >= py
         ) {
-          if (landing < 0 || p.y < platforms[landing].y) landing = i;
+          if (landing < 0 || py < landingY) {
+            landing = i;
+            landingY = py;
+          }
         }
       }
       if (landing >= 0) {
         const p = platforms[landing];
         if (this.vy > 180)
-          this.effects.burst(this.x, p.y, now, "land", reduced);
+          this.effects.burst(this.x, landingY, now, "land", reduced);
         if (!wasGrounded) this.landingSpeed = this.vy;
-        this.y = p.y;
+        this.y = landingY;
         this.vy = locked ? this.doll.land(this.vy) : 0;
         this.onGround = this.vy >= 0;
         this.groundIndex = this.onGround ? landing : -1;
@@ -4007,6 +4064,36 @@ class Journey extends Phaser.Scene {
         )
           this.safe = { x: this.x, y: this.y };
       }
+    }
+    if (!this.onGround && !locked && !snared && !dash) {
+      if (!detectedWall) {
+        for (const p of platforms) {
+          if (Math.abs(p.y - GROUND_Y) >= 4) continue;
+          if (this.y <= p.y + 12 || this.y >= GROUND_Y + 260) continue;
+          if (move > 0 && Math.abs(this.x - (p.x - 15)) <= 10) {
+            this.x = Math.min(this.x, p.x - 15);
+            detectedWall = { side: 1, x: p.x };
+            break;
+          }
+          if (move < 0 && Math.abs(this.x - (p.x + p.w + 15)) <= 10) {
+            this.x = Math.max(this.x, p.x + p.w + 15);
+            detectedWall = { side: -1, x: p.x + p.w };
+            break;
+          }
+        }
+      }
+      if (detectedWall && move === detectedWall.side && this.vy > 0) {
+        this.wallContact = {
+          side: detectedWall.side,
+          x: detectedWall.x,
+          slideSpeed: 135,
+        };
+        this.vy = Math.min(this.vy, 135);
+      } else {
+        this.wallContact = undefined;
+      }
+    } else {
+      this.wallContact = undefined;
     }
     if (!locked) {
       for (const pad of springPads) {
@@ -5903,6 +5990,8 @@ class Journey extends Phaser.Scene {
       this.y = cp.y;
       this.snaredUntil = -999;
       this.snareBreakUntil = -999;
+      this.snareStruggleAt = -999;
+      this.snareBreakAt = -999;
       this.chilledUntil = -999;
       this.hp = this.maxHp;
       this.energy = 100;
@@ -6159,6 +6248,47 @@ class Journey extends Phaser.Scene {
       drops: this.drops,
       worldText,
     });
+    if (this.terrainPreviewMode) {
+      const tg = (this.terrainG ??= this.add.graphics().setDepth(4));
+      tg.clear();
+      tg.setVisible(true);
+      const tm = this.terrainPreviewMode;
+      if (tm === "steps") {
+        tg.fillStyle(0x284e4a, 0.94);
+        tg.lineStyle(2, 0x9bd4b5, 0.9);
+        tg.fillRect(820, GROUND_Y - 14, 96, 18);
+        tg.strokeRect(820, GROUND_Y - 14, 96, 18);
+        tg.fillRect(868, GROUND_Y - 28, 84, 14);
+        tg.strokeRect(868, GROUND_Y - 28, 84, 14);
+      } else if (tm === "slope") {
+        tg.fillStyle(0x284e4a, 0.94);
+        tg.lineStyle(2, 0x9bd4b5, 0.9);
+        const y0 = GROUND_Y + 28,
+          y1 = GROUND_Y - 36;
+        tg.beginPath();
+        tg.moveTo(730, GROUND_Y + 4);
+        tg.lineTo(730, y0);
+        tg.lineTo(950, y1);
+        tg.lineTo(950, GROUND_Y + 4);
+        tg.closePath();
+        tg.fillPath();
+        tg.strokePath();
+      } else if (tm === "edge") {
+        tg.fillStyle(0x0f2426, 0.95);
+        tg.fillRect(860, GROUND_Y - 2, 180, 90);
+        tg.fillStyle(0x2d5852, 0.96);
+        tg.lineStyle(2.2, 0xb8ebd0, 0.9);
+        tg.fillRect(730, GROUND_Y - 18, 130, 22);
+        tg.strokeRect(730, GROUND_Y - 18, 130, 22);
+      } else if (tm === "wall") {
+        tg.fillStyle(0x244744, 0.96);
+        tg.lineStyle(2.2, 0xa8e0c2, 0.9);
+        tg.fillRect(860, GROUND_Y - 220, 44, 220);
+        tg.strokeRect(860, GROUND_Y - 220, 44, 220);
+      }
+    } else if (this.terrainG) {
+      this.terrainG.clear().setVisible(false);
+    }
     const nowReal = performance.now();
     this.floats = this.floats.filter((f) => {
       const age = (nowReal - f.born) / 850;

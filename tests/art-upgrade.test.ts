@@ -43,8 +43,8 @@ const BASE_KIND: Record<SkinVariant, ActorKind> = {
   final: "guardian",
   thunder: "moss",
   lotus: "lotus",
-  knight: "crusher",
-  "elf-shield": "elf",
+  knight: "knight",
+  "elf-shield": "elf-shield",
   "elf-archer": "elf",
   "elf-chanter": "elf-float",
   "elf-blade": "elf",
@@ -62,6 +62,8 @@ test("all base rigs and 19 enemy/boss skin variants resolve valid textures in SK
     "elf-float",
     "elf-princess",
     "lotus",
+    "knight",
+    "elf-shield",
   ] as const) {
     const rig = createRig(kind);
     for (const s of rig.skin) {

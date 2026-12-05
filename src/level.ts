@@ -14,6 +14,24 @@ export interface Platform {
   branch?: boolean;
   receiver?: string;
   amplitude?: number;
+  /** Optional surface tilt (radians) for visual slope kinematics. */
+  slope?: number;
+  /** Optional stone stair / curb segments riding the platform surface. */
+  steps?: { x: number; y: number; w: number }[];
+}
+
+/** Sample visual ground elevation across stepped or sloped platform profiles. */
+export function samplePlatformHeight(
+  p: Pick<Platform, "x" | "y" | "w" | "slope" | "steps">,
+  worldX: number,
+): number {
+  if (p.steps) {
+    for (const s of p.steps) {
+      if (worldX >= s.x && worldX <= s.x + s.w) return s.y;
+    }
+  }
+  if (p.slope) return p.y + (worldX - p.x) * Math.tan(p.slope);
+  return p.y;
 }
 export interface Prism {
   id: string;

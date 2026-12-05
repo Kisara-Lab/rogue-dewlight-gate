@@ -3,14 +3,26 @@ import { createPhaserActor } from "@dewlight/action-a/phaser";
 import type { Clip, RigDefinition } from "@dewlight/action-a";
 import { ACTION_TRAITS, type SkillPose } from "./actions.ts";
 import {
+  chanterBody,
   elfFloatBody,
   elfWarriorBody,
+  knightBody,
   lotusBody,
   princessBody,
+  shieldBody,
   swordBody,
   walkerBody,
   wingBody,
 } from "./body-motion.ts";
+import {
+  archetypeFootOffset,
+  chanterCombatMask,
+  chanterCombatMotion,
+  knightCombatMask,
+  knightCombatMotion,
+  shieldCombatMask,
+  shieldCombatMotion,
+} from "./archetype-motion.ts";
 import { combatMask, combatMotion } from "./combat-motion.ts";
 import {
   lotusCombatMask,
@@ -102,23 +114,33 @@ export function actorDefinition(
           ? { motion: princessCombatMotion, mask: princessCombatMask }
           : rig.kind === "lotus"
             ? { motion: lotusCombatMotion, mask: lotusCombatMask }
-            : rig.armed
-              ? { motion: combatMotion, mask: combatMask }
-              : undefined,
+            : rig.kind === "elf-float"
+              ? { motion: chanterCombatMotion, mask: chanterCombatMask }
+              : rig.kind === "knight"
+                ? { motion: knightCombatMotion, mask: knightCombatMask }
+                : rig.kind === "elf-shield"
+                  ? { motion: shieldCombatMotion, mask: shieldCombatMask }
+                  : rig.armed
+                    ? { motion: combatMotion, mask: combatMask }
+                    : undefined,
       bodyMotion:
         rig.kind === "elf-princess"
           ? princessBody
           : rig.kind === "lotus"
             ? lotusBody
-            : rig.armed
-              ? swordBody
-              : rig.kind === "elf-float"
-                ? elfFloatBody
-                : rig.kind === "elf"
-                  ? elfWarriorBody
-                  : rig.flying
-                    ? wingBody
-                    : walkerBody,
+            : rig.kind === "elf-float"
+              ? chanterBody
+              : rig.kind === "knight"
+                ? knightBody
+                : rig.kind === "elf-shield"
+                  ? shieldBody
+                  : rig.armed
+                    ? swordBody
+                    : rig.kind === "elf"
+                      ? elfWarriorBody
+                      : rig.flying
+                        ? wingBody
+                        : walkerBody,
       footOffset:
         rig.kind === "elf-princess"
           ? (move, side, weight, out) =>
@@ -126,10 +148,13 @@ export function actorDefinition(
           : rig.kind === "lotus"
             ? (move, side, weight, out) =>
                 lotusFootOffset(move, side, weight, out)
-            : rig.armed
+            : rig.kind === "knight" || rig.kind === "elf-shield"
               ? (move, side, weight, out) =>
-                  skillFootOffset(move as SkillPose, side, weight, out)
-              : undefined,
+                  archetypeFootOffset(move, side, weight, out)
+              : rig.armed
+                ? (move, side, weight, out) =>
+                    skillFootOffset(move as SkillPose, side, weight, out)
+                : undefined,
     };
     definitions.set(key, definition);
   }

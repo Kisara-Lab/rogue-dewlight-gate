@@ -11,7 +11,9 @@ export type ActorKind =
   | "elf"
   | "elf-float"
   | "elf-princess"
-  | "lotus";
+  | "lotus"
+  | "knight"
+  | "elf-shield";
 export type SkinVariant =
   | "moss"
   | "moth"
@@ -170,6 +172,10 @@ export const SKIN_PARTS = [
   "lotusGlove",
   "lotusLeg",
   "lotusBoot",
+  "knightArm",
+  "knightGlove",
+  "knightLeg",
+  "knightBoot",
 ] as const;
 
 export const SKIN_VARIANTS: Record<
@@ -267,6 +273,10 @@ export const SKIN_VARIANTS: Record<
     head: { texture: "knightHead", width: 34, height: 34 },
     crown: { texture: "knightCrown", width: 52, height: 36 },
     cape: { texture: "knightCape", width: 46, height: 42 },
+    arm: { texture: "knightArm", width: 11, height: 20 },
+    armBack: { texture: "knightArm", width: 10, height: 20 },
+    fore: { texture: "knightGlove", width: 11, height: 19 },
+    foreBack: { texture: "knightGlove", width: 10, height: 19 },
   },
   "elf-shield": {
     torso: { texture: "elfShieldShell", width: 32, height: 37 },
@@ -331,10 +341,10 @@ export const SKIN_VARIANT_EXTRAS: Partial<
     {
       bone: "weapon",
       texture: "knightBlade",
-      width: 26,
-      height: 82,
+      width: 28,
+      height: 96,
       originY: 0.78,
-      depth: 5,
+      depth: 5.5,
     },
   ],
   "elf-shield": [
@@ -593,6 +603,17 @@ export const SKIN_VARIANT_LEGS: Partial<
     legFrame: "lotusLeg",
     shinFrame: "lotusLeg",
     bootFrame: "lotusBoot",
+  },
+  knight: {
+    width: 10,
+    shin: 8.5,
+    knee: 10,
+    ankle: 8.5,
+    footWidth: 21,
+    footHeight: 12,
+    legFrame: "knightLeg",
+    shinFrame: "knightLeg",
+    bootFrame: "knightBoot",
   },
 };
 

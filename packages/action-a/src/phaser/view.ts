@@ -287,6 +287,72 @@ export class PhaserActorView implements ActorView {
         }
       }
     }
+    if (
+      rig.weaponStyle === "staff" &&
+      rig.armed &&
+      (input.castCharge ?? 0) > 0.08
+    ) {
+      const cast = clamp(input.castCharge ?? 0, 0, 1);
+      const col = input.castColor ?? 0x8ef7dc;
+      const cx = trail.tip.x;
+      const cy = trail.tip.y;
+      const radius = 10 + cast * 12;
+      const rot = input.reduced ? 0 : input.clock * 2.4;
+      g.lineStyle(1.8, col, 0.32 + cast * 0.5);
+      g.strokeCircle(cx, cy, radius);
+      // Rotating 6-point hexagram / star sigil & orbiting mana motes around staff tip.
+      for (let tri = 0; tri < 2; tri++) {
+        g.beginPath();
+        for (let k = 0; k < 3; k++) {
+          const a = rot + (tri * Math.PI) / 3 + (k * Math.PI * 2) / 3;
+          const px = cx + Math.cos(a) * radius;
+          const py = cy + Math.sin(a) * radius;
+          if (k === 0) g.moveTo(px, py);
+          else g.lineTo(px, py);
+        }
+        g.closePath();
+        g.strokePath();
+      }
+      if (!input.reduced) {
+        for (let i = 0; i < 4; i++) {
+          const a = -rot * 1.4 + (i * Math.PI) / 2;
+          const orbit = radius + 4 + Math.sin(input.clock * 6 + i) * 2.5;
+          g.fillStyle(0xffffff, 0.72 * cast);
+          g.fillCircle(cx + Math.cos(a) * orbit, cy + Math.sin(a) * orbit, 2.2);
+        }
+      }
+    } else if (rig.weaponStyle === "shield" && rig.armed) {
+      const impact = clamp(input.guardImpact ?? state.guardRecoil * 0.8, 0, 1);
+      const w = world[rig.slots.front.end];
+      const front = state.toWorld({
+        x: w.x + 8,
+        y: w.y - rig.bladeLength * 0.35,
+      });
+      if (impact > 0.08) {
+        const ringR = 14 + (1 - impact * 0.5) * 18;
+        g.lineStyle(2.4, 0xc7f5ff, impact * 0.75);
+        g.beginPath();
+        for (let k = 0; k < 6; k++) {
+          const a = (k * Math.PI) / 3;
+          const px = front.x + Math.cos(a) * ringR * 0.72;
+          const py = front.y + Math.sin(a) * ringR;
+          if (k === 0) g.moveTo(px, py);
+          else g.lineTo(px, py);
+        }
+        g.closePath();
+        g.strokePath();
+      }
+      if (input.guardBroken && !input.reduced) {
+        for (let k = 0; k < 6; k++) {
+          const a = (k * Math.PI) / 3 + 0.3;
+          const dist = 10 + ((input.clock * 28 + k * 7) % 18);
+          const sx = front.x + Math.cos(a) * dist;
+          const sy = front.y + Math.sin(a) * dist;
+          g.fillStyle(k % 2 ? 0xffd98a : 0xd2f4ff, 0.82);
+          g.fillTriangle(sx, sy - 3, sx + 3, sy + 2, sx - 3, sy + 2);
+        }
+      }
+    }
     const a = this.accents;
     a.clear();
     if (input.grounded) {
@@ -297,6 +363,106 @@ export class PhaserActorView implements ActorView {
         rig.motion.shadowWidth * (input.scaleX ?? 1),
         5,
       );
+    }
+    if (!input.reduced && !input.grounded && input.wallContact) {
+      const wx = input.wallContact.x;
+      for (let i = 0; i < 3; i++) {
+        const phase = (input.clock * 3.8 + i * 0.33) % 1;
+        a.fillStyle(0xd8eed0, (1 - phase) * 0.65);
+        a.fillCircle(
+          wx - input.wallContact.side * (2 + phase * 5),
+          input.y - 42 + phase * 32,
+          1.6 * (1 - phase * 0.4),
+        );
+      }
+    }
+    const stInput = input.status;
+    const stOut = state.status.output;
+    if (stInput) {
+      const struggle = clamp(stInput.struggle ?? 0, 0, 1);
+      if (stInput.kind === "snared") {
+        const col = struggle > 0.1 ? 0xffe8ff : 0xd685ff;
+        const pulse = input.reduced
+          ? 1
+          : 0.78 + 0.22 * Math.sin(input.clock * 11);
+        const jitter =
+          struggle > 0.05 && !input.reduced
+            ? Math.sin(input.clock * 38) * 3.5
+            : 0;
+        a.lineStyle(3.2, col, (0.85 + struggle * 0.15) * pulse);
+        a.strokeEllipse(input.x + jitter, input.y - 10, 34, 10);
+        a.strokeEllipse(input.x - jitter, input.y - 30, 36, 11);
+        a.lineStyle(2.0, 0xa8ffe4, 0.85);
+        a.lineBetween(input.x - 15, input.y - 4, input.x + 15, input.y - 32);
+        a.lineBetween(input.x + 15, input.y - 4, input.x - 15, input.y - 32);
+      } else if (stInput.kind === "frozen") {
+        const cx = input.x + stOut.shiverX;
+        const cy = input.y - 34;
+        a.fillStyle(0x94ecff, 0.28);
+        a.lineStyle(2.2, 0xd8faff, 0.88);
+        a.beginPath();
+        a.moveTo(cx, cy - 36);
+        a.lineTo(cx + 22, cy - 14);
+        a.lineTo(cx + 18, cy + 32);
+        a.lineTo(cx - 18, cy + 32);
+        a.lineTo(cx - 22, cy - 14);
+        a.closePath();
+        a.fillPath();
+        a.strokePath();
+        a.lineStyle(1.2, 0xffffff, 0.65);
+        a.lineBetween(cx - 10, cy - 22, cx + 6, cy + 10);
+      } else if (stInput.kind === "stunned") {
+        const headWorld = state.toWorld(world[rig.slots.head]);
+        a.lineStyle(1.4, 0xffe680, 0.45);
+        a.strokeEllipse(headWorld.x, headWorld.y - 24, 34, 9);
+        for (let k = 0; k < 3; k++) {
+          const ang =
+            (input.reduced ? 0 : input.clock * 4.2) + (k * Math.PI * 2) / 3;
+          const sx = headWorld.x + Math.cos(ang) * 18;
+          const sy = headWorld.y - 24 + Math.sin(ang) * 5;
+          a.fillStyle(0xffe680, 0.96);
+          a.fillCircle(sx, sy, 3.2);
+          a.lineStyle(1.6, 0xfffdf0, 0.95);
+          a.lineBetween(sx - 5.5, sy, sx + 5.5, sy);
+          a.lineBetween(sx, sy - 5.5, sx, sy + 5.5);
+        }
+      } else if (stInput.kind === "chilled" && !input.reduced) {
+        a.lineStyle(1.4, 0x8be0ff, 0.55);
+        a.strokeEllipse(input.x, input.y - 2, 34, 8);
+        for (let i = 0; i < 4; i++) {
+          const p = (input.clock * 1.4 + i * 0.25) % 1;
+          a.fillStyle(0xc8f4ff, (1 - p) * 0.78);
+          a.fillCircle(
+            input.x + Math.sin(i * 2.1 + input.clock * 3) * 16,
+            input.y - 54 + p * 50,
+            1.8,
+          );
+        }
+      } else if (stInput.kind === "burned" && !input.reduced) {
+        for (let i = 0; i < 5; i++) {
+          const p = (input.clock * 2.6 + i * 0.2) % 1;
+          a.fillStyle(i % 2 ? 0xff7b47 : 0xffd06b, (1 - p) * 0.88);
+          a.fillCircle(
+            input.x + Math.cos(i * 1.7 + input.clock * 5) * 13,
+            input.y - 8 - p * 48,
+            2.2 * (1 - p * 0.4),
+          );
+        }
+      }
+      if (stOut.breakoutBurst > 0.05 && !input.reduced) {
+        const tBreak = clamp((stInput.breakoutAge ?? 0) / 0.35, 0, 1);
+        const rad = 14 + tBreak * 34;
+        const col = stInput.kind === "frozen" ? 0xc0f6ff : 0xe4b0ff;
+        a.lineStyle(2.4, 0xffffff, stOut.breakoutBurst * 0.78);
+        a.strokeCircle(input.x, input.y - 30, rad);
+        for (let i = 0; i < 8; i++) {
+          const ang = (i * Math.PI) / 4 + 0.2;
+          const sx = input.x + Math.cos(ang) * rad * 0.92;
+          const sy = input.y - 30 + Math.sin(ang) * rad * 0.92;
+          a.fillStyle(i % 2 ? 0xffffff : col, stOut.breakoutBurst * 0.9);
+          a.fillTriangle(sx, sy - 4, sx + 4, sy + 3, sx - 4, sy + 3);
+        }
+      }
     }
     if (!input.reduced)
       for (const p of state.motes) {

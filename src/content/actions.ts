@@ -29,6 +29,7 @@ export const ACTIONS = [
   "apex",
   "fall",
   "land",
+  "wall-slide",
   "slash",
   "rising-slash",
   "air-slash",
@@ -78,6 +79,28 @@ export const ACTIONS = [
   "lotus-recover",
   "lotus-stagger",
   "lotus-bound",
+  "chanter-idle",
+  "chanter-chant-buff",
+  "chanter-chant-orbs",
+  "chanter-cast-release",
+  "chanter-hover-retreat",
+  "chanter-backlash",
+  "chanter-hurt",
+  "knight-idle",
+  "knight-march",
+  "knight-snare-prep",
+  "knight-snare-cast",
+  "knight-cleave-windup",
+  "knight-cleave-slam",
+  "knight-recover",
+  "knight-stagger",
+  "shield-idle",
+  "shield-advance",
+  "shield-brace",
+  "shield-impact",
+  "shield-bash-windup",
+  "shield-bash-strike",
+  "shield-guard-break",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -151,9 +174,30 @@ export const COMBAT_ACTIONS = group(
   "lotus-recover",
   "lotus-stagger",
   "lotus-bound",
+  "chanter-idle",
+  "chanter-chant-buff",
+  "chanter-chant-orbs",
+  "chanter-cast-release",
+  "chanter-hover-retreat",
+  "chanter-backlash",
+  "knight-idle",
+  "knight-march",
+  "knight-snare-prep",
+  "knight-snare-cast",
+  "knight-cleave-windup",
+  "knight-cleave-slam",
+  "knight-recover",
+  "knight-stagger",
+  "shield-idle",
+  "shield-advance",
+  "shield-brace",
+  "shield-impact",
+  "shield-bash-windup",
+  "shield-bash-strike",
+  "shield-guard-break",
 );
 /** Played on the reaction layer. */
-export const REACTIONS = group("hurt", "defeat", "bound");
+export const REACTIONS = group("hurt", "defeat", "bound", "chanter-hurt");
 /** Short locomotion clips chosen by the driver rather than derived from velocity. */
 export const TRANSITIONS = group("launch", "land", "turn", "brake", "start");
 export const LOOPING = group(
@@ -163,6 +207,7 @@ export const LOOPING = group(
   "rise",
   "apex",
   "fall",
+  "wall-slide",
   "bound",
   "princess-dialog",
   "princess-chant",
@@ -170,6 +215,18 @@ export const LOOPING = group(
   "lotus-idle",
   "lotus-stagger",
   "lotus-bound",
+  "chanter-idle",
+  "chanter-chant-buff",
+  "chanter-chant-orbs",
+  "chanter-hover-retreat",
+  "chanter-backlash",
+  "knight-idle",
+  "knight-march",
+  "knight-stagger",
+  "shield-idle",
+  "shield-advance",
+  "shield-brace",
+  "shield-guard-break",
 );
 /** Grounded, moving attacks that keep the locomotion lower body. */
 export const UPPER_BODY_COMBAT = group(
@@ -187,6 +244,7 @@ export const UNPLANTED = group(
   "skill-branch2",
   "defeat",
   "hop",
+  "wall-slide",
   "lotus-hop",
   "lotus-pass",
 );
@@ -198,6 +256,7 @@ export const GAIT_FROZEN = group(
   "defeat",
   "hurt",
   "hop",
+  "wall-slide",
   "lotus-hop",
   "lotus-pass",
 );
@@ -210,6 +269,7 @@ export const STEP_BLOCKED = group(
   "hurt",
   "bound",
   "hop",
+  "wall-slide",
   "lotus-hop",
   "lotus-pass",
 );
@@ -245,6 +305,11 @@ export const IMPULSIVE = group(
   "lotus-snipe",
   "lotus-hop",
   "lotus-pass",
+  "chanter-cast-release",
+  "knight-snare-cast",
+  "knight-cleave-slam",
+  "shield-impact",
+  "shield-bash-strike",
 );
 /** Player actions that cut the post-hit recovery fade short. */
 export const RECOVERY_CANCEL = group(
@@ -270,6 +335,11 @@ const ANTICIPATIONS = group(
   "princess-verdict-warn",
   "lotus-volley-warn",
   "lotus-snipe-warn",
+  "chanter-chant-buff",
+  "chanter-chant-orbs",
+  "knight-snare-prep",
+  "knight-cleave-windup",
+  "shield-bash-windup",
 );
 const RELEASES = group(
   "strike",
@@ -286,6 +356,10 @@ const RELEASES = group(
   "princess-verdict3",
   "lotus-volley",
   "lotus-snipe",
+  "chanter-cast-release",
+  "knight-snare-cast",
+  "knight-cleave-slam",
+  "shield-bash-strike",
 );
 
 /** Seconds. Clip lengths and the driver windows that select those clips. */
@@ -345,7 +419,10 @@ export const ACTION_TRAITS: Record<string, ActionTraits> = Object.fromEntries(
           : COMBAT_ACTIONS.has(action)
             ? "combat"
             : undefined,
-        blend: action === "hurt" ? "additive" : undefined,
+        blend:
+          action === "hurt" || action === "chanter-hurt"
+            ? "additive"
+            : undefined,
         transition: TRANSITIONS.has(action),
         upperBody: UPPER_BODY_COMBAT.has(action),
         unplanted: UNPLANTED.has(action),
@@ -381,7 +458,9 @@ export const ACTION_TRAITS: Record<string, ActionTraits> = Object.fromEntries(
           action === "princess-verdict3" ||
           action === "lotus-hop" ||
           action === "lotus-pass" ||
-          action === "lotus-snipe",
+          action === "lotus-snipe" ||
+          action === "knight-cleave-slam" ||
+          action === "shield-bash-strike",
         phases: attack
           ? [TIMING.attackRelease, TIMING.attackRecovery]
           : undefined,

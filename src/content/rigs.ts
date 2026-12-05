@@ -11,38 +11,44 @@ export function createRig(kind: ActorKind): RigData {
     hero = kind === "hero",
     princess = kind === "elf-princess",
     lotus = kind === "lotus",
-    elf = kind === "elf" || kind === "elf-float" || princess,
+    knight = kind === "knight",
+    elfShield = kind === "elf-shield",
+    elf = kind === "elf" || kind === "elf-float" || elfShield || princess,
     elfFloat = kind === "elf-float" || princess,
     moth = kind === "moth";
   const leg = boss
     ? 33
     : princess
       ? 26
-      : elf
-        ? 22
-        : lotus
-          ? 21
-          : hero
-            ? 19
-            : moth
-              ? 12
-              : 15;
+      : knight
+        ? 24
+        : elf
+          ? 22
+          : lotus
+            ? 21
+            : hero
+              ? 19
+              : moth
+                ? 12
+                : 15;
   const hipY = boss
     ? -49
     : princess
       ? -42
-      : elf
-        ? -34
-        : lotus
-          ? -33
-          : hero
-            ? -30
-            : moth
-              ? -22
-              : -21;
+      : knight
+        ? -38
+        : elf
+          ? -34
+          : lotus
+            ? -33
+            : hero
+              ? -30
+              : moth
+                ? -22
+                : -21;
   const torsoY = boss
     ? -15
-    : princess
+    : princess || knight
       ? -12
       : elf || lotus
         ? -10
@@ -68,7 +74,15 @@ export function createRig(kind: ActorKind): RigData {
       name: "foreBack",
       parent: "armBack",
       rest: {
-        y: hero ? 12 : princess ? 16 : elf || lotus ? 14 : boss ? 23 : 10,
+        y: hero
+          ? 12
+          : princess || knight
+            ? 16
+            : elf || lotus
+              ? 14
+              : boss
+                ? 23
+                : 10,
         rotation: -0.3,
       },
     },
@@ -80,20 +94,30 @@ export function createRig(kind: ActorKind): RigData {
           ? -28
           : princess
             ? -25
-            : elf
-              ? -21
-              : lotus
-                ? -20
-                : hero
-                  ? -19
-                  : -12,
+            : knight
+              ? -23
+              : elf
+                ? -21
+                : lotus
+                  ? -20
+                  : hero
+                    ? -19
+                    : -12,
       },
     },
     {
       name: "crown",
       parent: "head",
       rest: {
-        y: boss ? -24 : princess ? -18 : elf ? -15 : lotus || hero ? -14 : -8,
+        y: boss
+          ? -24
+          : princess || knight
+            ? -18
+            : elf
+              ? -15
+              : lotus || hero
+                ? -14
+                : -8,
       },
     },
     {
@@ -105,7 +129,7 @@ export function createRig(kind: ActorKind): RigData {
       name: "arm",
       parent: "torso",
       rest: {
-        x: princess || elf || lotus ? 10 : hero ? 9 : boss ? 34 : 12,
+        x: princess || knight || elf || lotus ? 10 : hero ? 9 : boss ? 34 : 12,
         y: -7,
         rotation: -0.2,
       },
@@ -114,7 +138,15 @@ export function createRig(kind: ActorKind): RigData {
       name: "fore",
       parent: "arm",
       rest: {
-        y: hero ? 12 : princess ? 16 : elf || lotus ? 14 : boss ? 23 : 10,
+        y: hero
+          ? 12
+          : princess || knight
+            ? 16
+            : elf || lotus
+              ? 14
+              : boss
+                ? 23
+                : 10,
         rotation: -0.4,
       },
     },
@@ -122,7 +154,16 @@ export function createRig(kind: ActorKind): RigData {
       name: "weapon",
       parent: "fore",
       rest: {
-        y: princess ? 14 : elf || lotus ? 13 : hero ? 11 : boss ? 20 : 9,
+        y:
+          princess || knight
+            ? 14
+            : elf || lotus
+              ? 13
+              : hero
+                ? 11
+                : boss
+                  ? 20
+                  : 9,
         rotation: hero ? 1 : 0,
       },
     },
@@ -131,12 +172,18 @@ export function createRig(kind: ActorKind): RigData {
   const skin: Rig["skin"] = [
     {
       bone: "cape",
-      texture: princess ? "princessCape" : lotus ? "lotusCape" : "cape",
+      texture: princess
+        ? "princessCape"
+        : lotus
+          ? "lotusCape"
+          : knight
+            ? "knightCape"
+            : "cape",
       width: hero
         ? 34
         : princess
           ? 62
-          : elfFloat || lotus
+          : elfFloat || lotus || knight
             ? 48
             : elf
               ? 42
@@ -151,7 +198,7 @@ export function createRig(kind: ActorKind): RigData {
             ? 60
             : lotus
               ? 56
-              : elf
+              : elf || knight
                 ? 52
                 : boss
                   ? 46
@@ -167,19 +214,31 @@ export function createRig(kind: ActorKind): RigData {
           ? "guardianShell"
           : princess
             ? "princessShell"
-            : lotus
-              ? "lotusShell"
-              : elf
-                ? "elfBladeShell"
-                : moth
-                  ? "shell"
-                  : "mossShell",
-      width: hero ? 28 : princess ? 44 : lotus ? 34 : elf ? 28 : boss ? 88 : 38,
+            : knight
+              ? "knightShell"
+              : lotus
+                ? "lotusShell"
+                : elf
+                  ? "elfBladeShell"
+                  : moth
+                    ? "shell"
+                    : "mossShell",
+      width: hero
+        ? 28
+        : princess || knight
+          ? 44
+          : lotus
+            ? 34
+            : elf
+              ? 28
+              : boss
+                ? 88
+                : 38,
       height: hero
         ? 31
         : princess
           ? 74
-          : lotus
+          : knight || lotus
             ? 42
             : elf
               ? 36
@@ -195,13 +254,35 @@ export function createRig(kind: ActorKind): RigData {
         ? "heroArm"
         : princess
           ? "princessArm"
-          : lotus
-            ? "lotusArm"
-            : elf
-              ? "elfArm"
-              : "limb",
-      width: hero ? 9 : princess ? 7.5 : lotus ? 8 : elf ? 10 : boss ? 20 : 8,
-      height: hero ? 15 : princess ? 18 : lotus || elf ? 17 : boss ? 27 : 12,
+          : knight
+            ? "knightArm"
+            : lotus
+              ? "lotusArm"
+              : elf
+                ? "elfArm"
+                : "limb",
+      width: hero
+        ? 9
+        : princess
+          ? 7.5
+          : knight
+            ? 10
+            : lotus
+              ? 8
+              : elf
+                ? 10
+                : boss
+                  ? 20
+                  : 8,
+      height: hero
+        ? 15
+        : princess || knight
+          ? 18
+          : lotus || elf
+            ? 17
+            : boss
+              ? 27
+              : 12,
       originY: 0.1,
       depth: -3,
     },
@@ -211,13 +292,37 @@ export function createRig(kind: ActorKind): RigData {
         ? "heroGlove"
         : princess
           ? "princessGlove"
-          : lotus
-            ? "lotusGlove"
-            : elf
-              ? "elfGlove"
-              : "glove",
-      width: hero ? 9 : princess ? 7.5 : lotus ? 8 : elf ? 10 : boss ? 22 : 9,
-      height: hero ? 15 : princess ? 17 : lotus || elf ? 16 : boss ? 25 : 12,
+          : knight
+            ? "knightGlove"
+            : lotus
+              ? "lotusGlove"
+              : elf
+                ? "elfGlove"
+                : "glove",
+      width: hero
+        ? 9
+        : princess
+          ? 7.5
+          : knight
+            ? 10
+            : lotus
+              ? 8
+              : elf
+                ? 10
+                : boss
+                  ? 22
+                  : 9,
+      height: hero
+        ? 15
+        : princess
+          ? 17
+          : knight
+            ? 18
+            : lotus || elf
+              ? 16
+              : boss
+                ? 25
+                : 12,
       originY: 0.1,
       depth: -2,
     },
@@ -227,21 +332,33 @@ export function createRig(kind: ActorKind): RigData {
         ? "hood"
         : princess
           ? "princessHead"
-          : lotus
-            ? "lotusHead"
-            : elf
-              ? "elfBladeHead"
-              : moth
-                ? "mothHead"
-                : boss
-                  ? "guardianHead"
-                  : "mask",
-      width: hero ? 32 : princess ? 40 : lotus || elf ? 32 : boss ? 65 : 27,
+          : knight
+            ? "knightHead"
+            : lotus
+              ? "lotusHead"
+              : elf
+                ? "elfBladeHead"
+                : moth
+                  ? "mothHead"
+                  : boss
+                    ? "guardianHead"
+                    : "mask",
+      width: hero
+        ? 32
+        : princess
+          ? 40
+          : knight
+            ? 34
+            : lotus || elf
+              ? 32
+              : boss
+                ? 65
+                : 27,
       height: hero
         ? 34
         : princess
           ? 48
-          : lotus
+          : knight || lotus
             ? 34
             : elf
               ? 36
@@ -257,23 +374,35 @@ export function createRig(kind: ActorKind): RigData {
         ? "heroArm"
         : princess
           ? "princessArm"
-          : lotus
-            ? "lotusArm"
-            : elf
-              ? "elfArm"
-              : "limb",
+          : knight
+            ? "knightArm"
+            : lotus
+              ? "lotusArm"
+              : elf
+                ? "elfArm"
+                : "limb",
       width: hero
         ? 10
         : princess
           ? 8
-          : lotus
-            ? 8.5
-            : elf
-              ? 10.5
-              : boss
-                ? 23
-                : 9,
-      height: hero ? 15 : princess ? 18 : lotus || elf ? 17 : boss ? 27 : 13,
+          : knight
+            ? 11
+            : lotus
+              ? 8.5
+              : elf
+                ? 10.5
+                : boss
+                  ? 23
+                  : 9,
+      height: hero
+        ? 15
+        : princess || knight
+          ? 18
+          : lotus || elf
+            ? 17
+            : boss
+              ? 27
+              : 13,
       originY: 0.1,
       depth: 3,
     },
@@ -283,23 +412,37 @@ export function createRig(kind: ActorKind): RigData {
         ? "heroGlove"
         : princess
           ? "princessGlove"
-          : lotus
-            ? "lotusGlove"
-            : elf
-              ? "elfGlove"
-              : "glove",
+          : knight
+            ? "knightGlove"
+            : lotus
+              ? "lotusGlove"
+              : elf
+                ? "elfGlove"
+                : "glove",
       width: hero
         ? 10
         : princess
           ? 8
-          : lotus
-            ? 8.5
-            : elf
-              ? 10.5
+          : knight
+            ? 11
+            : lotus
+              ? 8.5
+              : elf
+                ? 10.5
+                : boss
+                  ? 26
+                  : 10,
+      height: hero
+        ? 15
+        : princess
+          ? 17
+          : knight
+            ? 18
+            : lotus || elf
+              ? 16
               : boss
-                ? 26
-                : 10,
-      height: hero ? 15 : princess ? 17 : lotus || elf ? 16 : boss ? 25 : 13,
+                ? 25
+                : 13,
       originY: 0.1,
       depth: 4,
     },
@@ -346,14 +489,16 @@ export function createRig(kind: ActorKind): RigData {
         ? "crown"
         : princess
           ? "princessCrown"
-          : lotus
-            ? "lotusCrown"
-            : elf
-              ? "elfBladeCrown"
-              : "sprout",
-      width: boss ? 105 : princess ? 42 : lotus ? 44 : elf ? 36 : 30,
-      height: boss ? 54 : princess ? 28 : lotus ? 30 : elf ? 26 : 23,
-      originY: princess ? 0.9 : elf || lotus ? 0.85 : 0.9,
+          : knight
+            ? "knightCrown"
+            : lotus
+              ? "lotusCrown"
+              : elf
+                ? "elfBladeCrown"
+                : "sprout",
+      width: boss ? 105 : princess || knight ? 46 : lotus ? 44 : elf ? 36 : 30,
+      height: boss ? 54 : princess || knight ? 30 : lotus ? 30 : elf ? 26 : 23,
+      originY: princess || knight ? 0.9 : elf || lotus ? 0.85 : 0.9,
       depth: 3,
     });
   if (moth)
@@ -395,20 +540,62 @@ export function createRig(kind: ActorKind): RigData {
       },
     );
   if (!hero) {
-    const shoulder = boss ? 35 : princess || elf || lotus ? 10 : moth ? 9 : 14;
-    const upper = boss ? 24 : princess ? 16 : elf || lotus ? 14 : moth ? 9 : 11;
-    const lower = boss ? 21 : princess ? 14 : elf || lotus ? 13 : moth ? 8 : 10;
+    const shoulder = boss
+      ? 35
+      : princess || knight || elf || lotus
+        ? 10
+        : moth
+          ? 9
+          : 14;
+    const upper = boss
+      ? 24
+      : knight
+        ? 19
+        : princess
+          ? 16
+          : elf || lotus
+            ? 14
+            : moth
+              ? 9
+              : 11;
+    const lower = boss
+      ? 21
+      : knight
+        ? 17
+        : princess
+          ? 14
+          : elf || lotus
+            ? 13
+            : moth
+              ? 8
+              : 10;
     for (const bone of bones) {
       if (bone.name === "armBack") {
         bone.rest.x = -shoulder;
-        bone.rest.y = boss ? -15 : princess ? -9 : elf || lotus ? -8 : -6;
+        bone.rest.y = boss
+          ? -15
+          : princess || knight
+            ? -9
+            : elf || lotus
+              ? -8
+              : -6;
       }
       if (bone.name === "arm") {
         bone.rest.x = shoulder;
-        bone.rest.y = boss ? -15 : princess ? -9 : elf || lotus ? -8 : -6;
+        bone.rest.y = boss
+          ? -15
+          : princess || knight
+            ? -9
+            : elf || lotus
+              ? -8
+              : -6;
       }
       if (bone.name === "fore" || bone.name === "foreBack") bone.rest.y = upper;
-      if (bone.name === "weapon") bone.rest.y = lower;
+      if (
+        bone.name === "weapon" ||
+        ((knight || elfShield || lotus) && bone.name === "lamp")
+      )
+        bone.rest.y = lower;
     }
   }
   if (moth) {
@@ -436,8 +623,8 @@ export function createRig(kind: ActorKind): RigData {
     skin.push({
       bone: name,
       texture: "joint",
-      width: boss ? 20 : elf || lotus ? 7 : hero ? 8 : 9,
-      height: boss ? 20 : elf || lotus ? 7 : hero ? 8 : 9,
+      width: boss ? 20 : knight || elf || lotus ? 7 : hero ? 8 : 9,
+      height: boss ? 20 : knight || elf || lotus ? 7 : hero ? 8 : 9,
       depth,
     });
   }
@@ -446,32 +633,64 @@ export function createRig(kind: ActorKind): RigData {
   return {
     support: {
       enabled: !moth && !elfFloat,
-      shift: boss ? 6 : princess ? 5 : lotus ? 4.5 : elf ? 4 : hero ? 3.5 : 4,
-      response: boss ? 10 : 18,
-      counterLean: boss ? 0.009 : 0.015,
-      lift: boss ? 10 : princess ? 12 : lotus || elf ? 11 : hero ? 12 : 8,
+      shift: boss
+        ? 6
+        : knight
+          ? 5.5
+          : princess
+            ? 5
+            : lotus
+              ? 4.5
+              : elf
+                ? 4
+                : hero
+                  ? 3.5
+                  : 4,
+      response: boss ? 10 : knight ? 14 : 18,
+      counterLean: boss ? 0.009 : knight ? 0.012 : 0.015,
+      lift: boss
+        ? 10
+        : princess || knight
+          ? 12
+          : lotus || elf
+            ? 11
+            : hero
+              ? 12
+              : 8,
     },
     bob: boss
       ? 4.6
-      : princess
-        ? 2.6
-        : elfFloat
-          ? 2.0
-          : lotus
-            ? 2.8
-            : elf
-              ? 3.4
-              : hero
-                ? 4.2
-                : moth
-                  ? 2.8
-                  : 3.4,
-    sway: boss ? 3.8 : princess ? 2.1 : elf || lotus ? 1.8 : hero ? 1.9 : 3.2,
+      : knight
+        ? 3.4
+        : princess
+          ? 2.6
+          : elfFloat
+            ? 2.0
+            : lotus
+              ? 2.8
+              : elf
+                ? 3.4
+                : hero
+                  ? 4.2
+                  : moth
+                    ? 2.8
+                    : 3.4,
+    sway: boss
+      ? 3.8
+      : knight
+        ? 2.4
+        : princess
+          ? 2.1
+          : elf || lotus
+            ? 1.8
+            : hero
+              ? 1.9
+              : 3.2,
     lean: boss
       ? 0.34
       : princess
         ? 0.32
-        : lotus
+        : knight || lotus
           ? 0.3
           : elf
             ? 0.28
@@ -480,35 +699,71 @@ export function createRig(kind: ActorKind): RigData {
               : moth
                 ? 0.2
                 : 0.42,
-    knees: hero || elf || lotus ? [-1, -1] : boss ? [1, -1] : [-1, 1],
+    knees: hero || elf || lotus || knight ? [-1, -1] : boss ? [1, -1] : [-1, 1],
     kind,
     bones,
     skin,
     leg,
-    footSpan: boss ? 29 : princess ? 11 : lotus ? 10 : elf ? 9 : hero ? 7 : 12,
-    stride: boss ? 105 : princess ? 90 : lotus ? 82 : elf ? 78 : hero ? 74 : 46,
-    stance: hero || elf || lotus ? 0.58 : 0.66,
+    footSpan: boss
+      ? 29
+      : knight
+        ? 12
+        : princess
+          ? 11
+          : lotus
+            ? 10
+            : elf
+              ? 9
+              : hero
+                ? 7
+                : 12,
+    stride: boss
+      ? 105
+      : princess
+        ? 90
+        : knight
+          ? 84
+          : lotus
+            ? 82
+            : elf
+              ? 78
+              : hero
+                ? 74
+                : 46,
+    stance: hero || elf || lotus || knight ? 0.58 : 0.66,
     arms: {
       front: { upper: rest("fore"), lower: rest("weapon") },
       back: { upper: rest("foreBack"), lower: rest("lamp") },
     },
     legSkin: {
-      width: boss ? 15 : princess ? 5.5 : lotus ? 7 : elf ? 7.5 : 7,
-      shin: boss ? 12 : princess ? 4.5 : lotus ? 5.5 : 6,
-      knee: boss ? 18 : princess ? 5.5 : lotus ? 6.5 : 8,
-      ankle: boss ? 14 : princess ? 4.5 : lotus ? 5.5 : 7,
+      width: boss
+        ? 15
+        : knight
+          ? 10
+          : princess
+            ? 5.5
+            : lotus
+              ? 7
+              : elf
+                ? 7.5
+                : 7,
+      shin: boss ? 12 : knight ? 8.5 : princess ? 4.5 : lotus ? 5.5 : 6,
+      knee: boss ? 18 : knight ? 10 : princess ? 5.5 : lotus ? 6.5 : 8,
+      ankle: boss ? 14 : knight ? 8.5 : princess ? 4.5 : lotus ? 5.5 : 7,
       footWidth: boss
         ? 29
-        : princess
-          ? 14
-          : lotus
-            ? 16
-            : elf
-              ? 17
-              : hero
-                ? 16
-                : 16,
-      footHeight: boss ? 17 : princess ? 8 : lotus ? 9 : 10,
+        : knight
+          ? 21
+          : princess
+            ? 14
+            : lotus
+              ? 16
+              : elf
+                ? 17
+                : hero
+                  ? 16
+                  : 16,
+      footHeight: boss ? 17 : knight ? 12 : princess ? 8 : lotus ? 9 : 10,
       ...(hero
         ? {
             legFrame: "heroLeg",
@@ -521,19 +776,25 @@ export function createRig(kind: ActorKind): RigData {
               shinFrame: "princessLeg",
               bootFrame: "princessBoot",
             }
-          : lotus
+          : knight
             ? {
-                legFrame: "lotusLeg",
-                shinFrame: "lotusLeg",
-                bootFrame: "lotusBoot",
+                legFrame: "knightLeg",
+                shinFrame: "knightLeg",
+                bootFrame: "knightBoot",
               }
-            : elf
+            : lotus
               ? {
-                  legFrame: "elfLeg",
-                  shinFrame: "elfLeg",
-                  bootFrame: "elfBoot",
+                  legFrame: "lotusLeg",
+                  shinFrame: "lotusLeg",
+                  bootFrame: "lotusBoot",
                 }
-              : {}),
+              : elf
+                ? {
+                    legFrame: "elfLeg",
+                    shinFrame: "elfLeg",
+                    bootFrame: "elfBoot",
+                  }
+                : {}),
     },
     slots: {
       root: "root",
@@ -575,14 +836,32 @@ export function createRig(kind: ActorKind): RigData {
       ? 51 * (0.76 - 3 / 159)
       : princess
         ? 108 * 0.76
-        : lotus
-          ? 34
-          : 37,
+        : knight
+          ? 70
+          : elfFloat
+            ? 49
+            : elfShield
+              ? 42
+              : lotus
+                ? 34
+                : 37,
     extent: boss ? 256 : 128,
     flying: moth || elfFloat,
-    armed: hero || princess || lotus,
-    weaponStyle: lotus ? "bow" : "blade",
+    armed:
+      hero || princess || lotus || knight || elfShield || kind === "elf-float",
+    weaponStyle: lotus
+      ? "bow"
+      : knight
+        ? "greatsword"
+        : elfShield
+          ? "shield"
+          : kind === "elf-float"
+            ? "staff"
+            : "blade",
     bowSpan: lotus ? 35 : undefined,
+    twoHanded: knight,
+    pommelOffset: knight ? 14 : undefined,
+    shieldCenter: elfShield ? { x: -3, y: 2 } : undefined,
     doll: {
       stiffness: 70,
       damping: 5,
@@ -596,17 +875,17 @@ export function createRig(kind: ActorKind): RigData {
       jolt: 9,
     },
     motion: {
-      trustVelocity: hero || princess || lotus,
-      runSpeed: boss ? 460 : princess ? 340 : lotus ? 310 : 264,
-      swaySpeed: boss ? 150 : princess || lotus ? 120 : 100,
-      swayAmount: boss ? 2.9 : princess ? 2.1 : lotus ? 1.8 : 1.4,
-      landDip: boss ? 13 : 9,
-      capeRate: boss ? 8 : princess ? 11 : lotus ? 10 : 13,
+      trustVelocity: hero || princess || lotus || knight || elfShield,
+      runSpeed: boss ? 460 : princess ? 340 : knight || lotus ? 310 : 264,
+      swaySpeed: boss ? 150 : princess || lotus || knight ? 120 : 100,
+      swayAmount: boss ? 2.9 : princess ? 2.1 : knight || lotus ? 1.8 : 1.4,
+      landDip: boss ? 13 : knight ? 11 : 9,
+      capeRate: boss ? 8 : princess || knight ? 11 : lotus ? 10 : 13,
       ornamentRate: boss ? 7 : princess ? 9 : lotus ? 8.5 : 11,
-      shadowWidth: boss ? 100 : princess ? 64 : lotus ? 44 : 32,
+      shadowWidth: boss ? 100 : princess ? 64 : knight ? 54 : lotus ? 44 : 32,
       impulseGain: boss
         ? 1.9
-        : princess || lotus
+        : princess || lotus || knight
           ? 1.85
           : hero
             ? 1.7
@@ -622,7 +901,7 @@ export function createRig(kind: ActorKind): RigData {
           ? [26, 10]
           : princess
             ? [22, 8]
-            : hero
+            : hero || knight
               ? [24, 9]
               : moth
                 ? [28, 12]

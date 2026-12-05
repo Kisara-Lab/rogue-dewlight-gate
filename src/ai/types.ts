@@ -172,6 +172,8 @@ export interface Enemy {
   lotusSide?: -1 | 1;
   /** Runeblade Knight snare+cleave state. */
   knightSkill?: "snare" | "cleave";
+  knightLastSkill?: "snare" | "cleave";
+  knightStaggerUntil?: number;
   knightSnareCooldown?: number;
   knightSnareX?: number;
   knightFollowup?: boolean;
@@ -193,6 +195,8 @@ export interface Enemy {
   elfArcherBurst?: number;
   elfArcherShotCount?: number;
   elfChantMode?: "buff" | "orbs";
+  elfChantLastMode?: "buff" | "orbs";
+  elfChantInterruptedUntil?: number;
   elfChantCooldown?: number;
   elfBuffUntil?: number;
   elfHealedOnce?: boolean;

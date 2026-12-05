@@ -4,9 +4,10 @@ import { DollHitController } from "@dewlight/action-a";
 import { HIT_PROFILES, type HitKind } from "./content/hits.ts";
 import { ACTIONS, type Action } from "./content/actions.ts";
 import { createActor } from "./content/actors.ts";
-import type { ActorKind } from "./content/rigs.ts";
+import type { ActorInput, StatusKind } from "@dewlight/action-a";
+import type { ActorKind, SkinVariant } from "./content/rigs.ts";
 document.body.innerHTML = `<main id="studio"><header><strong>ACTION-A · 动作预览</strong><a href="/">返回游戏</a></header><nav>
-<label>角色 <select id="actor"><option value="hero">灯剑旅者</option><option value="moss">苔影</option><option value="moth">玻璃蛾</option><option value="guardian">露冠守卫</option></select></label>
+<label>角色 <select id="actor"><option value="hero">灯剑旅者 (hero)</option><option value="elf-chanter">星辉咏唱师 (staff)</option><option value="knight">魔剑骑士 (2H greatsword)</option><option value="elf-shield">银壁盾卫 (tower shield)</option><option value="lotus">红莲魔弓 (bow)</option><option value="elf-princess">晨星王女</option><option value="moss">苔影</option><option value="moth">玻璃蛾</option><option value="guardian">露冠守卫</option></select></label>
 <label>动作 <select id="action">${ACTIONS.map((a) => `<option>${a}</option>`).join("")}</select></label>
 <label>朝向 <select id="facing"><option value="1">向右</option><option value="-1">向左</option></select></label>
 <label>移动速度 <input id="speed" type="range" min="0" max="300" value="160"><output id="speed-value">160</output></label>
@@ -41,6 +42,14 @@ controls.insertAdjacentHTML(
   "beforeend",
   `<label><input id="layer-recovery" type="checkbox" checked>RECOVERY</label>`,
 );
+const extraControls = document.createElement("div");
+extraControls.style.cssText =
+  "display:flex;flex-wrap:wrap;gap:14px;margin-bottom:14px;align-items:center";
+extraControls.innerHTML =
+  '<label>地形 <select id="terrain-mode"><option value="flat">平地</option><option value="steps">台阶高低脚</option><option value="slope">斜坡贴合</option><option value="edge">崖边单腿平衡</option><option value="wall">贴墙滑落</option></select></label>' +
+  '<label>异常状态 <select id="status-kind"><option value="off">无</option><option value="snared">藤蔓束缚</option><option value="frozen">结晶冰冻</option><option value="stunned">眩晕星环</option><option value="chilled">霜寒减速</option><option value="burned">烈焰灼烧</option></select></label>' +
+  '<button id="btn-struggle">挣脱脉冲</button><button id="btn-breakout">破除碎裂</button><button id="btn-shield-impact">重盾受击</button>';
+document.querySelector("#stage")!.before(extraControls);
 controls.insertAdjacentHTML(
   "beforeend",
   ["contact", "impulse", "intent"]
@@ -102,21 +111,59 @@ let clock = 0,
   age = 0,
   paused = false,
   step = 0,
-  x = 500;
+  x = 500,
+  struggleUntil = -999,
+  breakoutAt = -999,
+  shieldImpactAt = -999;
+el("btn-struggle").onclick = () => {
+  struggleUntil = clock + 0.3;
+};
+el("btn-breakout").onclick = () => {
+  breakoutAt = clock;
+};
+el("btn-shield-impact").onclick = () => {
+  shieldImpactAt = clock;
+};
+type StudioActorId =
+  | "hero"
+  | "elf-chanter"
+  | "knight"
+  | "elf-shield"
+  | "lotus"
+  | "elf-princess"
+  | "moss"
+  | "moth"
+  | "guardian";
+const STUDIO_ACTOR_SPECS: Record<
+  StudioActorId,
+  { kind: ActorKind; variant?: SkinVariant }
+> = {
+  hero: { kind: "hero" },
+  "elf-chanter": { kind: "elf-float", variant: "elf-chanter" },
+  knight: { kind: "knight", variant: "knight" },
+  "elf-shield": { kind: "elf-shield", variant: "elf-shield" },
+  lotus: { kind: "lotus", variant: "lotus" },
+  "elf-princess": { kind: "elf-princess", variant: "elf-princess" },
+  moss: { kind: "moss" },
+  moth: { kind: "moth" },
+  guardian: { kind: "guardian" },
+};
 class Studio extends Phaser.Scene {
-  actors!: Record<ActorKind, ActionActor>;
+  actors!: Record<StudioActorId, ActionActor>;
   rootTrace!: Phaser.GameObjects.Graphics;
+  terrainG!: Phaser.GameObjects.Graphics;
   tracePoints = new Float64Array(720);
   traceCount = 0;
   traceInstance = "";
   create() {
+    this.terrainG = this.add.graphics().setDepth(1);
     this.rootTrace = this.add.graphics().setDepth(20);
     this.actors = Object.fromEntries(
-      (["hero", "moss", "moth", "guardian"] as ActorKind[]).map((k) => [
-        k,
-        createActor(this, k),
-      ]),
-    ) as Record<ActorKind, ActionActor>;
+      (Object.keys(STUDIO_ACTOR_SPECS) as StudioActorId[]).map((id) => {
+        const spec = STUDIO_ACTOR_SPECS[id];
+        return [id, createActor(this, spec.kind, 6, false, spec.variant)];
+      }),
+    ) as Record<StudioActorId, ActionActor>;
     const grid = this.add.graphics().setDepth(-1);
     grid.lineStyle(1, 0x50776c, 0.3);
     for (let x = 0; x < 1400; x += 40) grid.lineBetween(x, 0, x, 480);
@@ -132,10 +179,21 @@ class Studio extends Phaser.Scene {
           Number(el<HTMLSelectElement>("rate").value)
         : 0);
     step = 0;
-    const kind = el<HTMLSelectElement>("actor").value as ActorKind,
+    const kind = el<HTMLSelectElement>("actor").value as StudioActorId,
       selected = el<HTMLSelectElement>("action").value as Action;
     let action = selected;
     const actor = this.actors[kind];
+    if (
+      action === "idle" &&
+      (kind === "elf-chanter" || kind === "knight" || kind === "elf-shield")
+    ) {
+      action =
+        kind === "elf-chanter"
+          ? "chanter-chant-orbs"
+          : kind === "knight"
+            ? "knight-cleave-windup"
+            : "shield-brace";
+    }
     let dir = Number(el<HTMLSelectElement>("facing").value);
     const speed = Number(el<HTMLInputElement>("speed").value);
     el("speed-value").textContent = String(speed);
@@ -384,6 +442,112 @@ class Studio extends Phaser.Scene {
           threat: true,
         },
       });
+    const terrainMode = el<HTMLSelectElement>("terrain-mode").value;
+    const tg = this.terrainG;
+    tg.clear();
+    if (terrainMode === "steps") {
+      const sx = x + 3;
+      tg.fillStyle(0x284e4a, 0.9);
+      tg.lineStyle(2, 0x9bd4b5, 0.85);
+      tg.fillRect(sx, 360 - 14, 96, 18);
+      tg.strokeRect(sx, 360 - 14, 96, 18);
+      Object.assign(input, {
+        support: {
+          id: "studio-steps",
+          x: sx - 80,
+          y: 360,
+          left: 0,
+          right: 1400,
+          heightAt: (wx: number) => (wx >= sx ? 346 : 360),
+        },
+      });
+    } else if (terrainMode === "slope") {
+      tg.fillStyle(0x284e4a, 0.9);
+      tg.lineStyle(2, 0x9bd4b5, 0.85);
+      tg.beginPath();
+      tg.moveTo(x - 100, 360 + 28);
+      tg.lineTo(x + 120, 360 - 36);
+      tg.lineTo(x + 120, 360 + 8);
+      tg.lineTo(x - 100, 360 + 8);
+      tg.closePath();
+      tg.fillPath();
+      tg.strokePath();
+      Object.assign(input, {
+        support: {
+          id: "studio-slope",
+          x,
+          y: 360,
+          left: 0,
+          right: 1400,
+          slope: -0.32,
+          heightAt: (wx: number) => 360 + (wx - x) * Math.tan(-0.32),
+        },
+      });
+    } else if (terrainMode === "edge") {
+      tg.fillStyle(0x0f2426, 0.92);
+      tg.fillRect(x + 3, 360, 140, 80);
+      tg.fillStyle(0x2d5852, 0.94);
+      tg.lineStyle(2, 0xb8ebd0, 0.9);
+      tg.fillRect(x - 120, 360 - 14, 123, 20);
+      tg.strokeRect(x - 120, 360 - 14, 123, 20);
+      Object.assign(input, {
+        y: 346,
+        support: {
+          id: "studio-edge",
+          x: x - 120,
+          y: 346,
+          left: x - 120,
+          right: x + 3,
+        },
+      });
+    } else if (terrainMode === "wall") {
+      tg.fillStyle(0x244744, 0.94);
+      tg.lineStyle(2, 0xa8e0c2, 0.9);
+      tg.fillRect(x + 15, 360 - 180, 40, 180);
+      tg.strokeRect(x + 15, 360 - 180, 40, 180);
+      Object.assign(input, {
+        y: 280,
+        vy: 130,
+        grounded: false,
+        facing: -1,
+        action: "wall-slide",
+        wallContact: { side: 1 as const, x: x + 15, slideSpeed: 130 },
+      });
+    }
+    const statusVal = el<HTMLSelectElement>("status-kind").value;
+    const bAge = clock - breakoutAt;
+    const statusActive =
+      statusVal !== "off"
+        ? {
+            kind: statusVal as StatusKind,
+            intensity: 1,
+            struggle:
+              clock < struggleUntil
+                ? Math.max(0, Math.min(1, (struggleUntil - clock) / 0.3))
+                : 0,
+            breakoutAge: bAge >= 0 && bAge < 0.35 ? bAge : undefined,
+          }
+        : bAge >= 0 && bAge < 0.35
+          ? {
+              kind: "snared" as StatusKind,
+              intensity: 0,
+              breakoutAge: bAge,
+            }
+          : undefined;
+    const sImpAge = clock - shieldImpactAt;
+    const extraInput: Partial<ActorInput> = {
+      status: statusActive,
+      castCharge: kind === "elf-chanter" ? 0.88 : undefined,
+      castColor: kind === "elf-chanter" ? 0x9ef7ff : undefined,
+      twoHandBlend: kind === "knight" ? 1 : undefined,
+      guardBrace: kind === "elf-shield" ? 1 : undefined,
+      guardImpact:
+        sImpAge >= 0 && sImpAge < 0.28
+          ? Math.max(0, 1 - sImpAge / 0.28)
+          : undefined,
+      guardBroken: action === "shield-guard-break",
+    };
+    Object.assign(input, extraInput);
     actor.draw(input);
     const s = actor.snapshot();
     plotImpulse(clock, [
