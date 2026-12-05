@@ -108,6 +108,7 @@ export interface ElvenPrincess {
   floorY: number;
   lift: number;
   vx: number;
+  vy: number;
   hp: number;
   maxHp: number;
   difficulty: Difficulty;
@@ -146,6 +147,8 @@ export interface ElvenPrincess {
   verdictCooldownAt: number;
   chantCount: number;
   blinkToX: number;
+  blinkAt: number;
+  verdictStepAt: number;
 }
 
 export const PRINCESS_NAME = "晨星王女 · 艾蕾诺亚";
@@ -193,6 +196,7 @@ export function createElvenPrincess(opts: {
     floorY: opts.y,
     lift: opts.startInDialog ? 24 : 8,
     vx: 0,
+    vy: 0,
     hp: maxHp,
     maxHp,
     difficulty,
@@ -227,6 +231,8 @@ export function createElvenPrincess(opts: {
     verdictCooldownAt: clock + 4.5,
     chantCount: 0,
     blinkToX: clampedX,
+    blinkAt: -10,
+    verdictStepAt: -10,
   };
 }
 
@@ -468,8 +474,10 @@ export function stepElvenPrincess(
 ): PrincessEvent[] {
   const events: PrincessEvent[] = [];
   if (p.phase === "defeated") {
+    const prevLift = p.lift;
     p.vx = 0;
     p.lift = Math.max(0, p.lift - 40 * dt);
+    p.vy = dt > 0 ? -(p.lift - prevLift) / dt : 0;
     return events;
   }
 
@@ -497,7 +505,9 @@ export function stepElvenPrincess(
             : p.phase === "recover" || p.phase === "bound"
               ? 4
               : 10;
+  const prevLift = p.lift;
   p.lift += (targetLift - p.lift) * Math.min(1, dt * 8);
+  p.vy = dt > 0 ? -(p.lift - prevLift) / dt : 0;
 
   if (p.phase === "dialog") {
     p.facing = dx >= 0 ? 1 : -1;
@@ -738,7 +748,7 @@ export function stepElvenPrincess(
   }
 
   if (p.phase === "flurry") {
-    p.vx = 0;
+    p.vx = p.facing * 240 * Math.max(0, 1 - (time - p.phaseAt) / 0.22);
     if (time >= p.until) {
       p.comboStep++;
       if (p.comboStep < p.comboMax && dist < 175) {
@@ -857,6 +867,7 @@ export function stepElvenPrincess(
     p.vx = 0;
     if (time >= p.until) {
       p.x = p.blinkToX;
+      p.blinkAt = time;
       p.facing = target.x >= p.x ? 1 : -1;
       events.push({
         kind: "blade-wave",
@@ -896,6 +907,7 @@ export function stepElvenPrincess(
         p.arena.right - 52,
       );
       p.x = destX;
+      p.verdictStepAt = time;
       p.facing = target.x >= p.x ? 1 : -1;
       events.push({
         kind: "verdict-slash",

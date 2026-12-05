@@ -122,13 +122,15 @@ export class CreatureDirector {
       const actorKind: ActorKind =
         e.elite === "elf-chanter"
           ? "elf-float"
-          : e.elite === "elf-shield" ||
-              e.elite === "elf-archer" ||
-              e.elite === "elf-blade"
-            ? "elf"
-            : tune.flying
-              ? "moth"
-              : "moss";
+          : e.elite === "lotus"
+            ? "lotus"
+            : e.elite === "elf-shield" ||
+                e.elite === "elf-archer" ||
+                e.elite === "elf-blade"
+              ? "elf"
+              : tune.flying
+                ? "moth"
+                : "moss";
       if (
         !entry ||
         entry.actorKind !== actorKind ||
@@ -410,7 +412,7 @@ export class CreatureDirector {
           g.strokeCircle(tx, e.y - 28, 12 + (1 - p) * 14);
         } else if (e.elite === "lotus") {
           const sx = e.x + dir * 24;
-          const sy = e.y - 34;
+          const sy = e.y - 40;
           const aimX = e.lotusAimX ?? e.x + dir * 320;
           const aimY = e.lotusAimY ?? e.y - 34;
           const dx = aimX - sx;
@@ -598,15 +600,17 @@ export class CreatureDirector {
       ) {
         const barY =
           e.y -
-          (isElfLegion(e)
-            ? 84
-            : kind === "crusher"
+          (e.elite === "lotus"
+            ? 98
+            : isElfLegion(e)
               ? 84
-              : kind === "spitter" || kind === "stalker"
-                ? 74
-                : kind === "spore"
-                  ? 70
-                  : 65);
+              : kind === "crusher"
+                ? 84
+                : kind === "spitter" || kind === "stalker"
+                  ? 74
+                  : kind === "spore"
+                    ? 70
+                    : 65);
         if (totalHp <= 8) {
           const barW = (totalHp - 1) * 9 + 7;
           const startX = e.x - barW / 2;

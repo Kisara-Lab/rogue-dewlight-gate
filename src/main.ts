@@ -1204,6 +1204,7 @@ class Journey extends Phaser.Scene {
     startInDialog: boolean,
     boonSeed: number | null,
   ) {
+    this.previewPrincessPose = undefined;
     this.hp = this.maxHp;
     this.energy = 100;
     this.chilledUntil = -999;
@@ -2442,6 +2443,8 @@ class Journey extends Phaser.Scene {
   hurtAt = -999;
   invulnUntil = -999;
   freezePreviewAi = false;
+  previewLotusPose: string | null = null;
+  private previewLotusCycleAt = -999;
   hitDirection = 0;
   readonly doll = new DollHitController(HIT_PROFILES);
   private hitSerial = 0;
@@ -2939,7 +2942,7 @@ class Journey extends Phaser.Scene {
           );
         },
         rematchBoss: (id) => this.rematchBoss(id),
-        spawnPrincessPreview: (dialogMode) => {
+        spawnPrincessPreview: (dialogMode, pose) => {
           const a =
             encounters.find((e) =>
               e.wave2.some((w) => w.elite?.startsWith("elf-")),
@@ -2956,45 +2959,62 @@ class Journey extends Phaser.Scene {
           });
           this.guardianArts.forEach((art) => art.actor.setVisible(false));
           this.roomBannerAt = -999;
+          const previewBounds = encounterBounds(a);
+          this.x = previewBounds.left + 210;
+          this.safe = { x: this.x, y: GROUND_Y };
           this.spawnPrincess(
             a.id,
-            encounterBounds(a),
+            previewBounds,
             dialogMode === "dialog",
             dialogMode === "dialog" ? 77 : null,
           );
           if (dialogMode === "combat" && this.princess) {
             this.princess.slots = [
               {
-                element: "flame",
+                element:
+                  pose === "flurry2" || pose === "rise" ? "frost" : "flame",
                 mode: "enchant",
-                expiresAt: this.clock + 12,
+                expiresAt: this.clock + 24,
               },
               {
-                element: "storm",
+                element:
+                  pose === "awaken" || pose?.startsWith("verdict")
+                    ? "starlight"
+                    : "storm",
                 mode: "enchant",
-                expiresAt: this.clock + 12,
+                expiresAt: this.clock + 24,
               },
             ];
-            this.princess.phase = "chant";
-            this.princess.phaseAt = this.clock;
-            this.princess.until = this.clock + 2.0;
-            this.princess.pendingChant = {
-              mode: "dual-spell",
-              slots: [
-                {
-                  element: "frost",
-                  mode: "spell",
-                  spell: "frost-nova",
-                  expiresAt: this.clock + 5,
-                },
-                {
-                  element: "starlight",
-                  mode: "spell",
-                  spell: "star-prison",
-                  expiresAt: this.clock + 5,
-                },
-              ],
-            };
+            if (pose) {
+              this.freezePreviewAi = true;
+              this.previewPrincessPose = pose;
+              this.princessCycleAt = this.clock - 0.1;
+              this.princess.phaseAt = this.clock - 0.1;
+              this.princess.verdictStepAt = this.clock - 0.1;
+              this.princess.until = this.clock + 99;
+              this.stepPreviewPrincessPose(this.clock);
+            } else {
+              this.princess.phase = "chant";
+              this.princess.phaseAt = this.clock;
+              this.princess.until = this.clock + 2.0;
+              this.princess.pendingChant = {
+                mode: "dual-spell",
+                slots: [
+                  {
+                    element: "frost",
+                    mode: "spell",
+                    spell: "frost-nova",
+                    expiresAt: this.clock + 5,
+                  },
+                  {
+                    element: "starlight",
+                    mode: "spell",
+                    spell: "star-prison",
+                    expiresAt: this.clock + 5,
+                  },
+                ],
+              };
+            }
           }
         },
         unlockStoneZero: () => {
@@ -3086,6 +3106,8 @@ class Journey extends Phaser.Scene {
     this.hurtAt = -999;
     this.invulnUntil = -999;
     this.freezePreviewAi = false;
+    this.previewLotusPose = null;
+    this.previewLotusCycleAt = -999;
     this.attackAt = -999;
     this.dashAt = -999;
     this.bindAt = -999;
@@ -4136,6 +4158,8 @@ class Journey extends Phaser.Scene {
           if (creatureKind(e.type) === "stalker") sfx.play("blink");
         }
       });
+    } else {
+      this.stepPreviewLotusPose(now);
     }
     for (const bowl of stepCorpseCollisions(this.enemies, now)) {
       this.effects.burst(
@@ -5092,6 +5116,170 @@ class Journey extends Phaser.Scene {
     render();
   }
 
+  private previewPrincessPose?: string;
+  private princessCycleAt = -999;
+
+  private stepPreviewLotusPose(now: number) {
+    const pose = this.previewLotusPose;
+    if (!pose) return;
+    const e = this.enemies.find((m) => m.elite === "lotus");
+    if (!e) return;
+    e.dir = -1;
+    e.attackDir = -1;
+    if (
+      pose === "idle" ||
+      pose === "volley-warn" ||
+      pose === "snipe-warn" ||
+      pose === "snipe-up" ||
+      pose === "stagger"
+    ) {
+      e.y = GROUND_Y;
+      e.vx = 0;
+      e.vy = 0;
+      if (
+        pose === "volley-warn" ||
+        pose === "snipe-warn" ||
+        pose === "snipe-up"
+      ) {
+        e.phase = "windup";
+        e.phaseAt = now - 0.56;
+        e.warn = 0.08;
+        e.lotusMode = pose === "volley-warn" ? "volley" : "snipe";
+        e.lotusAimX = this.x;
+        e.lotusAimY = pose === "snipe-up" ? GROUND_Y - 195 : this.y - 34;
+      } else if (pose === "stagger") {
+        e.phase = "recover";
+        e.lotusStaggerUntil = now + 99;
+      } else {
+        e.phase = "engage";
+      }
+      return;
+    }
+    const cycleMap: Record<string, number> = {
+      alert: 0.45,
+      volley: 0.2,
+      snipe: 0.22,
+      hop: 0.38,
+      pass: 0.48,
+      recover: 0.5,
+    };
+    const cycle = cycleMap[pose];
+    if (!cycle) return;
+    if (now - this.previewLotusCycleAt >= cycle) {
+      this.previewLotusCycleAt = now;
+      e.phaseAt = now;
+    }
+    const u = Math.max(
+      0,
+      Math.min(1, (now - this.previewLotusCycleAt) / cycle),
+    );
+    if (pose === "volley" || pose === "snipe") {
+      e.phase = "strike";
+      e.lotusLastMode = pose;
+      e.vx = pose === "snipe" ? 130 : 80;
+      e.vy = 0;
+      e.y = GROUND_Y;
+    } else if (pose === "hop") {
+      e.phase = "hop";
+      e.y = GROUND_Y - Math.sin(u * Math.PI) * 34;
+      e.vx = 280;
+      e.vy = u < 0.5 ? -140 : 120;
+    } else if (pose === "pass") {
+      e.phase = "pass";
+      e.y = GROUND_Y - Math.sin(u * Math.PI) * 46;
+      e.vx = -290;
+      e.vy = u < 0.5 ? -160 : 140;
+    } else if (pose === "alert") {
+      e.phase = "alert";
+      e.vx = 0;
+      e.vy = 0;
+      e.y = GROUND_Y;
+    } else if (pose === "recover") {
+      e.phase = "recover";
+      e.lotusStaggerUntil = undefined;
+      e.vx = 0;
+      e.vy = 0;
+      e.y = GROUND_Y;
+    }
+  }
+
+  private stepPreviewPrincessPose(now: number) {
+    const p = this.princess;
+    const pose = this.previewPrincessPose;
+    if (!p || !pose) return;
+    const cx = (p.arena.left + p.arena.right) / 2;
+    p.x = cx + 70;
+    p.facing = -1;
+    p.vx = 0;
+    p.vy = 0;
+    if (pose === "dialog") {
+      p.phase = "dialog";
+      p.lift = 24;
+      return;
+    }
+    if (pose === "chant") {
+      p.phase = "chant";
+      p.lift = 28;
+      return;
+    }
+    if (pose === "stagger") {
+      p.phase = "recover";
+      p.parryStagger = true;
+      p.chantInterrupted = false;
+      p.until = now + 99;
+      p.lift = 4;
+      return;
+    }
+    const cycleMap: Record<string, number> = {
+      flurry1: 0.28,
+      flurry2: 0.28,
+      flurry3: 0.3,
+      dash: 0.34,
+      rise: 0.34,
+      awaken: 1.08,
+      verdict1: 0.4,
+      verdict2: 0.4,
+      verdict3: 0.42,
+    };
+    const cycle = cycleMap[pose];
+    if (!cycle) return;
+    if (now - this.princessCycleAt >= cycle) {
+      this.princessCycleAt = now;
+      p.phaseAt = now;
+      p.verdictStepAt = now;
+    }
+    const elapsed = now - this.princessCycleAt;
+    if (pose === "flurry1" || pose === "flurry2" || pose === "flurry3") {
+      p.phase = "flurry";
+      p.comboStep = pose === "flurry1" ? 0 : pose === "flurry2" ? 1 : 2;
+      p.vx = p.facing * 260;
+      p.lift = 10;
+    } else if (pose === "dash") {
+      p.phase = "dash";
+      p.vx = p.facing * 580;
+      p.lift = 10;
+    } else if (pose === "rise") {
+      p.phase = "rise";
+      p.lift = 16 + Math.min(1, elapsed / 0.28) * 58;
+      p.vy = -260;
+    } else if (pose === "awaken") {
+      p.phase = "awaken";
+      p.phase2 = true;
+      p.lift = 46;
+      p.vy = -120;
+    } else if (
+      pose === "verdict1" ||
+      pose === "verdict2" ||
+      pose === "verdict3"
+    ) {
+      p.phase = "verdict";
+      p.phase2 = true;
+      p.verdictStep = pose === "verdict1" ? 1 : pose === "verdict2" ? 2 : 3;
+      p.vx = p.facing * 440;
+      p.lift = 22;
+    }
+  }
+
   private stepPrincess(now: number, dt: number) {
     const p = this.princess;
     if (!p) return;
@@ -5111,7 +5299,10 @@ class Journey extends Phaser.Scene {
       }
       return;
     }
-    if (this.freezePreviewAi) return;
+    if (this.freezePreviewAi) {
+      this.stepPreviewPrincessPose(now);
+      return;
+    }
     const events = stepElvenPrincess(p, { x: this.x, y: this.y }, dt, now);
     this.handlePrincessEvents(p, events, now);
   }
@@ -5195,7 +5386,9 @@ class Journey extends Phaser.Scene {
             if (brokenLotus) {
               e.cool = Math.max(e.cool, now + 1.6);
               e.lotusMode = undefined;
+              e.lotusStaggerUntil = now + 1.15;
               e.phase = "recover";
+              e.phaseAt = now;
               sfx.play("shieldBreak");
             }
             this.spawnFloatText(

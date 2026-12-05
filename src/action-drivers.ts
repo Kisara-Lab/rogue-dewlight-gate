@@ -6,7 +6,7 @@ import {
   PRINCESS_ELEMENTS,
   type ElvenPrincess,
 } from "./princess.ts";
-import type { ActorInput } from "@dewlight/action-a";
+import { clamp, type ActorInput } from "@dewlight/action-a";
 import { TIMING, type Action } from "./content/actions.ts";
 import type { BossId } from "./content/bosses.ts";
 import { creatureKind, type CreatureKind } from "./content/creatures.ts";
@@ -131,6 +131,153 @@ export function heroAction(p: HeroPose, reduced = false): ActorInput {
   };
 }
 
+function lotusAction(
+  e: Enemy,
+  clock: number,
+  reduced = false,
+  target?: import("@dewlight/action-a").IntentTarget,
+): ActorInput {
+  const left = e.edgeMin ?? e.minX,
+    right = e.edgeMax ?? e.maxX;
+  const vx = e.vx ?? 0;
+  const vy = e.vy ?? 0;
+  const hurtElapsed = clock - e.hurtAt;
+  const hitFlash =
+    hurtElapsed >= 0 && hurtElapsed < 0.14
+      ? Math.max(0, 1 - hurtElapsed / 0.14)
+      : 0;
+  const staggered = clock < (e.lotusStaggerUntil ?? -999) && e.hp > 0;
+  const roaming =
+    e.phase === "patrol" || e.phase === "return" || e.phase === "engage";
+  const action: string =
+    e.hp <= 0
+      ? "defeat"
+      : e.bound > clock
+        ? "lotus-bound"
+        : staggered && hurtElapsed >= 0.14
+          ? "lotus-stagger"
+          : hurtElapsed < TIMING.hurt
+            ? "hurt"
+            : e.phase === "windup"
+              ? e.lotusMode === "snipe"
+                ? "lotus-snipe-warn"
+                : "lotus-volley-warn"
+              : e.phase === "strike"
+                ? e.lotusLastMode === "snipe"
+                  ? "lotus-snipe"
+                  : "lotus-volley"
+                : e.phase === "hop"
+                  ? "lotus-hop"
+                  : e.phase === "pass"
+                    ? "lotus-pass"
+                    : e.phase === "alert"
+                      ? "lotus-alert"
+                      : e.phase === "recover"
+                        ? "lotus-recover"
+                        : roaming
+                          ? Math.abs(vx) > 130
+                            ? "run"
+                            : Math.abs(vx) > 12
+                              ? "walk"
+                              : "lotus-idle"
+                          : "lotus-idle";
+  const at =
+    action === "defeat"
+      ? e.diedAt
+      : action === "hurt"
+        ? e.hurtAt
+        : action === "lotus-stagger"
+          ? Math.min(clock, (e.lotusStaggerUntil ?? clock) - 1.15)
+          : e.phaseAt;
+  const age = Math.max(0, clock - at);
+  const aimX = e.lotusAimX ?? target?.x ?? e.x + e.dir * 300;
+  const aimY = e.lotusAimY ?? (target ? target.y - 34 : e.y - 40);
+  const aimActive =
+    action === "lotus-volley-warn" ||
+    action === "lotus-volley" ||
+    action === "lotus-snipe-warn" ||
+    action === "lotus-snipe" ||
+    action === "lotus-alert";
+  const aimPitch = aimActive
+    ? clamp(
+        Math.atan2(aimY - (e.y - 40), Math.max(85, Math.abs(aimX - e.x))),
+        -0.46,
+        0.28,
+      )
+    : action === "lotus-hop"
+      ? 0.16
+      : 0;
+  const bowDraw =
+    action === "lotus-volley-warn"
+      ? clamp(age / 0.56, 0.08, 0.88)
+      : action === "lotus-snipe-warn"
+        ? clamp(age / 0.45, 0.1, 1.0)
+        : action === "lotus-alert"
+          ? 0.22
+          : 0;
+  const bowTwang =
+    action === "lotus-volley" || action === "lotus-snipe"
+      ? clamp(1 - age / 0.16, 0, 1)
+      : 0;
+  const isSnipe = action === "lotus-snipe-warn" || action === "lotus-snipe";
+  const trailColor = isSnipe ? 0xffe28a : 0xff6e54;
+  const weaponGlow =
+    action === "lotus-snipe-warn"
+      ? 0.55 + clamp(age / 0.45) * 0.45
+      : action === "lotus-snipe"
+        ? 1.0
+        : action === "lotus-volley-warn"
+          ? 0.45 + clamp(age / 0.66) * 0.4
+          : action === "lotus-volley"
+            ? 0.85
+            : action === "lotus-stagger"
+              ? 0.08
+              : 0.28;
+  const alpha = e.mirageOf ? 0.68 : 1;
+  return {
+    skillPose: action.startsWith("lotus-")
+      ? { instance: Math.floor(at * 100), id: action, phase: e.phase, age }
+      : undefined,
+    intentTarget:
+      e.phase !== "patrol" && e.phase !== "return" && e.hp > 0
+        ? target
+        : undefined,
+    lockedDirection:
+      e.phase === "windup" || e.phase === "strike" ? e.attackDir : undefined,
+    x: e.x,
+    y: e.y,
+    instance:
+      action === "walk" || action === "run" || action === "lotus-idle"
+        ? undefined
+        : `${e.id}:${action}:${at}`,
+    clock,
+    facing: e.dir,
+    action,
+    age,
+    vx,
+    vy,
+    grounded: e.y >= e.floor - 2 && e.phase !== "hop" && e.phase !== "pass",
+    support: { id: e.id, x: left, y: e.floor, left, right },
+    hitDirection: e.hitDirection,
+    reduced,
+    alpha,
+    scaleX: 1,
+    scaleY: 1,
+    hitFlash,
+    echo:
+      action === "lotus-snipe" ||
+      action === "lotus-hop" ||
+      action === "lotus-pass",
+    echoColor: isSnipe ? 0xffdf80 : 0xff6852,
+    trailColor,
+    trailEdgeColor: 0xfff8dc,
+    weaponGlow,
+    aimPitch,
+    bowDraw,
+    bowTwang,
+  };
+}
+
 const CREATURE_VISUALS: Record<
   CreatureKind,
   { scaleX: number; scaleY: number; tint?: number; echoColor?: number }
@@ -158,14 +305,11 @@ export function creatureAction(
   else if (kind === "spore" && e.phase === "windup") tint = 0xff7b66;
   if (e.elite === "thunder")
     tint = e.phase === "windup" && !(e.bound > clock) ? 0xfff2a8 : 0x7ceeff;
-  else if (e.elite === "lotus")
-    tint =
-      e.phase === "windup" && !(e.bound > clock)
-        ? e.lotusMode === "snipe"
-          ? 0xffe69c
-          : 0xffaa88
-        : 0xff9a8a;
-  else if (e.elite === "knight") {
+  else if (e.elite === "lotus") {
+    scaleX = 1;
+    scaleY = 1;
+    tint = undefined;
+  } else if (e.elite === "knight") {
     scaleX = 1.24;
     scaleY = 1.22;
     tint =
@@ -220,6 +364,9 @@ export function creatureAction(
       tint,
     };
   }
+  if (e.elite === "lotus") {
+    return lotusAction(e, clock, reduced, target);
+  }
   const tune = creatureTuning(e);
   // Pacing, chasing and backing off are all locomotion; the gait follows
   // the real displacement.
@@ -251,17 +398,14 @@ export function creatureAction(
   const stalkerEcho =
     (kind === "stalker" ||
       e.elite === "thunder" ||
-      e.elite === "lotus" ||
       e.elite === "knight" ||
       e.elite === "elf-blade") &&
     (e.phase === "strike" ||
       ((e.elite === "thunder" ||
-        e.elite === "lotus" ||
         e.elite === "knight" ||
         e.elite === "elf-blade") &&
         e.phase === "windup") ||
-      ((e.elite === "lotus" || e.elite === "elf-blade") &&
-        (e.phase === "hop" || e.phase === "pass")) ||
+      (e.elite === "elf-blade" && (e.phase === "hop" || e.phase === "pass")) ||
       (e.blinkAt !== undefined && clock - e.blinkAt < 0.25));
   const activeElfEnchant =
     clock < (e.elfEnchantUntil ?? -999) ? e.elfEnchant : undefined;
@@ -309,33 +453,25 @@ export function creatureAction(
     echoColor:
       e.elite === "thunder"
         ? 0x7ceeff
-        : e.elite === "lotus"
-          ? 0xff7866
-          : e.elite === "knight"
-            ? 0xb77cff
-            : e.elite === "elf-blade"
-              ? elfBladeCol
-              : (vis.echoColor ?? tint),
+        : e.elite === "knight"
+          ? 0xb77cff
+          : e.elite === "elf-blade"
+            ? elfBladeCol
+            : (vis.echoColor ?? tint),
     weaponGlow:
       e.elite === "thunder"
         ? e.phase === "windup" || e.phase === "strike"
           ? 0.95
           : 0.45
-        : e.elite === "lotus"
+        : e.elite === "knight"
           ? e.phase === "windup" || e.phase === "strike"
-            ? 0.92
-            : 0.42
-          : e.elite === "knight"
-            ? e.phase === "windup" || e.phase === "strike"
-              ? 0.95
-              : 0.45
-            : e.elite === "elf-blade"
-              ? e.phase === "windup" ||
-                e.phase === "strike" ||
-                !!activeElfEnchant
-                ? 0.92
-                : 0.42
-              : undefined,
+            ? 0.95
+            : 0.45
+          : e.elite === "elf-blade"
+            ? e.phase === "windup" || e.phase === "strike" || !!activeElfEnchant
+              ? 0.92
+              : 0.42
+            : undefined,
   };
 }
 
@@ -457,29 +593,98 @@ export function princessAction(
   visible = true,
   target?: import("@dewlight/action-a").IntentTarget,
 ): ActorInput {
-  const map: Record<string, Action> = {
-    dialog: "idle",
-    stalk: Math.abs(p.vx) > 20 ? "walk" : "idle",
-    chant: "slam-warn",
-    "flurry-warn": "windup",
-    flurry: "strike",
-    "rise-warn": "slam-warn",
-    rise: "slam",
-    "dash-warn": "windup",
-    dash: "strike",
-    blink: "dash",
-    awaken: "slam-warn",
-    "verdict-warn": "slam-warn",
-    verdict: "strike",
-    recover: "recover",
-    bound: "bound",
-    defeated: "defeat",
-  };
+  const vulnerableFlinch =
+    clock - p.flinchAt >= 0 &&
+    clock - p.flinchAt < 0.15 &&
+    (p.phase === "stalk" ||
+      (p.phase === "recover" && !p.parryStagger && !p.chantInterrupted));
+
+  let action: string;
+  if (p.phase === "defeated") {
+    action = "defeat";
+  } else if (p.phase === "bound") {
+    action = "bound";
+  } else if (vulnerableFlinch) {
+    action = "hurt";
+  } else {
+    switch (p.phase) {
+      case "dialog":
+        action = "princess-dialog";
+        break;
+      case "stalk":
+        action = Math.abs(p.vx) > 20 ? "walk" : "idle";
+        break;
+      case "chant":
+        action = "princess-chant";
+        break;
+      case "awaken":
+        action = "princess-awaken";
+        break;
+      case "flurry-warn":
+        action =
+          p.comboStep === 1
+            ? "princess-flurry2-warn"
+            : p.comboStep === 2
+              ? "princess-flurry3-warn"
+              : "princess-flurry1-warn";
+        break;
+      case "flurry":
+        action =
+          p.comboStep === 1
+            ? "princess-flurry2"
+            : p.comboStep === 2
+              ? "princess-flurry3"
+              : "princess-flurry1";
+        break;
+      case "rise-warn":
+        action = "princess-rise-warn";
+        break;
+      case "rise":
+        action = "princess-rise";
+        break;
+      case "dash-warn":
+        action = "princess-dash-warn";
+        break;
+      case "dash":
+        action = "princess-dash";
+        break;
+      case "blink":
+        action = "princess-blink";
+        break;
+      case "verdict-warn":
+        action = "princess-verdict-warn";
+        break;
+      case "verdict":
+        action =
+          p.verdictStep <= 1
+            ? "princess-verdict1"
+            : p.verdictStep === 2
+              ? "princess-verdict2"
+              : "princess-verdict3";
+        break;
+      case "recover":
+        action =
+          p.parryStagger || p.chantInterrupted
+            ? "princess-stagger"
+            : "princess-recover";
+        break;
+      default:
+        action = "idle";
+    }
+  }
+
+  const age =
+    action === "hurt"
+      ? clock - p.flinchAt
+      : p.phase === "verdict"
+        ? Math.max(0, clock - p.verdictStepAt)
+        : Math.max(0, clock - p.phaseAt);
+
   const u = (clock - p.flinchAt) / 0.22;
   const flinch =
     reduced || u < 0 || u >= 1
       ? 0
-      : p.flinchDir * 8 * p.flinchPower * Math.sin(Math.PI * u) * (1 - u);
+      : p.flinchDir * 7 * p.flinchPower * Math.sin(Math.PI * u) * (1 - u);
   const hitFlash =
     clock < p.hurtUntil
       ? Math.min(1, Math.max(0, (p.hurtUntil - clock) / 0.16))
@@ -491,9 +696,26 @@ export function princessAction(
     p.pendingChant?.slots[0] ??
     null;
   const flameOn = hasPrincessEnchant(p, "flame", clock);
-  const stormOn = hasPrincessEnchant(p, "storm", clock);
   const frostOn = hasPrincessEnchant(p, "frost", clock);
+  const stormOn = hasPrincessEnchant(p, "storm", clock);
   const starOn = hasPrincessEnchant(p, "starlight", clock);
+
+  let trailColor = p.phase2 ? 0xf7a4d6 : 0xd9b8ff;
+  let trailEdgeColor = p.phase2 ? 0xfff4e0 : 0xfff6e0;
+  if (flameOn) {
+    trailColor = 0xff8c52;
+    trailEdgeColor = 0xfff2c2;
+  } else if (frostOn) {
+    trailColor = 0x80e8ff;
+    trailEdgeColor = 0xeaffff;
+  } else if (stormOn) {
+    trailColor = 0xc292ff;
+    trailEdgeColor = 0xf4e8ff;
+  } else if (starOn) {
+    trailColor = 0xffe596;
+    trailEdgeColor = 0xfffef0;
+  }
+
   const echoColor = activeSlot
     ? PRINCESS_ELEMENTS[activeSlot.element].tint
     : p.phase2
@@ -508,11 +730,27 @@ export function princessAction(
     p.phase === "flurry-warn" ||
     p.phase === "flurry" ||
     p.phase === "dash" ||
+    p.phase === "rise" ||
+    p.phase === "awaken" ||
     p.phase === "verdict-warn" ||
     p.phase === "verdict";
+
+  const teleport =
+    (clock - p.blinkAt >= 0 && clock - p.blinkAt < 0.04) ||
+    (p.phase === "verdict" &&
+      clock - p.verdictStepAt >= 0 &&
+      clock - p.verdictStepAt < 0.04);
+
+  const blinkAlpha =
+    p.phase === "blink" ? Math.max(0, 1 - (clock - p.phaseAt) / 0.1) : 1;
+
   return {
     intentTarget:
-      p.phase !== "dialog" && p.phase !== "defeated" ? target : undefined,
+      p.phase !== "dialog" &&
+      p.phase !== "defeated" &&
+      !(p.phase === "recover" && (p.parryStagger || p.chantInterrupted))
+        ? target
+        : undefined,
     lockedDirection: [
       "flurry-warn",
       "flurry",
@@ -524,14 +762,21 @@ export function princessAction(
     ].includes(p.phase)
       ? p.facing
       : undefined,
-    x: p.x + flinch,
+    skillPose: {
+      instance: p.comboStep + p.verdictStep * 10,
+      id: action,
+      phase: p.phase,
+      age,
+    },
+    x: p.x + (action === "hurt" ? flinch * 0.45 : flinch),
     y: p.y - p.lift,
     clock,
     facing: p.facing,
-    action: map[p.phase] ?? "idle",
+    action,
     instance: `princess:${p.phase}:${p.phaseAt}:${p.comboStep}:${p.verdictStep}`,
-    age: clock - p.phaseAt,
+    age,
     vx: p.vx,
+    vy: p.vy,
     grounded: p.lift < 4,
     support: {
       id: `${p.id}-floor`,
@@ -540,8 +785,11 @@ export function princessAction(
       left: p.arena.left,
       right: p.arena.right,
     },
+    hitDirection: p.flinchDir,
+    teleport,
     reduced,
-    visible: visible && p.phase !== "blink",
+    visible: visible && (p.phase !== "blink" || clock - p.phaseAt < 0.1),
+    alpha: blinkAlpha,
     scaleX: p.phase2 ? 1.06 : 1,
     scaleY: p.phase2 ? 1.06 : 1,
     hitFlash,
@@ -549,8 +797,11 @@ export function princessAction(
       p.phase === "dash" ||
       p.phase === "flurry" ||
       p.phase === "verdict" ||
+      p.phase === "blink" ||
       stormOn,
     echoColor,
-    weaponGlow: glowOn ? (p.phase2 ? 0.96 : 0.85) : 0.42,
+    trailColor,
+    trailEdgeColor,
+    weaponGlow: glowOn ? (p.phase2 ? 0.98 : 0.88) : 0.45,
   };
 }

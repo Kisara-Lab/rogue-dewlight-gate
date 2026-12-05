@@ -91,7 +91,7 @@ export function emitEliteWindupEvents(
   if (e.elite === "lotus") {
     const snipe = e.lotusMode === "snipe";
     const sx = e.x + e.attackDir * 24;
-    const sy = e.y - 34;
+    const sy = e.y - 40;
     const aimX = e.lotusAimX ?? player.x;
     const aimY = e.lotusAimY ?? player.y - 34;
     const tx = aimX - sx;
@@ -134,6 +134,7 @@ export function emitEliteWindupEvents(
       }
     }
     e.lotusShotCount = (e.lotusShotCount ?? 0) + 1;
+    e.lotusLastMode = snipe ? "snipe" : "volley";
     e.lotusMode = undefined;
     e.windupDur = undefined;
     return true;

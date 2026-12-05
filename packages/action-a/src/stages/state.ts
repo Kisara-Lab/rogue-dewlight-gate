@@ -55,6 +55,12 @@ export interface ActorInput {
   echo?: boolean;
   /** Afterimage tint override (defaults to 0xb9e5d4). */
   echoColor?: number;
+  /** Aiming elevation pitch in radians (0 = horizontal forward, negative = up, positive = down). */
+  aimPitch?: number;
+  /** Live bowstring draw tension 0..1 when rig.weaponStyle === "bow". */
+  bowDraw?: number;
+  /** Post-release bowstring twang vibration 0..1 when rig.weaponStyle === "bow". */
+  bowTwang?: number;
 }
 export interface Point {
   x: number;

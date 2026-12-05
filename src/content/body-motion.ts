@@ -97,16 +97,56 @@ export function elfWarriorBody(
   pose.head.rotation += Math.sin(phase - 0.45) * weight * 0.02;
 }
 
-/** Morning-Star Elven Princess: sovereign levitation glide + gentle wing breathing & poised carriage. */
+/** Morning-Star Elven Princess: aerodynamic sovereign levitation, phase-driven wing choreography & skeletal recoil. */
 export function princessBody(pose: Pose, input: ActorInput, state: ActorState) {
   const combat = state.layers.combat;
   const reaction = state.layers.reaction.weight;
-  const velocity = clamp((input.vx * input.facing) / 340, -1, 1);
-  pose.hip.y += Math.sin(input.clock * 2.4) * 1.8 * (1 - combat.weight * 0.55);
-  pose.torso.rotation += velocity * 0.1 * (1 - reaction);
-  pose.head.rotation -= velocity * 0.03;
-  pose.wingBack.rotation += Math.sin(input.clock * 3.1) * 0.09;
-  pose.wingFront.rotation -= Math.sin(input.clock * 3.1 - 0.35) * 0.09;
+  const act = input.action;
+  const velocity = clamp((input.vx * input.facing) / 480, -1, 1);
+  const vyTerm = clamp((input.vy ?? 0) / 360, -1, 1);
+  const breath = Math.sin(input.clock * 2.5);
+
+  pose.hip.y += breath * 1.7 * (1 - combat.weight * 0.45);
+  pose.torso.rotation +=
+    (velocity * 0.13 + vyTerm * 0.05) * (1 - reaction * 0.8);
+  pose.head.rotation -= velocity * 0.04;
+
+  if (act === "princess-chant") {
+    const flare = 0.16 + Math.sin(input.clock * 5.2) * 0.08;
+    pose.wingBack.rotation += flare;
+    pose.wingFront.rotation -= flare * 0.85;
+  } else if (act === "princess-awaken") {
+    const pulse = 0.28 + Math.sin(input.clock * 11) * 0.1;
+    pose.wingBack.rotation += pulse;
+    pose.wingFront.rotation -= pulse;
+  } else if (
+    act === "princess-dash" ||
+    act === "princess-verdict1" ||
+    act === "princess-verdict2" ||
+    act === "princess-verdict3"
+  ) {
+    // Sleek backward sweep while cutting at supersonic speed.
+    pose.wingBack.rotation -= 0.28;
+    pose.wingFront.rotation += 0.24;
+  } else if (act === "princess-stagger" || act === "bound") {
+    const quiver = Math.sin(input.clock * 14) * 0.035;
+    pose.wingBack.rotation -= 0.12 - quiver;
+    pose.wingFront.rotation += 0.1 + quiver;
+  } else {
+    const beat = Math.sin(input.clock * 3.2);
+    pose.wingBack.rotation += beat * 0.095 - vyTerm * 0.09;
+    pose.wingFront.rotation -=
+      Math.sin(input.clock * 3.2 - 0.35) * 0.095 + vyTerm * 0.07;
+  }
+
+  // Subtle non-interrupting skeletal flinch on armored/chant hits so blows carry real weight.
+  if ((input.hitFlash ?? 0) > 0 && !input.reduced && reaction < 0.25) {
+    const side = -Math.sign((input.hitDirection ?? 1) * input.facing || -1);
+    const kick = (input.hitFlash ?? 0) * 0.11 * side;
+    pose.torso.rotation += kick;
+    pose.head.rotation += kick * 0.65;
+    pose.wingBack.rotation += kick * 0.8;
+  }
 }
 
 /** Heavy walkers roll their hips with the gait. */
@@ -119,4 +159,54 @@ export function walkerBody(pose: Pose, input: ActorInput, state: ActorState) {
   pose.hip.x += Math.sin(phase) * weight * rig.motion.swayAmount;
   pose.torso.rotation -= Math.sin(phase - 0.35) * weight * 0.055;
   pose.head.rotation += Math.sin(phase - 0.6) * weight * 0.025;
+}
+
+/** Crimson-Lotus Ranger: directional kiting lean, airborne vy arc, real-time aimPitch & recoil flinch. */
+export function lotusBody(pose: Pose, input: ActorInput, state: ActorState) {
+  const { rig, gait, layers } = state;
+  const combat = layers.combat;
+  const reaction = layers.reaction.weight;
+  const act = input.action;
+  const pitch = input.aimPitch ?? 0;
+
+  if (act === "walk" || act === "run" || act === "lotus-idle") {
+    const phase = gait * Math.PI * 2;
+    const moving = clamp(Math.abs(input.vx) / rig.motion.swaySpeed);
+    const weight = moving * (1 - reaction);
+    const dirVel = clamp((input.vx * input.facing) / 280, -1, 1);
+    pose.hip.x += Math.sin(phase) * weight * rig.motion.swayAmount;
+    pose.torso.rotation += dirVel * 0.08 * (1 - reaction);
+    pose.head.rotation -= dirVel * 0.05 * (1 - reaction);
+  }
+
+  if (!input.grounded && (act === "lotus-hop" || act === "lotus-pass")) {
+    const vyTerm = clamp((input.vy ?? 0) / 380, -1, 1);
+    pose.torso.rotation += vyTerm * 0.14 * (1 - reaction);
+    pose.cape.rotation -= 0.18 + Math.abs(vyTerm) * 0.12;
+  }
+
+  if (
+    pitch &&
+    (act === "lotus-volley-warn" ||
+      act === "lotus-volley" ||
+      act === "lotus-snipe-warn" ||
+      act === "lotus-snipe" ||
+      act === "lotus-alert")
+  ) {
+    pose.torso.rotation += pitch * 0.32 * (1 - reaction);
+    pose.head.rotation += pitch * 0.45 * (1 - reaction);
+  }
+
+  if (act === "lotus-snipe-warn" && input.age >= 0.45 && !input.reduced) {
+    const hum = Math.sin(input.clock * 46) * 0.014 * combat.weight;
+    pose.torso.rotation += hum;
+    pose.head.rotation -= hum * 0.6;
+  }
+
+  if ((input.hitFlash ?? 0) > 0 && !input.reduced && reaction < 0.25) {
+    const side = -Math.sign((input.hitDirection ?? 1) * input.facing || -1);
+    const kick = (input.hitFlash ?? 0) * 0.1 * side;
+    pose.torso.rotation += kick;
+    pose.head.rotation += kick * 0.65;
+  }
 }

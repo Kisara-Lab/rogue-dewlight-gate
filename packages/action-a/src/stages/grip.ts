@@ -1,8 +1,8 @@
 import { aimBone, rigidify } from "../affine.ts";
 
 import { sampleWeapon } from "../definition.ts";
-import { inertialOffset } from "../core.ts";
-import type { ArmSolution } from "../ik.ts";
+import { clamp, inertialOffset } from "../core.ts";
+import { solveLimb, type ArmSolution, type LimbSolution } from "../ik.ts";
 import type { ActorInput, ActorState } from "./state.ts";
 
 const CHANNELS = ["x", "y", "rotation"] as const;
@@ -21,6 +21,7 @@ export class WeaponGrip {
     y: 0,
     direction: 0,
   };
+  private drawArm: LimbSolution = { jointX: 0, jointY: 0, x: 0, y: 0 };
   /** False until one solve has happened; the next solve then starts fresh. */
   ready = false;
   private velocity = vector();
@@ -58,6 +59,16 @@ export class WeaponGrip {
     let retarget: boolean;
     if (active) {
       sampleWeapon(motion, combat.age, target, this.state.airWeight);
+      const pitch = input.aimPitch ?? 0;
+      if (pitch) {
+        const c = Math.cos(pitch),
+          s = Math.sin(pitch);
+        const gx = target.x,
+          gy = target.y;
+        target.x = gx * c - gy * s;
+        target.y = gx * s + gy * c;
+        target.rotation += pitch;
+      }
       target.x += shoulder.x;
       target.y += shoulder.y;
       // Fade the constrained sword with its combat layer, including recovery.
@@ -127,6 +138,51 @@ export class WeaponGrip {
       wrist.x - (elbow.x + elbow.c * lengths.lower),
       wrist.y - (elbow.y + elbow.d * lengths.lower),
     );
+    if (
+      rig.weaponStyle === "bow" &&
+      (input.bowDraw ?? 0) > 0.04 &&
+      this.state.recovery.output.hand.weight <= 0
+    ) {
+      const draw = clamp(input.bowDraw ?? 0, 0, 1);
+      const drawWeight = clamp(draw * 3, 0, 1);
+      const drawPull = 4 + draw * 16;
+      const nockX = wrist.x - wrist.a * drawPull;
+      const nockY = wrist.y - wrist.b * drawPull;
+      const backArm = world[slots.back.upper],
+        backFore = world[slots.back.lower],
+        backEnd = world[slots.back.end];
+      const backLen = rig.arms.back;
+      const tx = backEnd.x + (nockX - backEnd.x) * drawWeight;
+      const ty = backEnd.y + (nockY - backEnd.y) * drawWeight;
+      const solvedBack = solveLimb(
+        backArm.x,
+        backArm.y,
+        tx,
+        ty,
+        backLen.upper,
+        backLen.lower,
+        1,
+        this.drawArm,
+      );
+      aimBone(
+        backArm,
+        backArm.x,
+        backArm.y,
+        solvedBack.jointX,
+        solvedBack.jointY,
+      );
+      aimBone(
+        backFore,
+        solvedBack.jointX,
+        solvedBack.jointY,
+        solvedBack.x,
+        solvedBack.y,
+      );
+      Object.assign(world[slots.back.shoulder], backArm);
+      Object.assign(world[slots.back.elbow], backFore);
+      backEnd.x = solvedBack.x;
+      backEnd.y = solvedBack.y;
+    }
     if (dt > 0 && this.ready) {
       this.velocity.x = (wrist.x - oldX) / dt;
       this.velocity.y = (wrist.y - oldY) / dt;

@@ -280,7 +280,10 @@ export function reviveCreature(e: Enemy, time: number) {
   e.thunderCooldown = e.thunderSide = undefined;
   e.lotusShotCount = 0;
   e.lotusMode = undefined;
+  e.lotusLastMode = undefined;
+  e.lotusStaggerUntil = undefined;
   e.lotusAimX = e.lotusAimY = e.lotusMineCooldown = e.lotusSide = undefined;
+  e.vx = e.vy = 0;
   e.knightSkill = undefined;
   e.knightSnareCooldown = e.knightSnareX = undefined;
   e.knightFollowup = false;
@@ -424,6 +427,7 @@ export function stepCreature(
     time < (e.elfEnchantUntil ?? -999);
   const haste = (elfBuff ? 1.18 : 1) * (frostBuff ? 1.15 : 1);
   const before = e.x;
+  const beforeY = e.y;
   let hit = false;
   const enter = (phase: CreaturePhase) => {
     e.phase = phase;
@@ -858,5 +862,7 @@ export function stepCreature(
             t.pass!.rise
           : 0;
   e.y = e.floor - float + dive - rise;
+  e.vx = dt > 1e-4 ? (e.x - before) / dt : 0;
+  e.vy = dt > 1e-4 ? (e.y - beforeY) / dt : 0;
   return hit;
 }

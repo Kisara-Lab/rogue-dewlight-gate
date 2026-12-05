@@ -281,16 +281,16 @@ export const ELITE_PAINTERS: Record<string, PartPainter> = {
   },
   lotusCape: paintTintedCape,
   lotusBow: (c: C) => {
-    // Twin-winged obsidian-gold recurve demon bow + burning lotus string & nocked arrow
+    // Twin-winged obsidian-gold recurve demon bow (live bowstring & energy arrow rendered by @dewlight/action-a)
     // Upper bow limb
     shape(
       c,
       [
         [-4, -2],
         [16, -24],
-        [22, -46],
-        [4, -58],
-        [10, -40],
+        [22, -44],
+        [7, -58],
+        [11, -40],
         [4, -20],
         [-8, -2],
       ],
@@ -308,9 +308,9 @@ export const ELITE_PAINTERS: Record<string, PartPainter> = {
       [
         [-4, 2],
         [16, 24],
-        [22, 46],
-        [4, 58],
-        [10, 40],
+        [22, 44],
+        [7, 58],
+        [11, 40],
         [4, 20],
         [-8, 2],
       ],
@@ -322,36 +322,12 @@ export const ELITE_PAINTERS: Record<string, PartPainter> = {
       "#ffbe82",
       1.2,
     );
-    // Glowing energy bowstring pulled slightly back
-    c.strokeStyle = "#ff9678";
-    c.lineWidth = 1.8;
-    c.beginPath();
-    c.moveTo(6, -56);
-    c.lineTo(-16, 0);
-    c.lineTo(6, 56);
-    c.stroke();
+    // Gilded string nock tips aligned to crop center x=7
+    oval(c, 7, -55, 2.8, 2.8, "#ffe49c");
+    oval(c, 7, 55, 2.8, 2.8, "#ffe49c");
     // Center grip lotus crest
     oval(c, -2, 0, 6.5, 8.5, "#f0c975");
     oval(c, -2, 0, 3.2, 4.5, "#ff5c54");
-    // Nocked burning lotus arrow pointing forward (+x)
-    c.strokeStyle = "#fff4cc";
-    c.lineWidth = 2.6;
-    c.beginPath();
-    c.moveTo(-16, 0);
-    c.lineTo(30, 0);
-    c.stroke();
-    shape(
-      c,
-      [
-        [38, 0],
-        [22, -7],
-        [26, 0],
-        [22, 7],
-      ],
-      "#ff7660",
-      "#fff8d6",
-      1.0,
-    );
   },
   knightShell: (c: C) => {
     // Obsidian-violet heavy knight breastplate + spiked gilded pauldrons + rune core
@@ -589,5 +565,109 @@ export const ELITE_PAINTERS: Record<string, PartPainter> = {
     );
     oval(c, 0, 54, 6.5, 5.5, "#e6c478");
     oval(c, 0, 54, 3, 2.5, "#d88cff");
+  },
+  lotusArm: (c: C) => {
+    shape(
+      c,
+      [
+        [-11, -48],
+        [11, -48],
+        [9, 46],
+        [0, 50],
+        [-9, 46],
+      ],
+      grad(c, -10, -48, 10, 48, [
+        [0, "#8f2234"],
+        [0.5, "#42111d"],
+        [1, "#1c0810"],
+      ]),
+      "#ff8a70",
+      1.1,
+    );
+    shape(
+      c,
+      [
+        [-12, -46],
+        [12, -46],
+        [10, -28],
+        [0, -24],
+        [-10, -28],
+      ],
+      "#eec664",
+      "#fff3c4",
+      0.9,
+    );
+  },
+  lotusGlove: (c: C) => {
+    shape(
+      c,
+      [
+        [-10, -46],
+        [10, -46],
+        [8, 42],
+        [0, 50],
+        [-8, 42],
+      ],
+      grad(c, -9, -46, 9, 48, [
+        [0, "#f2cf78"],
+        [0.4, "#851e30"],
+        [1, "#260913"],
+      ]),
+      "#ffd884",
+      1.1,
+    );
+    oval(c, 0, 22, 4, 5, "#ff6859");
+  },
+  lotusLeg: (c: C) => {
+    shape(
+      c,
+      [
+        [-11, -48],
+        [11, -48],
+        [8.5, 46],
+        [0, 49],
+        [-8.5, 46],
+      ],
+      grad(c, -10, -48, 10, 48, [
+        [0, "#4f1322"],
+        [0.55, "#260913"],
+        [1, "#12040a"],
+      ]),
+      "#ff7b6b",
+      1.1,
+    );
+    shape(
+      c,
+      [
+        [-9, -6],
+        [0, -14],
+        [9, -6],
+        [0, 6],
+      ],
+      "#e8bf68",
+      "#fff0b8",
+      0.9,
+    );
+  },
+  lotusBoot: (c: C) => {
+    shape(
+      c,
+      [
+        [-14, -18],
+        [8, -18],
+        [24, 4],
+        [28, 15],
+        [-16, 15],
+        [-18, 2],
+      ],
+      grad(c, -16, -18, 24, 15, [
+        [0, "#8f2234"],
+        [0.5, "#3a0e19"],
+        [1, "#16050c"],
+      ]),
+      "#ff9878",
+      1.1,
+    );
+    oval(c, 4, -3, 5, 3.5, "#f0c975");
   },
 };

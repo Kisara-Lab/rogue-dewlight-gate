@@ -197,7 +197,7 @@ export class PhaserActorView implements ActorView {
         g.lineBetween(a.tip.x, a.tip.y, b.tip.x, b.tip.y);
       }
       const glow = input.weaponGlow ?? 0;
-      if (glow > 0.01 && rig.armed) {
+      if (rig.weaponStyle !== "bow" && glow > 0.01 && rig.armed) {
         const pulse = 0.78 + 0.22 * Math.sin(input.clock * 14);
         g.lineStyle(9, edgeCol, 0.16 * glow * pulse);
         g.lineBetween(trail.base.x, trail.base.y, trail.tip.x, trail.tip.y);
@@ -217,6 +217,74 @@ export class PhaserActorView implements ActorView {
           trail.tip.x,
           trail.tip.y + glint,
         );
+      }
+    }
+    if (rig.weaponStyle === "bow" && rig.armed) {
+      const w = world[rig.slots.front.end];
+      const span = rig.bowSpan ?? 32;
+      const draw = clamp(input.bowDraw ?? 0, 0, 1);
+      const twang = input.reduced ? 0 : clamp(input.bowTwang ?? 0, 0, 1);
+      const glow = input.weaponGlow ?? 0;
+      const top = state.toWorld({
+        x: w.x - w.c * span,
+        y: w.y - w.d * span,
+      });
+      const bot = state.toWorld({
+        x: w.x + w.c * span,
+        y: w.y + w.d * span,
+      });
+      const pull =
+        draw > 0.01 ? 4 + draw * 16 : Math.sin(input.clock * 95) * twang * 5.5;
+      const nock = state.toWorld({
+        x: w.x - w.a * pull,
+        y: w.y - w.b * pull,
+      });
+      g.lineStyle(3.5, fillCol, 0.24 + draw * 0.28);
+      g.lineBetween(top.x, top.y, nock.x, nock.y);
+      g.lineBetween(nock.x, nock.y, bot.x, bot.y);
+      g.lineStyle(1.5, draw > 0.4 ? edgeCol : 0xffaa88, 0.78 + draw * 0.22);
+      g.lineBetween(top.x, top.y, nock.x, nock.y);
+      g.lineBetween(nock.x, nock.y, bot.x, bot.y);
+      if (draw > 0.04) {
+        const pulse = input.reduced
+          ? 0.9
+          : 0.8 + 0.2 * Math.sin(input.clock * 14);
+        g.lineStyle(7, fillCol, (0.18 + glow * 0.22) * draw * pulse);
+        g.lineBetween(nock.x, nock.y, trail.tip.x, trail.tip.y);
+        g.lineStyle(2.4, edgeCol, 0.88);
+        g.lineBetween(nock.x, nock.y, trail.tip.x, trail.tip.y);
+        const dx = trail.tip.x - nock.x;
+        const dy = trail.tip.y - nock.y;
+        const dLen = Math.max(1, Math.hypot(dx, dy));
+        const ux = dx / dLen;
+        const uy = dy / dLen;
+        const px = -uy;
+        const py = ux;
+        g.fillStyle(fillCol, 0.94);
+        g.fillTriangle(
+          trail.tip.x + ux * 6,
+          trail.tip.y + uy * 6,
+          trail.tip.x - ux * 6 + px * 4.5,
+          trail.tip.y - uy * 6 + py * 4.5,
+          trail.tip.x - ux * 6 - px * 4.5,
+          trail.tip.y - uy * 6 - py * 4.5,
+        );
+        if (!input.reduced && glow > 0.01) {
+          const glint = 4 + glow * 6;
+          g.lineStyle(1.4, 0xfffdf0, 0.78 * glow * pulse);
+          g.lineBetween(
+            trail.tip.x - glint,
+            trail.tip.y,
+            trail.tip.x + glint,
+            trail.tip.y,
+          );
+          g.lineBetween(
+            trail.tip.x,
+            trail.tip.y - glint,
+            trail.tip.x,
+            trail.tip.y + glint,
+          );
+        }
       }
     }
     const a = this.accents;

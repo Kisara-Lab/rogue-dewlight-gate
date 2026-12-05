@@ -10,7 +10,21 @@ import {
   type SkinVariant,
 } from "../src/content/rigs.ts";
 import { CREATURES } from "../src/content/creatures.ts";
-import { swordBody } from "../src/content/body-motion.ts";
+import {
+  swordBody,
+  princessBody,
+  lotusBody,
+} from "../src/content/body-motion.ts";
+import {
+  lotusCombatMask,
+  lotusCombatMotion,
+  lotusFootOffset,
+} from "../src/content/lotus-motion.ts";
+import {
+  princessCombatMask,
+  princessCombatMotion,
+  princessFootOffset,
+} from "../src/content/princess-motion.ts";
 import type { EnemyProjectile } from "../src/projectiles.ts";
 
 const PART_SET = new Set<string>(SKIN_PARTS);
@@ -28,7 +42,7 @@ const BASE_KIND: Record<SkinVariant, ActorKind> = {
   mirror: "guardian",
   final: "guardian",
   thunder: "moss",
-  lotus: "moss",
+  lotus: "lotus",
   knight: "crusher",
   "elf-shield": "elf",
   "elf-archer": "elf",
@@ -47,6 +61,7 @@ test("all base rigs and 19 enemy/boss skin variants resolve valid textures in SK
     "elf",
     "elf-float",
     "elf-princess",
+    "lotus",
   ] as const) {
     const rig = createRig(kind);
     for (const s of rig.skin) {
@@ -212,4 +227,69 @@ test("hero swordBody applies stance posture for parry and finisher and crescent 
   };
   assert.equal(wave.crescent, true);
   assert.equal(wave.pierce, true);
+});
+
+test("elf-princess rig enables full action-a armed IK pipeline and phase-differentiated curves", () => {
+  const princessRig = createRig("elf-princess");
+  assert.equal(princessRig.armed, true);
+  assert.ok(princessRig.bladeLength > 75);
+  assert.equal(princessRig.motion.trustVelocity, true);
+  assert.equal(typeof princessBody, "function");
+  assert.equal(typeof princessCombatMask, "function");
+  assert.ok(princessCombatMotion("princess-flurry1"));
+  assert.ok(princessCombatMotion("princess-flurry2"));
+  assert.ok(princessCombatMotion("princess-flurry3"));
+  assert.ok(princessCombatMotion("princess-stagger"));
+  const foot = { x: 0, y: 0 };
+  princessFootOffset(
+    { instance: 1, id: "princess-dash", phase: "dash", age: 0.1 },
+    0,
+    1,
+    foot,
+  );
+  assert.ok(foot.x < -10);
+});
+
+test("lotus rig enables full action-a archery IK pipeline, bow skins, and acrobatic footwork", () => {
+  for (const part of ["lotusArm", "lotusGlove", "lotusLeg", "lotusBoot"]) {
+    assert.ok(PART_SET.has(part), `missing lotus part "${part}" in SKIN_PARTS`);
+  }
+  const lotusRig = createRig("lotus");
+  assert.equal(lotusRig.armed, true);
+  assert.equal(lotusRig.weaponStyle, "bow");
+  assert.ok((lotusRig.bowSpan ?? 0) > 25);
+  assert.equal(lotusRig.motion.trustVelocity, true);
+  assert.equal(typeof lotusBody, "function");
+  assert.equal(typeof lotusCombatMask, "function");
+  for (const act of [
+    "lotus-idle",
+    "lotus-alert",
+    "lotus-volley-warn",
+    "lotus-volley",
+    "lotus-snipe-warn",
+    "lotus-snipe",
+    "lotus-hop",
+    "lotus-pass",
+    "lotus-recover",
+    "lotus-stagger",
+    "lotus-bound",
+  ]) {
+    assert.ok(lotusCombatMotion(act), `missing lotusCombatMotion for ${act}`);
+  }
+  const hopFoot = { x: 0, y: 0 };
+  lotusFootOffset(
+    { instance: 1, id: "lotus-hop", phase: "hop", age: 0.17 },
+    0,
+    1,
+    hopFoot,
+  );
+  assert.ok(hopFoot.y < -5);
+  const snipeFoot0 = { x: 0, y: 0 };
+  lotusFootOffset(
+    { instance: 1, id: "lotus-snipe-warn", phase: "windup", age: 0.5 },
+    0,
+    1,
+    snipeFoot0,
+  );
+  assert.ok(snipeFoot0.x > 8);
 });

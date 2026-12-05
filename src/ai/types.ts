@@ -77,6 +77,8 @@ export interface Enemy {
   minX: number;
   maxX: number;
   gait: number;
+  vx?: number;
+  vy?: number;
   liftVy?: number;
   liftOffset?: number;
   /** How far a knocked-out body may travel on its platform. */
@@ -162,6 +164,8 @@ export interface Enemy {
   /** Crimson Lotus archer burst/snipe state, mine cooldown & paired flank. */
   lotusShotCount?: number;
   lotusMode?: "volley" | "snipe";
+  lotusLastMode?: "volley" | "snipe";
+  lotusStaggerUntil?: number;
   lotusAimX?: number;
   lotusAimY?: number;
   lotusMineCooldown?: number;
