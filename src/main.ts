@@ -55,6 +55,7 @@ import {
   createElvenPrincess,
   hitElvenPrincess,
   parryElvenPrincess,
+  PRINCESS_ELEMENTS,
   shouldTriggerPrincess,
   startPrincessDuel,
   stepElvenPrincess,
@@ -5304,15 +5305,110 @@ class Journey extends Phaser.Scene {
       p.lift = 24;
       return;
     }
-    if (pose === "chant") {
+    if (
+      pose === "chant" ||
+      pose === "chant-enchant" ||
+      pose === "chant-hybrid" ||
+      pose === "chant-spell"
+    ) {
       p.phase = "chant";
-      p.lift = 28;
+      p.phaseAt = now - 0.5;
+      p.until = now + 99;
+      p.lastChantMode = undefined;
+      p.chantReleaseAt = -10;
+      p.pendingChant =
+        pose === "chant-enchant"
+          ? {
+              mode: "dual-enchant",
+              slots: [
+                { mode: "enchant", element: "flame", expiresAt: now + 99 },
+                { mode: "enchant", element: "storm", expiresAt: now + 99 },
+              ],
+            }
+          : pose === "chant-spell"
+            ? {
+                mode: "dual-spell",
+                slots: [
+                  { mode: "spell", element: "starlight", expiresAt: now + 99 },
+                  { mode: "spell", element: "storm", expiresAt: now + 99 },
+                ],
+              }
+            : {
+                mode: "hybrid",
+                slots: [
+                  { mode: "enchant", element: "frost", expiresAt: now + 99 },
+                  { mode: "spell", element: "flame", expiresAt: now + 99 },
+                ],
+              };
+      p.slots =
+        pose === "chant-enchant"
+          ? [
+              { mode: "enchant", element: "flame", expiresAt: now + 99 },
+              { mode: "enchant", element: "storm", expiresAt: now + 99 },
+            ]
+          : pose === "chant-hybrid" || pose === "chant"
+            ? [{ mode: "enchant", element: "frost", expiresAt: now + 99 }, null]
+            : [null, null];
+      p.lift = pose === "chant-spell" ? 30 : 28;
+      return;
+    }
+    if (
+      pose === "enchant-release" ||
+      pose === "hybrid-release" ||
+      pose === "spell-release"
+    ) {
+      const mode =
+        pose === "enchant-release"
+          ? "dual-enchant"
+          : pose === "hybrid-release"
+            ? "hybrid"
+            : "dual-spell";
+      p.phase = "stalk";
+      p.lastChantMode = mode;
+      const pulse = 0.05 + (now % 0.22);
+      p.chantReleaseAt = now - pulse;
+      p.phaseAt = p.chantReleaseAt;
+      if (pose === "enchant-release") {
+        p.slots = [
+          { mode: "enchant", element: "flame", expiresAt: now + 99 },
+          { mode: "enchant", element: "storm", expiresAt: now + 99 },
+        ];
+        p.chantReleaseColors = [
+          PRINCESS_ELEMENTS.flame.tint,
+          PRINCESS_ELEMENTS.storm.tint,
+        ];
+      } else if (pose === "hybrid-release") {
+        p.slots = [
+          { mode: "enchant", element: "frost", expiresAt: now + 99 },
+          null,
+        ];
+        p.chantReleaseColors = [
+          PRINCESS_ELEMENTS.frost.tint,
+          PRINCESS_ELEMENTS.flame.tint,
+        ];
+      } else {
+        p.slots = [null, null];
+        p.chantReleaseColors = [
+          PRINCESS_ELEMENTS.starlight.tint,
+          PRINCESS_ELEMENTS.storm.tint,
+        ];
+      }
+      p.lift = pose === "spell-release" ? 26 : 24;
+      return;
+    }
+    if (pose === "bound") {
+      p.phase = "bound";
+      p.parryStagger = false;
+      p.chantInterrupted = false;
+      p.until = now + 1.2;
+      p.lift = 4;
       return;
     }
     if (pose === "stagger") {
       p.phase = "recover";
       p.parryStagger = true;
-      p.chantInterrupted = false;
+      p.chantInterrupted = true;
+      p.chantInterruptedAt = now - 0.25;
       p.until = now + 99;
       p.lift = 4;
       return;

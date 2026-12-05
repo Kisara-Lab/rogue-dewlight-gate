@@ -114,6 +114,25 @@ export class BodyExpression {
           pose[slots.head].rotation -= 0.24;
         }
       }
+    } else if (rig.weaponStyle === "spellblade" && !reacting) {
+      const charge = clamp(
+        input.dualCast?.charge ?? input.castCharge ?? 0,
+        0,
+        1,
+      );
+      const releaseAge = input.dualCast?.releaseAge;
+      if (charge > 0.04) {
+        const wave = input.reduced ? 0 : Math.sin(input.clock * 6.5);
+        pose[slots.hip].y -= 3.2 * charge + wave * 1.4 * charge;
+        pose[slots.chest].rotation -= 0.08 * charge;
+        pose[slots.head].rotation -= 0.06 * charge;
+      }
+      if (releaseAge !== undefined && releaseAge >= 0 && releaseAge < 0.34) {
+        const burst = Math.sin(clamp(releaseAge / 0.34) * Math.PI);
+        pose[slots.chest].rotation += 0.14 * burst;
+        pose[slots.head].rotation -= 0.08 * burst;
+        pose[slots.hip].y -= 2.2 * burst;
+      }
     }
     if (this.impulseEnabled) {
       const impulse = this.impulse.update(

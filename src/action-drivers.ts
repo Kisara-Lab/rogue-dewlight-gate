@@ -927,6 +927,15 @@ export function princessAction(
     (p.phase === "stalk" ||
       (p.phase === "recover" && !p.parryStagger && !p.chantInterrupted));
 
+  const releaseAge = clock - p.chantReleaseAt;
+  const releaseDur = p.lastChantMode === "dual-enchant" ? 0.3 : 0.32;
+  const inRelease =
+    p.phase === "stalk" &&
+    p.lastChantMode !== undefined &&
+    releaseAge >= 0 &&
+    releaseAge < releaseDur &&
+    !vulnerableFlinch;
+
   let action: string;
   if (p.phase === "defeated") {
     action = "defeat";
@@ -940,10 +949,25 @@ export function princessAction(
         action = "princess-dialog";
         break;
       case "stalk":
-        action = Math.abs(p.vx) > 20 ? "walk" : "idle";
+        action = inRelease
+          ? p.lastChantMode === "dual-enchant"
+            ? "princess-enchant-release"
+            : p.lastChantMode === "hybrid"
+              ? "princess-hybrid-release"
+              : "princess-spell-release"
+          : Math.abs(p.vx) > 20
+            ? "walk"
+            : "idle";
         break;
       case "chant":
-        action = "princess-chant";
+        action =
+          p.pendingChant?.mode === "dual-enchant"
+            ? "princess-chant-enchant"
+            : p.pendingChant?.mode === "hybrid"
+              ? "princess-chant-hybrid"
+              : p.pendingChant?.mode === "dual-spell"
+                ? "princess-chant-spell"
+                : "princess-chant";
         break;
       case "awaken":
         action = "princess-awaken";
@@ -1004,9 +1028,11 @@ export function princessAction(
   const age =
     action === "hurt"
       ? clock - p.flinchAt
-      : p.phase === "verdict"
-        ? Math.max(0, clock - p.verdictStepAt)
-        : Math.max(0, clock - p.phaseAt);
+      : inRelease
+        ? releaseAge
+        : p.phase === "verdict"
+          ? Math.max(0, clock - p.verdictStepAt)
+          : Math.max(0, clock - p.phaseAt);
 
   const u = (clock - p.flinchAt) / 0.22;
   const flinch =
@@ -1054,6 +1080,7 @@ export function princessAction(
     frostOn ||
     stormOn ||
     starOn ||
+    inRelease ||
     p.phase === "chant" ||
     p.phase === "flurry-warn" ||
     p.phase === "flurry" ||
@@ -1062,6 +1089,99 @@ export function princessAction(
     p.phase === "awaken" ||
     p.phase === "verdict-warn" ||
     p.phase === "verdict";
+
+  const bladeEnchants: [number?, number?] = [];
+  for (const s of p.slots) {
+    if (s && s.mode === "enchant" && clock < s.expiresAt) {
+      bladeEnchants.push(PRINCESS_ELEMENTS[s.element].tint);
+    }
+  }
+  if (!bladeEnchants.length && p.phase === "chant" && p.pendingChant) {
+    for (const s of p.pendingChant.slots) {
+      if (s.mode === "enchant")
+        bladeEnchants.push(PRINCESS_ELEMENTS[s.element].tint);
+    }
+  }
+
+  let offhandCast: import("@dewlight/action-a").OffhandCastInput | undefined;
+  let dualCast: import("@dewlight/action-a").DualCastInput | undefined;
+  if (p.phase === "chant" && p.pendingChant) {
+    const mode = p.pendingChant.mode;
+    const variant =
+      mode === "dual-enchant"
+        ? "enchant"
+        : mode === "hybrid"
+          ? "hybrid"
+          : "spell";
+    offhandCast =
+      mode === "dual-enchant"
+        ? {
+            mode: "blade-trace",
+            weight: 0.92,
+            progress: (Math.sin(clock * 4.5) + 1) * 0.5,
+          }
+        : {
+            mode: "cast-aim",
+            weight: 0.92,
+            progress: Math.min(1, Math.max(0.25, age / 0.8)),
+          };
+    dualCast = {
+      colors: [
+        PRINCESS_ELEMENTS[p.pendingChant.slots[0].element].tint,
+        PRINCESS_ELEMENTS[p.pendingChant.slots[1].element].tint,
+      ],
+      charge: Math.min(1, Math.max(0.45, age / 0.65)),
+      variant,
+    };
+  } else if (inRelease && p.chantReleaseColors) {
+    const variant =
+      p.lastChantMode === "dual-enchant"
+        ? "enchant"
+        : p.lastChantMode === "hybrid"
+          ? "hybrid"
+          : "spell";
+    offhandCast = {
+      mode: "cast-aim",
+      weight: Math.max(0, 1 - releaseAge / releaseDur),
+      progress: 1,
+    };
+    dualCast = {
+      colors: p.chantReleaseColors,
+      charge: 0,
+      releaseAge,
+      variant,
+    };
+  } else if (p.phase === "verdict-warn") {
+    offhandCast = {
+      mode: "dual-weave",
+      weight: 0.78,
+      progress: Math.min(1, age / 0.72),
+    };
+  } else if (
+    p.phase === "recover" &&
+    p.chantInterrupted &&
+    clock - p.chantInterruptedAt >= 0 &&
+    clock - p.chantInterruptedAt < 0.7
+  ) {
+    dualCast = {
+      colors: p.chantReleaseColors ?? [0xffe49c, 0xa8e8ff],
+      charge: 0,
+      interrupted: true,
+    };
+  }
+
+  let status: import("@dewlight/action-a").StatusInput | undefined;
+  if (p.phase === "bound") {
+    const rem = Math.max(0, p.until - clock);
+    status = {
+      kind: "snared",
+      intensity: 1,
+      struggle: Math.abs(Math.sin(clock * 9.5)) > 0.72 ? 0.65 : 0,
+      breakoutAge: rem < 0.08 ? 0.08 - rem : undefined,
+    };
+  } else if (p.phase === "recover" && (p.parryStagger || p.chantInterrupted)) {
+    status = { kind: "stunned", intensity: 0.9 };
+  }
 
   const teleport =
     (clock - p.blinkAt >= 0 && clock - p.blinkAt < 0.04) ||
@@ -1101,7 +1221,7 @@ export function princessAction(
     clock,
     facing: p.facing,
     action,
-    instance: `princess:${p.phase}:${p.phaseAt}:${p.comboStep}:${p.verdictStep}`,
+    instance: `princess:${inRelease ? `release:${p.chantReleaseAt}` : p.phase}:${p.phaseAt}:${p.comboStep}:${p.verdictStep}`,
     age,
     vx: p.vx,
     vy: p.vy,
@@ -1131,5 +1251,9 @@ export function princessAction(
     trailColor,
     trailEdgeColor,
     weaponGlow: glowOn ? (p.phase2 ? 0.98 : 0.88) : 0.45,
+    offhandCast,
+    dualCast,
+    bladeEnchants: bladeEnchants.length ? bladeEnchants : undefined,
+    status,
   };
 }

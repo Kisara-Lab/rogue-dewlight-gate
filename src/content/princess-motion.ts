@@ -59,6 +59,54 @@ export const PRINCESS_COMBAT_MOTIONS: Record<string, CombatMotionDefinition> = {
     [4, 1, 2, 4],
     [1.62, 1.54, 1.58, 1.62],
   ),
+  // Twin-Chant 1: Dual Enchantment — diagonal front blade + left-palm infusion trace
+  "princess-chant-enchant": makeMotion(
+    [0, 0.32, 0.65, 0.95],
+    NO_TRAIL,
+    [2, 4, 3, 2],
+    [11, 9, 10, 11],
+    [0.4, 0.32, 0.36, 0.4],
+  ),
+  "princess-enchant-release": makeMotion(
+    [0, 0.08, 0.2, 0.3],
+    [0.01, 0.24],
+    [16, 22, 24, 20],
+    [9, -11, -14, -4],
+    [0.52, -0.18, 0.12, 0.42],
+    { gripX: 0, gripY: -2, counter: -0.14 },
+  ),
+  // Twin-Chant 2: Hybrid Spell-Sword — poised guard + forward off-hand cast aim
+  "princess-chant-hybrid": makeMotion(
+    [0, 0.32, 0.65, 0.95],
+    NO_TRAIL,
+    [19, 21, 20, 19],
+    [10, 7, 8, 10],
+    [1.28, 1.16, 1.22, 1.28],
+  ),
+  "princess-hybrid-release": makeMotion(
+    [0, 0.08, 0.2, 0.32],
+    [0.01, 0.24],
+    [19, 27, 24, 18],
+    [8, 2, 6, 11],
+    [1.22, 1.56, 1.44, 1.65],
+    { gripX: 1, gripY: 0, counter: 0.14 },
+  ),
+  // Twin-Chant 3: Dual Spell — sword lifted skyward + sovereign wing spread
+  "princess-chant-spell": makeMotion(
+    [0, 0.32, 0.65, 0.95],
+    NO_TRAIL,
+    [15, 17, 16, 15],
+    [-11, -15, -13, -11],
+    [0.34, 0.22, 0.28, 0.34],
+  ),
+  "princess-spell-release": makeMotion(
+    [0, 0.08, 0.2, 0.32],
+    [0.01, 0.26],
+    [16, 26, 24, 18],
+    [-14, 3, 12, 14],
+    [0.25, 1.28, 1.85, 1.72],
+    { gripX: 1, gripY: 1, counter: 0.18 },
+  ),
   "princess-awaken": makeMotion(
     [0, 0.28, 0.65, 1.05],
     NO_TRAIL,
@@ -231,7 +279,10 @@ export function princessCombatMask(
     action === "princess-rise" ||
     action === "princess-verdict1" ||
     action === "princess-verdict2" ||
-    action === "princess-verdict3";
+    action === "princess-verdict3" ||
+    action === "princess-enchant-release" ||
+    action === "princess-hybrid-release" ||
+    action === "princess-spell-release";
 
   hip.x = isSlash ? 0.72 + pulse * 0.28 : 0.6;
   hip.y = isStagger ? 0.95 : 0.75 + pulse * 0.2;
@@ -253,6 +304,12 @@ export function princessCombatMask(
 const CLIP_DURATIONS: Record<string, number> = {
   "princess-dialog": 1.8,
   "princess-chant": 1.0,
+  "princess-chant-enchant": 0.95,
+  "princess-chant-hybrid": 0.95,
+  "princess-chant-spell": 0.95,
+  "princess-enchant-release": 0.3,
+  "princess-hybrid-release": 0.32,
+  "princess-spell-release": 0.32,
   "princess-awaken": 1.05,
   "princess-flurry1-warn": 0.62,
   "princess-flurry1": 0.22,
@@ -309,6 +366,9 @@ export function princessClip(
   const loop =
     action === "princess-dialog" ||
     action === "princess-chant" ||
+    action === "princess-chant-enchant" ||
+    action === "princess-chant-hybrid" ||
+    action === "princess-chant-spell" ||
     action === "princess-stagger";
   const transition =
     action === "princess-flurry1" ||
@@ -318,7 +378,10 @@ export function princessClip(
     action === "princess-rise" ||
     action === "princess-verdict1" ||
     action === "princess-verdict2" ||
-    action === "princess-verdict3"
+    action === "princess-verdict3" ||
+    action === "princess-enchant-release" ||
+    action === "princess-hybrid-release" ||
+    action === "princess-spell-release"
       ? 0.025
       : action === "princess-stagger"
         ? 0.055
@@ -346,6 +409,55 @@ export function princessClip(
     add("foreBack", "rotation", [-0.85, -1.05, -0.85]);
     add("wingBack", "scaleX", [1.08, 1.24, 1.08]);
     add("wingFront", "scaleX", [1.08, 1.24, 1.08]);
+  } else if (action === "princess-chant-enchant") {
+    add("hip", "y", [hipRest - 2, hipRest - 5, hipRest - 2]);
+    add("torso", "rotation", [-0.04, -0.07, -0.04]);
+    add("head", "rotation", [0.06, 0.09, 0.06]);
+    add("armBack", "rotation", [0.42, 0.64, 0.42]);
+    add("foreBack", "rotation", [-0.92, -1.12, -0.92]);
+    add("wingBack", "scaleX", [1.06, 1.18, 1.06]);
+    add("wingFront", "scaleX", [1.06, 1.18, 1.06]);
+  } else if (action === "princess-enchant-release") {
+    add("hip", "y", [hipRest - 3, hipRest - 7, hipRest - 2]);
+    add("torso", "rotation", [-0.06, -0.18, -0.06]);
+    add("head", "rotation", [0.04, -0.08, 0]);
+    add("armBack", "rotation", [0.65, -0.45, -0.15]);
+    add("foreBack", "rotation", [-0.8, -0.35, -0.25]);
+    add("wingBack", "scaleX", [1.1, 1.32, 1.12]);
+    add("wingFront", "scaleX", [1.1, 1.32, 1.12]);
+  } else if (action === "princess-chant-hybrid") {
+    add("hip", "y", [hipRest - 3, hipRest - 6, hipRest - 3]);
+    add("torso", "rotation", [0.05, 0.02, 0.05]);
+    add("head", "rotation", [-0.03, 0, -0.03]);
+    add("armBack", "rotation", [0.85, 1.08, 0.85]);
+    add("foreBack", "rotation", [-0.75, -0.92, -0.75]);
+    add("wingBack", "scaleX", [1.1, 1.24, 1.1]);
+    add("wingFront", "scaleX", [1.1, 1.24, 1.1]);
+  } else if (action === "princess-hybrid-release") {
+    add("hip", "x", [0, 5, 2]);
+    add("hip", "y", [hipRest - 4, hipRest - 2, hipRest - 1]);
+    add("torso", "rotation", [0.04, 0.18, 0.08]);
+    add("head", "rotation", [-0.02, -0.06, -0.02]);
+    add("armBack", "rotation", [0.95, 1.32, 0.85]);
+    add("foreBack", "rotation", [-0.65, -0.25, -0.4]);
+    add("wingBack", "scaleX", [1.14, 1.3, 1.08]);
+    add("wingFront", "scaleX", [1.14, 1.3, 1.08]);
+  } else if (action === "princess-chant-spell") {
+    add("hip", "y", [hipRest - 5, hipRest - 10, hipRest - 5]);
+    add("torso", "rotation", [-0.1, -0.17, -0.1]);
+    add("head", "rotation", [-0.05, -0.1, -0.05]);
+    add("armBack", "rotation", [1.05, 1.34, 1.05]);
+    add("foreBack", "rotation", [-0.95, -1.15, -0.95]);
+    add("wingBack", "scaleX", [1.16, 1.36, 1.16]);
+    add("wingFront", "scaleX", [1.16, 1.36, 1.16]);
+  } else if (action === "princess-spell-release") {
+    add("hip", "y", [hipRest - 9, hipRest - 3, hipRest - 1]);
+    add("torso", "rotation", [-0.16, 0.2, 0.08]);
+    add("head", "rotation", [-0.08, 0.06, 0.02]);
+    add("armBack", "rotation", [1.12, 1.48, 0.92]);
+    add("foreBack", "rotation", [-0.7, -0.18, -0.35]);
+    add("wingBack", "scaleX", [1.34, 1.06, 1.16]);
+    add("wingFront", "scaleX", [1.34, 1.06, 1.16]);
   } else if (action === "princess-awaken") {
     add("hip", "y", [hipRest + 2, hipRest - 10, hipRest - 12, hipRest - 9]);
     add("torso", "rotation", [0.08, -0.2, -0.26, -0.2]);
