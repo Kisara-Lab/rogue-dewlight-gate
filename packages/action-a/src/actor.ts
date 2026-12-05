@@ -169,6 +169,18 @@ export class ActionActor<V extends ActorView = ActorView> {
   private advance(input: ActorInput, previous: ActorInput | null, dt: number) {
     const state = this.state,
       rig = this.rig;
+    const status = state.status.update(
+      input.status,
+      input.clock,
+      !!input.reduced,
+    );
+    if (status.freezePose) {
+      if (state.frozenAge === undefined) state.frozenAge = input.age;
+      if (state.frozenClock === undefined) state.frozenClock = input.clock;
+    } else {
+      state.frozenAge = undefined;
+      state.frozenClock = undefined;
+    }
     if (rig.flying) input = { ...input, grounded: false };
     if (!previous) state.airWeight = input.grounded ? 0 : 1;
     else
@@ -190,10 +202,11 @@ export class ActionActor<V extends ActorView = ActorView> {
       previous.grounded &&
       input.grounded &&
       !input.teleport &&
+      !status.freezePose &&
       !traitsOf(rig, input.action).gaitFrozen
         ? Math.abs(input.x - previous.x - supportDx)
         : 0;
-    state.gait += distance / rig.stride;
+    state.gait += (distance * status.timeScale) / rig.stride;
     if (!rig.motion.trustVelocity && previous && dt > 0 && !input.teleport)
       input = { ...input, vx: (input.x - previous.x) / dt };
     state.last = {

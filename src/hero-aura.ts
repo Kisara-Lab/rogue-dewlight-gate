@@ -15,7 +15,10 @@ export interface HeroPose {
     y: number;
     left?: number;
     right?: number;
+    slope?: number;
+    heightAt?: (worldX: number) => number;
   };
+  wallContact?: { side: -1 | 1; x: number; slideSpeed?: number };
   landingSpeed?: number;
   groundIndex?: number;
   turnAt?: number;
@@ -49,8 +52,11 @@ export interface HeroPose {
   maxHp?: number;
   snared?: boolean;
   snareRemaining?: number;
+  snareStruggleAt?: number;
+  snareBreakAt?: number;
   chilled?: boolean;
   chillRemaining?: number;
+  statusPreview?: import("@dewlight/action-a").StatusInput;
 }
 
 /** Diegetic hero body auras: parry shield arc, dew shield drops, riposte motes, heal petals, jump/dash rings, and snare chains. */

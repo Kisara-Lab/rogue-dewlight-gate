@@ -124,13 +124,15 @@ export class CreatureDirector {
           ? "elf-float"
           : e.elite === "lotus"
             ? "lotus"
-            : e.elite === "elf-shield" ||
-                e.elite === "elf-archer" ||
-                e.elite === "elf-blade"
-              ? "elf"
-              : tune.flying
-                ? "moth"
-                : "moss";
+            : e.elite === "knight"
+              ? "knight"
+              : e.elite === "elf-shield"
+                ? "elf-shield"
+                : e.elite === "elf-archer" || e.elite === "elf-blade"
+                  ? "elf"
+                  : tune.flying
+                    ? "moth"
+                    : "moss";
       if (
         !entry ||
         entry.actorKind !== actorKind ||

@@ -6,7 +6,7 @@ import {
   PRINCESS_ELEMENTS,
   type ElvenPrincess,
 } from "./princess.ts";
-import { clamp, type ActorInput } from "@dewlight/action-a";
+import { clamp, type ActorInput, type StatusInput } from "@dewlight/action-a";
 import { TIMING, type Action } from "./content/actions.ts";
 import type { BossId } from "./content/bosses.ts";
 import { creatureKind, type CreatureKind } from "./content/creatures.ts";
@@ -33,6 +33,7 @@ export function heroAction(p: HeroPose, reduced = false): ActorInput {
     choose("bind", p.bindAt);
   else if (!p.onGround && since(p.launchAt) < TIMING.launch)
     choose("launch", p.launchAt!);
+  else if (!p.onGround && p.wallContact) action = "wall-slide";
   else if (!p.onGround)
     action = p.vy < -80 ? "rise" : p.vy > 80 ? "fall" : "apex";
   else if (since(p.landAt) < TIMING.land && Math.abs(p.vx) < 80)
@@ -100,6 +101,30 @@ export function heroAction(p: HeroPose, reduced = false): ActorInput {
         : moveId === "slash3"
           ? 0.55
           : 0;
+  const status: StatusInput | undefined = p.statusPreview
+    ? p.statusPreview
+    : p.snared
+      ? {
+          kind: "snared",
+          remaining: p.snareRemaining,
+          struggle:
+            p.snareStruggleAt !== undefined &&
+            p.clock - p.snareStruggleAt >= 0 &&
+            p.clock - p.snareStruggleAt < 0.28
+              ? clamp(1 - (p.clock - p.snareStruggleAt) / 0.28, 0, 1)
+              : 0,
+        }
+      : p.snareBreakAt !== undefined &&
+          p.clock - p.snareBreakAt >= 0 &&
+          p.clock - p.snareBreakAt < 0.35
+        ? {
+            kind: "snared",
+            intensity: 0,
+            breakoutAge: p.clock - p.snareBreakAt,
+          }
+        : p.chilled
+          ? { kind: "chilled", remaining: p.chillRemaining }
+          : undefined;
   return {
     skillPose: p.skillPose,
     intentTarget: p.intentTarget,
@@ -110,6 +135,7 @@ export function heroAction(p: HeroPose, reduced = false): ActorInput {
     y: p.y,
     instance: p.movePose ? `move:${p.movePose.instance}` : undefined,
     support: p.support,
+    wallContact: p.wallContact,
     landingSpeed: p.landingSpeed,
     clock: p.clock,
     facing: p.facing,
@@ -126,8 +152,315 @@ export function heroAction(p: HeroPose, reduced = false): ActorInput {
     trailEdgeColor,
     weaponGlow,
     echoColor,
+    status,
 
     hitDirection: p.hitDirection,
+  };
+}
+
+function enemyStatus(e: Enemy, clock: number): StatusInput | undefined {
+  if (e.hp <= 0) return undefined;
+  if (e.bound > clock) {
+    return { kind: "snared", remaining: e.bound - clock };
+  }
+  if (
+    clock < (e.knightStaggerUntil ?? -999) ||
+    clock < (e.lotusStaggerUntil ?? -999) ||
+    clock < (e.elfShieldBrokenUntil ?? -999) ||
+    clock < (e.elfChantInterruptedUntil ?? -999)
+  ) {
+    return { kind: "stunned" };
+  }
+  return undefined;
+}
+
+function chanterAction(
+  e: Enemy,
+  clock: number,
+  reduced = false,
+  target?: import("@dewlight/action-a").IntentTarget,
+): ActorInput {
+  const vx = e.vx ?? 0;
+  const vy = e.vy ?? 0;
+  const hurtElapsed = clock - e.hurtAt;
+  const hitFlash =
+    hurtElapsed >= 0 && hurtElapsed < 0.14
+      ? Math.max(0, 1 - hurtElapsed / 0.14)
+      : 0;
+  const interrupted = clock < (e.elfChantInterruptedUntil ?? -999) && e.hp > 0;
+  const action =
+    e.hp <= 0
+      ? "defeat"
+      : e.bound > clock
+        ? "bound"
+        : interrupted && hurtElapsed >= 0.14
+          ? "chanter-backlash"
+          : hurtElapsed < TIMING.hurt
+            ? "chanter-hurt"
+            : e.phase === "windup"
+              ? e.elfChantMode === "buff"
+                ? "chanter-chant-buff"
+                : "chanter-chant-orbs"
+              : e.phase === "strike"
+                ? "chanter-cast-release"
+                : e.phase === "hop"
+                  ? "chanter-hover-retreat"
+                  : "chanter-idle";
+  const at =
+    action === "defeat"
+      ? e.diedAt
+      : action === "chanter-hurt"
+        ? e.hurtAt
+        : action === "chanter-backlash"
+          ? Math.min(clock, (e.elfChantInterruptedUntil ?? clock) - 0.7)
+          : e.phaseAt;
+  const age = Math.max(0, clock - at);
+  const castCharge =
+    action === "chanter-chant-buff" || action === "chanter-chant-orbs"
+      ? clamp(0.42 + age / 0.65, 0.42, 1)
+      : action === "chanter-cast-release"
+        ? clamp(1 - age / 0.24, 0, 1) * 0.85
+        : 0;
+  const isBuff = (e.elfChantMode ?? e.elfChantLastMode) === "buff";
+  const castColor = isBuff ? 0xffe488 : 0x9ef7ff;
+  return {
+    skillPose: action.startsWith("chanter-")
+      ? { instance: Math.floor(at * 100), id: action, phase: e.phase, age }
+      : undefined,
+    intentTarget:
+      e.phase !== "patrol" && e.phase !== "return" && e.hp > 0
+        ? target
+        : undefined,
+    x: e.x,
+    y: e.y,
+    instance: action === "chanter-idle" ? undefined : `${e.id}:${action}:${at}`,
+    clock,
+    facing: e.dir,
+    action,
+    age,
+    vx,
+    vy,
+    grounded: false,
+    hitDirection: e.hitDirection,
+    reduced,
+    alpha: e.mirageOf ? 0.68 : 1,
+    scaleX: 1,
+    scaleY: 1,
+    hitFlash,
+    trailColor: castColor,
+    trailEdgeColor: 0xffffff,
+    weaponGlow: castCharge > 0 ? 0.55 + castCharge * 0.45 : 0.35,
+    castCharge,
+    castColor,
+    status: enemyStatus(e, clock),
+  };
+}
+
+function knightAction(
+  e: Enemy,
+  clock: number,
+  reduced = false,
+  target?: import("@dewlight/action-a").IntentTarget,
+): ActorInput {
+  const left = e.edgeMin ?? e.minX,
+    right = e.edgeMax ?? e.maxX;
+  const vx = e.vx ?? 0;
+  const vy = e.vy ?? 0;
+  const hurtElapsed = clock - e.hurtAt;
+  const hitFlash =
+    hurtElapsed >= 0 && hurtElapsed < 0.14
+      ? Math.max(0, 1 - hurtElapsed / 0.14)
+      : 0;
+  const staggered = clock < (e.knightStaggerUntil ?? -999) && e.hp > 0;
+  const roaming =
+    e.phase === "patrol" || e.phase === "return" || e.phase === "engage";
+  const action =
+    e.hp <= 0
+      ? "defeat"
+      : e.bound > clock
+        ? "bound"
+        : staggered && hurtElapsed >= 0.14
+          ? "knight-stagger"
+          : hurtElapsed < TIMING.hurt
+            ? "hurt"
+            : e.phase === "windup"
+              ? e.knightSkill === "snare"
+                ? "knight-snare-prep"
+                : "knight-cleave-windup"
+              : e.phase === "strike"
+                ? (e.knightSkill ?? e.knightLastSkill) === "snare"
+                  ? "knight-snare-cast"
+                  : "knight-cleave-slam"
+                : e.phase === "recover"
+                  ? "knight-recover"
+                  : roaming && Math.abs(vx) > 8
+                    ? "knight-march"
+                    : "knight-idle";
+  const at =
+    action === "defeat"
+      ? e.diedAt
+      : action === "hurt"
+        ? e.hurtAt
+        : action === "knight-stagger"
+          ? Math.min(clock, (e.knightStaggerUntil ?? clock) - 1.0)
+          : e.phaseAt;
+  const age = Math.max(0, clock - at);
+  const twoHandBlend =
+    action === "defeat" ||
+    action === "bound" ||
+    action === "knight-stagger" ||
+    action === "hurt"
+      ? 0
+      : 1;
+  const isSnare =
+    action === "knight-snare-prep" || action === "knight-snare-cast";
+  const trailColor = isSnare ? 0xc878ff : 0xffe494;
+  return {
+    skillPose: action.startsWith("knight-")
+      ? { instance: Math.floor(at * 100), id: action, phase: e.phase, age }
+      : undefined,
+    intentTarget:
+      e.phase !== "patrol" && e.phase !== "return" && e.hp > 0
+        ? target
+        : undefined,
+    lockedDirection:
+      e.phase === "windup" || e.phase === "strike" ? e.attackDir : undefined,
+    x: e.x,
+    y: e.y,
+    instance:
+      action === "knight-idle" || action === "knight-march"
+        ? undefined
+        : `${e.id}:${action}:${at}`,
+    clock,
+    facing: e.dir,
+    action,
+    age,
+    vx: action === "knight-cleave-slam" ? e.attackDir * 320 : vx,
+    vy,
+    grounded: e.y >= e.floor - 2,
+    support: { id: e.id, x: left, y: e.floor, left, right },
+    hitDirection: e.hitDirection,
+    reduced,
+    alpha: e.mirageOf ? 0.68 : 1,
+    scaleX: 1.06,
+    scaleY: 1.06,
+    hitFlash,
+    echo: action === "knight-cleave-slam",
+    echoColor: 0xb77cff,
+    trailColor,
+    trailEdgeColor: 0xffffff,
+    weaponGlow:
+      action === "knight-cleave-windup" ||
+      action === "knight-cleave-slam" ||
+      action === "knight-snare-cast"
+        ? 0.9
+        : 0.4,
+    twoHandBlend,
+    status: enemyStatus(e, clock),
+  };
+}
+
+function shieldAction(
+  e: Enemy,
+  clock: number,
+  reduced = false,
+  target?: import("@dewlight/action-a").IntentTarget,
+): ActorInput {
+  const left = e.edgeMin ?? e.minX,
+    right = e.edgeMax ?? e.maxX;
+  const vx = e.vx ?? 0;
+  const vy = e.vy ?? 0;
+  const hurtElapsed = clock - e.hurtAt;
+  const hitFlash =
+    hurtElapsed >= 0 && hurtElapsed < 0.14
+      ? Math.max(0, 1 - hurtElapsed / 0.14)
+      : 0;
+  const guardBroken = clock < (e.elfShieldBrokenUntil ?? -999) && e.hp > 0;
+  const blockElapsed = e.blockedAt !== undefined ? clock - e.blockedAt : 999;
+  const guardImpact =
+    blockElapsed >= 0 && blockElapsed < 0.28
+      ? clamp(1 - blockElapsed / 0.28, 0, 1)
+      : 0;
+  const roaming =
+    e.phase === "patrol" || e.phase === "return" || e.phase === "engage";
+  const action =
+    e.hp <= 0
+      ? "defeat"
+      : e.bound > clock
+        ? "bound"
+        : guardBroken
+          ? "shield-guard-break"
+          : guardImpact > 0.05
+            ? "shield-impact"
+            : hurtElapsed < TIMING.hurt
+              ? "hurt"
+              : e.phase === "windup"
+                ? "shield-bash-windup"
+                : e.phase === "strike"
+                  ? "shield-bash-strike"
+                  : e.phase === "recover"
+                    ? "shield-idle"
+                    : roaming && Math.abs(vx) > 10
+                      ? "shield-advance"
+                      : "shield-brace";
+  const at =
+    action === "defeat"
+      ? e.diedAt
+      : action === "hurt"
+        ? e.hurtAt
+        : action === "shield-impact"
+          ? (e.blockedAt ?? clock)
+          : action === "shield-guard-break"
+            ? Math.min(clock, (e.elfShieldBrokenUntil ?? clock) - 0.9)
+            : e.phaseAt;
+  const age = Math.max(0, clock - at);
+  const guardBrace =
+    guardBroken || action === "defeat" || action === "bound" ? 0 : 1;
+  return {
+    skillPose: action.startsWith("shield-")
+      ? { instance: Math.floor(at * 100), id: action, phase: e.phase, age }
+      : undefined,
+    intentTarget:
+      e.phase !== "patrol" && e.phase !== "return" && e.hp > 0
+        ? target
+        : undefined,
+    lockedDirection:
+      e.phase === "windup" || e.phase === "strike" ? e.attackDir : undefined,
+    x: e.x,
+    y: e.y,
+    instance:
+      action === "shield-idle" ||
+      action === "shield-advance" ||
+      action === "shield-brace"
+        ? undefined
+        : `${e.id}:${action}:${at}`,
+    clock,
+    facing: e.dir,
+    action,
+    age,
+    vx: action === "shield-bash-strike" ? e.attackDir * 440 : vx,
+    vy,
+    grounded: e.y >= e.floor - 2,
+    support: { id: e.id, x: left, y: e.floor, left, right },
+    hitDirection: e.hitDirection,
+    reduced,
+    alpha: e.mirageOf ? 0.68 : 1,
+    scaleX: 1.04,
+    scaleY: 1.04,
+    hitFlash,
+    echo: action === "shield-bash-strike",
+    echoColor: 0xa2f5dc,
+    trailColor: 0xbef9ea,
+    trailEdgeColor: 0xffffff,
+    weaponGlow: guardBroken
+      ? 0.05
+      : action === "shield-bash-strike"
+        ? 0.85
+        : 0.35,
+    guardBrace,
+    guardImpact,
+    guardBroken,
+    status: enemyStatus(e, clock),
   };
 }
 
@@ -275,6 +608,7 @@ function lotusAction(
     aimPitch,
     bowDraw,
     bowTwang,
+    status: enemyStatus(e, clock),
   };
 }
 
@@ -310,17 +644,12 @@ export function creatureAction(
     scaleY = 1;
     tint = undefined;
   } else if (e.elite === "knight") {
-    scaleX = 1.24;
-    scaleY = 1.22;
-    tint =
-      e.phase === "windup" && !(e.bound > clock)
-        ? e.knightSkill === "snare"
-          ? 0xd69cff
-          : 0xffe2a8
-        : 0xb985ff;
+    scaleX = 1.06;
+    scaleY = 1.06;
+    tint = undefined;
   } else if (e.elite === "elf-shield") {
-    scaleX = 1.08;
-    scaleY = 1.08;
+    scaleX = 1.04;
+    scaleY = 1.04;
     tint = undefined;
   } else if (e.elite === "elf-archer") {
     scaleX = 0.96;
@@ -367,6 +696,15 @@ export function creatureAction(
   if (e.elite === "lotus") {
     return lotusAction(e, clock, reduced, target);
   }
+  if (e.elite === "elf-chanter") {
+    return chanterAction(e, clock, reduced, target);
+  }
+  if (e.elite === "knight") {
+    return knightAction(e, clock, reduced, target);
+  }
+  if (e.elite === "elf-shield") {
+    return shieldAction(e, clock, reduced, target);
+  }
   const tune = creatureTuning(e);
   // Pacing, chasing and backing off are all locomotion; the gait follows
   // the real displacement.
@@ -396,14 +734,9 @@ export function creatureAction(
     e.blinkAt !== undefined &&
     Math.abs(clock - e.blinkAt) < 0.04;
   const stalkerEcho =
-    (kind === "stalker" ||
-      e.elite === "thunder" ||
-      e.elite === "knight" ||
-      e.elite === "elf-blade") &&
+    (kind === "stalker" || e.elite === "thunder" || e.elite === "elf-blade") &&
     (e.phase === "strike" ||
-      ((e.elite === "thunder" ||
-        e.elite === "knight" ||
-        e.elite === "elf-blade") &&
+      ((e.elite === "thunder" || e.elite === "elf-blade") &&
         e.phase === "windup") ||
       (e.elite === "elf-blade" && (e.phase === "hop" || e.phase === "pass")) ||
       (e.blinkAt !== undefined && clock - e.blinkAt < 0.25));
@@ -453,25 +786,20 @@ export function creatureAction(
     echoColor:
       e.elite === "thunder"
         ? 0x7ceeff
-        : e.elite === "knight"
-          ? 0xb77cff
-          : e.elite === "elf-blade"
-            ? elfBladeCol
-            : (vis.echoColor ?? tint),
+        : e.elite === "elf-blade"
+          ? elfBladeCol
+          : (vis.echoColor ?? tint),
     weaponGlow:
       e.elite === "thunder"
         ? e.phase === "windup" || e.phase === "strike"
           ? 0.95
           : 0.45
-        : e.elite === "knight"
-          ? e.phase === "windup" || e.phase === "strike"
-            ? 0.95
-            : 0.45
-          : e.elite === "elf-blade"
-            ? e.phase === "windup" || e.phase === "strike" || !!activeElfEnchant
-              ? 0.92
-              : 0.42
-            : undefined,
+        : e.elite === "elf-blade"
+          ? e.phase === "windup" || e.phase === "strike" || !!activeElfEnchant
+            ? 0.92
+            : 0.42
+          : undefined,
+    status: enemyStatus(e, clock),
   };
 }
 

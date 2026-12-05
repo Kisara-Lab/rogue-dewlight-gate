@@ -1,6 +1,6 @@
 import { aimBone, rigidify } from "../affine.ts";
 
-import { sampleWeapon } from "../definition.ts";
+import { sampleWeapon, traitsOf } from "../definition.ts";
 import { clamp, inertialOffset } from "../core.ts";
 import { solveLimb, type ArmSolution, type LimbSolution } from "../ik.ts";
 import type { ActorInput, ActorState } from "./state.ts";
@@ -105,6 +105,24 @@ export class WeaponGrip {
         input.clock - this.correctedAt,
         0.045,
       );
+    if (rig.weaponStyle === "staff" && (input.castCharge ?? 0) > 0.04) {
+      const cast = clamp(input.castCharge ?? 0, 0, 1);
+      target.y -=
+        cast * 3.5 +
+        (input.reduced ? 0 : Math.sin(input.clock * 8) * 1.4 * cast);
+      target.rotation += cast * 0.06;
+    } else if (rig.weaponStyle === "shield") {
+      const recoil = clamp(this.state.guardRecoil, 0, 1.5);
+      const brace = clamp(input.guardBrace ?? 0, 0, 1);
+      if (recoil > 0.01 || brace > 0.01) {
+        target.x -= recoil * 8;
+        target.rotation -= recoil * 0.22;
+        if (input.guardBroken) {
+          target.x -= 8;
+          target.rotation += 0.55;
+        }
+      }
+    }
     const lengths = rig.arms.front;
     const solved = this.state.contact.solve(
       {
@@ -138,6 +156,11 @@ export class WeaponGrip {
       wrist.x - (elbow.x + elbow.c * lengths.lower),
       wrist.y - (elbow.y + elbow.d * lengths.lower),
     );
+    const traits = traitsOf(rig, input.action);
+    const reacting =
+      !!input.doll?.active ||
+      traits.layer === "reaction" ||
+      !!input.guardBroken;
     if (
       rig.weaponStyle === "bow" &&
       (input.bowDraw ?? 0) > 0.04 &&
@@ -154,6 +177,97 @@ export class WeaponGrip {
       const backLen = rig.arms.back;
       const tx = backEnd.x + (nockX - backEnd.x) * drawWeight;
       const ty = backEnd.y + (nockY - backEnd.y) * drawWeight;
+      const solvedBack = solveLimb(
+        backArm.x,
+        backArm.y,
+        tx,
+        ty,
+        backLen.upper,
+        backLen.lower,
+        1,
+        this.drawArm,
+      );
+      aimBone(
+        backArm,
+        backArm.x,
+        backArm.y,
+        solvedBack.jointX,
+        solvedBack.jointY,
+      );
+      aimBone(
+        backFore,
+        solvedBack.jointX,
+        solvedBack.jointY,
+        solvedBack.x,
+        solvedBack.y,
+      );
+      Object.assign(world[slots.back.shoulder], backArm);
+      Object.assign(world[slots.back.elbow], backFore);
+      backEnd.x = solvedBack.x;
+      backEnd.y = solvedBack.y;
+    } else if (
+      (rig.weaponStyle === "greatsword" || rig.twoHanded) &&
+      !reacting &&
+      !input.wallContact &&
+      this.state.recovery.output.hand.weight <= 0
+    ) {
+      const blend = clamp(input.twoHandBlend ?? 1, 0, 1);
+      if (blend > 0.04) {
+        const pommel = rig.pommelOffset ?? 12;
+        const px = wrist.x + wrist.c * pommel;
+        const py = wrist.y + wrist.d * pommel;
+        const backArm = world[slots.back.upper],
+          backFore = world[slots.back.lower],
+          backEnd = world[slots.back.end];
+        const backLen = rig.arms.back;
+        const tx = backEnd.x + (px - backEnd.x) * blend;
+        const ty = backEnd.y + (py - backEnd.y) * blend;
+        const solvedBack = solveLimb(
+          backArm.x,
+          backArm.y,
+          tx,
+          ty,
+          backLen.upper,
+          backLen.lower,
+          1,
+          this.drawArm,
+        );
+        aimBone(
+          backArm,
+          backArm.x,
+          backArm.y,
+          solvedBack.jointX,
+          solvedBack.jointY,
+        );
+        aimBone(
+          backFore,
+          solvedBack.jointX,
+          solvedBack.jointY,
+          solvedBack.x,
+          solvedBack.y,
+        );
+        Object.assign(world[slots.back.shoulder], backArm);
+        Object.assign(world[slots.back.elbow], backFore);
+        backEnd.x = solvedBack.x;
+        backEnd.y = solvedBack.y;
+      }
+    } else if (
+      rig.weaponStyle === "shield" &&
+      !reacting &&
+      !input.wallContact &&
+      (input.guardBrace ?? 0) > 0.05 &&
+      this.state.recovery.output.hand.weight <= 0
+    ) {
+      const brace = clamp(input.guardBrace ?? 0, 0, 1);
+      const center = rig.shieldCenter ?? { x: -4, y: 2 };
+      const hx = wrist.x + wrist.a * center.x + wrist.c * center.y;
+      const hy = wrist.y + wrist.b * center.x + wrist.d * center.y;
+      const backArm = world[slots.back.upper],
+        backFore = world[slots.back.lower],
+        backEnd = world[slots.back.end];
+      const backLen = rig.arms.back;
+      const tx = backEnd.x + (hx - backEnd.x) * brace;
+      const ty = backEnd.y + (hy - backEnd.y) * brace;
       const solvedBack = solveLimb(
         backArm.x,
         backArm.y,

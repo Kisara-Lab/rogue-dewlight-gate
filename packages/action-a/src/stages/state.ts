@@ -5,11 +5,18 @@ import { AnimationLayer, type WorldPose } from "../core.ts";
 import type { DollHitState } from "../doll-hit/state.ts";
 import type { IntentTarget } from "../intent/controller.ts";
 import { RecoveryController } from "../recovery/controller.ts";
+import {
+  StatusController,
+  type StatusInput,
+  type StatusKind,
+} from "../status/controller.ts";
 
 import {
   SupportController,
   type SupportSurface,
 } from "../support/controller.ts";
+
+export type { StatusInput, StatusKind };
 
 /** Everything the game tells an actor each frame. Gameplay state is read-only here. */
 export interface ActorInput {
@@ -61,6 +68,22 @@ export interface ActorInput {
   bowDraw?: number;
   /** Post-release bowstring twang vibration 0..1 when rig.weaponStyle === "bow". */
   bowTwang?: number;
+  /** Arcane channeling charge 0..1 when rig.weaponStyle === "staff". */
+  castCharge?: number;
+  /** Optional 0xRRGGBB tint for mage staff sigil & mana motes. */
+  castColor?: number;
+  /** Override 0..1 weight for two-handed back-hand pommel IK (greatsword). */
+  twoHandBlend?: number;
+  /** Heavy shield active guard brace weight 0..1. */
+  guardBrace?: number;
+  /** Impulse 0..1 delivered onto heavy shield guard spring on block impact. */
+  guardImpact?: number;
+  /** True while heavy shield guard is shattered / broken. */
+  guardBroken?: boolean;
+  /** Wall contact for vertical wall-slide bracing & leg contact. */
+  wallContact?: { side: -1 | 1; x: number; slideSpeed?: number };
+  /** Crowd-control, ailment, struggle pulse & breakout shatter state. */
+  status?: StatusInput;
 }
 export interface Point {
   x: number;
@@ -88,6 +111,7 @@ export class ActorState {
   readonly contact = new ContactController();
   readonly support = new SupportController();
   readonly recovery = new RecoveryController();
+  readonly status = new StatusController();
   readonly contacts = this.support.contacts;
   readonly hand: Point = { x: 0, y: 0 };
   readonly pelvisOffset: Point = { x: 0, y: 0 };
@@ -111,6 +135,12 @@ export class ActorState {
   followEnabled = true;
   contactEnabled = true;
   recoveryEnabled = true;
+  surfaceSlope = 0;
+  edgeBalance = { active: false, side: 1 as -1 | 1, ratio: 0 };
+  guardRecoil = 0;
+  guardRecoilVel = 0;
+  frozenAge: number | undefined = undefined;
+  frozenClock: number | undefined = undefined;
   readonly rig: RigDefinition;
   constructor(rig: RigDefinition) {
     this.rig = rig;
@@ -133,6 +163,7 @@ export class ActorState {
     this.contact.reset();
     this.support.reset();
     this.recovery.reset();
+    this.status.reset();
     Object.values(this.layers).forEach((layer) => layer.reset());
     this.hand.x = this.hand.y = 0;
     this.pelvisOffset.x = this.pelvisOffset.y = 0;
@@ -147,5 +178,11 @@ export class ActorState {
     this.landImpact = 0;
     this.lastCombat = undefined;
     this.combatInstance = undefined;
+    this.surfaceSlope = 0;
+    this.edgeBalance = { active: false, side: 1, ratio: 0 };
+    this.guardRecoil = 0;
+    this.guardRecoilVel = 0;
+    this.frozenAge = undefined;
+    this.frozenClock = undefined;
   }
 }

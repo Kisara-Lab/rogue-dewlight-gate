@@ -1,3 +1,4 @@
+import type { HeroPose } from "../hero-aura.ts";
 import { createGuardian, type DewGuardian, type Difficulty } from "../boss.ts";
 import { BOSSES, type BossId } from "../content/bosses.ts";
 import { ELITES, computeEliteMaxHp } from "../content/elites.ts";
@@ -20,6 +21,13 @@ export interface PreviewSceneTarget {
   maxHp: number;
   clock: number;
   previewLotusPose?: string | null;
+  terrainPreviewMode?: "steps" | "slope" | "edge" | "wall";
+  onGround?: boolean;
+  vx?: number;
+  vy?: number;
+  support?: HeroPose["support"];
+  wallContact?: HeroPose["wallContact"];
+  statusPreview?: import("@dewlight/action-a").StatusInput;
   enemies: Enemy[];
   bosses: DewGuardian[];
 }
@@ -235,6 +243,77 @@ export function applyPreviewScene(
     ops.renderHud();
     return true;
   }
+  if (preview === "terrain") {
+    ops.startFresh();
+    target.freezePreviewAi = true;
+    target.training = false;
+    target.guideEnabled = false;
+    ops.clearToast();
+    const raw =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("mode")
+        : null;
+    const mode: "steps" | "slope" | "edge" | "wall" =
+      raw === "slope" || raw === "edge" || raw === "wall" ? raw : "steps";
+    target.terrainPreviewMode = mode;
+    target.facing = 1;
+    target.vx = 0;
+    target.vy = 0;
+    target.enemies = [];
+    if (mode === "steps") {
+      target.x = 817;
+      target.y = GROUND_Y;
+      target.onGround = true;
+      target.wallContact = undefined;
+      target.support = {
+        id: "preview-steps",
+        x: 740,
+        y: GROUND_Y,
+        left: 690,
+        right: 960,
+        heightAt: (wx: number) =>
+          wx >= 868 ? GROUND_Y - 28 : wx >= 820 ? GROUND_Y - 14 : GROUND_Y,
+      };
+    } else if (mode === "slope") {
+      target.x = 820;
+      target.y = GROUND_Y;
+      target.onGround = true;
+      target.wallContact = undefined;
+      target.support = {
+        id: "preview-slope",
+        x: 820,
+        y: GROUND_Y,
+        left: 730,
+        right: 950,
+        slope: -0.32,
+        heightAt: (wx: number) => GROUND_Y + (wx - 820) * Math.tan(-0.32),
+      };
+    } else if (mode === "edge") {
+      target.x = 857;
+      target.y = GROUND_Y - 18;
+      target.onGround = true;
+      target.wallContact = undefined;
+      target.support = {
+        id: "preview-edge",
+        x: 730,
+        y: GROUND_Y - 18,
+        left: 730,
+        right: 860,
+      };
+    } else {
+      target.x = 845;
+      target.y = GROUND_Y - 96;
+      target.facing = -1;
+      target.vy = 130;
+      target.onGround = false;
+      target.support = undefined;
+      target.wallContact = { side: 1, x: 860, slideSpeed: 130 };
+    }
+    target.safe = { x: target.x, y: target.y };
+    ops.resetFraming();
+    ops.renderHud();
+    return true;
+  }
   if (preview === "lotus") {
     ops.startFresh();
     target.training = false;
@@ -363,6 +442,10 @@ export function applyPreviewScene(
     target.training = false;
     target.guideEnabled = false;
     ops.clearToast();
+    const pose =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("pose")
+        : null;
     target.x = 1280;
     target.y = GROUND_Y;
     target.facing = 1;
@@ -374,36 +457,201 @@ export function applyPreviewScene(
       ops.difficulty,
       3,
     );
-    target.enemies = [
-      {
-        x: 1520,
-        y: GROUND_Y,
-        home: 1520,
-        floor: GROUND_Y,
-        type: 3,
-        hp: knightHp,
-        maxHp: knightHp,
-        elite: "knight" as const,
-        eliteName: ELITES.knight.name,
-        dir: -1,
-        bound: 0,
-        warn: 0,
-        cool: 0.4,
-        id: "knight-preview-0",
-        phase: "engage" as const,
-        phaseAt: 0,
-        hurtAt: -999,
-        diedAt: -999,
-        attackDir: -1,
-        attackHit: false,
-        gait: 0,
-        minX: 1400,
-        maxX: 1680,
-        edgeMin: 820,
-        edgeMax: 1740,
-        seenAt: 0,
-      },
-    ];
+    const k: Enemy = {
+      x: 1480,
+      y: GROUND_Y,
+      home: 1480,
+      floor: GROUND_Y,
+      type: 3,
+      hp: knightHp,
+      maxHp: knightHp,
+      elite: "knight" as const,
+      eliteName: ELITES.knight.name,
+      dir: -1,
+      bound: 0,
+      warn: 0,
+      cool: 0.4,
+      id: "knight-preview-0",
+      phase: "engage" as const,
+      phaseAt: 0,
+      hurtAt: -999,
+      diedAt: -999,
+      attackDir: -1,
+      attackHit: false,
+      gait: 0,
+      minX: 1360,
+      maxX: 1680,
+      edgeMin: 820,
+      edgeMax: 1740,
+      seenAt: 0,
+    };
+    if (pose) {
+      target.freezePreviewAi = true;
+      target.x = 640;
+      target.region = 0;
+      target.safe = { x: target.x, y: target.y };
+      k.x = 840;
+      k.home = 840;
+      k.minX = 720;
+      k.maxX = 980;
+      k.cool = 999;
+      if (pose === "cleave-windup") {
+        k.phase = "windup";
+        k.knightSkill = "cleave";
+        k.phaseAt = -0.62;
+        k.warn = 0.78;
+      } else if (pose === "cleave-slam") {
+        k.phase = "strike";
+        k.knightSkill = "cleave";
+        k.knightLastSkill = "cleave";
+        k.phaseAt = 2.86;
+      } else if (pose === "snare-prep") {
+        k.phase = "windup";
+        k.knightSkill = "snare";
+        k.phaseAt = -0.42;
+        k.warn = 0.56;
+      } else if (pose === "snare-cast") {
+        k.phase = "strike";
+        k.knightSkill = "snare";
+        k.knightLastSkill = "snare";
+        k.phaseAt = 2.88;
+      } else if (pose === "stagger") {
+        k.phase = "recover";
+        k.knightStaggerUntil = 999;
+      }
+    }
+    target.enemies = [k];
+    ops.resetFraming();
+    ops.renderHud();
+    return true;
+  }
+  if (preview === "elf-chanter") {
+    ops.startFresh();
+    target.freezePreviewAi = true;
+    target.training = false;
+    target.guideEnabled = false;
+    ops.clearToast();
+    const pose =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("pose")
+        : null;
+    target.x = 640;
+    target.y = GROUND_Y;
+    target.facing = 1;
+    target.region = 0;
+    target.safe = { x: target.x, y: target.y };
+    const chanterHp = computeEliteMaxHp(
+      creatureTuning({ type: 1 }).baseHp,
+      "elf-chanter",
+      ops.difficulty,
+      5,
+    );
+    const ch: Enemy = {
+      x: 840,
+      y: GROUND_Y - 58,
+      home: 840,
+      floor: GROUND_Y,
+      type: 1,
+      hp: chanterHp,
+      maxHp: chanterHp,
+      elite: "elf-chanter",
+      eliteName: ELITES["elf-chanter"].name,
+      dir: -1,
+      bound: 0,
+      warn: 0,
+      cool: 999,
+      id: "chanter-preview-0",
+      phase: "windup",
+      elfChantMode: "orbs",
+      phaseAt: -0.5,
+      hurtAt: -999,
+      diedAt: -999,
+      attackDir: -1,
+      attackHit: false,
+      gait: 0,
+      minX: 720,
+      maxX: 980,
+      edgeMin: 680,
+      edgeMax: 1020,
+      seenAt: 0,
+    };
+    if (pose === "chant-buff") {
+      ch.phase = "windup";
+      ch.elfChantMode = "buff";
+      ch.phaseAt = -0.55;
+    } else if (pose === "cast-release") {
+      ch.phase = "strike";
+      ch.elfChantLastMode = "orbs";
+      ch.phaseAt = -0.09;
+    } else if (pose === "backlash") {
+      ch.phase = "recover";
+      ch.elfChantInterruptedUntil = 999;
+    }
+    target.enemies = [ch];
+    ops.resetFraming();
+    ops.renderHud();
+    return true;
+  }
+  if (preview === "elf-shield") {
+    ops.startFresh();
+    target.freezePreviewAi = true;
+    target.training = false;
+    target.guideEnabled = false;
+    ops.clearToast();
+    const pose =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("pose")
+        : null;
+    target.x = 640;
+    target.y = GROUND_Y;
+    target.facing = 1;
+    target.region = 0;
+    target.safe = { x: target.x, y: target.y };
+    const shieldHp = computeEliteMaxHp(
+      creatureTuning({ type: 0 }).baseHp,
+      "elf-shield",
+      ops.difficulty,
+      5,
+    );
+    const sh: Enemy = {
+      x: 840,
+      y: GROUND_Y,
+      home: 840,
+      floor: GROUND_Y,
+      type: 0,
+      hp: shieldHp,
+      maxHp: shieldHp,
+      elite: "elf-shield",
+      eliteName: ELITES["elf-shield"].name,
+      dir: -1,
+      bound: 0,
+      warn: 0,
+      cool: 999,
+      id: "shield-preview-0",
+      phase: "engage",
+      phaseAt: 0,
+      hurtAt: -999,
+      diedAt: -999,
+      attackDir: -1,
+      attackHit: false,
+      gait: 0,
+      minX: 720,
+      maxX: 980,
+      edgeMin: 680,
+      edgeMax: 1020,
+      seenAt: 0,
+    };
+    if (pose === "impact") {
+      sh.blockedAt = -0.06;
+    } else if (pose === "bash-strike") {
+      sh.phase = "strike";
+      sh.elfBash = true;
+      sh.phaseAt = -0.1;
+    } else if (pose === "guard-break") {
+      sh.phase = "recover";
+      sh.elfShieldBrokenUntil = 999;
+    }
+    target.enemies = [sh];
     ops.resetFraming();
     ops.renderHud();
     return true;
@@ -680,6 +928,47 @@ export function applyPreviewScene(
     ops.unlockStoneZero();
     target.x = 3540;
     target.y = GROUND_Y;
+    target.safe = { x: target.x, y: target.y };
+    ops.resetFraming();
+    ops.renderHud();
+    return true;
+  }
+  if (preview === "status") {
+    ops.startFresh();
+    target.freezePreviewAi = true;
+    target.training = false;
+    target.guideEnabled = false;
+    ops.clearToast();
+    const raw =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("mode")
+        : null;
+    target.x = 890;
+    target.y = GROUND_Y;
+    target.facing = 1;
+    target.onGround = true;
+    target.vx = 0;
+    target.vy = 0;
+    target.enemies = [];
+    if (raw === "struggle") {
+      target.statusPreview = { kind: "snared", intensity: 1, struggle: 0.9 };
+    } else if (raw === "breakout") {
+      target.statusPreview = {
+        kind: "snared",
+        intensity: 0,
+        breakoutAge: 0.14,
+      };
+    } else if (raw === "frozen") {
+      target.statusPreview = { kind: "frozen", intensity: 1 };
+    } else if (raw === "stunned") {
+      target.statusPreview = { kind: "stunned", intensity: 1 };
+    } else if (raw === "chilled") {
+      target.statusPreview = { kind: "chilled", intensity: 1 };
+    } else if (raw === "burned") {
+      target.statusPreview = { kind: "burned", intensity: 1 };
+    } else {
+      target.statusPreview = { kind: "snared", intensity: 1 };
+    }
     target.safe = { x: target.x, y: target.y };
     ops.resetFraming();
     ops.renderHud();

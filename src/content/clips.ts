@@ -2,6 +2,7 @@ import type { Clip, Track } from "@dewlight/action-a";
 import { ATTACKS, LOOPING, TIMING } from "./actions.ts";
 import { CREATURES } from "./creatures.ts";
 import { skillClip } from "./skill-clips.ts";
+import { chanterClip, knightClip, shieldClip } from "./archetype-motion.ts";
 import { lotusClip } from "./lotus-motion.ts";
 import { princessClip } from "./princess-motion.ts";
 import { SWORD_ATTACKS } from "./skills.ts";
@@ -43,6 +44,27 @@ export function getClip(rig: Rig, action: string, variant?: SkinVariant): Clip {
     if (authoredLotus) {
       cache.set(key, authoredLotus);
       return authoredLotus;
+    }
+  }
+  if (rig.kind === "elf-float" || variant === "elf-chanter") {
+    const authoredChanter = chanterClip(action, rig.bones[1].rest.y!);
+    if (authoredChanter) {
+      cache.set(key, authoredChanter);
+      return authoredChanter;
+    }
+  }
+  if (rig.kind === "knight" || variant === "knight") {
+    const authoredKnight = knightClip(action, rig.bones[1].rest.y!);
+    if (authoredKnight) {
+      cache.set(key, authoredKnight);
+      return authoredKnight;
+    }
+  }
+  if (rig.kind === "elf-shield" || variant === "elf-shield") {
+    const authoredShield = shieldClip(action, rig.bones[1].rest.y!);
+    if (authoredShield) {
+      cache.set(key, authoredShield);
+      return authoredShield;
     }
   }
   const hero = rig.kind === "hero",
@@ -296,6 +318,14 @@ export function getClip(rig: Rig, action: string, variant?: SkinVariant): Clip {
     add("fore", "rotation", [-0.9, -0.8]);
     add("armBack", "rotation", [0.8, 0.7]);
     add("head", "rotation", action === "fall" ? [0.1, 0.12] : [-0.08, -0.05]);
+  } else if (action === "wall-slide") {
+    add("hip", "y", [rig.bones[1].rest.y! + 2, rig.bones[1].rest.y! + 3]);
+    add("torso", "rotation", [-0.14, -0.16]);
+    add("head", "rotation", [0.14, 0.16]);
+    add("arm", "rotation", [-0.45, -0.5]);
+    add("fore", "rotation", [-0.6, -0.65]);
+    add("armBack", "rotation", [-1.35, -1.4]);
+    add("foreBack", "rotation", [-0.35, -0.3]);
   } else if (action === "bound") {
     add("torso", "rotation", [-0.04, 0.04, -0.04]);
     add("arm", "rotation", [-0.9, -0.82, -0.9]);

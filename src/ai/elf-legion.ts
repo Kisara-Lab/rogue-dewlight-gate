@@ -216,6 +216,7 @@ export function emitElfWindupEvents(
   }
   if (e.elite === "elf-chanter") {
     const mode = e.elfChantMode ?? "orbs";
+    e.elfChantLastMode = mode;
     if (mode === "buff") {
       e.elfChantCooldown = time + 6.5;
       events?.push({ kind: "elf-chant-buff", enemy: e, allies: [] });

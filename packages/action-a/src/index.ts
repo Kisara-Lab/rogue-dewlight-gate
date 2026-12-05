@@ -8,6 +8,7 @@ export * from "./affine.ts";
 export * from "./balance.ts";
 export { ActorState } from "./stages/state.ts";
 export type { ActorInput, Point } from "./stages/state.ts";
+export type { StatusInput, StatusKind } from "./status/controller.ts";
 export * from "./doll-hit/state.ts";
 export * from "./intent/controller.ts";
 export type { SupportSurface } from "./support/controller.ts";
