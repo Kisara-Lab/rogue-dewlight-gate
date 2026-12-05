@@ -47,6 +47,37 @@ export const ACTIONS = [
   "pass",
   "slam-warn",
   "slam",
+  "princess-dialog",
+  "princess-chant",
+  "princess-awaken",
+  "princess-flurry1-warn",
+  "princess-flurry1",
+  "princess-flurry2-warn",
+  "princess-flurry2",
+  "princess-flurry3-warn",
+  "princess-flurry3",
+  "princess-dash-warn",
+  "princess-dash",
+  "princess-rise-warn",
+  "princess-rise",
+  "princess-verdict-warn",
+  "princess-verdict1",
+  "princess-verdict2",
+  "princess-verdict3",
+  "princess-blink",
+  "princess-recover",
+  "princess-stagger",
+  "lotus-idle",
+  "lotus-alert",
+  "lotus-volley-warn",
+  "lotus-volley",
+  "lotus-snipe-warn",
+  "lotus-snipe",
+  "lotus-hop",
+  "lotus-pass",
+  "lotus-recover",
+  "lotus-stagger",
+  "lotus-bound",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -89,6 +120,37 @@ export const COMBAT_ACTIONS = group(
   "pass",
   "slam-warn",
   "slam",
+  "princess-dialog",
+  "princess-chant",
+  "princess-awaken",
+  "princess-flurry1-warn",
+  "princess-flurry1",
+  "princess-flurry2-warn",
+  "princess-flurry2",
+  "princess-flurry3-warn",
+  "princess-flurry3",
+  "princess-dash-warn",
+  "princess-dash",
+  "princess-rise-warn",
+  "princess-rise",
+  "princess-verdict-warn",
+  "princess-verdict1",
+  "princess-verdict2",
+  "princess-verdict3",
+  "princess-blink",
+  "princess-recover",
+  "princess-stagger",
+  "lotus-idle",
+  "lotus-alert",
+  "lotus-volley-warn",
+  "lotus-volley",
+  "lotus-snipe-warn",
+  "lotus-snipe",
+  "lotus-hop",
+  "lotus-pass",
+  "lotus-recover",
+  "lotus-stagger",
+  "lotus-bound",
 );
 /** Played on the reaction layer. */
 export const REACTIONS = group("hurt", "defeat", "bound");
@@ -102,6 +164,12 @@ export const LOOPING = group(
   "apex",
   "fall",
   "bound",
+  "princess-dialog",
+  "princess-chant",
+  "princess-stagger",
+  "lotus-idle",
+  "lotus-stagger",
+  "lotus-bound",
 );
 /** Grounded, moving attacks that keep the locomotion lower body. */
 export const UPPER_BODY_COMBAT = group(
@@ -119,6 +187,8 @@ export const UNPLANTED = group(
   "skill-branch2",
   "defeat",
   "hop",
+  "lotus-hop",
+  "lotus-pass",
 );
 /** Travel does not advance the gait cycle. */
 export const GAIT_FROZEN = group(
@@ -128,6 +198,8 @@ export const GAIT_FROZEN = group(
   "defeat",
   "hurt",
   "hop",
+  "lotus-hop",
+  "lotus-pass",
 );
 /** No stepping even while the root moves. */
 export const STEP_BLOCKED = group(
@@ -138,6 +210,8 @@ export const STEP_BLOCKED = group(
   "hurt",
   "bound",
   "hop",
+  "lotus-hop",
+  "lotus-pass",
 );
 /** Each new instance fires one body impulse. */
 export const IMPULSIVE = group(
@@ -158,6 +232,19 @@ export const IMPULSIVE = group(
   "strike",
   "slam",
   "hurt",
+  "princess-flurry1",
+  "princess-flurry2",
+  "princess-flurry3",
+  "princess-dash",
+  "princess-rise",
+  "princess-awaken",
+  "princess-verdict1",
+  "princess-verdict2",
+  "princess-verdict3",
+  "lotus-volley",
+  "lotus-snipe",
+  "lotus-hop",
+  "lotus-pass",
 );
 /** Player actions that cut the post-hit recovery fade short. */
 export const RECOVERY_CANCEL = group(
@@ -171,8 +258,35 @@ export const RECOVERY_CANCEL = group(
   "launch",
   "hurt",
 );
-const ANTICIPATIONS = group("windup", "slam-warn");
-const RELEASES = group("strike", "slam", "dash");
+const ANTICIPATIONS = group(
+  "windup",
+  "slam-warn",
+  "princess-chant",
+  "princess-flurry1-warn",
+  "princess-flurry2-warn",
+  "princess-flurry3-warn",
+  "princess-dash-warn",
+  "princess-rise-warn",
+  "princess-verdict-warn",
+  "lotus-volley-warn",
+  "lotus-snipe-warn",
+);
+const RELEASES = group(
+  "strike",
+  "slam",
+  "dash",
+  "princess-flurry1",
+  "princess-flurry2",
+  "princess-flurry3",
+  "princess-dash",
+  "princess-rise",
+  "princess-awaken",
+  "princess-verdict1",
+  "princess-verdict2",
+  "princess-verdict3",
+  "lotus-volley",
+  "lotus-snipe",
+);
 
 /** Seconds. Clip lengths and the driver windows that select those clips. */
 export const TIMING = {
@@ -242,7 +356,13 @@ export const ACTION_TRAITS: Record<string, ActionTraits> = Object.fromEntries(
           ? undefined
           : action === "hurt"
             ? "hit"
-            : action === "rising-slash"
+            : action === "rising-slash" ||
+                action === "princess-flurry2" ||
+                action === "princess-rise" ||
+                action === "princess-verdict2" ||
+                action === "lotus-volley" ||
+                action === "lotus-snipe" ||
+                action === "lotus-hop"
               ? -1
               : 1,
         recoveryCancel: RECOVERY_CANCEL.has(action),
@@ -252,7 +372,16 @@ export const ACTION_TRAITS: Record<string, ActionTraits> = Object.fromEntries(
           action === "dash" ||
           action === "skill-branch" ||
           action === "skill-branch2" ||
-          action === "skill-rise2",
+          action === "skill-rise2" ||
+          action === "princess-dash" ||
+          action === "princess-blink" ||
+          action === "princess-flurry3" ||
+          action === "princess-verdict1" ||
+          action === "princess-verdict2" ||
+          action === "princess-verdict3" ||
+          action === "lotus-hop" ||
+          action === "lotus-pass" ||
+          action === "lotus-snipe",
         phases: attack
           ? [TIMING.attackRelease, TIMING.attackRecovery]
           : undefined,

@@ -54,6 +54,7 @@ export function ensureSkin(scene: Phaser.Scene) {
     "elf",
     "elf-float",
     "elf-princess",
+    "lotus",
   ] as const) {
     const baseRig = createRig(kind);
     for (const skin of baseRig.skin)

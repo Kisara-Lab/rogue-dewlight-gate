@@ -1,6 +1,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  ActionActor,
+  RigPart,
+  type ActorView,
+  type RigDefinition,
+} from "@dewlight/action-a";
+import { princessAction } from "../src/action-drivers.ts";
+import { ACTION_TRAITS } from "../src/content/actions.ts";
+import { princessBody } from "../src/content/body-motion.ts";
+import {
+  PRINCESS_COMBAT_MOTIONS,
+  princessCombatMask,
+  princessCombatMotion,
+  princessFootOffset,
+} from "../src/content/princess-motion.ts";
+import { createRig, getClip } from "../src/content/rigs.ts";
+import {
   bindElvenPrincess,
   createElvenPrincess,
   getPrincessHaste,
@@ -192,4 +208,101 @@ test("Phase 2 awakening triggers at <= 50% HP and unleashes 4 arrow-rain + 3 ver
     (e) => e.kind === "verdict-slash",
   );
   assert.equal(allSlashes.length, 3);
+});
+
+test("ActionActor runs all 20 Princess differential poses with weapon trails and zero reset across warps", () => {
+  const rig = createRig("elf-princess");
+  const definition: RigDefinition = {
+    ...rig,
+    actions: ACTION_TRAITS,
+    clip: (action) => getClip(rig, action, "elf-princess"),
+    combat: { motion: princessCombatMotion, mask: princessCombatMask },
+    bodyMotion: princessBody,
+    footOffset: (move, side, weight, out) =>
+      princessFootOffset(move, side, weight, out),
+  };
+  const actor = new ActionActor(definition, (state) => {
+    for (const s of rig.skin)
+      state.parts.set(s.bone, new RigPart({ cutWidth: 16, cutHeight: 16 }));
+    for (let i = 0; i < 2; i++) {
+      for (const prefix of ["thigh", "shin", "knee", "ankle", "foot"])
+        state.parts.set(
+          `${prefix}${i}`,
+          new RigPart({ cutWidth: 16, cutHeight: 16 }),
+        );
+    }
+    const view: ActorView = {
+      showBones: false,
+      reset() {},
+      setVisible() {},
+      submit() {},
+      render() {},
+    };
+    return view;
+  });
+
+  for (const name of Object.keys(PRINCESS_COMBAT_MOTIONS)) {
+    const clip = definition.clip(name);
+    assert.ok(clip.tracks.length > 0, `missing tracks on clip "${name}"`);
+  }
+
+  const p = makePrincess(true);
+  let t = 0;
+  actor.draw(princessAction(p, t));
+  assert.equal(actor.snapshot().action, "princess-dialog");
+  assert.equal(actor.snapshot().trailSamples, 0);
+
+  startPrincessDuel(p, (t += 0.1));
+  actor.draw(princessAction(p, t));
+  p.slots[0] = { element: "flame", mode: "enchant", expiresAt: 30 };
+
+  // Combo flurry 1/2/3 differentials produce real WeaponTrail samples
+  for (const [step, expectedAction] of [
+    [0, "princess-flurry1"],
+    [1, "princess-flurry2"],
+    [2, "princess-flurry3"],
+  ] as const) {
+    p.phase = "flurry";
+    p.comboStep = step;
+    p.phaseAt = t;
+    t += 0.02;
+    actor.draw(princessAction(p, t));
+    t += 0.08;
+    actor.draw(princessAction(p, t));
+    const snap = actor.snapshot();
+    assert.equal(snap.action, expectedAction);
+    assert.ok(
+      snap.trailSamples > 0,
+      `${expectedAction} should sweep blade trail`,
+    );
+  }
+
+  // Long-distance blink (> 220px) sets teleport=true and preserves ActionActor epoch=0
+  p.x += 260;
+  p.blinkAt = t;
+  p.phase = "stalk";
+  t += 0.016;
+  actor.draw(princessAction(p, t));
+  assert.equal(actor.snapshot().epoch, 0);
+
+  // Verdict cross-screen warp (> 300px) preserves epoch=0 and switches differential poses
+  p.phase = "verdict";
+  p.phase2 = true;
+  p.verdictStep = 2;
+  p.x -= 310;
+  p.verdictStepAt = t;
+  t += 0.03;
+  actor.draw(princessAction(p, t));
+  t += 0.1;
+  actor.draw(princessAction(p, t));
+  assert.equal(actor.snapshot().epoch, 0);
+  assert.equal(actor.snapshot().action, "princess-verdict2");
+  assert.ok(actor.snapshot().trailSamples > 0);
+
+  // Stagger vs normal recover differentiation
+  p.phase = "recover";
+  p.parryStagger = true;
+  t += 0.05;
+  actor.draw(princessAction(p, t));
+  assert.equal(actor.snapshot().action, "princess-stagger");
 });

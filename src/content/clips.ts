@@ -2,6 +2,8 @@ import type { Clip, Track } from "@dewlight/action-a";
 import { ATTACKS, LOOPING, TIMING } from "./actions.ts";
 import { CREATURES } from "./creatures.ts";
 import { skillClip } from "./skill-clips.ts";
+import { lotusClip } from "./lotus-motion.ts";
+import { princessClip } from "./princess-motion.ts";
 import { SWORD_ATTACKS } from "./skills.ts";
 import type { Rig, SkinVariant } from "./skin-registry.ts";
 
@@ -28,6 +30,20 @@ export function getClip(rig: Rig, action: string, variant?: SkinVariant): Clip {
   if (authoredSkill) {
     cache.set(key, authoredSkill);
     return authoredSkill;
+  }
+  if (rig.kind === "elf-princess" || variant === "elf-princess") {
+    const authoredPrincess = princessClip(action, rig.bones[1].rest.y!);
+    if (authoredPrincess) {
+      cache.set(key, authoredPrincess);
+      return authoredPrincess;
+    }
+  }
+  if (rig.kind === "lotus" || variant === "lotus") {
+    const authoredLotus = lotusClip(action, rig.bones[1].rest.y!);
+    if (authoredLotus) {
+      cache.set(key, authoredLotus);
+      return authoredLotus;
+    }
   }
   const hero = rig.kind === "hero",
     princess = rig.kind === "elf-princess" || variant === "elf-princess",

@@ -4,7 +4,14 @@ export type RigData = Omit<RigDefinition, "actions" | "clip">;
 export type Rig = RigData;
 
 export type ActorKind =
-  "hero" | "moss" | "moth" | "guardian" | "elf" | "elf-float" | "elf-princess";
+  | "hero"
+  | "moss"
+  | "moth"
+  | "guardian"
+  | "elf"
+  | "elf-float"
+  | "elf-princess"
+  | "lotus";
 export type SkinVariant =
   | "moss"
   | "moth"
@@ -159,6 +166,10 @@ export const SKIN_PARTS = [
   "princessGlove",
   "princessLeg",
   "princessBoot",
+  "lotusArm",
+  "lotusGlove",
+  "lotusLeg",
+  "lotusBoot",
 ] as const;
 
 export const SKIN_VARIANTS: Record<
@@ -242,10 +253,14 @@ export const SKIN_VARIANTS: Record<
     cape: { texture: "thunderCape", width: 40, height: 38 },
   },
   lotus: {
-    torso: { texture: "lotusShell", width: 38, height: 38 },
-    head: { texture: "lotusHead", width: 32, height: 32 },
-    crown: { texture: "lotusCrown", width: 46, height: 32 },
-    cape: { texture: "lotusCape", width: 42, height: 40 },
+    torso: { texture: "lotusShell", width: 34, height: 42 },
+    head: { texture: "lotusHead", width: 32, height: 34 },
+    crown: { texture: "lotusCrown", width: 44, height: 30 },
+    cape: { texture: "lotusCape", width: 48, height: 56 },
+    arm: { texture: "lotusArm", width: 8.5, height: 17 },
+    armBack: { texture: "lotusArm", width: 8, height: 17 },
+    fore: { texture: "lotusGlove", width: 8.5, height: 16 },
+    foreBack: { texture: "lotusGlove", width: 8, height: 16 },
   },
   knight: {
     torso: { texture: "knightShell", width: 46, height: 42 },
@@ -306,10 +321,10 @@ export const SKIN_VARIANT_EXTRAS: Partial<
     {
       bone: "weapon",
       texture: "lotusBow",
-      width: 30,
-      height: 64,
-      originY: 0.52,
-      depth: 5,
+      width: 34,
+      height: 74,
+      originY: 0.5,
+      depth: 5.5,
     },
   ],
   knight: [
@@ -567,6 +582,17 @@ export const SKIN_VARIANT_LEGS: Partial<
     legFrame: "princessLeg",
     shinFrame: "princessLeg",
     bootFrame: "princessBoot",
+  },
+  lotus: {
+    width: 7,
+    shin: 5.5,
+    knee: 6.5,
+    ankle: 5.5,
+    footWidth: 16,
+    footHeight: 9,
+    legFrame: "lotusLeg",
+    shinFrame: "lotusLeg",
+    bootFrame: "lotusBoot",
   },
 };
 

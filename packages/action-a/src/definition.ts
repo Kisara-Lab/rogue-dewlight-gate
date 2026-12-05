@@ -160,6 +160,10 @@ export interface RigDefinition {
   slots: RigSlots;
   /** Grip to tip along the weapon bone, in rig units. */
   bladeLength: number;
+  /** Weapon geometry & overlay style (defaults to "blade"). */
+  weaponStyle?: "blade" | "bow";
+  /** Half-span from grip to upper/lower bowstring tips when weaponStyle === "bow". */
+  bowSpan?: number;
   /** Rigid arm segment lengths, read from the bone rest offsets. */
   arms: { front: ArmLengths; back: ArmLengths };
   /** Leg sprites: segment width, joint diameters and the foot. */

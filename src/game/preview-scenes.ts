@@ -19,6 +19,7 @@ export interface PreviewSceneTarget {
   hp: number;
   maxHp: number;
   clock: number;
+  previewLotusPose?: string | null;
   enemies: Enemy[];
   bosses: DewGuardian[];
 }
@@ -29,7 +30,10 @@ export interface PreviewSceneOps {
   clearToast: () => void;
   syncGuardianArts: (count: number) => void;
   rematchBoss: (id: BossId) => void;
-  spawnPrincessPreview?: (mode: "dialog" | "combat") => void;
+  spawnPrincessPreview?: (
+    mode: "dialog" | "combat",
+    pose?: string | null,
+  ) => void;
   unlockStoneZero: () => void;
   resetFraming: () => void;
   renderHud: () => void;
@@ -236,17 +240,89 @@ export function applyPreviewScene(
     target.training = false;
     target.guideEnabled = false;
     ops.clearToast();
-    target.x = 1280;
-    target.y = GROUND_Y;
-    target.facing = 1;
-    target.region = 1;
-    target.safe = { x: target.x, y: target.y };
+    const pose =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("pose")
+        : null;
     const lotusHp = computeEliteMaxHp(
       creatureTuning({ type: 2 }).baseHp,
       "lotus",
       ops.difficulty,
       2,
     );
+    if (pose) {
+      target.freezePreviewAi = true;
+      target.previewLotusPose = pose;
+      target.x = 1120;
+      target.y = GROUND_Y;
+      target.facing = 1;
+      target.region = 1;
+      target.safe = { x: target.x, y: target.y };
+      target.enemies = [
+        {
+          x: 1390,
+          y: GROUND_Y,
+          home: 1390,
+          floor: GROUND_Y,
+          type: 2,
+          hp: lotusHp,
+          maxHp: lotusHp,
+          elite: "lotus" as const,
+          eliteName: ELITES.lotus.name,
+          dir: -1,
+          bound: 0,
+          warn: pose.includes("warn") || pose === "snipe-up" ? 0.08 : 0,
+          cool: 999,
+          id: "lotus-preview-0",
+          phase:
+            pose === "stagger" || pose === "recover"
+              ? "recover"
+              : pose === "hop"
+                ? "hop"
+                : pose === "pass"
+                  ? "pass"
+                  : pose === "volley" || pose === "snipe"
+                    ? "strike"
+                    : pose === "volley-warn" ||
+                        pose === "snipe-warn" ||
+                        pose === "snipe-up"
+                      ? "windup"
+                      : pose === "alert"
+                        ? "alert"
+                        : "engage",
+          phaseAt: target.clock,
+          hurtAt: -999,
+          diedAt: -999,
+          attackDir: -1,
+          attackHit: false,
+          gait: 0,
+          minX: 1260,
+          maxX: 1520,
+          edgeMin: 780,
+          edgeMax: 1780,
+          seenAt: target.clock,
+          lotusMode:
+            pose === "snipe-warn" || pose === "snipe-up"
+              ? "snipe"
+              : pose === "volley-warn"
+                ? "volley"
+                : undefined,
+          lotusLastMode: pose === "snipe" ? "snipe" : "volley",
+          lotusAimX: 1120,
+          lotusAimY: pose === "snipe-up" ? GROUND_Y - 195 : GROUND_Y - 34,
+          lotusStaggerUntil: pose === "stagger" ? target.clock + 99 : undefined,
+        },
+      ];
+      ops.resetFraming();
+      ops.renderHud();
+      return true;
+    }
+    target.previewLotusPose = null;
+    target.x = 1280;
+    target.y = GROUND_Y;
+    target.facing = 1;
+    target.region = 1;
+    target.safe = { x: target.x, y: target.y };
     target.enemies = [-310, 310].map((offset, idx) => {
       const ex = 1280 + offset;
       return {
@@ -568,8 +644,13 @@ export function applyPreviewScene(
     target.facing = 1;
     target.region = 2;
     target.safe = { x: target.x, y: target.y };
+    const pose =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("pose")
+        : null;
     ops.spawnPrincessPreview?.(
       preview === "elf-princess-dialog" ? "dialog" : "combat",
+      pose,
     );
     ops.resetFraming();
     ops.renderHud();

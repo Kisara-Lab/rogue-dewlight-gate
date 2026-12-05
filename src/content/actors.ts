@@ -5,12 +5,23 @@ import { ACTION_TRAITS, type SkillPose } from "./actions.ts";
 import {
   elfFloatBody,
   elfWarriorBody,
+  lotusBody,
   princessBody,
   swordBody,
   walkerBody,
   wingBody,
 } from "./body-motion.ts";
 import { combatMask, combatMotion } from "./combat-motion.ts";
+import {
+  lotusCombatMask,
+  lotusCombatMotion,
+  lotusFootOffset,
+} from "./lotus-motion.ts";
+import {
+  princessCombatMask,
+  princessCombatMotion,
+  princessFootOffset,
+} from "./princess-motion.ts";
 import {
   applySkinVariant,
   createRig,
@@ -86,24 +97,39 @@ export function actorDefinition(
       ...rig,
       actions: ACTION_TRAITS,
       clip: (action) => exaggerate(rig, action, variant),
-      combat: rig.armed
-        ? { motion: combatMotion, mask: combatMask }
-        : undefined,
-      bodyMotion: rig.armed
-        ? swordBody
-        : rig.kind === "elf-princess"
+      combat:
+        rig.kind === "elf-princess"
+          ? { motion: princessCombatMotion, mask: princessCombatMask }
+          : rig.kind === "lotus"
+            ? { motion: lotusCombatMotion, mask: lotusCombatMask }
+            : rig.armed
+              ? { motion: combatMotion, mask: combatMask }
+              : undefined,
+      bodyMotion:
+        rig.kind === "elf-princess"
           ? princessBody
-          : rig.kind === "elf-float"
-            ? elfFloatBody
-            : rig.kind === "elf"
-              ? elfWarriorBody
-              : rig.flying
-                ? wingBody
-                : walkerBody,
-      footOffset: rig.armed
-        ? (move, side, weight, out) =>
-            skillFootOffset(move as SkillPose, side, weight, out)
-        : undefined,
+          : rig.kind === "lotus"
+            ? lotusBody
+            : rig.armed
+              ? swordBody
+              : rig.kind === "elf-float"
+                ? elfFloatBody
+                : rig.kind === "elf"
+                  ? elfWarriorBody
+                  : rig.flying
+                    ? wingBody
+                    : walkerBody,
+      footOffset:
+        rig.kind === "elf-princess"
+          ? (move, side, weight, out) =>
+              princessFootOffset(move, side, weight, out)
+          : rig.kind === "lotus"
+            ? (move, side, weight, out) =>
+                lotusFootOffset(move, side, weight, out)
+            : rig.armed
+              ? (move, side, weight, out) =>
+                  skillFootOffset(move as SkillPose, side, weight, out)
+              : undefined,
     };
     definitions.set(key, definition);
   }
