@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   ActionActor,
+  ActorState,
   RigPart,
   type ActorView,
   type RigDefinition,
@@ -210,8 +211,9 @@ test("Phase 2 awakening triggers at <= 50% HP and unleashes 4 arrow-rain + 3 ver
   assert.equal(allSlashes.length, 3);
 });
 
-test("ActionActor runs all 20 Princess differential poses with weapon trails and zero reset across warps", () => {
+test("ActionActor runs all 26 Princess differential poses with weapon trails and zero reset across warps", () => {
   const rig = createRig("elf-princess");
+  assert.equal(rig.weaponStyle, "spellblade");
   const definition: RigDefinition = {
     ...rig,
     actions: ACTION_TRAITS,
@@ -221,7 +223,9 @@ test("ActionActor runs all 20 Princess differential poses with weapon trails and
     footOffset: (move, side, weight, out) =>
       princessFootOffset(move, side, weight, out),
   };
+  let actorState!: ActorState;
   const actor = new ActionActor(definition, (state) => {
+    actorState = state;
     for (const s of rig.skin)
       state.parts.set(s.bone, new RigPart({ cutWidth: 16, cutHeight: 16 }));
     for (let i = 0; i < 2; i++) {
@@ -241,6 +245,7 @@ test("ActionActor runs all 20 Princess differential poses with weapon trails and
     return view;
   });
 
+  assert.equal(Object.keys(PRINCESS_COMBAT_MOTIONS).length, 26);
   for (const name of Object.keys(PRINCESS_COMBAT_MOTIONS)) {
     const clip = definition.clip(name);
     assert.ok(clip.tracks.length > 0, `missing tracks on clip "${name}"`);
@@ -305,4 +310,79 @@ test("ActionActor runs all 20 Princess differential poses with weapon trails and
   t += 0.05;
   actor.draw(princessAction(p, t));
   assert.equal(actor.snapshot().action, "princess-stagger");
+
+  // Twin-Chant Spellblade modes, release transitions, blade-trace palm IK & status mapping
+  p.phase = "chant";
+  p.phaseAt = t;
+  p.parryStagger = false;
+  p.chantInterrupted = false;
+  p.until = t + 0.9;
+  p.pendingChant = {
+    mode: "dual-enchant",
+    slots: [
+      { mode: "enchant", element: "flame", expiresAt: t + 20 },
+      { mode: "enchant", element: "storm", expiresAt: t + 20 },
+    ],
+  };
+  let enchantIn = princessAction(p, t + 0.05);
+  for (let i = 0; i < 3; i++) {
+    t += 0.05;
+    enchantIn = princessAction(p, t);
+    actor.draw(enchantIn);
+  }
+  assert.equal(enchantIn.action, "princess-chant-enchant");
+  assert.equal(enchantIn.offhandCast?.mode, "blade-trace");
+  assert.equal(enchantIn.dualCast?.variant, "enchant");
+  const palm = actorState.world[rig.slots.back.end];
+  const w = actorState.world[rig.slots.front.end];
+  const pTrace = enchantIn.offhandCast?.progress ?? 0.5;
+  const traceAlong = rig.bladeLength * (0.14 + 0.24 * pTrace);
+  const midBladeX = w.x - w.c * traceAlong;
+  const midBladeY = w.y - w.d * traceAlong;
+  assert.ok(
+    Math.hypot(palm.x - midBladeX, palm.y - midBladeY) < 16,
+    "blade-trace off-hand IK should converge palm onto the blade",
+  );
+
+  // Chant completion transitions into chant-release telemetry without breaking stalk
+  p.until = t;
+  stepElvenPrincess(p, { x: p.x - 120, y: 1040 }, 0.016, t + 0.05);
+  assert.equal(p.phase, "stalk");
+  const releaseIn = princessAction(p, t + 0.12);
+  assert.equal(releaseIn.action, "princess-enchant-release");
+  assert.equal(releaseIn.bladeEnchants?.length, 2);
+  assert.ok((releaseIn.dualCast?.releaseAge ?? -1) >= 0);
+  actor.draw(releaseIn);
+  assert.equal(actor.snapshot().action, "princess-enchant-release");
+
+  // Hybrid & Dual-Spell differentiate both chant and release + v2 status
+  p.phase = "chant";
+  p.phaseAt = t + 0.6;
+  p.until = t + 1.5;
+  p.pendingChant = {
+    mode: "hybrid",
+    slots: [
+      { mode: "enchant", element: "frost", expiresAt: t + 20 },
+      { mode: "spell", element: "flame", expiresAt: t + 20 },
+    ],
+  };
+  assert.equal(princessAction(p, t + 1.0).action, "princess-chant-hybrid");
+  assert.equal(princessAction(p, t + 1.0).dualCast?.variant, "hybrid");
+
+  p.pendingChant = {
+    mode: "dual-spell",
+    slots: [
+      { mode: "spell", element: "starlight", expiresAt: t + 20 },
+      { mode: "spell", element: "storm", expiresAt: t + 20 },
+    ],
+  };
+  assert.equal(princessAction(p, t + 1.0).action, "princess-chant-spell");
+  assert.equal(princessAction(p, t + 1.0).dualCast?.variant, "spell");
+
+  const bindEv = bindElvenPrincess(p, t + 1.1, 1.5);
+  assert.ok(bindEv.some((e) => e.kind === "chant-interrupted"));
+  assert.equal(princessAction(p, t + 1.2).status?.kind, "snared");
+  p.phase = "recover";
+  p.parryStagger = true;
+  assert.equal(princessAction(p, t + 1.25).status?.kind, "stunned");
 });

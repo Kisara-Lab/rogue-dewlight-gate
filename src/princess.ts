@@ -149,6 +149,10 @@ export interface ElvenPrincess {
   blinkToX: number;
   blinkAt: number;
   verdictStepAt: number;
+  lastChantMode?: PrincessDualMode;
+  chantReleaseAt: number;
+  chantReleaseColors?: [number, number];
+  chantInterruptedAt: number;
 }
 
 export const PRINCESS_NAME = "晨星王女 · 艾蕾诺亚";
@@ -233,6 +237,8 @@ export function createElvenPrincess(opts: {
     blinkToX: clampedX,
     blinkAt: -10,
     verdictStepAt: -10,
+    chantReleaseAt: -10,
+    chantInterruptedAt: -10,
   };
 }
 
@@ -607,6 +613,12 @@ export function stepElvenPrincess(
           emitSpellForSlot(p, s, target.x, target.y, events);
         }
       }
+      p.lastChantMode = done.mode;
+      p.chantReleaseAt = time;
+      p.chantReleaseColors = [
+        PRINCESS_ELEMENTS[done.slots[0].element].tint,
+        PRINCESS_ELEMENTS[done.slots[1].element].tint,
+      ];
       events.push({
         kind: "chant-complete",
         mode: done.mode,
@@ -693,8 +705,9 @@ export function stepElvenPrincess(
       return events;
     }
 
-    // Agile stalk chase toward ideal engagement pocket
-    const desiredSpeed = (p.phase2 ? 255 : 215) * haste;
+    // Agile stalk chase toward ideal engagement pocket (brief follow-through ease right after chant release)
+    const releaseEase = time - p.chantReleaseAt < 0.24 ? 0.35 : 1;
+    const desiredSpeed = (p.phase2 ? 255 : 215) * haste * releaseEase;
     if (dist > 64) {
       p.vx = p.facing * desiredSpeed;
       p.x = clamp(p.x + p.vx * dt, p.arena.left + 46, p.arena.right - 46);
@@ -983,6 +996,7 @@ export function hitElvenPrincess(
     p.phaseAt = time;
     p.until = time + 1.8;
     p.chantInterrupted = true;
+    p.chantInterruptedAt = time;
     p.parryOpen = false;
     events.push({ kind: "chant-interrupted", x: p.x, y: p.floorY });
   }
@@ -1121,6 +1135,7 @@ export function bindElvenPrincess(
   if (p.phase === "chant") {
     p.pendingChant = undefined;
     p.chantInterrupted = true;
+    p.chantInterruptedAt = time;
     events.push({ kind: "chant-interrupted", x: p.x, y: p.floorY });
   }
   p.parryOpen = false;

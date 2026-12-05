@@ -296,6 +296,69 @@ export class WeaponGrip {
       Object.assign(world[slots.back.elbow], backFore);
       backEnd.x = solvedBack.x;
       backEnd.y = solvedBack.y;
+    } else if (
+      (rig.weaponStyle === "spellblade" || input.offhandCast) &&
+      !reacting &&
+      !input.wallContact &&
+      input.offhandCast &&
+      input.offhandCast.weight > 0.03 &&
+      this.state.recovery.output.hand.weight <= 0
+    ) {
+      const cast = input.offhandCast;
+      const w = clamp(cast.weight, 0, 1);
+      const p = clamp(cast.progress ?? 0.5, 0, 1);
+      const backArm = world[slots.back.upper],
+        backFore = world[slots.back.lower],
+        backEnd = world[slots.back.end];
+      const backLen = rig.arms.back;
+      let aimX = cast.target?.x;
+      let aimY = cast.target?.y;
+      if (aimX === undefined || aimY === undefined) {
+        if (cast.mode === "blade-trace") {
+          const along = rig.bladeLength * (0.14 + 0.24 * p);
+          const sway = input.reduced ? 0 : Math.sin(input.clock * 7.2) * 2.5;
+          aimX = wrist.x - wrist.c * along + wrist.a * (2 + sway);
+          aimY = wrist.y - wrist.d * along + wrist.b * (2 + sway);
+        } else if (cast.mode === "cast-aim") {
+          const bob = input.reduced ? 0 : Math.sin(input.clock * 6.4) * 3.2;
+          aimX = backArm.x + (backLen.upper + backLen.lower) * 0.86;
+          aimY = backArm.y - 6 + bob - p * 4;
+        } else {
+          const phase = input.reduced ? 0.5 : input.clock * 5.2;
+          aimX = backArm.x - 4 + Math.cos(phase) * 7;
+          aimY = backArm.y - 11 + Math.sin(phase) * 4.5 - p * 3;
+        }
+      }
+      const tx = backEnd.x + (aimX - backEnd.x) * w;
+      const ty = backEnd.y + (aimY - backEnd.y) * w;
+      const solvedBack = solveLimb(
+        backArm.x,
+        backArm.y,
+        tx,
+        ty,
+        backLen.upper,
+        backLen.lower,
+        cast.mode === "cast-aim" ? -1 : 1,
+        this.drawArm,
+      );
+      aimBone(
+        backArm,
+        backArm.x,
+        backArm.y,
+        solvedBack.jointX,
+        solvedBack.jointY,
+      );
+      aimBone(
+        backFore,
+        solvedBack.jointX,
+        solvedBack.jointY,
+        solvedBack.x,
+        solvedBack.y,
+      );
+      Object.assign(world[slots.back.shoulder], backArm);
+      Object.assign(world[slots.back.elbow], backFore);
+      backEnd.x = solvedBack.x;
+      backEnd.y = solvedBack.y;
     }
     if (dt > 0 && this.ready) {
       this.velocity.x = (wrist.x - oldX) / dt;

@@ -111,10 +111,25 @@ export function princessBody(pose: Pose, input: ActorInput, state: ActorState) {
     (velocity * 0.13 + vyTerm * 0.05) * (1 - reaction * 0.8);
   pose.head.rotation -= velocity * 0.04;
 
-  if (act === "princess-chant") {
+  if (act === "princess-chant" || act === "princess-chant-hybrid") {
     const flare = 0.16 + Math.sin(input.clock * 5.2) * 0.08;
     pose.wingBack.rotation += flare;
     pose.wingFront.rotation -= flare * 0.85;
+  } else if (act === "princess-chant-enchant") {
+    const shimmer = 0.12 + Math.sin(input.clock * 4.4) * 0.05;
+    pose.wingBack.rotation += shimmer;
+    pose.wingFront.rotation -= shimmer * 0.75;
+  } else if (act === "princess-chant-spell") {
+    const arch = 0.24 + Math.sin(input.clock * 6.2) * 0.09;
+    pose.wingBack.rotation += arch;
+    pose.wingFront.rotation -= arch;
+  } else if (
+    act === "princess-enchant-release" ||
+    act === "princess-hybrid-release" ||
+    act === "princess-spell-release"
+  ) {
+    pose.wingBack.rotation += 0.28;
+    pose.wingFront.rotation -= 0.26;
   } else if (act === "princess-awaken") {
     const pulse = 0.28 + Math.sin(input.clock * 11) * 0.1;
     pose.wingBack.rotation += pulse;

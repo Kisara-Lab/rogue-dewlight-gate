@@ -593,7 +593,7 @@ export function createRig(kind: ActorKind): RigData {
       if (bone.name === "fore" || bone.name === "foreBack") bone.rest.y = upper;
       if (
         bone.name === "weapon" ||
-        ((knight || elfShield || lotus) && bone.name === "lamp")
+        ((princess || knight || elfShield || lotus) && bone.name === "lamp")
       )
         bone.rest.y = lower;
     }
@@ -849,15 +849,17 @@ export function createRig(kind: ActorKind): RigData {
     flying: moth || elfFloat,
     armed:
       hero || princess || lotus || knight || elfShield || kind === "elf-float",
-    weaponStyle: lotus
-      ? "bow"
-      : knight
-        ? "greatsword"
-        : elfShield
-          ? "shield"
-          : kind === "elf-float"
-            ? "staff"
-            : "blade",
+    weaponStyle: princess
+      ? "spellblade"
+      : lotus
+        ? "bow"
+        : knight
+          ? "greatsword"
+          : elfShield
+            ? "shield"
+            : kind === "elf-float"
+              ? "staff"
+              : "blade",
     bowSpan: lotus ? 35 : undefined,
     twoHanded: knight,
     pommelOffset: knight ? 14 : undefined,

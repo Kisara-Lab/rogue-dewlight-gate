@@ -185,14 +185,19 @@ class Studio extends Phaser.Scene {
     const actor = this.actors[kind];
     if (
       action === "idle" &&
-      (kind === "elf-chanter" || kind === "knight" || kind === "elf-shield")
+      (kind === "elf-chanter" ||
+        kind === "knight" ||
+        kind === "elf-shield" ||
+        kind === "elf-princess")
     ) {
       action =
         kind === "elf-chanter"
           ? "chanter-chant-orbs"
           : kind === "knight"
             ? "knight-cleave-windup"
-            : "shield-brace";
+            : kind === "elf-shield"
+              ? "shield-brace"
+              : "princess-chant-spell";
     }
     let dir = Number(el<HTMLSelectElement>("facing").value);
     const speed = Number(el<HTMLInputElement>("speed").value);
@@ -535,6 +540,71 @@ class Studio extends Phaser.Scene {
             }
           : undefined;
     const sImpAge = clock - shieldImpactAt;
+    const princessCast: Partial<ActorInput> =
+      kind === "elf-princess"
+        ? action === "princess-chant-enchant"
+          ? {
+              offhandCast: {
+                mode: "blade-trace",
+                weight: 0.92,
+                progress: (Math.sin(clock * 4.5) + 1) * 0.5,
+              },
+              dualCast: {
+                colors: [0xff7246, 0xb86bff],
+                charge: 0.9,
+                variant: "enchant",
+              },
+              bladeEnchants: [0xff7246, 0xb86bff],
+            }
+          : action === "princess-chant-hybrid"
+            ? {
+                offhandCast: { mode: "cast-aim", weight: 0.92, progress: 0.85 },
+                dualCast: {
+                  colors: [0x6be8ff, 0xff7246],
+                  charge: 0.9,
+                  variant: "hybrid",
+                },
+                bladeEnchants: [0x6be8ff],
+              }
+            : action === "princess-chant-spell" || action === "princess-chant"
+              ? {
+                  offhandCast: { mode: "cast-aim", weight: 0.9, progress: 0.9 },
+                  dualCast: {
+                    colors: [0xffe48c, 0xb86bff],
+                    charge: 0.92,
+                    variant: "spell",
+                  },
+                }
+              : action === "princess-enchant-release" ||
+                  action === "princess-hybrid-release" ||
+                  action === "princess-spell-release"
+                ? {
+                    offhandCast: { mode: "cast-aim", weight: 0.7, progress: 1 },
+                    dualCast: {
+                      colors:
+                        action === "princess-enchant-release"
+                          ? [0xff7246, 0xb86bff]
+                          : action === "princess-hybrid-release"
+                            ? [0x6be8ff, 0xff7246]
+                            : [0xffe48c, 0xb86bff],
+                      charge: 0,
+                      releaseAge: replayAge % 0.32,
+                      variant:
+                        action === "princess-enchant-release"
+                          ? "enchant"
+                          : action === "princess-hybrid-release"
+                            ? "hybrid"
+                            : "spell",
+                    },
+                    bladeEnchants:
+                      action === "princess-enchant-release"
+                        ? [0xff7246, 0xb86bff]
+                        : action === "princess-hybrid-release"
+                          ? [0x6be8ff]
+                          : undefined,
+                  }
+                : {}
+        : {};
     const extraInput: Partial<ActorInput> = {
       status: statusActive,
       castCharge: kind === "elf-chanter" ? 0.88 : undefined,
@@ -546,6 +616,7 @@ class Studio extends Phaser.Scene {
           ? Math.max(0, 1 - sImpAge / 0.28)
           : undefined,
       guardBroken: action === "shield-guard-break",
+      ...princessCast,
     };
     Object.assign(input, extraInput);
     actor.draw(input);

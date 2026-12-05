@@ -18,6 +18,32 @@ import {
 
 export type { StatusInput, StatusKind };
 
+/** Off-hand casting IK choreography for dual-action spellblade/hybrid casters. */
+export interface OffhandCastInput {
+  /** Off-hand casting mode: traces blade sigils, projects forward, or weaves behind. */
+  mode: "blade-trace" | "cast-aim" | "dual-weave";
+  /** Blend weight 0..1 toward the off-hand IK target. */
+  weight: number;
+  /** Progress 0..1 along blade-trace/weave oscillation (or aim elevation blend). */
+  progress?: number;
+  /** Optional aim target in actor-local space (+X forward). */
+  target?: Point;
+}
+
+/** Dual-channel / royal spellblade ritual & release VFX telemetry. */
+export interface DualCastInput {
+  /** Primary & secondary spell/enchantment ring colors (0xRRGGBB). */
+  colors: [number, number];
+  /** Charge intensity 0..1 while channeling. */
+  charge: number;
+  /** Age in seconds since cast release burst (triggers outward burst VFX). */
+  releaseAge?: number;
+  /** True right after a chant is interrupted (emits scatter shards). */
+  interrupted?: boolean;
+  /** Ritual geometry variant: enchant circles sword, dual-spell floats twin planes, hybrid splits blade + hand. */
+  variant?: "enchant" | "hybrid" | "spell";
+}
+
 /** Everything the game tells an actor each frame. Gameplay state is read-only here. */
 export interface ActorInput {
   /** The gameplay move being performed, if any. */
@@ -84,6 +110,12 @@ export interface ActorInput {
   wallContact?: { side: -1 | 1; x: number; slideSpeed?: number };
   /** Crowd-control, ailment, struggle pulse & breakout shatter state. */
   status?: StatusInput;
+  /** Off-hand casting IK instruction (used when rig.weaponStyle === "spellblade" or armed casters). */
+  offhandCast?: OffhandCastInput;
+  /** Dual-slot bone-anchored sigil & release burst VFX state. */
+  dualCast?: DualCastInput;
+  /** Up to 2 enchanted elemental energy strands swirling along the weapon blade (0xRRGGBB). */
+  bladeEnchants?: [number?, number?];
 }
 export interface Point {
   x: number;

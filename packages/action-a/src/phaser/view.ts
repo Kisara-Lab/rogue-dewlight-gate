@@ -301,18 +301,7 @@ export class PhaserActorView implements ActorView {
       g.lineStyle(1.8, col, 0.32 + cast * 0.5);
       g.strokeCircle(cx, cy, radius);
       // Rotating 6-point hexagram / star sigil & orbiting mana motes around staff tip.
-      for (let tri = 0; tri < 2; tri++) {
-        g.beginPath();
-        for (let k = 0; k < 3; k++) {
-          const a = rot + (tri * Math.PI) / 3 + (k * Math.PI * 2) / 3;
-          const px = cx + Math.cos(a) * radius;
-          const py = cy + Math.sin(a) * radius;
-          if (k === 0) g.moveTo(px, py);
-          else g.lineTo(px, py);
-        }
-        g.closePath();
-        g.strokePath();
-      }
+      drawHexagram(g, cx, cy, radius, rot);
       if (!input.reduced) {
         for (let i = 0; i < 4; i++) {
           const a = -rot * 1.4 + (i * Math.PI) / 2;
@@ -352,6 +341,8 @@ export class PhaserActorView implements ActorView {
           g.fillTriangle(sx, sy - 3, sx + 3, sy + 2, sx - 3, sy + 2);
         }
       }
+    } else if (rig.weaponStyle === "spellblade" && rig.armed) {
+      this.renderSpellblade(g, input, trail);
     }
     const a = this.accents;
     a.clear();
@@ -521,5 +512,162 @@ export class PhaserActorView implements ActorView {
             input.clock - e.born < 0.22,
         )
         .setAlpha(clamp(1 - (input.clock - e.born) / 0.22) * 0.34);
+  }
+  private renderSpellblade(
+    g: Phaser.GameObjects.Graphics,
+    input: ActorInput,
+    trail: WeaponTrail,
+  ) {
+    const state = this.state,
+      { rig, world } = state;
+    const tip = trail.tip,
+      base = trail.base;
+    const dx = tip.x - base.x,
+      dy = tip.y - base.y;
+    const len = Math.max(1, Math.hypot(dx, dy));
+    const nx = -dy / len,
+      ny = dx / len;
+    const phaseBase = input.reduced ? 0 : input.clock * 7.5;
+    if (input.bladeEnchants?.length) {
+      for (let slot = 0; slot < 2; slot++) {
+        const col = input.bladeEnchants[slot];
+        if (col === undefined) continue;
+        const offsetPhase = slot * Math.PI;
+        for (const [lw, color, alpha] of [
+          [4.2, col, 0.36],
+          [1.5, 0xffffff, 0.86],
+        ] as const) {
+          g.lineStyle(lw, color, alpha);
+          g.beginPath();
+          for (let i = 0; i <= 8; i++) {
+            const t = i / 8;
+            const env = 0.35 + 0.65 * Math.sin(t * Math.PI);
+            const wave =
+              Math.sin(t * Math.PI * 3 - phaseBase + offsetPhase) * 3.8 * env;
+            const px = base.x + dx * t + nx * wave;
+            const py = base.y + dy * t + ny * wave;
+            if (i === 0) g.moveTo(px, py);
+            else g.lineTo(px, py);
+          }
+          g.strokePath();
+        }
+        g.fillStyle(col, 0.85);
+        g.fillCircle(tip.x, tip.y, 2.6 + (slot === 0 ? 0.6 : 0));
+      }
+    }
+    const dc = input.dualCast;
+    if (!dc) return;
+    const [colA, colB] = dc.colors;
+    const charge = clamp(dc.charge, 0, 1);
+    const palm = state.toWorld(world[rig.slots.back.end]);
+    const midX = (base.x + tip.x) * 0.5;
+    const midY = (base.y + tip.y) * 0.5;
+    const rot = input.reduced ? 0 : input.clock * 2.5;
+    if (charge > 0.06) {
+      const rA = 8 + charge * 7;
+      const rB = 7.5 + charge * 6.5;
+      g.lineStyle(1.6, colA, 0.38 + charge * 0.48);
+      g.strokeCircle(tip.x, tip.y, rA);
+      drawHexagram(g, tip.x, tip.y, rA, rot);
+      const aspectB = dc.variant === "hybrid" ? 0.72 : 1;
+      g.lineStyle(1.6, colB, 0.38 + charge * 0.48);
+      g.strokeEllipse(palm.x, palm.y, rB * 2, rB * 2 * aspectB);
+      drawHexagram(g, palm.x, palm.y, rB, -rot, aspectB);
+      if (dc.variant === "enchant") {
+        g.lineStyle(2.2, colB, 0.42 * charge);
+        g.lineBetween(palm.x, palm.y, midX, midY);
+        g.lineStyle(1.4, colA, 0.45 * charge);
+        g.strokeCircle(midX, midY, 6 + charge * 4);
+      } else if (dc.variant === "hybrid") {
+        g.lineStyle(1.5, colB, 0.55 * charge);
+        g.lineBetween(palm.x + 8, palm.y - 4, palm.x + 15, palm.y);
+        g.lineBetween(palm.x + 8, palm.y + 4, palm.x + 15, palm.y);
+      } else {
+        g.lineStyle(2.0, colA, 0.35 * charge);
+        g.lineBetween(tip.x, tip.y, palm.x, palm.y);
+        g.lineStyle(1.1, colB, 0.55 * charge);
+        g.lineBetween(tip.x, tip.y, palm.x, palm.y);
+      }
+      if (!input.reduced) {
+        for (let k = 0; k < 3; k++) {
+          const a = rot * 1.6 + (k * Math.PI * 2) / 3;
+          g.fillStyle(colA, 0.78 * charge);
+          g.fillCircle(
+            tip.x + Math.cos(a) * (rA + 3),
+            tip.y + Math.sin(a) * (rA + 3),
+            1.9,
+          );
+          g.fillStyle(colB, 0.78 * charge);
+          g.fillCircle(
+            palm.x + Math.cos(-a) * (rB + 3),
+            palm.y + Math.sin(-a) * (rB + 3) * aspectB,
+            1.9,
+          );
+        }
+      }
+    }
+    if (
+      dc.releaseAge !== undefined &&
+      dc.releaseAge >= 0 &&
+      dc.releaseAge < 0.36
+    ) {
+      const u = dc.releaseAge / 0.36;
+      const fade = 1 - u;
+      const cx = (tip.x + palm.x) * 0.5;
+      const cy = (tip.y + palm.y) * 0.5;
+      const br = 12 + u * 26;
+      g.lineStyle(2.4 * fade + 0.6, colA, 0.85 * fade);
+      g.strokeCircle(cx, cy, br);
+      drawHexagram(g, cx, cy, br * 0.88, u * 1.4);
+      g.lineStyle(1.8 * fade + 0.5, colB, 0.8 * fade);
+      drawHexagram(g, cx, cy, br * 0.68, -u * 1.8);
+      if (!input.reduced) {
+        for (let k = 0; k < 6; k++) {
+          const a = (k * Math.PI) / 3 + u * 0.5;
+          const r1 = br * 0.55;
+          const r2 = br * 1.18;
+          g.lineStyle(1.8, k % 2 ? colB : colA, 0.82 * fade);
+          g.lineBetween(
+            cx + Math.cos(a) * r1,
+            cy + Math.sin(a) * r1,
+            cx + Math.cos(a) * r2,
+            cy + Math.sin(a) * r2,
+          );
+        }
+      }
+    }
+    if (dc.interrupted && !input.reduced) {
+      for (let k = 0; k < 6; k++) {
+        const anchor = k % 2 ? tip : palm;
+        const a = (k * Math.PI) / 3 + 0.4;
+        const d = 8 + ((input.clock * 26 + k * 5) % 16);
+        const sx = anchor.x + Math.cos(a) * d;
+        const sy = anchor.y + Math.sin(a) * d;
+        g.fillStyle(k % 2 ? colB : colA, 0.85);
+        g.fillTriangle(sx, sy - 3, sx + 3, sy + 2, sx - 3, sy + 2);
+      }
+    }
+  }
+}
+
+function drawHexagram(
+  g: Phaser.GameObjects.Graphics,
+  cx: number,
+  cy: number,
+  radius: number,
+  rot: number,
+  aspectY = 1,
+) {
+  for (let tri = 0; tri < 2; tri++) {
+    g.beginPath();
+    for (let k = 0; k < 3; k++) {
+      const a = rot + (tri * Math.PI) / 3 + (k * Math.PI * 2) / 3;
+      const px = cx + Math.cos(a) * radius;
+      const py = cy + Math.sin(a) * radius * aspectY;
+      if (k === 0) g.moveTo(px, py);
+      else g.lineTo(px, py);
+    }
+    g.closePath();
+    g.strokePath();
   }
 }

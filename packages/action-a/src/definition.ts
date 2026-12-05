@@ -161,7 +161,8 @@ export interface RigDefinition {
   /** Grip to tip along the weapon bone, in rig units. */
   bladeLength: number;
   /** Weapon geometry & overlay style (defaults to "blade"). */
-  weaponStyle?: "blade" | "bow" | "staff" | "greatsword" | "shield";
+  weaponStyle?:
+    "blade" | "bow" | "staff" | "greatsword" | "shield" | "spellblade";
   /** Half-span from grip to upper/lower bowstring tips when weaponStyle === "bow". */
   bowSpan?: number;
   /** Whether the off-hand grips the weapon pommel (e.g. greatsword). */
