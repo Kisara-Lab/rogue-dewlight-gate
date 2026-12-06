@@ -23,6 +23,8 @@ export function heroAction(p: HeroPose, reduced = false): ActorInput {
   if (p.dollPose?.active) choose("hurt", p.hurtAt);
   else if (since(p.hurtAt) >= 0 && since(p.hurtAt) < TIMING.hurtHero)
     choose("hurt", p.hurtAt);
+  else if (p.deflectedUntil !== undefined && p.clock < p.deflectedUntil)
+    choose("deflected", p.deflectedAt ?? p.clock - 0.04);
   else if (p.movePose) {
     // Sword attacks and skills are both moves; each names its own action.
     action = MOVES[p.movePose.id].action;
@@ -61,7 +63,11 @@ export function heroAction(p: HeroPose, reduced = false): ActorInput {
   let trailColor: number | undefined;
   let trailEdgeColor: number | undefined;
   let echoColor: number | undefined;
-  if (p.riposteActive) {
+  if (action === "deflected") {
+    trailColor = 0xe8b8ff;
+    trailEdgeColor = 0xfff8dc;
+    echoColor = 0xc084fc;
+  } else if (p.riposteActive) {
     trailColor = 0xffe494;
     trailEdgeColor = 0xfffbe0;
     echoColor = 0xffe494;
@@ -122,9 +128,30 @@ export function heroAction(p: HeroPose, reduced = false): ActorInput {
             intensity: 0,
             breakoutAge: p.clock - p.snareBreakAt,
           }
-        : p.chilled
-          ? { kind: "chilled", remaining: p.chillRemaining }
-          : undefined;
+        : p.frozen
+          ? {
+              kind: "frozen",
+              remaining: p.frozenRemaining,
+              struggle:
+                p.freezeStruggleAt !== undefined &&
+                p.clock - p.freezeStruggleAt >= 0 &&
+                p.clock - p.freezeStruggleAt < 0.28
+                  ? clamp(1 - (p.clock - p.freezeStruggleAt) / 0.28, 0, 1)
+                  : 0,
+            }
+          : p.freezeBreakAt !== undefined &&
+              p.clock - p.freezeBreakAt >= 0 &&
+              p.clock - p.freezeBreakAt < 0.35
+            ? {
+                kind: "frozen",
+                intensity: 0,
+                breakoutAge: p.clock - p.freezeBreakAt,
+              }
+            : p.stunned
+              ? { kind: "stunned", remaining: p.stunRemaining }
+              : p.chilled
+                ? { kind: "chilled", remaining: p.chillRemaining }
+                : undefined;
   return {
     skillPose: p.skillPose,
     intentTarget: p.intentTarget,
@@ -167,7 +194,12 @@ function enemyStatus(e: Enemy, clock: number): StatusInput | undefined {
     clock < (e.knightStaggerUntil ?? -999) ||
     clock < (e.lotusStaggerUntil ?? -999) ||
     clock < (e.elfShieldBrokenUntil ?? -999) ||
-    clock < (e.elfChantInterruptedUntil ?? -999)
+    clock < (e.elfChantInterruptedUntil ?? -999) ||
+    clock < (e.riftStaggerUntil ?? -999) ||
+    clock < (e.witchStaggerUntil ?? -999) ||
+    clock < (e.frostStaggerUntil ?? -999) ||
+    clock < (e.chimeCrashUntil ?? -999) ||
+    clock < (e.prismStaggerUntil ?? -999)
   ) {
     return { kind: "stunned" };
   }
@@ -612,6 +644,548 @@ function lotusAction(
   };
 }
 
+function riftScoutAction(
+  e: Enemy,
+  clock: number,
+  reduced = false,
+  target?: import("@dewlight/action-a").IntentTarget,
+): ActorInput {
+  const left = e.edgeMin ?? e.minX,
+    right = e.edgeMax ?? e.maxX;
+  const vx = e.vx ?? 0;
+  const vy = e.vy ?? 0;
+  const hurtElapsed = clock - e.hurtAt;
+  const hitFlash =
+    hurtElapsed >= 0 && hurtElapsed < 0.14
+      ? Math.max(0, 1 - hurtElapsed / 0.14)
+      : 0;
+  const isSword = e.elite === "rift-sword";
+  const staggered = clock < (e.riftStaggerUntil ?? -999) && e.hp > 0;
+  const guarding = isSword && clock < (e.riftGuardUntil ?? -999) && e.hp > 0;
+  const roaming =
+    e.phase === "patrol" || e.phase === "return" || e.phase === "engage";
+  const activeSkill = e.riftSkill ?? e.riftLastSkill;
+  const action: string =
+    e.hp <= 0
+      ? "defeat"
+      : e.bound > clock
+        ? "rift-bound"
+        : staggered && hurtElapsed >= 0.14
+          ? "rift-stagger"
+          : hurtElapsed < TIMING.hurt
+            ? "hurt"
+            : guarding
+              ? "rift-sword-guard"
+              : e.phase === "windup"
+                ? isSword
+                  ? e.riftSkill === "wave"
+                    ? "rift-sword-wave-warn"
+                    : "rift-sword-lunge-warn"
+                  : e.riftSkill === "leap"
+                    ? "rift-saber-leap-warn"
+                    : e.riftSkill === "fade"
+                      ? "rift-saber-fade"
+                      : "rift-saber-iai-warn"
+                : e.phase === "strike"
+                  ? isSword
+                    ? activeSkill === "wave"
+                      ? "rift-sword-wave"
+                      : "rift-sword-lunge"
+                    : activeSkill === "leap"
+                      ? "rift-saber-leap"
+                      : activeSkill === "fade"
+                        ? "rift-saber-fade"
+                        : "rift-saber-iai"
+                  : roaming
+                    ? Math.abs(vx) > 130
+                      ? "run"
+                      : Math.abs(vx) > 10
+                        ? "walk"
+                        : "idle"
+                    : "idle";
+  const at =
+    action === "defeat"
+      ? e.diedAt
+      : action === "hurt"
+        ? e.hurtAt
+        : action === "rift-stagger"
+          ? Math.min(clock, (e.riftStaggerUntil ?? clock) - 0.9)
+          : e.phaseAt;
+  const age = Math.max(0, clock - at);
+  const blockAge = clock - (e.blockedAt ?? -999);
+  const guardImpact =
+    guarding && blockAge >= 0 && blockAge < 0.2
+      ? clamp(1 - blockAge / 0.2, 0, 1)
+      : 0;
+  const isWarnOrStrike =
+    e.phase === "windup" || e.phase === "strike" || guarding;
+  return {
+    skillPose: action.startsWith("rift-")
+      ? { instance: Math.floor(at * 100), id: action, phase: e.phase, age }
+      : undefined,
+    intentTarget:
+      e.phase !== "patrol" && e.phase !== "return" && e.hp > 0
+        ? target
+        : undefined,
+    lockedDirection:
+      e.phase === "windup" || e.phase === "strike" ? e.attackDir : undefined,
+    x: e.x,
+    y: e.y,
+    instance:
+      action === "walk" || action === "run" || action === "idle"
+        ? undefined
+        : `${e.id}:${action}:${at}`,
+    clock,
+    facing: e.dir,
+    action,
+    age,
+    vx:
+      action === "rift-sword-lunge" || action === "rift-saber-iai"
+        ? e.attackDir * 440
+        : vx,
+    vy,
+    grounded:
+      e.y >= e.floor - 2 &&
+      action !== "rift-saber-leap" &&
+      action !== "rift-saber-fade",
+    support: { id: e.id, x: left, y: e.floor, left, right },
+    hitDirection: e.hitDirection,
+    reduced,
+    alpha: e.mirageOf ? 0.68 : 1,
+    scaleX: 1.04,
+    scaleY: 1.04,
+    hitFlash,
+    echo:
+      action === "rift-sword-lunge" ||
+      action === "rift-saber-iai" ||
+      action === "rift-saber-leap" ||
+      action === "rift-saber-fade",
+    echoColor: isSword ? 0x9333ea : 0xe11d48,
+    trailColor: isSword ? 0xa855f7 : 0xf43f5e,
+    trailEdgeColor: 0xffe8f0,
+    weaponGlow: staggered ? 0.1 : isWarnOrStrike ? 0.95 : 0.42,
+    guardBrace: guarding ? 1 : 0,
+    guardImpact,
+    status: enemyStatus(e, clock),
+  };
+}
+
+function witchAction(
+  e: Enemy,
+  clock: number,
+  reduced = false,
+  target?: import("@dewlight/action-a").IntentTarget,
+): ActorInput {
+  const vx = e.vx ?? 0;
+  const vy = e.vy ?? 0;
+  const hurtElapsed = clock - e.hurtAt;
+  const hitFlash =
+    hurtElapsed >= 0 && hurtElapsed < 0.14
+      ? Math.max(0, 1 - hurtElapsed / 0.14)
+      : 0;
+  const staggered = clock < (e.witchStaggerUntil ?? -999) && e.hp > 0;
+  const roaming =
+    e.phase === "patrol" || e.phase === "return" || e.phase === "engage";
+  const activeSpell = e.witchSpell ?? e.witchLastSpell;
+  const action: string =
+    e.hp <= 0
+      ? "defeat"
+      : e.bound > clock
+        ? "witch-bound"
+        : staggered && hurtElapsed >= 0.14
+          ? "witch-stagger"
+          : hurtElapsed < TIMING.hurt
+            ? "hurt"
+            : e.phase === "windup"
+              ? e.witchSpell === "bind"
+                ? "witch-bind-warn"
+                : e.witchSpell === "explosion"
+                  ? "witch-explosion-warn"
+                  : "witch-fireball-warn"
+              : e.phase === "strike"
+                ? activeSpell === "bind"
+                  ? "witch-bind-cast"
+                  : activeSpell === "explosion"
+                    ? "witch-explosion-cast"
+                    : "witch-fireball-cast"
+                : roaming && Math.abs(vx) > 20
+                  ? "witch-float"
+                  : "witch-idle";
+  const at =
+    action === "defeat"
+      ? e.diedAt
+      : action === "hurt"
+        ? e.hurtAt
+        : action === "witch-stagger"
+          ? Math.min(clock, (e.witchStaggerUntil ?? clock) - 2.2)
+          : e.phaseAt;
+  const age = Math.max(0, clock - at);
+  const castCol =
+    (e.witchSpell ?? e.witchLastSpell) === "fireball"
+      ? 0xff8442
+      : (e.witchSpell ?? e.witchLastSpell) === "explosion"
+        ? 0xff4d7a
+        : 0xc084fc;
+  const castCharge =
+    e.phase === "windup"
+      ? clamp(
+          0.42 +
+            age /
+              (e.witchSpell === "explosion"
+                ? 1.2
+                : e.witchSpell === "bind"
+                  ? 0.72
+                  : 0.55),
+          0.42,
+          1,
+        )
+      : e.phase === "strike"
+        ? clamp(1 - age / 0.28, 0, 1) * 0.9
+        : 0;
+  const charges = e.witchAegisCharges ?? 2;
+  const cdUntil = e.witchAegisCooldownUntil;
+  const shieldActive =
+    charges > 0 && (cdUntil === undefined || clock >= cdUntil);
+  const rechargeProgress =
+    !shieldActive && cdUntil !== undefined
+      ? clamp(1 - Math.max(0, cdUntil - clock) / 8.0, 0, 1)
+      : 0;
+  return {
+    skillPose: action.startsWith("witch-")
+      ? { instance: Math.floor(at * 100), id: action, phase: e.phase, age }
+      : undefined,
+    intentTarget:
+      e.phase !== "patrol" && e.phase !== "return" && e.hp > 0
+        ? target
+        : undefined,
+    lockedDirection:
+      e.phase === "windup" || e.phase === "strike" ? e.attackDir : undefined,
+    x: e.x,
+    y: e.y,
+    instance:
+      action === "witch-idle" || action === "witch-float"
+        ? undefined
+        : `${e.id}:${action}:${at}`,
+    clock,
+    facing: e.dir,
+    action,
+    age,
+    vx,
+    vy,
+    grounded: false,
+    hitDirection: e.hitDirection,
+    reduced,
+    alpha: e.mirageOf ? 0.68 : 1,
+    scaleX: 1.04,
+    scaleY: 1.04,
+    hitFlash,
+    echo: e.phase === "strike",
+    echoColor: castCol,
+    trailColor: castCol,
+    trailEdgeColor: 0xfff4d6,
+    weaponGlow: staggered
+      ? 0.08
+      : castCharge > 0
+        ? 0.55 + castCharge * 0.45
+        : 0.4,
+    castCharge,
+    castColor: castCol,
+    floatingShield:
+      e.hp > 0
+        ? {
+            active: shieldActive,
+            charges: shieldActive ? charges : 0,
+            maxCharges: 2,
+            rechargeProgress,
+            deflectAt: e.witchAegisDeflectAt,
+            deflectSide: e.witchAegisDeflectSide,
+            shatterAt: e.witchAegisShatterAt,
+            color: 0xc084fc,
+            crackColor: 0xff5c8a,
+          }
+        : undefined,
+    status: enemyStatus(e, clock),
+  };
+}
+
+function frostWardenAction(
+  e: Enemy,
+  clock: number,
+  reduced = false,
+  target?: import("@dewlight/action-a").IntentTarget,
+): ActorInput {
+  const left = e.edgeMin ?? e.minX,
+    right = e.edgeMax ?? e.maxX;
+  const vx = e.vx ?? 0;
+  const vy = e.vy ?? 0;
+  const hurtElapsed = clock - e.hurtAt;
+  const hitFlash =
+    hurtElapsed >= 0 && hurtElapsed < 0.14
+      ? Math.max(0, 1 - hurtElapsed / 0.14)
+      : 0;
+  const staggered = clock < (e.frostStaggerUntil ?? -999) && e.hp > 0;
+  const roaming =
+    e.phase === "patrol" || e.phase === "return" || e.phase === "engage";
+  const activeSkill = e.frostSkill ?? e.frostLastSkill;
+  const action: string =
+    e.hp <= 0
+      ? "defeat"
+      : e.bound > clock
+        ? "frost-bound"
+        : staggered && hurtElapsed >= 0.14
+          ? "frost-stagger"
+          : hurtElapsed < TIMING.hurt
+            ? "hurt"
+            : e.phase === "windup"
+              ? e.frostSkill === "pillar"
+                ? "frost-pillar-warn"
+                : e.frostSkill === "slam"
+                  ? "frost-slam-warn"
+                  : "frost-sweep-warn"
+              : e.phase === "strike"
+                ? activeSkill === "pillar"
+                  ? "frost-pillar"
+                  : activeSkill === "slam"
+                    ? "frost-slam"
+                    : "frost-sweep"
+                : roaming && Math.abs(vx) > 20
+                  ? Math.abs(vx) > 120
+                    ? "run"
+                    : "walk"
+                  : "frost-idle";
+  const at =
+    action === "defeat"
+      ? e.diedAt
+      : action === "hurt"
+        ? e.hurtAt
+        : action === "frost-stagger"
+          ? Math.min(clock, (e.frostStaggerUntil ?? clock) - 1.9)
+          : e.phaseAt;
+  const age = Math.max(0, clock - at);
+  const isSlam = activeSkill === "slam";
+  const trailColor = isSlam ? 0xff7088 : 0x8beeff;
+  return {
+    skillPose: action.startsWith("frost-")
+      ? { instance: Math.floor(at * 100), id: action, phase: e.phase, age }
+      : undefined,
+    intentTarget:
+      e.phase !== "patrol" && e.phase !== "return" && e.hp > 0
+        ? target
+        : undefined,
+    lockedDirection:
+      e.phase === "windup" || e.phase === "strike" ? e.attackDir : undefined,
+    x: e.x,
+    y: e.y,
+    instance:
+      action === "walk" || action === "run" || action === "frost-idle"
+        ? undefined
+        : `${e.id}:${action}:${at}`,
+    clock,
+    facing: e.dir,
+    action,
+    age,
+    vx,
+    vy,
+    grounded: e.y >= e.floor - 2,
+    support: { id: e.id, x: left, y: e.floor, left, right },
+    hitDirection: e.hitDirection,
+    reduced,
+    alpha: e.mirageOf ? 0.68 : 1,
+    scaleX: 1.06,
+    scaleY: 1.06,
+    hitFlash,
+    echo: e.phase === "strike" && isSlam,
+    echoColor: 0x7ee8ff,
+    trailColor,
+    trailEdgeColor: 0xffffff,
+    weaponGlow: staggered ? 0.08 : e.phase === "windup" ? 0.65 : 0.42,
+    twoHandBlend: staggered ? 0.15 : 1,
+    status: enemyStatus(e, clock),
+  };
+}
+
+function chimeSylphAction(
+  e: Enemy,
+  clock: number,
+  reduced = false,
+  target?: import("@dewlight/action-a").IntentTarget,
+): ActorInput {
+  const left = e.edgeMin ?? e.minX,
+    right = e.edgeMax ?? e.maxX;
+  const vx = e.vx ?? 0;
+  const vy = e.vy ?? 0;
+  const hurtElapsed = clock - e.hurtAt;
+  const hitFlash =
+    hurtElapsed >= 0 && hurtElapsed < 0.14
+      ? Math.max(0, 1 - hurtElapsed / 0.14)
+      : 0;
+  const crashed = clock < (e.chimeCrashUntil ?? -999) && e.hp > 0;
+  const activeSkill = e.chimeSkill ?? e.chimeLastSkill;
+  const moving = Math.abs(vx) > 22 || Math.abs(vy) > 22;
+  const action: string =
+    e.hp <= 0
+      ? "defeat"
+      : e.bound > clock
+        ? "chime-bound"
+        : crashed && hurtElapsed >= 0.14
+          ? "chime-crash"
+          : hurtElapsed < TIMING.hurt
+            ? "hurt"
+            : e.phase === "windup"
+              ? e.chimeSkill === "chime-drop"
+                ? "chime-drop-warn"
+                : e.chimeSkill === "chord"
+                  ? "chime-chord-warn"
+                  : "chime-dive-warn"
+              : e.phase === "strike"
+                ? activeSkill === "chime-drop"
+                  ? "chime-drop"
+                  : activeSkill === "chord"
+                    ? "chime-chord"
+                    : "chime-dive"
+                : moving
+                  ? "chime-hover"
+                  : "chime-idle";
+  const at =
+    action === "defeat"
+      ? e.diedAt
+      : action === "hurt"
+        ? e.hurtAt
+        : action === "chime-crash"
+          ? Math.min(clock, (e.chimeCrashUntil ?? clock) - 2.0)
+          : e.phaseAt;
+  const age = Math.max(0, clock - at);
+  const isDive = activeSkill === "dive";
+  const isChord = activeSkill === "chord";
+  return {
+    skillPose: action.startsWith("chime-")
+      ? { instance: Math.floor(at * 100), id: action, phase: e.phase, age }
+      : undefined,
+    intentTarget:
+      e.phase !== "patrol" && e.phase !== "return" && e.hp > 0
+        ? target
+        : undefined,
+    lockedDirection:
+      e.phase === "windup" || e.phase === "strike" ? e.attackDir : undefined,
+    x: e.x,
+    y: e.y,
+    instance:
+      action === "chime-hover" || action === "chime-idle"
+        ? undefined
+        : `${e.id}:${action}:${at}`,
+    clock,
+    facing: e.dir,
+    action,
+    age,
+    vx,
+    vy,
+    grounded: crashed || e.y >= e.floor - 2,
+    support: { id: e.id, x: left, y: e.floor, left, right },
+    hitDirection: e.hitDirection,
+    reduced,
+    alpha: e.mirageOf ? 0.68 : 1,
+    scaleX: 1.02,
+    scaleY: 1.02,
+    hitFlash,
+    echo: e.phase === "strike" && isDive,
+    echoColor: 0x8ef7cd,
+    trailColor: isChord ? 0xffd27a : 0x9efad4,
+    trailEdgeColor: 0xffffff,
+    weaponGlow: crashed ? 0.08 : e.phase === "windup" ? 0.72 : 0.45,
+    status: enemyStatus(e, clock),
+  };
+}
+
+function prismWeaverAction(
+  e: Enemy,
+  clock: number,
+  reduced = false,
+  target?: import("@dewlight/action-a").IntentTarget,
+): ActorInput {
+  const left = e.edgeMin ?? e.minX,
+    right = e.edgeMax ?? e.maxX;
+  const vx = e.vx ?? 0;
+  const vy = e.vy ?? 0;
+  const hurtElapsed = clock - e.hurtAt;
+  const hitFlash =
+    hurtElapsed >= 0 && hurtElapsed < 0.14
+      ? Math.max(0, 1 - hurtElapsed / 0.14)
+      : 0;
+  const staggered = clock < (e.prismStaggerUntil ?? -999) && e.hp > 0;
+  const activeSkill = e.prismSkill ?? e.prismLastSkill;
+  const moving = Math.abs(vx) > 20 || Math.abs(vy) > 20;
+  const action: string =
+    e.hp <= 0
+      ? "defeat"
+      : e.bound > clock
+        ? "prism-bound"
+        : staggered && hurtElapsed >= 0.14
+          ? "prism-stagger"
+          : hurtElapsed < TIMING.hurt
+            ? "hurt"
+            : e.phase === "windup"
+              ? e.prismSkill === "deploy"
+                ? "prism-deploy-warn"
+                : e.prismSkill === "blink"
+                  ? "prism-blink"
+                  : "prism-beam-warn"
+              : e.phase === "strike"
+                ? activeSkill === "deploy"
+                  ? "prism-deploy"
+                  : activeSkill === "blink"
+                    ? "prism-blink"
+                    : "prism-beam"
+                : moving
+                  ? "prism-glide"
+                  : "prism-idle";
+  const at =
+    action === "defeat"
+      ? e.diedAt
+      : action === "hurt"
+        ? e.hurtAt
+        : action === "prism-stagger"
+          ? Math.min(clock, (e.prismStaggerUntil ?? clock) - 1.8)
+          : e.phaseAt;
+  const age = Math.max(0, clock - at);
+  return {
+    skillPose: action.startsWith("prism-")
+      ? { instance: Math.floor(at * 100), id: action, phase: e.phase, age }
+      : undefined,
+    intentTarget:
+      e.phase !== "patrol" && e.phase !== "return" && e.hp > 0
+        ? target
+        : undefined,
+    lockedDirection:
+      e.phase === "windup" || e.phase === "strike" ? e.attackDir : undefined,
+    x: e.x,
+    y: e.y,
+    instance:
+      action === "prism-glide" || action === "prism-idle"
+        ? undefined
+        : `${e.id}:${action}:${at}`,
+    clock,
+    facing: e.dir,
+    action,
+    age,
+    vx,
+    vy,
+    grounded: false,
+    support: { id: e.id, x: left, y: e.floor, left, right },
+    hitDirection: e.hitDirection,
+    reduced,
+    alpha: e.mirageOf ? 0.68 : 1,
+    scaleX: 1.02,
+    scaleY: 1.02,
+    hitFlash,
+    echo: e.phase === "strike" && activeSkill === "blink",
+    echoColor: 0x9ef4ff,
+    trailColor: activeSkill === "beam" ? 0xffe48a : 0x9ef4ff,
+    trailEdgeColor: 0xffffff,
+    weaponGlow: staggered ? 0.08 : e.phase === "windup" ? 0.76 : 0.45,
+    status: enemyStatus(e, clock),
+  };
+}
+
 const CREATURE_VISUALS: Record<
   CreatureKind,
   { scaleX: number; scaleY: number; tint?: number; echoColor?: number }
@@ -663,6 +1237,26 @@ export function creatureAction(
     scaleX = 1.02;
     scaleY = 1.06;
     tint = undefined;
+  } else if (e.elite === "rift-sword" || e.elite === "rift-saber") {
+    scaleX = 1.04;
+    scaleY = 1.04;
+    tint = undefined;
+  } else if (e.elite === "rift-witch") {
+    scaleX = 1.04;
+    scaleY = 1.04;
+    tint = undefined;
+  } else if (e.elite === "frost-warden") {
+    scaleX = 1.06;
+    scaleY = 1.06;
+    tint = undefined;
+  } else if (e.elite === "chime-sylph") {
+    scaleX = 1.02;
+    scaleY = 1.02;
+    tint = undefined;
+  } else if (e.elite === "prism-weaver") {
+    scaleX = 1.02;
+    scaleY = 1.02;
+    tint = undefined;
   }
   if (e.mirageOf) tint = 0x7be0ff;
 
@@ -704,6 +1298,21 @@ export function creatureAction(
   }
   if (e.elite === "elf-shield") {
     return shieldAction(e, clock, reduced, target);
+  }
+  if (e.elite === "rift-sword" || e.elite === "rift-saber") {
+    return riftScoutAction(e, clock, reduced, target);
+  }
+  if (e.elite === "rift-witch") {
+    return witchAction(e, clock, reduced, target);
+  }
+  if (e.elite === "frost-warden") {
+    return frostWardenAction(e, clock, reduced, target);
+  }
+  if (e.elite === "chime-sylph") {
+    return chimeSylphAction(e, clock, reduced, target);
+  }
+  if (e.elite === "prism-weaver") {
+    return prismWeaverAction(e, clock, reduced, target);
   }
   const tune = creatureTuning(e);
   // Pacing, chasing and backing off are all locomotion; the gait follows

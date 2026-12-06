@@ -390,14 +390,15 @@ const wildPlan: Record<number, [number, number, EliteKind?][]> = {
     [2200, 2, "lotus"],
     [3300, 5],
     [3900, 4, "thunder"],
-    [4900, 1],
+    [4900, 1, "prism-weaver"],
     [5700, 3, "venom"],
   ],
   3: [
     [400, 4, "elf-blade"],
+    [1100, 3, "frost-warden"],
     [1900, 1, "elf-chanter"],
     [2500, 3, "knight"],
-    [3300, 2],
+    [3300, 1, "rift-witch"],
     [3900, 4, "mirage"],
     [4900, 1, "warden"],
     [5700, 5],
@@ -405,7 +406,7 @@ const wildPlan: Record<number, [number, number, EliteKind?][]> = {
   4: [
     [400, 1],
     [1900, 3],
-    [2200, 2],
+    [2200, 1, "chime-sylph"],
     [3300, 4, "mirage"],
     [3900, 5],
     [4900, 1],
@@ -434,7 +435,7 @@ const encounterPlan: [number, number, number[], number[]][] = [
   [1, 1900, [1580, 1920, 2240], [1560, 1900, 2260]],
   [1, 4400, [4060, 4420, 4740], [4040, 4400, 4760]],
   [2, 900, [600, 900, 1200], [540, 950, 1260]],
-  [2, 5300, [4960, 5300, 5640], [4940, 5320, 5660]],
+  [2, 5300, [4960, 5300, 5640], [5060, 5540]],
   [3, 2200, [1860, 2200, 2540], [1840, 2220, 2560]],
   [3, 5300, [4960, 5300, 5640], [4940, 5320, 5660]],
   [4, 900, [600, 900, 1200], [540, 950, 1260]],
@@ -449,10 +450,20 @@ const waveType = (
   encounterIndex = 0,
 ) => {
   if (room === 0) return second && index === 2 ? 2 : 0;
-  if (room === 1) return second ? [0, 5, 2][index % 3] : [0, 2, 0][index % 3];
-  if (room === 2) return second ? [3, 1, 2][index % 3] : [0, 5, 1][index % 3];
+  if (room === 1) {
+    if (encounterIndex === 1 && second && index === 1) return 3;
+    return second ? [0, 5, 2][index % 3] : [0, 2, 0][index % 3];
+  }
+  if (room === 2) {
+    if (encounterIndex === 1 && second) return 4;
+    return second ? [3, 1, 2][index % 3] : [0, 5, 1][index % 3];
+  }
   if (room === 3) return second ? [4, 2, 3][index % 3] : [5, 1, 4][index % 3];
-  if (room === 4) return second ? [4, 2, 4][index % 3] : [5, 1, 4][index % 3];
+  if (room === 4) {
+    if (encounterIndex === 0 && second && index === 1) return 1;
+    if (encounterIndex === 1 && second && index === 1) return 1;
+    return second ? [4, 2, 4][index % 3] : [5, 1, 4][index % 3];
+  }
   if (room === 5 && encounterIndex === 0 && second)
     return [0, 4, 2, 1][index % 4];
   return second ? [3, 4, 2][index % 3] : [0, 5, 4][index % 3];
@@ -464,18 +475,25 @@ const waveElite = (
   encounterIndex = 0,
 ): EliteKind | undefined => {
   if (room === 0) return second && index === 1 ? "thorn" : undefined;
-  if (room === 1)
+  if (room === 1) {
+    if (encounterIndex === 1 && second && index === 1) return "frost-warden";
     return second && index === 2
       ? "venom"
       : !second && index === 1
         ? "thorn"
         : undefined;
-  if (room === 2)
+  }
+  if (room === 2) {
+    if (encounterIndex === 0 && second && index === 1) return "prism-weaver";
+    if (encounterIndex === 1 && second) {
+      return (["rift-sword", "rift-saber"] as const)[index % 2];
+    }
     return second && index === 0
       ? "gale"
       : !second && index === 2
         ? "warden"
         : undefined;
+  }
   if (room === 3)
     return second
       ? index === 0
@@ -490,7 +508,9 @@ const waveElite = (
         : index === 2
           ? "thunder"
           : undefined;
-  if (room === 4)
+  if (room === 4) {
+    if (encounterIndex === 0 && second && index === 1) return "chime-sylph";
+    if (encounterIndex === 1 && second && index === 1) return "rift-witch";
     return second
       ? index === 0 || index === 2
         ? "thunder"
@@ -498,6 +518,7 @@ const waveElite = (
       : index === 1
         ? "mirage"
         : undefined;
+  }
   if (room === 5) {
     if (encounterIndex === 0 && second) {
       return (

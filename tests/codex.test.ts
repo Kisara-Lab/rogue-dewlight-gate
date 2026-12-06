@@ -10,13 +10,13 @@ import {
 import { renderCodexBody } from "../src/codex-ui.ts";
 import { fresh } from "../src/state.ts";
 
-test("晨露博物志生成 7 大卷宗共 84 篇独立词条且关联索引零断链", () => {
+test("晨露博物志生成 7 大卷宗共 95 篇独立词条且关联索引零断链", () => {
   assert.equal(CODEX_CATEGORIES.length, 7);
   const entries = buildCodexEntries(fresh(), { started: true });
-  assert.equal(entries.length, 84);
+  assert.equal(entries.length, 95);
 
   const ids = new Set(entries.map((e) => e.id));
-  assert.equal(ids.size, 84);
+  assert.equal(ids.size, 95);
 
   const counts = Object.fromEntries(
     CODEX_CATEGORIES.map((c) => [
@@ -26,12 +26,12 @@ test("晨露博物志生成 7 大卷宗共 84 篇独立词条且关联索引零�
   );
   assert.deepEqual(counts, {
     creatures: 6,
-    bosses: 17,
+    bosses: 23,
     boons: 18,
     skills: 10,
     world: 9,
     music: 12,
-    chronicles: 12,
+    chronicles: 17,
   });
 
   const p1 = entries.find((e) => e.id === "bgm:p1");
@@ -86,6 +86,54 @@ test("百科检索、仅看已解锁筛选与全书完成度计算准确", () =>
   const bgmHits = filterCodexEntries(entries, { query: "Wild Orchard" });
   assert.ok(bgmHits.some((e) => e.id === "bgm:theme"));
 
+  const witchHits = filterCodexEntries(entries, { query: "莎慕" });
+  assert.ok(witchHits.some((e) => e.id === "elite:rift-witch"));
+  assert.ok(witchHits.some((e) => e.id === "chronicle:witch-codex"));
+  const explosionHits = filterCodexEntries(entries, { query: "爆裂" });
+  assert.ok(explosionHits.some((e) => e.id === "elite:rift-witch"));
+  const aegisHits = filterCodexEntries(entries, { query: "固有防卫" });
+  assert.ok(aegisHits.some((e) => e.id === "chronicle:witch-codex"));
+
+  const frostHits = filterCodexEntries(entries, { query: "霜眠" });
+  assert.ok(frostHits.some((e) => e.id === "elite:frost-warden"));
+  assert.ok(frostHits.some((e) => e.id === "chronicle:frost-automatons"));
+  const pillarHits = filterCodexEntries(entries, { query: "冰柱" });
+  assert.ok(pillarHits.some((e) => e.id === "elite:frost-warden"));
+
+  const chimeHits = filterCodexEntries(entries, { query: "鸣风" });
+  assert.ok(chimeHits.some((e) => e.id === "elite:chime-sylph"));
+  assert.ok(chimeHits.some((e) => e.id === "chronicle:windchime-canopy"));
+  const chimeSvg = renderCodexBody(
+    entries,
+    {
+      category: "bosses",
+      selectedId: "elite:chime-sylph",
+      query: "鸣风",
+      unlockedOnly: false,
+      previewTrack: null,
+      started: true,
+    },
+    (id) => id,
+  );
+  assert.ok(chimeSvg.detailHtml.includes("<svg"));
+
+  const prismHits = filterCodexEntries(entries, { query: "折镜" });
+  assert.ok(prismHits.some((e) => e.id === "elite:prism-weaver"));
+  assert.ok(prismHits.some((e) => e.id === "chronicle:prism-optics"));
+  const prismRendered = renderCodexBody(
+    entries,
+    {
+      category: "bosses",
+      selectedId: "elite:prism-weaver",
+      query: "折镜",
+      unlockedOnly: false,
+      previewTrack: null,
+      started: true,
+    },
+    (id) => id,
+  );
+  assert.ok(prismRendered.detailHtml.includes("<svg"));
+
   const b1 = entries.find((e) => e.id === "bgm:b1");
   assert.equal(b1?.action?.kind, "stop-bgm");
   const dewBoss = entries.find((e) => e.id === "boss:dew-crown");
@@ -99,8 +147,8 @@ test("百科检索、仅看已解锁筛选与全书完成度计算准确", () =>
 
   const comp = codexCompletion(s);
   assert.equal(comp.unlocked, 11);
-  assert.equal(comp.total, 67);
-  assert.equal(comp.pct, Math.round((11 / 67) * 100));
+  assert.equal(comp.total, 73);
+  assert.equal(comp.pct, Math.round((11 / 73) * 100));
 });
 
 test("百科原声试听正确覆写 BGM 裁决并支持清零恢复", () => {
@@ -178,7 +226,7 @@ test("主题曲 Wild Orchard 在百科中收录并渲染完整歌词分段且不
   assert.doesNotMatch(rendered.detailHtml, /\b(Chorus|Verse|Bridge|Outro)\b/);
 });
 
-test("全书 84 篇词条具备独立世界观考据、阵营归属与典籍引语且卷七渲染正确", () => {
+test("全书 87 篇词条具备独立世界观考据、阵营归属与典籍引语且卷七渲染正确", () => {
   const entries = buildCodexEntries(fresh(), { started: true });
 
   for (const entry of entries) {
@@ -213,7 +261,15 @@ test("全书 84 篇词条具备独立世界观考据、阵营归属与典籍引�
 
   const riftHits = filterCodexEntries(entries, { query: "裂隙" });
   assert.ok(riftHits.some((e) => e.id === "chronicle:rift-hunters"));
+  assert.ok(riftHits.some((e) => e.id === "chronicle:demon-scouts"));
   assert.ok(riftHits.some((e) => e.id === "elite:knight"));
+  assert.ok(riftHits.some((e) => e.id === "elite:rift-sword"));
+  assert.ok(riftHits.some((e) => e.id === "elite:rift-saber"));
+
+  const demonHits = filterCodexEntries(entries, { query: "魔王" });
+  assert.ok(demonHits.some((e) => e.id === "chronicle:demon-scouts"));
+  assert.ok(demonHits.some((e) => e.id === "elite:rift-sword"));
+  assert.ok(demonHits.some((e) => e.id === "elite:rift-saber"));
 
   const renderedChronicle = renderCodexBody(
     entries,

@@ -11,7 +11,13 @@ export type EliteKind =
   | "elf-shield"
   | "elf-archer"
   | "elf-chanter"
-  | "elf-blade";
+  | "elf-blade"
+  | "rift-sword"
+  | "rift-saber"
+  | "rift-witch"
+  | "frost-warden"
+  | "chime-sylph"
+  | "prism-weaver";
 
 export interface EliteSpec {
   kind: EliteKind;
@@ -43,6 +49,12 @@ export const ELITE_KINDS: readonly EliteKind[] = [
   "elf-archer",
   "elf-chanter",
   "elf-blade",
+  "rift-sword",
+  "rift-saber",
+  "rift-witch",
+  "frost-warden",
+  "chime-sylph",
+  "prism-weaver",
 ];
 
 export const ELITES: Record<EliteKind, EliteSpec> = {
@@ -194,6 +206,84 @@ export const ELITES: Record<EliteKind, EliteSpec> = {
     dropEnergy: 28,
     dropBead: true,
   },
+  "rift-sword": {
+    kind: "rift-sword",
+    name: "暗渊剑士 · 维尔",
+    summary:
+      "魔王先遣斥候干部之一，自碎镜裂隙潜入并向高层测绘光路；擅使可连续回马突进的「暗渊二连迅刺」、中距发射可弹反「裂隙十字暗波」，并能展开「影幕反击架势」格挡轻斩触发闪反。",
+    weakness:
+      "二连迅刺与影幕反击起手均有清晰紫金闪光，右键精准弹反可打出 1.9 秒重破绽；面对影幕架势切忌连续轻砍，改用重斩第三段、T 束缚或弹回暗波即可直接破防。",
+    hp: 19,
+    speed: 1.18,
+    cooldown: 0.84,
+    dropEnergy: 22,
+    dropBead: true,
+  },
+  "rift-saber": {
+    kind: "rift-saber",
+    name: "暗蚀刀客 · 鸦影",
+    summary:
+      "魔王先遣斥候另一名核心干部，与维尔同组渗入碎镜长桥；擅使贴地疾驰 240px 的「暗蚀居合」、中距腾空斜劈激起暗红裂地波的「裂空月牙跳劈」以及近身拉开身位的「回身拂尘后撤斩」。",
+    weakness:
+      "居合前摇时刀鞘会亮起金绯四芒星闪光与地面斩线预警，迎刃弹反可直接截停刀势并造成 2.0 秒大失衡；月牙跳劈激起的裂地波可跳跃越过。",
+    hp: 20,
+    speed: 1.22,
+    cooldown: 0.86,
+    dropEnergy: 22,
+    dropBead: true,
+  },
+  "rift-witch": {
+    kind: "rift-witch",
+    name: "裂隙魔女 · 莎慕",
+    summary:
+      "游走于中后段花庭的纯法系裂隙巡猎者，周身常驻间歇再生的「星渊虚浮魔盾」弹开轻剑与首次战技并触发主角弹刀；施法严格遵循「Ⅰ 炽焰火球术 → Ⅱ 3s 秘法星牢 → Ⅲ 终焉爆裂魔法」循环。",
+    weakness:
+      "固有魔盾可无限弹开普通平 A，但连续两次战技、三段重斩、T 束缚或反弹火球即可击碎魔盾、打断吟唱并制造 2.2 秒硬直；秘法星牢与爆裂魔法前摇地面有清晰星阵预警。",
+    hp: 24,
+    speed: 1.0,
+    cooldown: 0.92,
+    dropEnergy: 26,
+    dropBead: true,
+  },
+  "frost-warden": {
+    kind: "frost-warden",
+    name: "霜眠晶卫",
+    summary:
+      "失控过冷的原初庭院旧园丁控温机偶，持双手霜晶战戟施加「二段叠霜→2.4s 冰封」，并顿戟升起可被玩家击碎抽飞的「琉璃冰柱」，一旦冻结目标即接续 2 点碎冰重砸。",
+    weakness:
+      "寒戟横扫可精准弹反打出 1.9s 过载硬直；被冰封后连按 空格 / Shift / 攻击 三次即可震碎冰壳爆发；斩碎场上琉璃冰柱抽飞回撞晶卫可直接打断重砸并破核重创！",
+    hp: 17,
+    speed: 0.96,
+    cooldown: 0.94,
+    dropEnergy: 22,
+    dropBead: true,
+  },
+  "chime-sylph": {
+    kind: "chime-sylph",
+    name: "鸣风铃羽",
+    summary:
+      "游弋在「风铃树冠」上空的旧园丁声律构装，悬垂可充作空中跳板的「共鸣铜铃」并甩出三连风刃；高空斜刺「裂风俯冲」后在地面留下 2.8s 上升气流柱，并以「和鸣震荡」引爆未敲铜铃。",
+    weakness:
+      "空斩或下劈踩击「共鸣铜铃」可借力升空追击并反震铃羽，连敲两铃或在其咏唱震荡时敲铃可直接「和鸣破翼」坠地 2.2s；迎击「裂风俯冲」弹反或 Pogo 踩头皆可瞬间截停坠地。",
+    hp: 18,
+    speed: 1.24,
+    cooldown: 0.88,
+    dropEnergy: 24,
+    dropBead: true,
+  },
+  "prism-weaver": {
+    kind: "prism-weaver",
+    name: "折镜织光使",
+    summary:
+      "校准碎镜长桥晨曦倾角的旧园丁光学遗构，布设「浮空折光镜」并蓄力发射折光激光炮；被贴身压制时会触发「折光瞬步」闪现拉距并在原地留下一面折光镜。",
+    weakness:
+      "一剑斩击浮空折光镜可翻转为「回光态」将激光反折射回本体：单镜回光 2 伤过载 1.8s，双镜串联回光 4 伤 + 2.4s 破核！激光临身时右键精准弹反亦可「极限弹光」逆穿本体 2 伤。",
+    hp: 14,
+    speed: 1.22,
+    cooldown: 0.86,
+    dropEnergy: 24,
+    dropBead: true,
+  },
 };
 
 export type EliteTier = "classic" | "major" | "legion";
@@ -208,7 +298,17 @@ export function eliteTier(elite?: EliteKind): EliteTier | undefined {
   ) {
     return "legion";
   }
-  if (elite === "thunder" || elite === "lotus" || elite === "knight") {
+  if (
+    elite === "thunder" ||
+    elite === "lotus" ||
+    elite === "knight" ||
+    elite === "rift-sword" ||
+    elite === "rift-saber" ||
+    elite === "rift-witch" ||
+    elite === "frost-warden" ||
+    elite === "chime-sylph" ||
+    elite === "prism-weaver"
+  ) {
     return "major";
   }
   return "classic";

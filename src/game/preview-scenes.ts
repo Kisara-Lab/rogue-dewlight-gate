@@ -1,4 +1,8 @@
 import type { HeroPose } from "../hero-aura.ts";
+import type { WitchHazard } from "./hazards.ts";
+import type { FrostPillar } from "./frost-pillars.ts";
+import type { ChimeBell, ChimePulse, ChimeUpdraft } from "./chime-bells.ts";
+import type { PrismBeamEffect, PrismMirror } from "./prism-mirrors.ts";
 import { createGuardian, type DewGuardian, type Difficulty } from "../boss.ts";
 import { BOSSES, type BossId } from "../content/bosses.ts";
 import { ELITES, computeEliteMaxHp } from "../content/elites.ts";
@@ -28,6 +32,21 @@ export interface PreviewSceneTarget {
   support?: HeroPose["support"];
   wallContact?: HeroPose["wallContact"];
   statusPreview?: import("@dewlight/action-a").StatusInput;
+  deflectedUntil?: number;
+  deflectedAt?: number;
+  stunnedUntil?: number;
+  witchHazards?: WitchHazard[];
+  frozenUntil?: number;
+  freezeStruggleAt?: number;
+  freezeBreakAt?: number;
+  freezeStruggleCount?: number;
+  chilledUntil?: number;
+  frostPillars?: FrostPillar[];
+  chimeBells?: ChimeBell[];
+  chimeUpdrafts?: ChimeUpdraft[];
+  chimePulses?: ChimePulse[];
+  prismMirrors?: PrismMirror[];
+  prismBeams?: PrismBeamEffect[];
   enemies: Enemy[];
   bosses: DewGuardian[];
 }
@@ -878,6 +897,746 @@ export function applyPreviewScene(
         seenAt: 0,
       },
     ];
+    ops.resetFraming();
+    ops.renderHud();
+    return true;
+  }
+  if (preview === "rift-scouts") {
+    ops.startFresh();
+    target.training = false;
+    target.guideEnabled = false;
+    ops.clearToast();
+    const pose =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("pose")
+        : null;
+    target.x = pose ? 5080 : 5240;
+    target.y = GROUND_Y;
+    target.facing = 1;
+    target.region = 1;
+    target.safe = { x: target.x, y: target.y };
+    const swordHp = computeEliteMaxHp(
+      creatureTuning({ type: 4 }).baseHp,
+      "rift-sword",
+      ops.difficulty,
+      2,
+    );
+    const saberHp = computeEliteMaxHp(
+      creatureTuning({ type: 4 }).baseHp,
+      "rift-saber",
+      ops.difficulty,
+      2,
+    );
+    const sword: Enemy = {
+      x: pose ? 5270 : 5040,
+      y: GROUND_Y,
+      home: pose ? 5270 : 5060,
+      floor: GROUND_Y,
+      type: 4,
+      hp: swordHp,
+      maxHp: swordHp,
+      elite: "rift-sword" as const,
+      eliteName: ELITES["rift-sword"].name,
+      dir: pose ? -1 : 1,
+      bound: 0,
+      warn: 0,
+      cool: 0.3,
+      id: "rift-sword-preview-0",
+      phase: "engage" as const,
+      phaseAt: 0,
+      hurtAt: -999,
+      diedAt: -999,
+      attackDir: pose ? -1 : 1,
+      attackHit: false,
+      gait: 0,
+      minX: 4860,
+      maxX: 5720,
+      edgeMin: 4840,
+      edgeMax: 5760,
+      seenAt: 0,
+    };
+    const saber: Enemy = {
+      x: pose ? 5410 : 5500,
+      y: GROUND_Y,
+      home: pose ? 5410 : 5540,
+      floor: GROUND_Y,
+      type: 4,
+      hp: saberHp,
+      maxHp: saberHp,
+      elite: "rift-saber" as const,
+      eliteName: ELITES["rift-saber"].name,
+      dir: -1,
+      bound: 0,
+      warn: 0,
+      cool: 0.5,
+      id: "rift-saber-preview-1",
+      phase: "engage" as const,
+      phaseAt: 0,
+      hurtAt: -999,
+      diedAt: -999,
+      attackDir: -1,
+      attackHit: false,
+      gait: 0,
+      minX: 4860,
+      maxX: 5720,
+      edgeMin: 4840,
+      edgeMax: 5760,
+      seenAt: 0,
+    };
+    if (pose) {
+      target.freezePreviewAi = true;
+      sword.cool = 999;
+      saber.cool = 999;
+      if (pose === "guard") {
+        sword.phase = "engage";
+        sword.riftGuardUntil = 999;
+        saber.phase = "windup";
+        saber.riftSkill = "iai";
+        saber.warn = 0.24;
+        saber.phaseAt = -0.34;
+        saber.riftToX = 5170;
+      } else if (pose === "iai") {
+        sword.phase = "windup";
+        sword.riftSkill = "lunge";
+        sword.warn = 0.22;
+        sword.phaseAt = -0.3;
+        sword.riftToX = 5090;
+        saber.phase = "strike";
+        saber.riftSkill = "iai";
+        saber.riftLastSkill = "iai";
+        saber.phaseAt = -0.1;
+      } else if (pose === "leap") {
+        sword.phase = "windup";
+        sword.riftSkill = "wave";
+        sword.warn = 0.25;
+        sword.phaseAt = -0.37;
+        saber.phase = "strike";
+        saber.riftSkill = "leap";
+        saber.riftLastSkill = "leap";
+        saber.y = GROUND_Y - 76;
+        saber.phaseAt = -0.22;
+      } else if (pose === "lunge") {
+        sword.phase = "strike";
+        sword.riftSkill = "lunge";
+        sword.riftLastSkill = "lunge";
+        sword.phaseAt = -0.1;
+        saber.phase = "windup";
+        saber.riftSkill = "leap";
+        saber.warn = 0.26;
+        saber.phaseAt = -0.38;
+        saber.riftToX = 5210;
+      } else if (pose === "stagger") {
+        sword.phase = "recover";
+        sword.riftStaggerUntil = 999;
+        saber.phase = "recover";
+        saber.riftStaggerUntil = 999;
+      }
+    }
+    target.enemies = [sword, saber];
+    ops.resetFraming();
+    ops.renderHud();
+    return true;
+  }
+  if (preview === "rift-witch") {
+    ops.startFresh();
+    target.training = false;
+    target.guideEnabled = false;
+    ops.clearToast();
+    const pose =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("pose")
+        : null;
+    target.x = 22480;
+    target.y = GROUND_Y;
+    target.facing = 1;
+    target.region = 2;
+    target.onGround = true;
+    target.vx = 0;
+    target.vy = 0;
+    target.safe = { x: target.x, y: target.y };
+    target.witchHazards = [];
+    const witchHp = computeEliteMaxHp(1, "rift-witch", ops.difficulty);
+    const witch: Enemy = {
+      x: 22660,
+      y: GROUND_Y - 56,
+      home: 22680,
+      floor: GROUND_Y,
+      type: 1,
+      hp: witchHp,
+      maxHp: witchHp,
+      elite: "rift-witch",
+      eliteName: ELITES["rift-witch"].name,
+      dir: -1,
+      bound: 0,
+      warn: 0,
+      cool: 0.4,
+      id: "rift-witch-preview-0",
+      phase: "engage",
+      phaseAt: 0,
+      hurtAt: -999,
+      diedAt: -999,
+      attackDir: -1,
+      attackHit: false,
+      gait: 0,
+      minX: 22100,
+      maxX: 23200,
+      edgeMin: 22060,
+      edgeMax: 23240,
+      seenAt: 0,
+      witchStep: 0,
+      witchAegisCharges: 2,
+    };
+    if (pose) {
+      target.freezePreviewAi = true;
+      witch.cool = 999;
+      if (pose === "aegis") {
+        target.x = 22585;
+        witch.witchAegisCharges = 1;
+        witch.witchAegisDeflectAt = target.clock - 0.06;
+        witch.witchAegisDeflectSide = -1;
+        witch.witchStep = 1;
+        target.deflectedAt = target.clock - 0.08;
+        target.deflectedUntil = target.clock + 0.26;
+      } else if (pose === "fireball") {
+        witch.phase = "windup";
+        witch.witchStep = 0;
+        witch.witchSpell = "fireball";
+        witch.warn = 0.22;
+        witch.phaseAt = -0.4;
+        witch.witchTargetX = target.x;
+        witch.witchTargetY = GROUND_Y;
+      } else if (pose === "bind") {
+        witch.phase = "windup";
+        witch.witchStep = 1;
+        witch.witchSpell = "bind";
+        witch.warn = 0.26;
+        witch.phaseAt = -0.59;
+        witch.witchTargetX = target.x;
+        witch.witchTargetY = GROUND_Y;
+        target.stunnedUntil = target.clock + 2.4;
+        target.witchHazards = [
+          {
+            id: "preview-witch-bind",
+            kind: "witch-bind",
+            x: target.x,
+            y: GROUND_Y,
+            radius: 68,
+            born: target.clock - 0.55,
+            at: target.clock + 0.25,
+            end: target.clock + 0.85,
+            hit: false,
+            sourceId: witch.id,
+          },
+        ];
+      } else if (pose === "explosion") {
+        witch.phase = "windup";
+        witch.witchStep = 2;
+        witch.witchSpell = "explosion";
+        witch.warn = 0.35;
+        witch.phaseAt = -1.1;
+        witch.witchTargetX = target.x;
+        witch.witchTargetY = GROUND_Y;
+        target.witchHazards = [
+          {
+            id: "preview-witch-explosion",
+            kind: "witch-explosion",
+            x: target.x,
+            y: GROUND_Y,
+            radius: 118,
+            born: target.clock - 0.9,
+            at: target.clock + 0.35,
+            end: target.clock + 1.0,
+            hit: false,
+            sourceId: witch.id,
+          },
+        ];
+      } else if (pose === "shatter" || pose === "stagger") {
+        witch.phase = "recover";
+        witch.witchStep = 2;
+        witch.witchAegisCharges = 0;
+        witch.witchAegisShatterAt = target.clock - 0.08;
+        witch.witchAegisCooldownUntil = target.clock + 7.2;
+        witch.witchStaggerUntil = target.clock + 1.8;
+      }
+    }
+    target.enemies = [witch];
+    ops.resetFraming();
+    ops.renderHud();
+    return true;
+  }
+  if (preview === "frost-warden") {
+    ops.startFresh();
+    target.training = false;
+    target.guideEnabled = false;
+    ops.clearToast();
+    const pose =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("pose")
+        : null;
+    target.x = 7400;
+    target.y = GROUND_Y;
+    target.facing = 1;
+    target.region = 0;
+    target.onGround = true;
+    target.vx = 0;
+    target.vy = 0;
+    target.safe = { x: target.x, y: target.y };
+    target.frostPillars = [];
+    const frostHp = computeEliteMaxHp(3, "frost-warden", ops.difficulty);
+    const frost: Enemy = {
+      x: 7590,
+      y: GROUND_Y,
+      home: 7590,
+      floor: GROUND_Y,
+      type: 3,
+      hp: frostHp,
+      maxHp: frostHp,
+      elite: "frost-warden",
+      eliteName: ELITES["frost-warden"].name,
+      dir: -1,
+      bound: 0,
+      warn: 0,
+      cool: 0.4,
+      id: "frost-warden-preview-0",
+      phase: "engage",
+      phaseAt: 0,
+      hurtAt: -999,
+      diedAt: -999,
+      attackDir: -1,
+      attackHit: false,
+      gait: 0,
+      minX: 7100,
+      maxX: 8000,
+      edgeMin: 7060,
+      edgeMax: 8040,
+      seenAt: 0,
+    };
+    if (pose) {
+      target.freezePreviewAi = true;
+      frost.cool = 999;
+      if (pose === "sweep") {
+        frost.phase = "windup";
+        frost.frostSkill = "sweep";
+        frost.warn = 0.22;
+        frost.phaseAt = -0.34;
+      } else if (pose === "pillar") {
+        frost.phase = "strike";
+        frost.frostSkill = "pillar";
+        frost.frostLastSkill = "pillar";
+        frost.phaseAt = -0.1;
+        target.frostPillars = [
+          {
+            id: "preview-fp-1",
+            x: 7490,
+            y: GROUND_Y,
+            hp: 2,
+            maxHp: 2,
+            born: target.clock - 0.5,
+            expiresAt: target.clock + 7.5,
+            state: "standing",
+            vx: 0,
+            dir: -1,
+            sourceId: frost.id,
+            hitIds: [],
+            hurtAt: -999,
+          },
+          {
+            id: "preview-fp-2",
+            x: 7310,
+            y: GROUND_Y,
+            hp: 1,
+            maxHp: 2,
+            born: target.clock - 1.2,
+            expiresAt: target.clock + 6.8,
+            state: "standing",
+            vx: 0,
+            dir: -1,
+            sourceId: frost.id,
+            hitIds: [],
+            hurtAt: target.clock - 0.06,
+          },
+        ];
+      } else if (pose === "frozen") {
+        frost.phase = "windup";
+        frost.frostSkill = "slam";
+        frost.warn = 0.34;
+        frost.phaseAt = -0.48;
+        target.frozenUntil = target.clock + 1.8;
+        target.freezeStruggleCount = 1;
+        target.freezeStruggleAt = target.clock - 0.05;
+        target.frostPillars = [
+          {
+            id: "preview-fp-frozen",
+            x: 7690,
+            y: GROUND_Y,
+            hp: 2,
+            maxHp: 2,
+            born: target.clock - 1.0,
+            expiresAt: target.clock + 7.0,
+            state: "standing",
+            vx: 0,
+            dir: -1,
+            sourceId: frost.id,
+            hitIds: [],
+            hurtAt: -999,
+          },
+        ];
+      } else if (pose === "slide") {
+        frost.phase = "recover";
+        frost.frostStaggerUntil = target.clock + 1.6;
+        frost.hurtAt = target.clock - 0.3;
+        target.frostPillars = [
+          {
+            id: "preview-fp-slide",
+            x: 7515,
+            y: GROUND_Y,
+            hp: 0,
+            maxHp: 2,
+            born: target.clock - 1.5,
+            expiresAt: target.clock + 1.4,
+            state: "sliding",
+            vx: 560,
+            dir: 1,
+            sourceId: frost.id,
+            hitIds: [],
+            hurtAt: target.clock - 0.1,
+          },
+        ];
+      } else if (pose === "slam") {
+        frost.phase = "windup";
+        frost.frostSkill = "slam";
+        frost.warn = 0.28;
+        frost.phaseAt = -0.54;
+        target.frostPillars = [
+          {
+            id: "preview-fp-slam-1",
+            x: 7490,
+            y: GROUND_Y,
+            hp: 2,
+            maxHp: 2,
+            born: target.clock - 1.4,
+            expiresAt: target.clock + 6.6,
+            state: "standing",
+            vx: 0,
+            dir: -1,
+            sourceId: frost.id,
+            hitIds: [],
+            hurtAt: -999,
+          },
+        ];
+      } else if (pose === "stagger") {
+        frost.phase = "recover";
+        frost.frostStaggerUntil = target.clock + 1.7;
+        frost.hurtAt = target.clock - 0.35;
+      }
+    }
+    target.enemies = [frost];
+    ops.resetFraming();
+    ops.renderHud();
+    return true;
+  }
+  if (preview === "chime-sylph") {
+    ops.startFresh();
+    target.training = false;
+    target.guideEnabled = false;
+    ops.clearToast();
+    target.bosses = [];
+    const pose =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("pose")
+        : null;
+    target.x = pose === "updraft" ? 26420 : 26300;
+    target.y = pose === "updraft" ? GROUND_Y - 115 : GROUND_Y;
+    target.onGround = pose !== "updraft";
+    target.facing = 1;
+    target.region = 2;
+    target.safe = { x: 26300, y: GROUND_Y };
+    const maxHp = computeEliteMaxHp(
+      creatureTuning({ type: 1 }).baseHp,
+      "chime-sylph",
+      ops.difficulty,
+      4,
+    );
+    const sylph: Enemy = {
+      x: 26550,
+      y: pose === "crash" ? GROUND_Y : GROUND_Y - 142,
+      home: 26550,
+      floor: GROUND_Y,
+      type: 1,
+      hp: pose === "crash" ? maxHp - 2 : maxHp,
+      maxHp,
+      dir: -1,
+      bound: 0,
+      warn: 0,
+      cool: 0.4,
+      id: "preview-chime-sylph",
+      elite: "chime-sylph",
+      eliteName: ELITES["chime-sylph"].name,
+      phase: "engage",
+      phaseAt: 0,
+      hurtAt: -999,
+      diedAt: -999,
+      attackDir: -1,
+      attackHit: false,
+      gait: 0,
+      minX: 26080,
+      maxX: 27160,
+      edgeMin: 26080,
+      edgeMax: 27160,
+      seenAt: 0,
+    };
+    if (pose && pose !== "idle") {
+      target.freezePreviewAi = true;
+      sylph.cool = 999;
+      if (pose === "bells") {
+        sylph.phase = "windup";
+        sylph.chimeSkill = "chime-drop";
+        sylph.warn = 0.25;
+        sylph.phaseAt = -0.31;
+        target.chimeBells = [
+          {
+            id: "preview-cb-1",
+            x: 26390,
+            y: GROUND_Y - 132,
+            floor: GROUND_Y,
+            born: target.clock - 1.2,
+            expiresAt: target.clock + 7.8,
+            state: "hostile",
+            sourceId: sylph.id,
+            rungAt: -999,
+            chordRingAt: -999,
+            chordRadius: 148,
+          },
+          {
+            id: "preview-cb-2",
+            x: 26560,
+            y: GROUND_Y - 164,
+            floor: GROUND_Y,
+            born: target.clock - 1.2,
+            expiresAt: target.clock + 7.8,
+            state: "hostile",
+            sourceId: sylph.id,
+            rungAt: -999,
+            chordRingAt: -999,
+            chordRadius: 148,
+          },
+        ];
+      } else if (pose === "dive") {
+        sylph.phase = "windup";
+        sylph.chimeSkill = "dive";
+        sylph.chimeDiveToX = 26270;
+        sylph.warn = 0.22;
+        sylph.phaseAt = -0.4;
+      } else if (pose === "updraft") {
+        sylph.phase = "engage";
+        target.chimeUpdrafts = [
+          {
+            id: "preview-cu-1",
+            x: 26420,
+            floor: GROUND_Y,
+            w: 140,
+            h: 290,
+            lift: 1850,
+            born: target.clock - 0.6,
+            expiresAt: target.clock + 2.2,
+          },
+        ];
+        target.chimeBells = [
+          {
+            id: "preview-cb-up",
+            x: 26480,
+            y: GROUND_Y - 164,
+            floor: GROUND_Y,
+            born: target.clock - 1.5,
+            expiresAt: target.clock + 7.5,
+            state: "hostile",
+            sourceId: sylph.id,
+            rungAt: -999,
+            chordRingAt: -999,
+            chordRadius: 148,
+          },
+        ];
+      } else if (pose === "chord") {
+        sylph.phase = "windup";
+        sylph.chimeSkill = "chord";
+        sylph.warn = 0.3;
+        sylph.phaseAt = -0.48;
+        target.chimeBells = [
+          {
+            id: "preview-cb-chord",
+            x: 26400,
+            y: GROUND_Y - 140,
+            floor: GROUND_Y,
+            born: target.clock - 2.0,
+            expiresAt: target.clock + 7.0,
+            state: "hostile",
+            sourceId: sylph.id,
+            rungAt: -999,
+            chordRingAt: -999,
+            chordRadius: 148,
+          },
+        ];
+      } else if (pose === "crash") {
+        sylph.phase = "recover";
+        sylph.y = GROUND_Y;
+        sylph.chimeCrashUntil = target.clock + 1.8;
+        sylph.hurtAt = target.clock - 0.35;
+      }
+    }
+    target.enemies = [sylph];
+    ops.resetFraming();
+    ops.renderHud();
+    return true;
+  }
+  if (preview === "prism-weaver") {
+    ops.startFresh();
+    target.training = false;
+    target.guideEnabled = false;
+    ops.clearToast();
+    target.bosses = [];
+    const pose =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("pose")
+        : null;
+    target.x = 14380;
+    target.y = GROUND_Y;
+    target.onGround = true;
+    target.facing = 1;
+    target.region = 1;
+    target.safe = { x: 14380, y: GROUND_Y };
+    const maxHp = computeEliteMaxHp(
+      creatureTuning({ type: 1 }).baseHp,
+      "prism-weaver",
+      ops.difficulty,
+      2,
+    );
+    const weaver: Enemy = {
+      x: 14680,
+      y: GROUND_Y - 68,
+      home: 14680,
+      floor: GROUND_Y,
+      type: 1,
+      hp: pose === "stagger" ? maxHp - 4 : maxHp,
+      maxHp,
+      dir: -1,
+      bound: 0,
+      warn: 0,
+      cool: 0.4,
+      id: "preview-prism-weaver",
+      elite: "prism-weaver",
+      eliteName: ELITES["prism-weaver"].name,
+      phase: "engage",
+      phaseAt: 0,
+      hurtAt: -999,
+      diedAt: -999,
+      attackDir: -1,
+      attackHit: false,
+      gait: 0,
+      minX: 14080,
+      maxX: 15220,
+      edgeMin: 14080,
+      edgeMax: 15220,
+      seenAt: 0,
+    };
+    if (pose && pose !== "idle") {
+      target.freezePreviewAi = true;
+      weaver.cool = 999;
+      if (pose === "mirrors") {
+        weaver.phase = "windup";
+        weaver.prismSkill = "deploy";
+        weaver.warn = 0.24;
+        weaver.phaseAt = -0.3;
+        target.prismMirrors = [
+          {
+            id: "preview-pm-1",
+            x: 14450,
+            y: GROUND_Y - 72,
+            floor: GROUND_Y,
+            born: target.clock - 1.2,
+            expiresAt: target.clock + 8.8,
+            state: "hostile",
+            sourceId: weaver.id,
+            flippedAt: -999,
+            hitFlashAt: -999,
+          },
+          {
+            id: "preview-pm-2",
+            x: 14600,
+            y: GROUND_Y - 112,
+            floor: GROUND_Y,
+            born: target.clock - 1.2,
+            expiresAt: target.clock + 8.8,
+            state: "hostile",
+            sourceId: weaver.id,
+            flippedAt: -999,
+            hitFlashAt: -999,
+          },
+        ];
+      } else if (pose === "beam") {
+        weaver.phase = "windup";
+        weaver.prismSkill = "beam";
+        weaver.warn = 0.25;
+        weaver.phaseAt = -0.63;
+        weaver.prismTargetX = 14380;
+        weaver.prismTargetY = GROUND_Y - 32;
+        target.prismMirrors = [
+          {
+            id: "preview-pm-beam-1",
+            x: 14580,
+            y: GROUND_Y - 96,
+            floor: GROUND_Y,
+            born: target.clock - 1.4,
+            expiresAt: target.clock + 8.6,
+            state: "hostile",
+            sourceId: weaver.id,
+            flippedAt: -999,
+            hitFlashAt: -999,
+          },
+        ];
+      } else if (pose === "reflect" || pose === "double") {
+        weaver.phase = "windup";
+        weaver.prismSkill = "beam";
+        weaver.warn = 0.22;
+        weaver.phaseAt = -0.66;
+        weaver.prismTargetX = 14380;
+        weaver.prismTargetY = GROUND_Y - 32;
+        target.prismMirrors = [
+          {
+            id: "preview-pm-refl-1",
+            x: 14460,
+            y: GROUND_Y - 72,
+            floor: GROUND_Y,
+            born: target.clock - 2.0,
+            expiresAt: target.clock + 6.0,
+            state: "reflected",
+            sourceId: weaver.id,
+            flippedAt: target.clock - 0.15,
+            hitFlashAt: target.clock - 0.08,
+          },
+          ...(pose === "double"
+            ? [
+                {
+                  id: "preview-pm-refl-2",
+                  x: 14590,
+                  y: GROUND_Y - 116,
+                  floor: GROUND_Y,
+                  born: target.clock - 2.0,
+                  expiresAt: target.clock + 6.0,
+                  state: "reflected" as const,
+                  sourceId: weaver.id,
+                  flippedAt: target.clock - 0.08,
+                  hitFlashAt: target.clock - 0.04,
+                },
+              ]
+            : []),
+        ];
+      } else if (pose === "stagger") {
+        weaver.phase = "recover";
+        weaver.prismStaggerUntil = target.clock + 2.0;
+        weaver.hurtAt = target.clock - 0.35;
+      }
+    }
+    target.enemies = [weaver];
     ops.resetFraming();
     ops.renderHud();
     return true;

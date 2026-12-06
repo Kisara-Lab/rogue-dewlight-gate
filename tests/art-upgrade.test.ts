@@ -49,10 +49,16 @@ const BASE_KIND: Record<SkinVariant, ActorKind> = {
   "elf-chanter": "elf-float",
   "elf-blade": "elf",
   "elf-princess": "elf-princess",
+  "rift-sword": "rift-scout",
+  "rift-saber": "rift-scout",
+  "rift-witch": "witch",
+  "frost-warden": "frost",
+  "chime-sylph": "chime",
+  "prism-weaver": "prism",
 };
 
-test("all base rigs and 19 enemy/boss skin variants resolve valid textures in SKIN_PARTS", () => {
-  assert.equal(ALL_SKIN_VARIANTS.length, 19);
+test("all base rigs and 25 enemy/boss skin variants resolve valid textures in SKIN_PARTS", () => {
+  assert.equal(ALL_SKIN_VARIANTS.length, 25);
   for (const kind of [
     "hero",
     "moss",
@@ -64,6 +70,11 @@ test("all base rigs and 19 enemy/boss skin variants resolve valid textures in SK
     "lotus",
     "knight",
     "elf-shield",
+    "rift-scout",
+    "witch",
+    "frost",
+    "chime",
+    "prism",
   ] as const) {
     const rig = createRig(kind);
     for (const s of rig.skin) {
@@ -294,4 +305,39 @@ test("lotus rig enables full action-a archery IK pipeline, bow skins, and acroba
     snipeFoot0,
   );
   assert.ok(snipeFoot0.x > 8);
+});
+
+test("witch rig enables floating staff IK and 56px weapon reach", () => {
+  const witchRig = createRig("witch");
+  assert.equal(witchRig.flying, true);
+  assert.equal(witchRig.armed, true);
+  assert.equal(witchRig.weaponStyle, "staff");
+  assert.equal(witchRig.bladeLength, 56);
+});
+
+test("frost rig enables heavy two-handed halberd IK and 76px weapon reach", () => {
+  const frostRig = createRig("frost");
+  assert.equal(frostRig.flying, false);
+  assert.equal(frostRig.armed, true);
+  assert.equal(frostRig.twoHanded, true);
+  assert.equal(frostRig.weaponStyle, "greatsword");
+  assert.equal(frostRig.bladeLength, 76);
+});
+
+test("chime rig enables flying armed wing and 64px wind-lance rig", () => {
+  const chimeRig = createRig("chime");
+  assert.equal(chimeRig.flying, true);
+  assert.equal(chimeRig.armed, true);
+  assert.equal(chimeRig.bladeLength, 64);
+  assert.ok(chimeRig.skin.some((s) => s.texture === "chimeWing"));
+  assert.ok(chimeRig.skin.some((s) => s.texture === "chimeLance"));
+});
+
+test("prism rig enables flying optical staff and 62px prism rod", () => {
+  const prismRig = createRig("prism");
+  assert.equal(prismRig.flying, true);
+  assert.equal(prismRig.armed, true);
+  assert.equal(prismRig.weaponStyle, "staff");
+  assert.equal(prismRig.bladeLength, 62);
+  assert.ok(prismRig.skin.some((s) => s.texture === "prismRod"));
 });

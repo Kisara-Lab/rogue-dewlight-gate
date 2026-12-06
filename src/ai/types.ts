@@ -33,6 +33,9 @@ export interface PlayerView {
   casting?: number;
   /** Whether the player is currently bound by the Runeblade Knight's snare chains. */
   snared?: boolean;
+  /** Whether the player is chilled or frozen by the Frost Warden. */
+  frozen?: boolean;
+  chilled?: boolean;
   /** Whether the player is actively inside a parry guard window. */
   parrying?: boolean;
   /** Player facing direction (-1 | 1). */
@@ -209,9 +212,87 @@ export interface Enemy {
   elfBladeStartX?: number;
   elfFormationX?: number;
   elfHasAllies?: boolean;
+  /** Demon Lord Rift Scout Duo telemetry. */
+  riftSkill?: RiftScoutSkill;
+  riftLastSkill?: RiftScoutSkill;
+  riftChain?: number;
+  riftFromX?: number;
+  riftToX?: number;
+  riftCooldown?: number;
+  riftGuardUntil?: number;
+  riftGuardCounterPending?: boolean;
+  riftStaggerUntil?: number;
+  riftLeapArc?: boolean;
+  /** Rift Witch Shamu sequential spell & floating Aegis telemetry. */
+  witchStep?: 0 | 1 | 2;
+  witchSpell?: RiftWitchSpell;
+  witchLastSpell?: RiftWitchSpell;
+  witchTargetX?: number;
+  witchTargetY?: number;
+  witchAegisCharges?: number;
+  witchAegisCooldownUntil?: number;
+  witchAegisDeflectAt?: number;
+  witchAegisDeflectSide?: -1 | 1;
+  witchAegisShatterAt?: number;
+  witchStaggerUntil?: number;
+  witchCastReleaseAt?: number;
+  /** Frost Warden automaton telemetry. */
+  frostSkill?: FrostWardenSkill;
+  frostLastSkill?: FrostWardenSkill;
+  frostPillarCooldown?: number;
+  frostStaggerUntil?: number;
+  frostTargetX?: number;
+  frostStepCount?: number;
+  /** Chime Sylph aerial acoustic telemetry. */
+  chimeSkill?: ChimeSylphSkill;
+  chimeLastSkill?: ChimeSylphSkill;
+  chimeStepCount?: number;
+  chimeBellCooldown?: number;
+  chimeDiveFromX?: number;
+  chimeDiveFromY?: number;
+  chimeDiveToX?: number;
+  chimeUpdraftEmitted?: boolean;
+  chimeCrashUntil?: number;
+  chimeResonanceCount?: number;
+  chimeResonanceAt?: number;
+  /** Prism Weaver optical mirror & beam telemetry. */
+  prismSkill?: PrismWeaverSkill;
+  prismLastSkill?: PrismWeaverSkill;
+  prismStepCount?: number;
+  prismMirrorCooldown?: number;
+  prismBlinkCooldown?: number;
+  prismStaggerUntil?: number;
+  prismTargetX?: number;
+  prismTargetY?: number;
+  prismBlinkFromX?: number;
+  prismBlinkAt?: number;
 }
 
+export type PrismWeaverSkill = "deploy" | "beam" | "blink";
+
+export type ChimeSylphSkill = "chime-drop" | "dive" | "chord";
+
+export type FrostWardenSkill = "sweep" | "pillar" | "slam";
+
 export type ElfEnchantKind = "flame" | "frost" | "arcane";
+
+export type RiftWitchSpell = "fireball" | "bind" | "explosion";
+
+export type RiftScoutSkill =
+  "lunge" | "wave" | "guard" | "iai" | "leap" | "fade";
+
+export interface RiftScoutTelemetry {
+  riftSkill?: RiftScoutSkill;
+  riftLastSkill?: RiftScoutSkill;
+  riftChain?: number;
+  riftFromX?: number;
+  riftToX?: number;
+  riftCooldown?: number;
+  riftGuardUntil?: number;
+  riftGuardCounterPending?: boolean;
+  riftStaggerUntil?: number;
+  riftLeapArc?: boolean;
+}
 
 export type CreatureEvent =
   | {
@@ -344,6 +425,132 @@ export type CreatureEvent =
       x: number;
       y: number;
       radius: number;
+    }
+  | {
+      kind: "rift-wave";
+      enemy: Enemy;
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      fast: boolean;
+    }
+  | {
+      kind: "rift-iai";
+      enemy: Enemy;
+      fromX: number;
+      toX: number;
+      y: number;
+    }
+  | {
+      kind: "rift-leap-wave";
+      enemy: Enemy;
+      x: number;
+      y: number;
+      dir: number;
+    }
+  | { kind: "rift-guard-counter"; enemy: Enemy; x: number; y: number }
+  | {
+      kind: "witch-fireball";
+      enemy: Enemy;
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+    }
+  | {
+      kind: "witch-bind";
+      enemy: Enemy;
+      x: number;
+      y: number;
+      radius: number;
+    }
+  | {
+      kind: "witch-explosion";
+      enemy: Enemy;
+      x: number;
+      y: number;
+      radius: number;
+    }
+  | {
+      kind: "witch-aegis-deflect";
+      enemy: Enemy;
+      x: number;
+      y: number;
+      dir: number;
+      remaining: number;
+    }
+  | { kind: "witch-aegis-shatter"; enemy: Enemy; x: number; y: number }
+  | {
+      kind: "frost-pillar-summon";
+      enemy: Enemy;
+      x: number;
+      y: number;
+      count: number;
+      dir: number;
+    }
+  | {
+      kind: "frost-slam-wave";
+      enemy: Enemy;
+      x: number;
+      y: number;
+      dir: number;
+      radius: number;
+    }
+  | {
+      kind: "chime-bell-summon";
+      enemy: Enemy;
+      x: number;
+      floor: number;
+      dir: number;
+    }
+  | {
+      kind: "chime-wind-fan";
+      enemy: Enemy;
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+    }
+  | { kind: "chime-updraft"; enemy: Enemy; x: number; floor: number }
+  | {
+      kind: "chime-chord-burst";
+      enemy: Enemy;
+      x: number;
+      y: number;
+      radius: number;
+    }
+  | {
+      kind: "prism-mirror-deploy";
+      enemy: Enemy;
+      x: number;
+      floor: number;
+      count: number;
+      dir: number;
+    }
+  | {
+      kind: "prism-needle";
+      enemy: Enemy;
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+    }
+  | {
+      kind: "prism-beam-fire";
+      enemy: Enemy;
+      fromX: number;
+      fromY: number;
+      targetX: number;
+      targetY: number;
+    }
+  | {
+      kind: "prism-blink";
+      enemy: Enemy;
+      fromX: number;
+      toX: number;
+      y: number;
+      floor: number;
     };
 
 export function creatureTuning(e: {
@@ -355,6 +562,30 @@ export function creatureTuning(e: {
   if (!spec) return base;
   return {
     ...base,
+    ...(e.elite === "rift-witch"
+      ? { attackMode: "ranged" as const, hover: 56 }
+      : {}),
+    ...(e.elite === "chime-sylph"
+      ? {
+          flying: true,
+          hover: 142,
+          sight: Math.max(base.sight, 560),
+          sightHeight: 340,
+          strikeHeight: 260,
+          band: [150, 340] as const,
+        }
+      : {}),
+    ...(e.elite === "prism-weaver"
+      ? {
+          flying: true,
+          hover: 68,
+          attackMode: "ranged" as const,
+          sight: Math.max(base.sight, 580),
+          sightHeight: 320,
+          strikeHeight: 240,
+          band: [210, 410] as const,
+        }
+      : {}),
     walk: base.walk * spec.speed,
     chase: base.chase * spec.speed,
     cooldown: base.cooldown * spec.cooldown,
@@ -396,4 +627,4 @@ export const GRAVITY = 1350;
 /** A shove decays at this rate per second; its travel is speed / rate. */
 export const SHOVE_RATE = 10;
 
-export type HurtResult = "hit" | "blocked" | "dead";
+export type HurtResult = "hit" | "blocked" | "deflected" | "dead";

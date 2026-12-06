@@ -6,6 +6,36 @@ import {
   tryStartElfWindup,
 } from "./elf-legion.ts";
 import {
+  emitRiftScoutWindupEvents,
+  resetRiftScoutState,
+  riftScoutWindupDuration,
+  tryStartRiftScoutWindup,
+} from "./rift-scouts.ts";
+import {
+  emitRiftWitchWindupEvents,
+  resetRiftWitchCast,
+  tryStartRiftWitchWindup,
+  witchWindupDuration,
+} from "./rift-witch.ts";
+import {
+  emitFrostWardenWindupEvents,
+  frostWardenWindupDuration,
+  resetFrostWardenState,
+  tryStartFrostWardenWindup,
+} from "./frost-warden.ts";
+import {
+  chimeSylphWindupDuration,
+  emitChimeSylphWindupEvents,
+  resetChimeSylphState,
+  tryStartChimeSylphWindup,
+} from "./chime-sylph.ts";
+import {
+  emitPrismWeaverWindupEvents,
+  prismWeaverWindupDuration,
+  resetPrismWeaverState,
+  tryStartPrismWeaverWindup,
+} from "./prism-weaver.ts";
+import {
   clamp,
   computeBallisticLead,
   type CreatureEvent,
@@ -25,6 +55,11 @@ export function resetEliteCombatState(e: Enemy) {
   e.knightFollowup = false;
   e.windupDur = undefined;
   resetElfCombatState(e);
+  resetRiftScoutState(e);
+  resetRiftWitchCast(e);
+  resetFrostWardenState(e);
+  resetChimeSylphState(e);
+  resetPrismWeaverState(e);
 }
 
 /** Return the windup duration overridden by active elite attacks. */
@@ -32,6 +67,16 @@ export function eliteWindupDuration(e: Enemy, fallback: number): number {
   if (e.windupDur !== undefined) return e.windupDur;
   const elfDur = elfWindupDuration(e);
   if (elfDur !== undefined) return elfDur;
+  const riftDur = riftScoutWindupDuration(e);
+  if (riftDur !== undefined) return riftDur;
+  const witchDur = witchWindupDuration(e);
+  if (witchDur !== undefined) return witchDur;
+  const frostDur = frostWardenWindupDuration(e);
+  if (frostDur !== undefined) return frostDur;
+  const chimeDur = chimeSylphWindupDuration(e);
+  if (chimeDur !== undefined) return chimeDur;
+  const prismDur = prismWeaverWindupDuration(e);
+  if (prismDur !== undefined) return prismDur;
   if (e.thunderSlash) return (e.thunderChain ?? 0) === 0 ? 0.52 : 0.62;
   if (e.elite === "lotus") return e.lotusMode === "snipe" ? 0.72 : 0.66;
   if (e.elite === "knight") return e.knightSkill === "snare" ? 0.56 : 0.78;
@@ -72,8 +117,15 @@ export function emitEliteWindupEvents(
   hi: number,
   player: PlayerView,
   events?: CreatureEvent[],
+  enter?: (phase: CreaturePhase) => void,
 ): boolean {
   if (emitElfWindupEvents(e, time, lo, hi, player, events)) return true;
+  if (enter && emitRiftScoutWindupEvents(e, time, lo, hi, enter, events))
+    return true;
+  if (emitRiftWitchWindupEvents(e, time, lo, hi, player, events)) return true;
+  if (emitFrostWardenWindupEvents(e, time, lo, hi, player, events)) return true;
+  if (emitChimeSylphWindupEvents(e, time, lo, hi, player, events)) return true;
+  if (emitPrismWeaverWindupEvents(e, time, lo, hi, player, events)) return true;
   if (e.thunderSlash) {
     e.thunderFromX = e.x;
     e.thunderSlashAt = time;
@@ -358,6 +410,20 @@ export function tryStartEliteWindup(
 ): boolean {
   if (
     tryStartElfWindup(e, time, lo, hi, distance, toward, player, enter, events)
+  )
+    return true;
+  if (tryStartRiftScoutWindup(e, time, lo, hi, distance, toward, player, enter))
+    return true;
+  if (tryStartRiftWitchWindup(e, time, lo, hi, toward, player, enter))
+    return true;
+  if (
+    tryStartFrostWardenWindup(e, time, lo, hi, distance, toward, player, enter)
+  )
+    return true;
+  if (tryStartChimeSylphWindup(e, time, lo, hi, toward, player, enter))
+    return true;
+  if (
+    tryStartPrismWeaverWindup(e, time, lo, hi, distance, toward, player, enter)
   )
     return true;
   if (e.elite === "thunder" && time >= (e.thunderCooldown ?? -999)) {

@@ -7,9 +7,12 @@ export * from "./ik.ts";
 export * from "./affine.ts";
 export * from "./balance.ts";
 export { ActorState } from "./stages/state.ts";
+export { FloatingShieldController } from "./stages/state.ts";
 export type {
   ActorInput,
   DualCastInput,
+  FloatingShieldInput,
+  FloatingShieldOutput,
   OffhandCastInput,
   Point,
 } from "./stages/state.ts";

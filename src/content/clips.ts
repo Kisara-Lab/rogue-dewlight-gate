@@ -5,6 +5,11 @@ import { skillClip } from "./skill-clips.ts";
 import { chanterClip, knightClip, shieldClip } from "./archetype-motion.ts";
 import { lotusClip } from "./lotus-motion.ts";
 import { princessClip } from "./princess-motion.ts";
+import { riftScoutClip } from "./rift-scout-motion.ts";
+import { witchClip } from "./witch-motion.ts";
+import { frostClip } from "./frost-motion.ts";
+import { chimeClip } from "./chime-motion.ts";
+import { prismClip } from "./prism-motion.ts";
 import { SWORD_ATTACKS } from "./skills.ts";
 import type { Rig, SkinVariant } from "./skin-registry.ts";
 
@@ -67,9 +72,55 @@ export function getClip(rig: Rig, action: string, variant?: SkinVariant): Clip {
       return authoredShield;
     }
   }
+  if (
+    rig.kind === "rift-scout" ||
+    variant === "rift-sword" ||
+    variant === "rift-saber"
+  ) {
+    const authoredRift = riftScoutClip(action, rig.bones[1].rest.y!);
+    if (authoredRift) {
+      cache.set(key, authoredRift);
+      return authoredRift;
+    }
+  }
+  if (rig.kind === "witch" || variant === "rift-witch") {
+    const authoredWitch = witchClip(action, rig.bones[1].rest.y!);
+    if (authoredWitch) {
+      cache.set(key, authoredWitch);
+      return authoredWitch;
+    }
+  }
+  if (rig.kind === "frost" || variant === "frost-warden") {
+    const authoredFrost = frostClip(action, rig.bones[1].rest.y!);
+    if (authoredFrost) {
+      cache.set(key, authoredFrost);
+      return authoredFrost;
+    }
+  }
+  if (rig.kind === "chime" || variant === "chime-sylph") {
+    const authoredChime = chimeClip(action, rig.bones[1].rest.y!);
+    if (authoredChime) {
+      cache.set(key, authoredChime);
+      return authoredChime;
+    }
+  }
+  if (rig.kind === "prism" || variant === "prism-weaver") {
+    const authoredPrism = prismClip(action, rig.bones[1].rest.y!);
+    if (authoredPrism) {
+      cache.set(key, authoredPrism);
+      return authoredPrism;
+    }
+  }
   const hero = rig.kind === "hero",
     princess = rig.kind === "elf-princess" || variant === "elf-princess",
-    elf = rig.kind === "elf" || rig.kind === "elf-float" || princess,
+    elf =
+      rig.kind === "elf" ||
+      rig.kind === "elf-float" ||
+      rig.kind === "rift-scout" ||
+      rig.kind === "witch" ||
+      rig.kind === "chime" ||
+      rig.kind === "prism" ||
+      princess,
     boss = rig.kind === "guardian";
   const creature =
     rig.kind === "moss" || rig.kind === "moth"
@@ -85,6 +136,7 @@ export function getClip(rig: Rig, action: string, variant?: SkinVariant): Clip {
     pass: creature?.pass?.time ?? 0.9,
     dash: TIMING.dash,
     bind: TIMING.bind,
+    deflected: 0.34,
     hurt: hero ? TIMING.hurtHero : TIMING.hurt,
     defeat: TIMING.defeat,
     turn: TIMING.turn,
@@ -341,6 +393,16 @@ export function getClip(rig: Rig, action: string, variant?: SkinVariant): Clip {
   } else if (action === "brake" || action === "turn") {
     add("torso", "rotation", [-0.28, -0.15, 0]);
     add("arm", "rotation", [-0.8, -0.4, -0.2]);
+  } else if (action === "deflected") {
+    // Rebounding off a floating Aegis shield: violent backward jar + arm recoil.
+    const hipY = rig.bones[1].rest.y!;
+    add("hip", "x", [0, -7, -5, -1]);
+    add("hip", "y", [hipY, hipY + 3, hipY + 2, hipY]);
+    add("torso", "rotation", [0.1, -0.34, -0.24, 0]);
+    add("head", "rotation", [-0.05, 0.22, 0.14, 0]);
+    add("armBack", "rotation", [0.2, 0.88, 0.65, 0.2]);
+    add("foreBack", "rotation", [-0.3, -0.75, -0.55, -0.3]);
+    clip.events = [{ time: 0.02, name: "impact" }];
   }
   const replace = (
     bone: string,

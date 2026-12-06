@@ -82,6 +82,33 @@ import {
 } from "./content/elites.ts";
 import { resetEliteCombatState } from "./ai/elites.ts";
 import { isElfLegion } from "./ai/elf-legion.ts";
+import {
+  isRiftWitch,
+  resolveRiftWitchAegisHit,
+  WITCH_BIND_DURATION,
+} from "./ai/rift-witch.ts";
+import {
+  FROST_CHILL_DURATION,
+  FROST_FREEZE_DURATION,
+  FROST_FREEZE_IMMUNE,
+  FROST_IMPACT_STAGGER,
+  FROST_STRUGGLE_HITS,
+  isFrostWarden,
+} from "./ai/frost-warden.ts";
+import {
+  CHIME_CRASH_PARRY_STAGGER,
+  CHIME_CRASH_RESONANCE_STAGGER,
+  crashChimeSylph,
+  isChimeSylph,
+} from "./ai/chime-sylph.ts";
+import {
+  isPrismWeaver,
+  overheatPrismWeaver,
+  PRISM_BEAM_WINDUP,
+  PRISM_OVERHEAT_DOUBLE,
+  PRISM_OVERHEAT_SINGLE,
+  PRISM_PARRY_STAGGER,
+} from "./ai/prism-weaver.ts";
 import { CreatureDirector } from "./creature-art";
 import {
   coordinateCreatures,
@@ -146,7 +173,35 @@ import {
   type KnightSnare,
   type LotusMine,
   type ThunderBolt,
+  type WitchHazard,
 } from "./game/hazards.ts";
+import {
+  hitFrostPillar,
+  spawnFrostPillars,
+  stepFrostPillars,
+  type FrostPillar,
+} from "./game/frost-pillars.ts";
+import {
+  detonateHostileChimeBells,
+  ringChimeBell,
+  sampleChimeUpdrafts,
+  spawnChimeBells,
+  spawnChimeUpdraft,
+  stepChimeEntities,
+  type ChimeBell,
+  type ChimePulse,
+  type ChimeUpdraft,
+} from "./game/chime-bells.ts";
+import {
+  beamHitsPoint,
+  computePrismBeamPath,
+  flipPrismMirror,
+  spawnPrismMirrors,
+  stepPrismEntities,
+  type PrismBeamEffect,
+  type PrismMirror,
+  type PrismPreviewBeam,
+} from "./game/prism-mirrors.ts";
 import { applyPreviewScene } from "./game/preview-scenes.ts";
 import { drawWorldInteractables } from "./game/world-draw.ts";
 import type { HeroPose } from "./hero-aura.ts";
@@ -1046,10 +1101,26 @@ class Journey extends Phaser.Scene {
   snareStruggleAt = -999;
   snareBreakAt = -999;
   chilledUntil = -999;
+  deflectedUntil = -999;
+  deflectedAt = -999;
+  stunnedUntil = -999;
+  stunImmuneUntil = -999;
+  frozenUntil = -999;
+  freezeImmuneUntil = -999;
+  freezeStruggleAt = -999;
+  freezeBreakAt = -999;
+  freezeStruggleCount = 0;
   statusPreview?: HeroPose["statusPreview"];
   private lotusMines: LotusMine[] = [];
   private knightSnares: KnightSnare[] = [];
   private elfHazards: ElfHazard[] = [];
+  witchHazards: WitchHazard[] = [];
+  frostPillars: FrostPillar[] = [];
+  chimeBells: ChimeBell[] = [];
+  chimeUpdrafts: ChimeUpdraft[] = [];
+  chimePulses: ChimePulse[] = [];
+  prismMirrors: PrismMirror[] = [];
+  prismBeams: PrismBeamEffect[] = [];
   private drops: CombatDrop[] = [];
   private brokenProps = new Set<string>();
   private projSerial = 0;
@@ -1086,11 +1157,27 @@ class Journey extends Phaser.Scene {
     this.lotusMines = [];
     this.knightSnares = [];
     this.elfHazards = [];
+    this.witchHazards = [];
+    this.frostPillars = [];
+    this.chimeBells = [];
+    this.chimeUpdrafts = [];
+    this.chimePulses = [];
+    this.prismMirrors = [];
+    this.prismBeams = [];
     this.snaredUntil = -999;
     this.snareBreakUntil = -999;
     this.snareStruggleAt = -999;
     this.snareBreakAt = -999;
     this.chilledUntil = -999;
+    this.deflectedUntil = -999;
+    this.deflectedAt = -999;
+    this.stunnedUntil = -999;
+    this.stunImmuneUntil = -999;
+    this.frozenUntil = -999;
+    this.freezeImmuneUntil = -999;
+    this.freezeStruggleAt = -999;
+    this.freezeBreakAt = -999;
+    this.freezeStruggleCount = 0;
     this.statusPreview = undefined;
     this.drops = [];
     this.princess = null;
@@ -1218,6 +1305,21 @@ class Journey extends Phaser.Scene {
     this.energy = 100;
     this.chilledUntil = -999;
     this.snaredUntil = -999;
+    this.deflectedUntil = -999;
+    this.deflectedAt = -999;
+    this.stunnedUntil = -999;
+    this.stunImmuneUntil = -999;
+    this.frozenUntil = -999;
+    this.freezeImmuneUntil = -999;
+    this.freezeStruggleAt = -999;
+    this.freezeBreakAt = -999;
+    this.freezeStruggleCount = 0;
+    this.frostPillars = [];
+    this.chimeBells = [];
+    this.chimeUpdrafts = [];
+    this.chimePulses = [];
+    this.prismMirrors = [];
+    this.prismBeams = [];
     this.invulnUntil = this.clock + 1.2;
     this.princessTrail = 100;
     this.princessDefeatOfferAt = -999;
@@ -1411,6 +1513,18 @@ class Journey extends Phaser.Scene {
   }
   get chillRemaining() {
     return Math.max(0, this.chilledUntil - this.clock);
+  }
+  get frozen() {
+    return this.clock < this.frozenUntil;
+  }
+  get frozenRemaining() {
+    return Math.max(0, this.frozenUntil - this.clock);
+  }
+  get stunned() {
+    return this.clock < this.stunnedUntil;
+  }
+  get stunRemaining() {
+    return Math.max(0, this.stunnedUntil - this.clock);
   }
   get parryGuardAge() {
     return this.skills.active?.skill === "parry"
@@ -1634,6 +1748,61 @@ class Journey extends Phaser.Scene {
     }
   }
 
+  private applyHeroFrost(now: number) {
+    if (this.frozen) return;
+    if (this.chilled && now >= this.freezeImmuneUntil) {
+      this.frozenUntil = now + FROST_FREEZE_DURATION;
+      this.freezeStruggleCount = 0;
+      this.chilledUntil = -999;
+      this.skills.cancel();
+      this.dashAt = -999;
+      this.vx = 0;
+      this.effects.burst(this.x, this.y - 28, now, "hit", reduced);
+      sfx.play("shieldBreak");
+      this.spawnFloatText("❄ 冰封!", this.x, this.y - 84, "#9ef6ff");
+      toast("被彻底冰封！连按 空格 / Shift / 攻击 3 次震碎冰壳！");
+      render();
+    } else {
+      this.chilledUntil = Math.max(
+        this.chilledUntil,
+        now + FROST_CHILL_DURATION,
+      );
+      this.spawnFloatText("❄ 霜寒 1/2", this.x, this.y - 76, "#7ee8ff");
+    }
+  }
+
+  private triggerHeroDeflect(enemy: Enemy, now: number) {
+    const away = Math.sign(this.x - enemy.x) || -this.facing;
+    this.deflectedAt = now;
+    this.deflectedUntil = now + 0.34;
+    this.skills.cancel();
+    this.dashAt = -999;
+    this.shoveVx = away * 380;
+    this.shoveUntil = now + 0.14;
+    this.vx = away * 380;
+    this.vy = Math.min(this.vy, -145);
+    this.onGround = false;
+    this.groundIndex = -1;
+    const gx = (this.x + enemy.x) * 0.5;
+    const gy = Math.min(this.y, enemy.y) - 34;
+    this.effects.burst(gx, gy, now, "hit", reduced, away);
+    this.skillArt.impact(gx, gy, now, away, 0.9);
+    this.skillArt.parryBurst(gx, gy, now, -away);
+    this.spawnFloatText(
+      (enemy.witchAegisCharges ?? 0) === 1 ? "护盾裂纹!" : "固有防卫 · 弹刀!",
+      enemy.x,
+      enemy.y - 84,
+      "#e8bdff",
+    );
+    sfx.play("elfShieldClang");
+    sfx.play("parry");
+    if (!reduced) {
+      this.hitPause = Math.max(this.hitPause, 0.095);
+      this.punch(0.06);
+      if (preferences.shake) this.cameras.main.shake(95, 0.0055);
+    }
+  }
+
   private damageEnemiesInRadius(
     x: number,
     y: number,
@@ -1654,7 +1823,17 @@ class Journey extends Phaser.Scene {
       const dir = Math.sign(e.x - x) || this.facing;
       for (let h = 0; h < hits && e.hp > 0; h++) {
         const res = hurtCreature(e, now, dir, h === 0 ? push : 12, true);
-        if (res === "blocked") break;
+        if (res === "blocked" || res === "deflected") break;
+      }
+      if (
+        isRiftWitch(e) &&
+        e.witchAegisShatterAt !== undefined &&
+        Math.abs(e.witchAegisShatterAt - now) < 0.01
+      ) {
+        sfx.play("shieldBreak");
+        this.effects.burst(e.x, e.y - 36, now, "defeat", reduced);
+        this.spawnFloatText("破盾 · 失衡!", e.x, e.y - 84, "#ffd280");
+        if (!reduced && preferences.shake) this.cameras.main.shake(140, 0.008);
       }
       this.effects.burst(e.x, e.y - 20, now, "hit", reduced, dir);
       if (e.hp <= 0) this.onEnemyDefeated(e, now);
@@ -2156,19 +2335,43 @@ class Journey extends Phaser.Scene {
         feel.pull && fling ? feel.push * 2.5 : feel.push,
         armorBreak,
       );
+      if (result === "deflected") {
+        this.triggerHeroDeflect(e, now);
+        if (now - this.blockedToastAt > 2.5) {
+          this.blockedToastAt = now;
+          toast("固有防卫弹开轻击 · 连续两次战技、重斩或反弹火球破盾！");
+        }
+        continue;
+      }
       spark(e.x, e.y - 20);
+      if (
+        isRiftWitch(e) &&
+        e.witchAegisShatterAt !== undefined &&
+        Math.abs(e.witchAegisShatterAt - now) < 0.01
+      ) {
+        sfx.play("shieldBreak");
+        this.effects.burst(e.x, e.y - 36, now, "defeat", reduced);
+        this.spawnFloatText("破盾 · 失衡!", e.x, e.y - 84, "#ffd280");
+        if (!reduced && preferences.shake) this.cameras.main.shake(150, 0.0085);
+      }
       if (result === "blocked") {
         if (now - this.blockedToastAt > 2.5) {
           this.blockedToastAt = now;
-          sfx.play(e.elite === "elf-shield" ? "elfShieldClang" : "shieldBreak");
+          sfx.play(
+            e.elite === "elf-shield" || e.elite === "rift-sword"
+              ? "elfShieldClang"
+              : "shieldBreak",
+          );
           toast(
             e.elite === "elf-shield"
               ? "银壁塔盾格挡正面攻击 · 重斩破甲、弹反或绕背"
-              : e.elite === "thorn"
-                ? "荆棘甲弹开正面攻击 · 从背后、重斩或技能破甲"
-                : "护光体挡下这一击 · 先处理发光的连线",
+              : e.elite === "rift-sword"
+                ? "暗渊招架架势挡下轻击 · 重斩破甲或迎刃弹反其反刺"
+                : e.elite === "thorn"
+                  ? "荆棘甲弹开正面攻击 · 从背后、重斩或技能破甲"
+                  : "护光体挡下这一击 · 先处理发光的连线",
           );
-        } else if (e.elite === "elf-shield") {
+        } else if (e.elite === "elf-shield" || e.elite === "rift-sword") {
           sfx.play("elfShieldClang");
         }
         continue;
@@ -2208,6 +2411,12 @@ class Journey extends Phaser.Scene {
       }
       if (feel.lift) liftCreature(e);
       if (feel.slam) slamCreature(e);
+      if (pogo && isChimeSylph(e) && e.hp > 0 && e.chimeSkill === "dive") {
+        crashChimeSylph(e, now, CHIME_CRASH_PARRY_STAGGER, hit.facing);
+        sfx.play("shieldBreak");
+        this.spawnFloatText("踩头破翼!", e.x, e.y - 84, "#9efad4");
+        if (!reduced && preferences.shake) this.cameras.main.shake(140, 0.008);
+      }
       landed++;
       if (e.hp <= 0) {
         this.onEnemyDefeated(e, now);
@@ -2220,6 +2429,103 @@ class Journey extends Phaser.Scene {
       if (inRange(p.x, p.y - 22) && this.skills.claim(hit, `prop:${p.id}`)) {
         this.triggerProp(p.id, now);
         landed++;
+      }
+    }
+    const pillarBreak = isArmorBreakingMove(
+      move.kind,
+      hit.skill,
+      streakBreak,
+      riposteReady,
+    );
+    for (const fp of this.frostPillars) {
+      if (fp.state !== "standing") continue;
+      if (inRange(fp.x, fp.y - 28) && this.skills.claim(hit, fp.id)) {
+        const res = hitFrostPillar(fp, hit.facing, pillarBreak, now);
+        spark(fp.x, fp.y - 28);
+        landed++;
+        if (res === "launched") {
+          sfx.play("shieldBreak");
+          this.hitPause = Math.max(this.hitPause, 0.06);
+          this.spawnFloatText("冰块抽射!", fp.x, fp.y - 78, "#9ef6ff");
+        } else {
+          sfx.play("elfShieldClang");
+          this.spawnFloatText("冰柱裂纹!", fp.x, fp.y - 74, "#d8faff");
+        }
+      }
+    }
+    let chimeBellBounced = false;
+    for (const bell of this.chimeBells) {
+      if (bell.state !== "hostile") continue;
+      const bellNear =
+        inRange(bell.x, bell.y + 24) ||
+        (pogo
+          ? Math.abs(bell.x - this.x) < hit.reach + 38 &&
+            bell.y >= this.y - 38 &&
+            bell.y <= this.y + hit.height + 38
+          : Math.hypot(bell.x - this.x, bell.y - (this.y - 26)) <=
+              Math.max(66, hit.reach + 28) &&
+            (hit.bothSides || (bell.x - this.x) * hit.facing >= -32));
+      if (!bellNear || !this.skills.claim(hit, bell.id)) continue;
+      const sylph = this.enemies.find(
+        (cand) => cand.id === bell.sourceId && cand.hp > 0,
+      );
+      const res = ringChimeBell(bell, sylph, now);
+      if (res.damage <= 0) continue;
+      landed++;
+      chimeBellBounced = true;
+      spark(bell.x, bell.y);
+      this.vy = -515;
+      this.jumpCuttable = true;
+      this.onGround = false;
+      this.groundIndex = -1;
+      this.lastGround = -999;
+      this.launchAt = now;
+      this.airJumps = Math.max(this.airJumps, 1);
+      this.skills.restoreAir("rise");
+      this.skillArt.wave(bell.x, bell.y, now, 0.72, false);
+      sfx.play("bead", 980);
+      if (sylph) {
+        const pulseDir = Math.sign(sylph.x - bell.x) || hit.facing;
+        this.chimePulses.push({
+          id: `cp-${++this.projSerial}`,
+          fromX: bell.x,
+          fromY: bell.y,
+          toX: sylph.x,
+          toY: sylph.y - 30,
+          born: now,
+          expiresAt: now + 0.35,
+          wingBreak: res.wingBreak,
+        });
+        for (let k = 0; k < res.damage && sylph.hp > 0; k++) {
+          hurtCreature(sylph, now, pulseDir, k === 0 ? 34 : 10, true);
+        }
+        if (sylph.hp > 0 && res.wingBreak) {
+          crashChimeSylph(sylph, now, CHIME_CRASH_RESONANCE_STAGGER, pulseDir);
+          sfx.play("shieldBreak");
+          this.hitPause = Math.max(this.hitPause, 0.08);
+          if (!reduced && preferences.shake)
+            this.cameras.main.shake(150, 0.0085);
+          this.spawnFloatText("和鸣破翼!", sylph.x, sylph.y - 88, "#ffe89c");
+        } else if (sylph.hp > 0) {
+          this.spawnFloatText("清音反震 -1!", bell.x, bell.y - 44, "#9efad4");
+        }
+        if (sylph.hp <= 0) this.onEnemyDefeated(sylph, now);
+      }
+    }
+    for (const pm of this.prismMirrors) {
+      if (pm.state !== "hostile") continue;
+      const nearMirror =
+        inRange(pm.x, pm.y + 20) ||
+        (Math.hypot(pm.x - this.x, pm.y - (this.y - 26)) <=
+          Math.max(66, hit.reach + 26) &&
+          (hit.bothSides || (pm.x - this.x) * hit.facing >= -30));
+      if (!nearMirror || !this.skills.claim(hit, pm.id)) continue;
+      if (flipPrismMirror(pm, now)) {
+        landed++;
+        spark(pm.x, pm.y);
+        sfx.play("bead", 1060);
+        this.skillArt.wave(pm.x, pm.y, now, 0.58, false);
+        this.spawnFloatText("镜面反转 · 回光锁定!", pm.x, pm.y - 40, "#ffe48a");
       }
     }
     if (riposteUsed) {
@@ -2281,7 +2587,7 @@ class Journey extends Phaser.Scene {
         toast("剑舞练习完成！光影不提供奖励，可随时重复练习。");
       }
     }
-    if (pogo && (landed > 0 || bodies > 0)) {
+    if (pogo && (landed > 0 || bodies > 0) && !chimeBellBounced) {
       this.vy = -495;
       this.jumpCuttable = true;
       this.onGround = false;
@@ -2688,7 +2994,10 @@ class Journey extends Phaser.Scene {
     if (
       !this.onGround &&
       this.guidePoint.y > this.y + 45 &&
-      sampleWind(this.x, this.y, this.clock, this.windTurns).lift > 1000
+      sampleWind(this.x, this.y, this.clock, this.windTurns).lift +
+        sampleChimeUpdrafts(this.chimeUpdrafts, this.x, this.y, this.clock)
+          .lift >
+        1000
     )
       return { ...this.guidePoint, action: "S / ↓ · 收身离开上升风" };
     return this.guidePoint;
@@ -3325,6 +3634,54 @@ class Journey extends Phaser.Scene {
     const previousX = this.x;
     const locked = this.doll.state.active;
     const snared = !locked && now < this.snaredUntil;
+    const stunned = !locked && now < this.stunnedUntil;
+    const frozen = !locked && !stunned && now < this.frozenUntil;
+    const deflected =
+      !locked && !stunned && !frozen && now < this.deflectedUntil;
+    if (stunned) {
+      this.pressed("ATTACK");
+      this.pressed("PARRY");
+      this.pressed("T");
+      this.pressed("F");
+      this.pressed("SPACE");
+      this.pressed("SHIFT");
+      this.pressed("V");
+    }
+    if (frozen) {
+      this.pressed("PARRY");
+      this.pressed("T");
+      this.pressed("F");
+      this.pressed("V");
+      if (
+        this.pressed("SPACE") ||
+        this.pressed("SHIFT") ||
+        this.pressed("ATTACK")
+      ) {
+        this.freezeStruggleCount += 1;
+        this.freezeStruggleAt = now;
+        this.effects.burst(this.x, this.y - 28, now, "hit", reduced);
+        if (this.freezeStruggleCount >= FROST_STRUGGLE_HITS) {
+          this.frozenUntil = -999;
+          this.freezeImmuneUntil = now + FROST_FREEZE_IMMUNE;
+          this.freezeBreakAt = now;
+          this.freezeStruggleCount = 0;
+          this.effects.burst(this.x, this.y - 28, now, "awaken", reduced);
+          this.skillArt.wave(this.x, this.y - 28, now, 0.9, false);
+          sfx.play("shieldBreak");
+          this.spawnFloatText("碎冰爆发!", this.x, this.y - 82, "#c0f6ff");
+          this.damageEnemiesInRadius(this.x, this.y - 24, 115, 1, 55, now);
+          render();
+        } else {
+          sfx.play("elfShieldClang");
+          this.spawnFloatText(
+            `碎冰 ${this.freezeStruggleCount}/${FROST_STRUGGLE_HITS}`,
+            this.x,
+            this.y - 76,
+            "#9ef6ff",
+          );
+        }
+      }
+    }
     if (locked) {
       const jump = this.pressed("SPACE"),
         dash = this.pressed("SHIFT");
@@ -3353,7 +3710,14 @@ class Journey extends Phaser.Scene {
     // Every press is handed to the runtime, which holds it until it can start:
     // through a swing, a dash or the tail of a stagger.
     for (const id of SKILL_IDS) {
-      if (!this.pressed(SKILLS[id].key) || locked) continue;
+      if (
+        !this.pressed(SKILLS[id].key) ||
+        locked ||
+        stunned ||
+        frozen ||
+        deflected
+      )
+        continue;
       if (snared && (id === "branch" || id === "rise")) {
         toast("已被魔链禁锢 · 连按 空格 / Shift 挣脱，或右键弹反破链");
         continue;
@@ -3368,7 +3732,7 @@ class Journey extends Phaser.Scene {
           `${SKILLS[id].name} · ${skillBlockText(this.skills.reason(id, input), this.skills.cooldowns[id])}`,
         );
     }
-    if (!locked && this.pressed("PARRY")) {
+    if (!locked && !stunned && !frozen && !deflected && this.pressed("PARRY")) {
       // The guard cuts a sword swing short; a skill has to finish first.
       const a = this.skills.active;
       if (a && MOVES[a.skill].kind === "attack") this.skills.cancel();
@@ -3376,6 +3740,9 @@ class Journey extends Phaser.Scene {
     }
     if (
       !locked &&
+      !stunned &&
+      !frozen &&
+      !deflected &&
       (this.pressed("ATTACK") ||
         (this.arena && this.down("ATTACK") && !this.skills.pending))
     )
@@ -3536,7 +3903,14 @@ class Journey extends Phaser.Scene {
     // A sword swing never stops a jump; a skill does until its hit lands.
     const canJump =
       !moving || moving.kind === "attack" || this.skills.allows("jump");
-    if (!locked && !snared && this.pressed("SPACE") && canJump) {
+    if (
+      !locked &&
+      !snared &&
+      !stunned &&
+      !frozen &&
+      this.pressed("SPACE") &&
+      canJump
+    ) {
       if (moving?.kind === "skill") this.skills.cancel();
       if (
         (this.down("S") || this.down("DOWN")) &&
@@ -3569,6 +3943,8 @@ class Journey extends Phaser.Scene {
     }
     if (
       !locked &&
+      !stunned &&
+      !frozen &&
       !this.skillPose &&
       this.pressed("V") &&
       now - this.healAt > 0.7
@@ -3589,7 +3965,7 @@ class Journey extends Phaser.Scene {
       }
     }
     const move =
-      locked || snared
+      locked || snared || stunned || frozen || deflected
         ? 0
         : Number(this.down("D") || this.down("RIGHT")) -
           Number(this.down("A") || this.down("LEFT"));
@@ -3607,10 +3983,21 @@ class Journey extends Phaser.Scene {
     this.previousMove = move;
     if (move && !this.skills.active && now - this.attackAt > 0.23)
       this.facing = move;
-    if (!locked && !snared && this.pressed("SHIFT")) this.dashInputAt = now;
+    if (
+      !locked &&
+      !snared &&
+      !stunned &&
+      !frozen &&
+      !deflected &&
+      this.pressed("SHIFT")
+    )
+      this.dashInputAt = now;
     const stats = this.stats;
     if (
       !snared &&
+      !stunned &&
+      !frozen &&
+      !deflected &&
       now - this.dashInputAt < 0.2 &&
       now - this.dashAt > stats.dashCooldown &&
       this.skills.allows("dash")
@@ -3628,9 +4015,20 @@ class Journey extends Phaser.Scene {
     }
     this.wasDashing = dash;
     const inCombat = this.inEncounter || !!this.arena;
-    const wind = inCombat
+    const baseWind = inCombat
       ? { x: 0, lift: 0, zone: undefined }
       : sampleWind(this.x, this.y, now, this.windTurns);
+    const updraft = sampleChimeUpdrafts(
+      this.chimeUpdrafts,
+      this.x,
+      this.y,
+      now,
+    );
+    const wind = {
+      x: baseWind.x,
+      lift: baseWind.lift + updraft.lift,
+      zone: baseWind.zone,
+    };
     if (!inCombat && wind.zone?.lift && wind.zone.lift > 1000) {
       if (this.windRide?.id !== wind.zone.id)
         this.windRide = { id: wind.zone.id, y: this.y };
@@ -3671,15 +4069,17 @@ class Journey extends Phaser.Scene {
     }
     this.vx = locked
       ? this.doll.drag(this.vx, dt, this.onGround)
-      : snared
+      : snared || stunned || frozen
         ? this.vx * Math.exp(-dt * 18)
         : now < this.shoveUntil
           ? this.shoveVx
-          : dash
-            ? this.facing * 760
-            : this.vx +
-              Phaser.Math.Clamp(targetSpeed - this.vx, -3200 * dt, 3200 * dt);
-    if (!locked && now - this.jumpAt < 0.16) {
+          : deflected
+            ? this.vx * Math.exp(-dt * 9)
+            : dash
+              ? this.facing * 760
+              : this.vx +
+                Phaser.Math.Clamp(targetSpeed - this.vx, -3200 * dt, 3200 * dt);
+    if (!locked && !stunned && !frozen && now - this.jumpAt < 0.16) {
       if (this.onGround || now - this.lastGround < 0.15) {
         this.effects.burst(this.x, this.y, now, "jump", reduced);
         this.launchAt = now;
@@ -3725,8 +4125,12 @@ class Journey extends Phaser.Scene {
     ) {
       this.vy *= Math.pow(0.24, dt * 8);
     }
-    if (!locked && this.pressed("T")) this.bindInputAt = now;
+    if (!locked && !stunned && !frozen && !deflected && this.pressed("T"))
+      this.bindInputAt = now;
     if (
+      !stunned &&
+      !frozen &&
+      !deflected &&
       now - this.bindInputAt < 0.2 &&
       now - this.bindAt > stats.bindCooldown &&
       this.skills.allows("bind")
@@ -3837,10 +4241,42 @@ class Journey extends Phaser.Scene {
             260,
           );
           let bindResisted = false;
+          let witchAegisDeflected = false;
           if (t) {
             this.bindTarget = { x: t.x, y: t.y - 15 };
             this.effects.burst(t.x, t.y - 15, now, "bind", reduced);
             if (t.enemy) {
+              if (isRiftWitch(t.enemy)) {
+                const hitDir = t.enemy.x >= this.x ? 1 : -1;
+                const aegis = resolveRiftWitchAegisHit(
+                  t.enemy,
+                  now,
+                  hitDir,
+                  true,
+                );
+                if (aegis === "deflected") {
+                  witchAegisDeflected = true;
+                  bindResisted = true;
+                  this.triggerHeroDeflect(t.enemy, now);
+                } else if (aegis === "shattered") {
+                  sfx.play("shieldBreak");
+                  this.effects.burst(
+                    t.enemy.x,
+                    t.enemy.y - 36,
+                    now,
+                    "defeat",
+                    reduced,
+                  );
+                  this.spawnFloatText(
+                    "破盾 · 失衡!",
+                    t.enemy.x,
+                    t.enemy.y - 84,
+                    "#ffd280",
+                  );
+                  if (!reduced && preferences.shake)
+                    this.cameras.main.shake(150, 0.0085);
+                }
+              }
               if (t.enemy.elite === "elf-shield") {
                 t.enemy.elfShieldBrokenUntil = Math.max(
                   t.enemy.elfShieldBrokenUntil ?? 0,
@@ -3861,31 +4297,33 @@ class Journey extends Phaser.Scene {
                 t.enemy.token = false;
                 resetEliteCombatState(t.enemy);
               }
-              if (isMajorOrLegionElite(t.enemy.elite)) {
-                if (now < (t.enemy.bindReadyAt ?? -999)) {
-                  bindResisted = true;
+              if (!witchAegisDeflected) {
+                if (isMajorOrLegionElite(t.enemy.elite)) {
+                  if (now < (t.enemy.bindReadyAt ?? -999)) {
+                    bindResisted = true;
+                    this.spawnFloatText(
+                      "藤缚抗性",
+                      t.enemy.x,
+                      t.enemy.y - 68,
+                      "#c6e8a6",
+                    );
+                  } else {
+                    t.enemy.bound = now + 2.0;
+                    t.enemy.bindReadyAt = now + 4.5;
+                  }
+                } else {
+                  t.enemy.bound = now + 3;
+                }
+                if (stats.synergyRootQuake && t.enemy.hp > 0) {
+                  hurtCreature(t.enemy, now, this.facing, 12, true);
                   this.spawnFloatText(
-                    "藤缚抗性",
+                    "根脉震颤!",
                     t.enemy.x,
                     t.enemy.y - 68,
-                    "#c6e8a6",
+                    "#d0f0a8",
                   );
-                } else {
-                  t.enemy.bound = now + 2.0;
-                  t.enemy.bindReadyAt = now + 4.5;
+                  if (t.enemy.hp <= 0) this.onEnemyDefeated(t.enemy, now);
                 }
-              } else {
-                t.enemy.bound = now + 3;
-              }
-              if (stats.synergyRootQuake && t.enemy.hp > 0) {
-                hurtCreature(t.enemy, now, this.facing, 12, true);
-                this.spawnFloatText(
-                  "根脉震颤!",
-                  t.enemy.x,
-                  t.enemy.y - 68,
-                  "#d0f0a8",
-                );
-                if (t.enemy.hp <= 0) this.onEnemyDefeated(t.enemy, now);
               }
             }
             if (t.platform) t.platform.frozen = now + 5;
@@ -3898,11 +4336,13 @@ class Journey extends Phaser.Scene {
             this.spawnFloatText("净化毒池!", this.x, this.y - 72, "#a8f7dc");
           toast(
             t?.enemy
-              ? bindResisted
-                ? "高阶敌影触发藤缚抗性 · 破盾与打断仍生效"
-                : isMajorOrLegionElite(t.enemy.elite)
-                  ? "藤蔓缠住了强敌 · 2 秒"
-                  : "藤蔓轻轻缠住了影子 · 3 秒"
+              ? witchAegisDeflected
+                ? "藤缚削减一层固有防卫 · 再用战技或重斩破盾！"
+                : bindResisted
+                  ? "高阶敌影触发藤缚抗性 · 破盾与打断仍生效"
+                  : isMajorOrLegionElite(t.enemy.elite)
+                    ? "藤蔓缠住了强敌 · 2 秒"
+                    : "藤蔓轻轻缠住了影子 · 3 秒"
               : t?.platform
                 ? "藤蔓托住了玻璃平台 · 5 秒"
                 : "藤蔓净化了地面毒露 · 恢复安全区",
@@ -3999,6 +4439,24 @@ class Journey extends Phaser.Scene {
           detectedWall = { side: -1, x: seal.left - 15 };
         else if (sealed === seal.right && move > 0)
           detectedWall = { side: 1, x: seal.right + 15 };
+      }
+    }
+    if (
+      !dash &&
+      !frozen &&
+      now - this.dashAt >= 0.18 &&
+      now - this.blinkAt >= 0.12
+    ) {
+      for (const fp of this.frostPillars) {
+        if (fp.state !== "standing" || Math.abs(this.y - fp.y) >= 52) continue;
+        const dist = this.x - fp.x;
+        const minSep = 26;
+        if (Math.abs(dist) < minSep) {
+          const pushDir =
+            dist === 0 ? (previousX <= fp.x ? -1 : 1) : Math.sign(dist);
+          this.x = fp.x + pushDir * minSep;
+          if (this.vx * pushDir < 0) this.vx = 0;
+        }
       }
     }
     if (skillStep.launch !== null) {
@@ -4169,6 +4627,8 @@ class Journey extends Phaser.Scene {
         ? swing.id
         : undefined;
     view.snared = this.snared;
+    view.frozen = this.frozen;
+    view.chilled = this.chilled;
     view.parrying =
       !this.doll.state.active &&
       swing?.skill === "parry" &&
@@ -4196,8 +4656,14 @@ class Journey extends Phaser.Scene {
         const before = e.phase;
         const isKnightCleave =
           e.elite === "knight" && e.knightSkill === "cleave";
-        if (
-          stepCreature(e, now, dt, view, events) &&
+        const isFrostSlam =
+          isFrostWarden(e) &&
+          (e.frostSkill === "slam" || e.frostLastSkill === "slam");
+        const wasHeroFrozen = this.frozen;
+        const prevHurtAt = this.hurtAt;
+        const hitConnected = stepCreature(e, now, dt, view, events);
+        const parried =
+          hitConnected &&
           this.damage(
             false,
             this.x - e.x,
@@ -4208,10 +4674,26 @@ class Journey extends Phaser.Scene {
               direction: e.attackDir,
               instance: `${e.id}:strike:${e.phaseAt}`,
             },
-            true,
-            isKnightCleave ? 2 : 1,
-          )
+            !isFrostSlam,
+            isKnightCleave || (isFrostSlam && wasHeroFrozen) ? 2 : 1,
+          );
+        if (
+          hitConnected &&
+          !parried &&
+          isFrostWarden(e) &&
+          this.hurtAt !== prevHurtAt
         ) {
+          if (isFrostSlam && wasHeroFrozen) {
+            this.frozenUntil = -999;
+            this.freezeBreakAt = now;
+            this.freezeImmuneUntil = now + 2.5;
+            this.freezeStruggleCount = 0;
+            this.spawnFloatText("碎冰重创 -2!", this.x, this.y - 88, "#ff9eb0");
+          } else {
+            this.applyHeroFrost(now);
+          }
+        }
+        if (parried) {
           const parriedThunder = e.elite === "thunder" && !!e.thunderSlash;
           staggerCreature(e, now, e.x < this.x ? -1 : 1);
           if (isKnightCleave) {
@@ -4238,6 +4720,23 @@ class Journey extends Phaser.Scene {
             e.elfBash = false;
             this.energy = Math.min(100, this.energy + 10);
             this.spawnFloatText("破盾弹反!", e.x, e.y - 78, "#9ef5c8");
+            sfx.play("shieldBreak");
+          } else if (e.elite === "rift-sword" || e.elite === "rift-saber") {
+            this.energy = Math.min(100, this.energy + 10);
+            this.spawnFloatText(
+              e.elite === "rift-sword" ? "暗渊破势!" : "居合弹破!",
+              e.x,
+              e.y - 80,
+              e.elite === "rift-sword" ? "#d8a8ff" : "#ff8da8",
+            );
+            sfx.play("shieldBreak");
+          } else if (isFrostWarden(e)) {
+            this.energy = Math.min(100, this.energy + 10);
+            this.spawnFloatText("寒戟弹破!", e.x, e.y - 82, "#9ef6ff");
+            sfx.play("shieldBreak");
+          } else if (isChimeSylph(e)) {
+            this.energy = Math.min(100, this.energy + 12);
+            this.spawnFloatText("破翼弹反!", e.x, e.y - 82, "#9efad4");
             sfx.play("shieldBreak");
           }
         }
@@ -4577,6 +5076,405 @@ class Journey extends Phaser.Scene {
           hit: false,
           sourceId: ev.enemy.id,
         });
+      } else if (ev.kind === "rift-wave") {
+        this.projectiles.push({
+          id: `rwave-${++this.projSerial}`,
+          x: ev.x,
+          y: ev.y,
+          vx: ev.vx,
+          vy: ev.vy,
+          radius: !ev.fast ? 18 : 22,
+          born: now,
+          life: !ev.fast ? 1.15 : 1.55,
+          elfBladeWave: true,
+          facing: Math.sign(ev.vx) || 1,
+          sourceId: ev.enemy.id,
+          damage: 1,
+          color: !ev.fast ? 0xff4d73 : 0xa855f7,
+        });
+        sfx.play("heavySlash");
+      } else if (ev.kind === "rift-iai") {
+        sfx.play("thunderSlash");
+        this.effects.burst(
+          (ev.fromX + ev.toX) * 0.5,
+          ev.y,
+          now,
+          "hit",
+          reduced,
+          Math.sign(ev.toX - ev.fromX) || 1,
+        );
+        this.skillArt.wave(ev.fromX, ev.y + 18, now, 0.85, false);
+        if (!reduced && preferences.shake) this.cameras.main.shake(95, 0.0055);
+      } else if (ev.kind === "rift-leap-wave") {
+        sfx.play("knightCleave");
+        if (!reduced && preferences.shake) this.cameras.main.shake(120, 0.0065);
+        this.effects.burst(ev.x, ev.y - 24, now, "hit", reduced, ev.dir);
+        this.skillArt.wave(ev.x, ev.y - 16, now, 0.85, false);
+        this.groundWaves.push({
+          id: `rlwave-${++this.projSerial}`,
+          x: ev.x,
+          y: ev.y,
+          vx: ev.dir * 420,
+          radius: 30,
+          height: 44,
+          born: now,
+          life: 0.85,
+          color: 0xf43f5e,
+        });
+      } else if (ev.kind === "rift-guard-counter") {
+        const dir = ev.enemy.dir || 1;
+        sfx.play("elfShieldClang");
+        this.effects.burst(ev.x, ev.y, now, "hit", reduced, dir);
+        this.spawnFloatText("暗渊反刺!", ev.x, ev.y - 46, "#d8a8ff");
+      } else if (ev.kind === "witch-fireball") {
+        sfx.play("lotusShot");
+        this.effects.burst(
+          ev.x,
+          ev.y,
+          now,
+          "hit",
+          reduced,
+          Math.sign(ev.vx) || 1,
+        );
+        this.projectiles.push({
+          id: `wfire-${++this.projSerial}`,
+          x: ev.x,
+          y: ev.y,
+          vx: ev.vx,
+          vy: ev.vy,
+          radius: 13,
+          born: now,
+          life: 3.2,
+          damage: 1,
+          fireball: true,
+          color: 0xff8c42,
+        });
+      } else if (ev.kind === "witch-bind") {
+        sfx.play("knightChain");
+        this.witchHazards.push({
+          id: `wbind-${++this.projSerial}`,
+          kind: "witch-bind",
+          x: ev.x,
+          y: ev.y,
+          radius: ev.radius,
+          born: now,
+          at: now,
+          end: now + 0.55,
+          hit: false,
+          sourceId: ev.enemy.id,
+        });
+      } else if (ev.kind === "witch-explosion") {
+        sfx.play("explode");
+        if (!reduced && preferences.shake) this.cameras.main.shake(190, 0.011);
+        this.witchHazards.push({
+          id: `wexp-${++this.projSerial}`,
+          kind: "witch-explosion",
+          x: ev.x,
+          y: ev.y,
+          radius: ev.radius,
+          born: now,
+          at: now,
+          end: now + 0.65,
+          hit: false,
+          sourceId: ev.enemy.id,
+        });
+      } else if (ev.kind === "frost-pillar-summon") {
+        const sealBounds = this.encounterSeal() ?? {
+          left: Math.max(20, ev.enemy.minX),
+          right: Math.min(WORLD_WIDTH - 20, ev.enemy.maxX),
+        };
+        sfx.play("bossSlam");
+        const created = spawnFrostPillars(
+          this.frostPillars,
+          ev.x,
+          ev.y,
+          ev.dir,
+          ev.count,
+          now,
+          ev.enemy.id,
+          sealBounds,
+          () => `fp-${++this.projSerial}`,
+        );
+        for (const fp of created) {
+          this.effects.burst(fp.x, fp.y - 24, now, "hit", reduced);
+        }
+      } else if (ev.kind === "frost-slam-wave") {
+        sfx.play("knightCleave");
+        if (!reduced && preferences.shake) this.cameras.main.shake(150, 0.008);
+        this.effects.burst(ev.x, ev.y - 24, now, "hit", reduced, ev.dir);
+        this.groundWaves.push({
+          id: `fwave-${++this.projSerial}`,
+          x: ev.x,
+          y: ev.y,
+          vx: ev.dir * 380,
+          radius: 32,
+          height: 46,
+          born: now,
+          life: 0.72,
+          color: 0x7ee8ff,
+          frostWave: true,
+        });
+        for (let fi = this.frostPillars.length - 1; fi >= 0; fi--) {
+          const fp = this.frostPillars[fi];
+          if (fp.state !== "standing" || Math.abs(fp.x - ev.x) > 360) continue;
+          this.effects.burst(fp.x, fp.y - 28, now, "defeat", reduced);
+          for (const wdir of [-1, 1] as const) {
+            this.groundWaves.push({
+              id: `fpwave-${++this.projSerial}`,
+              x: fp.x + wdir * 16,
+              y: fp.y,
+              vx: wdir * 360,
+              radius: 26,
+              height: 42,
+              born: now,
+              life: 0.65,
+              color: 0x7ee8ff,
+              frostWave: true,
+            });
+          }
+          this.frostPillars.splice(fi, 1);
+        }
+      } else if (ev.kind === "chime-bell-summon") {
+        const sealBounds = this.encounterSeal() ?? {
+          left: Math.max(20, ev.enemy.minX - 120),
+          right: Math.min(WORLD_WIDTH - 20, ev.enemy.maxX + 120),
+        };
+        sfx.play("bead", 880);
+        const created = spawnChimeBells(
+          this.chimeBells,
+          ev.x,
+          ev.floor,
+          now,
+          ev.enemy.id,
+          sealBounds,
+          () => `cb-${++this.projSerial}`,
+        );
+        for (const cb of created) {
+          this.effects.burst(cb.x, cb.y, now, "collect", reduced);
+        }
+      } else if (ev.kind === "chime-wind-fan") {
+        this.projectiles.push({
+          id: `cwn-${++this.projSerial}`,
+          x: ev.x,
+          y: ev.y,
+          vx: ev.vx,
+          vy: ev.vy,
+          radius: 10,
+          born: now,
+          life: 2.8,
+          chimeNote: true,
+          sourceId: ev.enemy.id,
+          damage: 1,
+          color: 0x9efad4,
+        });
+      } else if (ev.kind === "chime-updraft") {
+        spawnChimeUpdraft(
+          this.chimeUpdrafts,
+          ev.x,
+          ev.floor,
+          now,
+          () => `cu-${++this.projSerial}`,
+        );
+        this.effects.burst(ev.x, ev.floor - 28, now, "jump", reduced);
+        sfx.play("jump");
+      } else if (ev.kind === "chime-chord-burst") {
+        sfx.play("bossSlam");
+        this.effects.burst(ev.x, ev.y, now, "hit", reduced);
+        this.skillArt.wave(ev.x, ev.y, now, 1.05, false);
+        if (!reduced && preferences.shake) this.cameras.main.shake(125, 0.007);
+        const dist = Math.hypot(this.x - ev.x, this.y - 28 - ev.y);
+        if (dist <= ev.radius) {
+          const dir = this.x < ev.x ? -1 : 1;
+          this.damage(
+            false,
+            dir,
+            {
+              kind: "flying",
+              sourceX: ev.x,
+              sourceY: ev.y,
+              direction: dir,
+              instance: `cchord:${ev.enemy.id}:${Math.floor(now * 100)}`,
+            },
+            false,
+            1,
+          );
+        }
+        const bursts = detonateHostileChimeBells(this.chimeBells, now);
+        for (const b of bursts) {
+          this.effects.burst(b.x, b.y, now, "hit", reduced);
+          if (Math.hypot(this.x - b.x, this.y - 28 - b.y) <= b.radius) {
+            const dir = this.x < b.x ? -1 : 1;
+            this.damage(
+              false,
+              dir,
+              {
+                kind: "flying",
+                sourceX: b.x,
+                sourceY: b.y,
+                direction: dir,
+                instance: `cbellburst:${Math.floor(b.x)}:${Math.floor(now * 100)}`,
+              },
+              false,
+              1,
+            );
+          }
+        }
+      } else if (ev.kind === "prism-mirror-deploy") {
+        const sealBounds = this.encounterSeal() ?? {
+          left: Math.max(20, ev.enemy.minX - 120),
+          right: Math.min(WORLD_WIDTH - 20, ev.enemy.maxX + 120),
+        };
+        sfx.play("bead", 940);
+        const created = spawnPrismMirrors(
+          this.prismMirrors,
+          ev.x,
+          ev.floor,
+          ev.count,
+          now,
+          ev.enemy.id,
+          sealBounds,
+          () => `pm-${++this.projSerial}`,
+        );
+        for (const pm of created) {
+          this.effects.burst(pm.x, pm.y, now, "collect", reduced);
+        }
+      } else if (ev.kind === "prism-needle") {
+        this.projectiles.push({
+          id: `pn-${++this.projSerial}`,
+          x: ev.x,
+          y: ev.y,
+          vx: ev.vx,
+          vy: ev.vy,
+          radius: 8,
+          born: now,
+          life: 2.6,
+          prismNeedle: true,
+          sourceId: ev.enemy.id,
+          damage: 1,
+          color: 0x9ef4ff,
+        });
+      } else if (ev.kind === "prism-blink") {
+        sfx.play("blink");
+        this.effects.burst(ev.fromX, ev.y, now, "collect", reduced);
+        this.effects.burst(ev.toX, ev.y, now, "collect", reduced);
+        const sealBounds = this.encounterSeal() ?? {
+          left: Math.max(20, ev.enemy.minX - 120),
+          right: Math.min(WORLD_WIDTH - 20, ev.enemy.maxX + 120),
+        };
+        spawnPrismMirrors(
+          this.prismMirrors,
+          ev.fromX,
+          ev.floor,
+          1,
+          now,
+          ev.enemy.id,
+          sealBounds,
+          () => `pm-${++this.projSerial}`,
+        );
+      } else if (ev.kind === "prism-beam-fire") {
+        const sourceMirrors = this.prismMirrors.filter(
+          (m) => m.sourceId === ev.enemy.id && now < m.expiresAt,
+        );
+        const path = computePrismBeamPath(
+          { x: ev.fromX, y: ev.fromY },
+          sourceMirrors,
+          { x: ev.targetX, y: ev.targetY },
+        );
+        if (path.hitsWeaver) {
+          const double = path.reflectedCount >= 2;
+          this.prismBeams.push({
+            id: `pbeam-${++this.projSerial}`,
+            points: path.points,
+            born: now,
+            expiresAt: now + 0.36,
+            kind: double ? "double-reflect" : "single-reflect",
+          });
+          for (const m of sourceMirrors) {
+            if (m.state === "reflected") m.expiresAt = now + 0.35;
+          }
+          const e = ev.enemy;
+          const dmg = double ? 4 : 2;
+          const dir = Math.sign(e.x - this.x) || 1;
+          for (let k = 0; k < dmg && e.hp > 0; k++) {
+            hurtCreature(e, now, dir, k === 0 ? 45 : 10, true);
+          }
+          if (e.hp > 0) {
+            overheatPrismWeaver(
+              e,
+              now,
+              double ? PRISM_OVERHEAT_DOUBLE : PRISM_OVERHEAT_SINGLE,
+              dir,
+            );
+          }
+          this.effects.burst(e.x, e.y - 32, now, "hit", reduced, dir);
+          this.skillArt.impact(e.x, e.y - 32, now, dir, 1);
+          sfx.play("shieldBreak");
+          if (!reduced) {
+            this.hitPause = Math.max(this.hitPause, double ? 0.095 : 0.065);
+            if (preferences.shake)
+              this.cameras.main.shake(
+                double ? 170 : 120,
+                double ? 0.01 : 0.007,
+              );
+          }
+          this.spawnFloatText(
+            double ? "双镜回光 -4!" : "折镜回光 -2!",
+            e.x,
+            e.y - 88,
+            "#ffe48a",
+          );
+          if (e.hp <= 0) this.onEnemyDefeated(e, now);
+        } else {
+          sfx.play("thunderSlash");
+          this.prismBeams.push({
+            id: `pbeam-${++this.projSerial}`,
+            points: path.points,
+            born: now,
+            expiresAt: now + 0.28,
+            kind: "hostile",
+          });
+          if (beamHitsPoint(path.points, this.x, this.y - 28, 28)) {
+            const dir = this.x < ev.fromX ? -1 : 1;
+            const parried = this.damage(
+              false,
+              dir,
+              {
+                kind: "flying",
+                sourceX: ev.fromX,
+                sourceY: ev.fromY,
+                direction: dir,
+                instance: `pbeam:${ev.enemy.id}:${Math.floor(now * 100)}`,
+              },
+              true,
+              1,
+            );
+            if (parried) {
+              const e = ev.enemy;
+              this.prismBeams.push({
+                id: `pbeam-parry-${++this.projSerial}`,
+                points: [
+                  { x: this.x, y: this.y - 28 },
+                  { x: e.x, y: e.y - 32 },
+                ],
+                born: now,
+                expiresAt: now + 0.34,
+                kind: "parry-reflect",
+              });
+              const rdir = Math.sign(e.x - this.x) || 1;
+              for (let k = 0; k < 2 && e.hp > 0; k++) {
+                hurtCreature(e, now, rdir, k === 0 ? 40 : 10, true);
+              }
+              if (e.hp > 0) {
+                overheatPrismWeaver(e, now, PRISM_PARRY_STAGGER, rdir);
+              }
+              this.energy = Math.min(100, this.energy + 15);
+              sfx.play("shieldBreak");
+              this.effects.burst(e.x, e.y - 32, now, "hit", reduced, rdir);
+              this.spawnFloatText("极限弹光 -2!", e.x, e.y - 88, "#9ef8ff");
+              if (e.hp <= 0) this.onEnemyDefeated(e, now);
+            }
+          }
+        }
       }
     }
     this.stepPrincess(now, dt);
@@ -5530,8 +6428,11 @@ class Journey extends Phaser.Scene {
               e.phase === "windup" &&
               e.elfChantMode === "buff";
             const breaksShield =
-              e.elite === "elf-shield" ? !!p.armorBreak : true;
+              e.elite === "elf-shield" || isRiftWitch(e)
+                ? !!p.armorBreak
+                : true;
             let blocked = false;
+            let deflected = false;
             for (let k = 0; k < p.damage && e.hp > 0; k++) {
               const r = hurtCreature(
                 e,
@@ -5540,8 +6441,9 @@ class Journey extends Phaser.Scene {
                 k === 0 ? 45 : 12,
                 breaksShield,
               );
-              if (r === "blocked") {
+              if (r === "blocked" || r === "deflected") {
                 blocked = k === 0;
+                deflected = r === "deflected" && k === 0;
                 break;
               }
             }
@@ -5553,6 +6455,26 @@ class Journey extends Phaser.Scene {
               dir,
               p.crescent ? 0.9 : 0.6,
             );
+            if (
+              isRiftWitch(e) &&
+              e.witchAegisShatterAt !== undefined &&
+              Math.abs(e.witchAegisShatterAt - now) < 0.01
+            ) {
+              sfx.play("shieldBreak");
+              this.effects.burst(e.x, e.y - 36, now, "defeat", reduced);
+              this.spawnFloatText("破盾 · 失衡!", e.x, e.y - 84, "#ffd280");
+              if (!reduced && preferences.shake)
+                this.cameras.main.shake(150, 0.0085);
+            }
+            if (deflected) {
+              sfx.play("elfShieldClang");
+              this.spawnFloatText("固有防卫削减!", e.x, e.y - 76, "#e8bdff");
+              if (!p.pierce) {
+                hitSomething = true;
+                break;
+              }
+              continue;
+            }
             if (blocked && e.elite === "elf-shield") {
               sfx.play("elfShieldClang");
               if (!p.pierce) {
@@ -5687,6 +6609,7 @@ class Journey extends Phaser.Scene {
       ) {
         w.hitPlayer = true;
         const dir = Math.sign(w.vx) || 1;
+        const prevHurtAt = this.hurtAt;
         this.damage(
           false,
           dir,
@@ -5699,6 +6622,9 @@ class Journey extends Phaser.Scene {
           },
           false,
         );
+        if (w.frostWave && this.hurtAt !== prevHurtAt) {
+          this.applyHeroFrost(now);
+        }
       }
     }
     stepVenomPools(this.venomPools, now);
@@ -5812,6 +6738,108 @@ class Journey extends Phaser.Scene {
       }
     }
     this.elfHazards = this.elfHazards.filter((h) => h.end >= now);
+    for (const h of this.witchHazards) {
+      if (h.hit || now < h.at || now > h.end) continue;
+      h.hit = true;
+      if (h.kind === "witch-bind") {
+        if (
+          !this.doll.state.active &&
+          now >= this.stunImmuneUntil &&
+          now - this.dashAt >= 0.22 &&
+          now - this.blinkAt >= 0.12 &&
+          Math.abs(this.x - h.x) <= h.radius &&
+          Math.abs(this.y - h.y) <= 84
+        ) {
+          this.stunnedUntil = now + WITCH_BIND_DURATION;
+          this.stunImmuneUntil = now + WITCH_BIND_DURATION + 3.5;
+          this.skills.cancel();
+          this.dashAt = -999;
+          this.vx = 0;
+          this.effects.burst(this.x, this.y - 30, now, "bind", reduced);
+          this.spawnFloatText("禁锢 3s!", this.x, this.y - 84, "#e8bdff");
+          toast("被星渊禁锢定身 3 秒！");
+          render();
+        }
+      } else {
+        this.effects.burst(h.x, h.y - 24, now, "defeat", reduced);
+        this.skillArt.wave(h.x, h.y - 16, now, 1.15, false);
+        if (
+          Math.abs(this.x - h.x) <= h.radius &&
+          Math.abs(this.y - h.y) <= 98
+        ) {
+          const dir = this.x < h.x ? -1 : 1;
+          this.damage(
+            false,
+            dir,
+            {
+              kind: "ground",
+              sourceX: h.x,
+              sourceY: h.y,
+              direction: dir,
+              instance: h.id,
+            },
+            false,
+            2,
+          );
+        }
+      }
+    }
+    this.witchHazards = this.witchHazards.filter((h) => h.end >= now);
+    const pillarStep = stepFrostPillars(
+      this.frostPillars,
+      dt,
+      now,
+      bounds,
+      targets,
+      { x: this.x, y: this.y },
+    );
+    for (const ph of pillarStep.hits) {
+      const e = ph.enemy;
+      for (let k = 0; k < 2 && e.hp > 0; k++) {
+        hurtCreature(e, now, ph.dir, k === 0 ? 65 : 14, true);
+      }
+      this.effects.burst(e.x, e.y - 30, now, "hit", reduced, ph.dir);
+      this.skillArt.impact(e.x, e.y - 30, now, ph.dir, 1);
+      if (isFrostWarden(e) && e.hp > 0) {
+        e.frostSkill = undefined;
+        e.windupDur = undefined;
+        e.warn = 0;
+        e.token = false;
+        e.phase = "recover";
+        e.phaseAt = now;
+        e.frostStaggerUntil = now + FROST_IMPACT_STAGGER;
+        e.cool = Math.max(e.cool, now + FROST_IMPACT_STAGGER);
+        this.spawnFloatText("冰块反撞 · 破核!", e.x, e.y - 84, "#9ef6ff");
+        sfx.play("shieldBreak");
+        if (!reduced) {
+          this.hitPause = Math.max(this.hitPause, 0.08);
+          if (preferences.shake) this.cameras.main.shake(150, 0.008);
+        }
+      } else {
+        sfx.play("heavyHit");
+        this.spawnFloatText("碎冰撞击 -2!", e.x, e.y - 74, "#bfefff");
+      }
+      if (e.hp <= 0) this.onEnemyDefeated(e, now);
+    }
+    for (const exp of pillarStep.expired) {
+      sfx.play("explode");
+      this.effects.burst(exp.x, exp.y - 24, now, "hit", reduced);
+      if (
+        exp.heroInRange &&
+        !this.doll.state.active &&
+        now - this.dashAt >= 0.22 &&
+        now - this.blinkAt >= 0.12
+      ) {
+        this.applyHeroFrost(now);
+      }
+    }
+    stepChimeEntities(
+      this.chimeBells,
+      this.chimeUpdrafts,
+      this.chimePulses,
+      now,
+    );
+    stepPrismEntities(this.prismMirrors, this.prismBeams, now);
     for (const pool of this.venomPools) {
       if (
         this.onGround &&
@@ -6089,6 +7117,15 @@ class Journey extends Phaser.Scene {
       this.snareStruggleAt = -999;
       this.snareBreakAt = -999;
       this.chilledUntil = -999;
+      this.deflectedUntil = -999;
+      this.deflectedAt = -999;
+      this.stunnedUntil = -999;
+      this.stunImmuneUntil = -999;
+      this.frozenUntil = -999;
+      this.freezeImmuneUntil = -999;
+      this.freezeStruggleAt = -999;
+      this.freezeBreakAt = -999;
+      this.freezeStruggleCount = 0;
       this.hp = this.maxHp;
       this.energy = 100;
       this.safe = { x: this.x, y: this.y };
@@ -6339,6 +7376,48 @@ class Journey extends Phaser.Scene {
       lotusMines: this.lotusMines,
       knightSnares: this.knightSnares,
       elfHazards: this.elfHazards,
+      witchHazards: this.witchHazards,
+      frostPillars: this.frostPillars,
+      chimeBells: this.chimeBells,
+      chimeUpdrafts: this.chimeUpdrafts,
+      chimePulses: this.chimePulses,
+      chimeChordWarning: this.enemies.some(
+        (e) =>
+          e.hp > 0 &&
+          isChimeSylph(e) &&
+          e.phase === "windup" &&
+          e.chimeSkill === "chord",
+      ),
+      prismMirrors: this.prismMirrors,
+      prismBeams: this.prismBeams,
+      prismPreviewBeams: this.enemies
+        .filter(
+          (e) =>
+            e.hp > 0 &&
+            isPrismWeaver(e) &&
+            e.phase === "windup" &&
+            e.prismSkill === "beam" &&
+            e.bound <= this.clock,
+        )
+        .map((e): PrismPreviewBeam => {
+          const sx = e.x + e.attackDir * 24;
+          const sy = e.y - 34;
+          const tx = e.prismTargetX ?? this.x;
+          const ty = e.prismTargetY ?? this.y - 32;
+          const active = this.prismMirrors.filter(
+            (m) => m.sourceId === e.id && this.clock < m.expiresAt,
+          );
+          const res = computePrismBeamPath({ x: sx, y: sy }, active, {
+            x: tx,
+            y: ty,
+          });
+          return {
+            points: res.points,
+            progress: Math.max(0, Math.min(1, 1 - e.warn / PRISM_BEAM_WINDUP)),
+            hitsWeaver: res.hitsWeaver,
+            reflectedCount: res.reflectedCount,
+          };
+        }),
       groundWaves: this.groundWaves,
       projectiles: this.projectiles,
       drops: this.drops,

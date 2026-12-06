@@ -13,7 +13,12 @@ export type ActorKind =
   | "elf-princess"
   | "lotus"
   | "knight"
-  | "elf-shield";
+  | "elf-shield"
+  | "rift-scout"
+  | "witch"
+  | "frost"
+  | "chime"
+  | "prism";
 export type SkinVariant =
   | "moss"
   | "moth"
@@ -33,7 +38,13 @@ export type SkinVariant =
   | "elf-archer"
   | "elf-chanter"
   | "elf-blade"
-  | "elf-princess";
+  | "elf-princess"
+  | "rift-sword"
+  | "rift-saber"
+  | "rift-witch"
+  | "frost-warden"
+  | "chime-sylph"
+  | "prism-weaver";
 
 export interface SkinOverride {
   texture: string;
@@ -176,6 +187,55 @@ export const SKIN_PARTS = [
   "knightGlove",
   "knightLeg",
   "knightBoot",
+  "riftSwordShell",
+  "riftSwordHead",
+  "riftSwordCrown",
+  "riftSwordCape",
+  "riftSwordBlade",
+  "riftSaberShell",
+  "riftSaberHead",
+  "riftSaberCrown",
+  "riftSaberCape",
+  "riftSaberBlade",
+  "riftArm",
+  "riftGlove",
+  "riftLeg",
+  "riftBoot",
+  "witchShell",
+  "witchHead",
+  "witchCrown",
+  "witchCape",
+  "witchStaff",
+  "witchArm",
+  "witchGlove",
+  "frostShell",
+  "frostHead",
+  "frostCrown",
+  "frostCape",
+  "frostHalberd",
+  "frostArm",
+  "frostGlove",
+  "frostLeg",
+  "frostBoot",
+  "chimeShell",
+  "chimeHead",
+  "chimeCrown",
+  "chimeCape",
+  "chimeWing",
+  "chimeLance",
+  "chimeArm",
+  "chimeGlove",
+  "chimeLeg",
+  "chimeBoot",
+  "prismShell",
+  "prismHead",
+  "prismCrown",
+  "prismCape",
+  "prismRod",
+  "prismArm",
+  "prismGlove",
+  "prismLeg",
+  "prismBoot",
 ] as const;
 
 export const SKIN_VARIANTS: Record<
@@ -312,6 +372,58 @@ export const SKIN_VARIANTS: Record<
     fore: { texture: "princessGlove", width: 8, height: 17 },
     foreBack: { texture: "princessGlove", width: 7.5, height: 17 },
   },
+  "rift-sword": {
+    torso: { texture: "riftSwordShell", width: 30, height: 38 },
+    head: { texture: "riftSwordHead", width: 32, height: 35 },
+    crown: { texture: "riftSwordCrown", width: 40, height: 28 },
+    cape: { texture: "riftSwordCape", width: 44, height: 54 },
+  },
+  "rift-saber": {
+    torso: { texture: "riftSaberShell", width: 34, height: 40 },
+    head: { texture: "riftSaberHead", width: 32, height: 35 },
+    crown: { texture: "riftSaberCrown", width: 54, height: 30 },
+    cape: { texture: "riftSaberCape", width: 48, height: 56 },
+  },
+  "rift-witch": {
+    torso: { texture: "witchShell", width: 34, height: 44 },
+    head: { texture: "witchHead", width: 32, height: 35 },
+    crown: { texture: "witchCrown", width: 54, height: 34 },
+    cape: { texture: "witchCape", width: 50, height: 62 },
+    arm: { texture: "witchArm", width: 9, height: 17 },
+    armBack: { texture: "witchArm", width: 8.5, height: 17 },
+    fore: { texture: "witchGlove", width: 9, height: 16 },
+    foreBack: { texture: "witchGlove", width: 8.5, height: 16 },
+  },
+  "frost-warden": {
+    torso: { texture: "frostShell", width: 44, height: 42 },
+    head: { texture: "frostHead", width: 34, height: 35 },
+    crown: { texture: "frostCrown", width: 48, height: 34 },
+    cape: { texture: "frostCape", width: 46, height: 48 },
+    arm: { texture: "frostArm", width: 11, height: 20 },
+    armBack: { texture: "frostArm", width: 10, height: 20 },
+    fore: { texture: "frostGlove", width: 11, height: 19 },
+    foreBack: { texture: "frostGlove", width: 10, height: 19 },
+  },
+  "chime-sylph": {
+    torso: { texture: "chimeShell", width: 32, height: 40 },
+    head: { texture: "chimeHead", width: 30, height: 34 },
+    crown: { texture: "chimeCrown", width: 42, height: 30 },
+    cape: { texture: "chimeCape", width: 44, height: 52 },
+    arm: { texture: "chimeArm", width: 9, height: 17 },
+    armBack: { texture: "chimeArm", width: 8.5, height: 17 },
+    fore: { texture: "chimeGlove", width: 9, height: 16 },
+    foreBack: { texture: "chimeGlove", width: 8.5, height: 16 },
+  },
+  "prism-weaver": {
+    torso: { texture: "prismShell", width: 32, height: 40 },
+    head: { texture: "prismHead", width: 30, height: 34 },
+    crown: { texture: "prismCrown", width: 44, height: 32 },
+    cape: { texture: "prismCape", width: 46, height: 54 },
+    arm: { texture: "prismArm", width: 9, height: 17 },
+    armBack: { texture: "prismArm", width: 8.5, height: 17 },
+    fore: { texture: "prismGlove", width: 9, height: 16 },
+    foreBack: { texture: "prismGlove", width: 8.5, height: 16 },
+  },
 };
 
 export const SKIN_VARIANT_EXTRAS: Partial<
@@ -383,6 +495,46 @@ export const SKIN_VARIANT_EXTRAS: Partial<
       texture: "elfRuneblade",
       width: 30,
       height: 96,
+      originY: 0.78,
+      depth: 5.5,
+    },
+  ],
+  "rift-sword": [
+    {
+      bone: "weapon",
+      texture: "riftSwordBlade",
+      width: 24,
+      height: 76,
+      originY: 0.78,
+      depth: 5.5,
+    },
+  ],
+  "rift-saber": [
+    {
+      bone: "weapon",
+      texture: "riftSaberBlade",
+      width: 26,
+      height: 86,
+      originY: 0.78,
+      depth: 5.5,
+    },
+  ],
+  "rift-witch": [
+    {
+      bone: "weapon",
+      texture: "witchStaff",
+      width: 24,
+      height: 82,
+      originY: 0.72,
+      depth: 5.5,
+    },
+  ],
+  "frost-warden": [
+    {
+      bone: "weapon",
+      texture: "frostHalberd",
+      width: 30,
+      height: 104,
       originY: 0.78,
       depth: 5.5,
     },
@@ -615,6 +767,72 @@ export const SKIN_VARIANT_LEGS: Partial<
     shinFrame: "knightLeg",
     bootFrame: "knightBoot",
   },
+  "rift-sword": {
+    width: 8,
+    shin: 6.5,
+    knee: 8,
+    ankle: 6.5,
+    footWidth: 18,
+    footHeight: 10,
+    legFrame: "riftLeg",
+    shinFrame: "riftLeg",
+    bootFrame: "riftBoot",
+  },
+  "rift-saber": {
+    width: 8.5,
+    shin: 7,
+    knee: 8.5,
+    ankle: 7,
+    footWidth: 19,
+    footHeight: 10.5,
+    legFrame: "riftLeg",
+    shinFrame: "riftLeg",
+    bootFrame: "riftBoot",
+  },
+  "rift-witch": {
+    width: 6.5,
+    shin: 5.5,
+    knee: 6.5,
+    ankle: 5.5,
+    footWidth: 15,
+    footHeight: 9,
+    legFrame: "riftLeg",
+    shinFrame: "riftLeg",
+    bootFrame: "riftBoot",
+  },
+  "frost-warden": {
+    width: 10,
+    shin: 8.5,
+    knee: 10,
+    ankle: 8.5,
+    footWidth: 21,
+    footHeight: 12,
+    legFrame: "frostLeg",
+    shinFrame: "frostLeg",
+    bootFrame: "frostBoot",
+  },
+  "chime-sylph": {
+    width: 7,
+    shin: 5.8,
+    knee: 7,
+    ankle: 5.5,
+    footWidth: 16,
+    footHeight: 9.5,
+    legFrame: "chimeLeg",
+    shinFrame: "chimeLeg",
+    bootFrame: "chimeBoot",
+  },
+  "prism-weaver": {
+    width: 7,
+    shin: 5.8,
+    knee: 7,
+    ankle: 5.5,
+    footWidth: 16,
+    footHeight: 9.5,
+    legFrame: "prismLeg",
+    shinFrame: "prismLeg",
+    bootFrame: "prismBoot",
+  },
 };
 
 export const ALL_SKIN_VARIANTS = Object.keys(SKIN_VARIANTS) as SkinVariant[];
@@ -639,6 +857,14 @@ export function applySkinVariant(rig: RigData, variant?: SkinVariant): RigData {
   });
   return {
     ...rig,
+    bladeLength:
+      variant === "rift-saber"
+        ? 58
+        : variant === "rift-witch"
+          ? 56
+          : variant === "rift-sword"
+            ? 48
+            : rig.bladeLength,
     legSkin: legOv ? { ...rig.legSkin, ...legOv } : rig.legSkin,
     skin: extras.length ? [...baseSkin, ...extras] : baseSkin,
   };

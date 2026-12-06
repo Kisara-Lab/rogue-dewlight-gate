@@ -344,6 +344,9 @@ export class PhaserActorView implements ActorView {
     } else if (rig.weaponStyle === "spellblade" && rig.armed) {
       this.renderSpellblade(g, input, trail);
     }
+    if (input.floatingShield) {
+      this.renderFloatingShield(g, input);
+    }
     const a = this.accents;
     a.clear();
     if (input.grounded) {
@@ -645,6 +648,120 @@ export class PhaserActorView implements ActorView {
         const sy = anchor.y + Math.sin(a) * d;
         g.fillStyle(k % 2 ? colB : colA, 0.85);
         g.fillTriangle(sx, sy - 3, sx + 3, sy + 2, sx - 3, sy + 2);
+      }
+    }
+  }
+  private renderFloatingShield(
+    g: Phaser.GameObjects.Graphics,
+    input: ActorInput,
+  ) {
+    const fs = input.floatingShield;
+    if (!fs) return;
+    const out = this.state.floatingShield.output;
+    const col = fs.color ?? 0xc084fc;
+    const crackCol = fs.crackColor ?? 0xff6b8b;
+    const lowCharge = fs.charges === 1;
+    const tintCol = lowCharge ? crackCol : col;
+
+    // 1. Orbiting diamond shield charge pips when Aegis is online
+    if (fs.active && fs.charges > 0) {
+      const rot = input.reduced ? 0 : input.clock * 2.1;
+      for (let i = 0; i < fs.charges; i++) {
+        const ang = rot + (i * Math.PI * 2) / Math.max(1, fs.charges);
+        const px = input.x + Math.cos(ang) * 32;
+        const py = input.y - 36 + Math.sin(ang) * 12;
+        const pulse =
+          lowCharge && !input.reduced
+            ? 0.72 + 0.28 * Math.sin(input.clock * 11)
+            : 1;
+        g.fillStyle(tintCol, 0.72 * pulse);
+        g.fillTriangle(px, py - 5, px + 4, py, px, py + 5);
+        g.fillTriangle(px, py - 5, px - 4, py, px, py + 5);
+        g.lineStyle(1.1, 0xfff4d6, 0.9 * pulse);
+        g.strokeCircle(px, py, 5.2);
+      }
+    } else if (!fs.active && (fs.rechargeProgress ?? 0) > 0.02) {
+      // Subtle arcane recharge arc while regenerating after shatter
+      const p = clamp(fs.rechargeProgress ?? 0, 0, 1);
+      g.lineStyle(1.8, col, 0.36);
+      g.beginPath();
+      g.arc(
+        input.x,
+        input.y - 36,
+        30,
+        -Math.PI / 2,
+        -Math.PI / 2 + p * Math.PI * 2,
+      );
+      g.strokePath();
+    }
+
+    // 2. Pop-in hexagonal floating parry shield facing incoming blade
+    if (out.appear > 0.05) {
+      const pos = this.state.toWorld({ x: out.localX, y: out.localY });
+      const scale = 0.72 + 0.28 * out.appear + out.flash * 0.2;
+      const rx = 17 * scale;
+      const ry = 27 * scale;
+      const sideSign = Math.sign(pos.x - input.x) || input.facing || 1;
+      const rot = (input.reduced ? 0 : input.clock * 3.2) * sideSign;
+
+      g.fillStyle(tintCol, 0.22 * out.appear + out.flash * 0.18);
+      g.lineStyle(
+        2.8,
+        out.flash > 0.25 ? 0xffffff : tintCol,
+        0.92 * out.appear,
+      );
+      g.beginPath();
+      for (let k = 0; k < 6; k++) {
+        const a = (k * Math.PI) / 3 + out.tilt * 0.5;
+        const px = pos.x + Math.cos(a) * rx;
+        const py = pos.y + Math.sin(a) * ry;
+        if (k === 0) g.moveTo(px, py);
+        else g.lineTo(px, py);
+      }
+      g.closePath();
+      g.fillPath();
+      g.strokePath();
+
+      g.lineStyle(1.4, 0xffeaa8, 0.8 * out.appear);
+      drawHexagram(g, pos.x, pos.y, 11 * scale, rot, 1.35);
+
+      if (lowCharge) {
+        g.lineStyle(1.8, 0xffd1dc, 0.9 * out.appear);
+        g.lineBetween(pos.x - 6, pos.y - 11, pos.x + 2, pos.y - 1);
+        g.lineBetween(pos.x + 2, pos.y - 1, pos.x - 4, pos.y + 10);
+      }
+
+      if (out.flash > 0.05) {
+        const waveR = 20 + (1 - out.flash) * 26;
+        g.lineStyle(2.4, 0xfff8dc, out.flash * 0.88);
+        g.beginPath();
+        g.arc(
+          pos.x,
+          pos.y,
+          waveR,
+          sideSign > 0 ? -0.95 : Math.PI - 0.95,
+          sideSign > 0 ? 0.95 : Math.PI + 0.95,
+        );
+        g.strokePath();
+        const gl = 8 + out.flash * 9;
+        g.lineStyle(2, 0xffffff, out.flash * 0.95);
+        g.lineBetween(pos.x - gl, pos.y, pos.x + gl, pos.y);
+        g.lineBetween(pos.x, pos.y - gl, pos.x, pos.y + gl);
+      }
+    }
+
+    // 3. Shatter burst when 2nd skill breaks Aegis
+    if (out.shatter > 0.02 && !input.reduced) {
+      const u = 1 - out.shatter;
+      const ringR = 18 + u * 42;
+      g.lineStyle(3 * out.shatter, 0xffffff, 0.85 * out.shatter);
+      g.strokeCircle(input.x, input.y - 36, ringR);
+      for (let k = 0; k < 8; k++) {
+        const a = (k * Math.PI) / 4 + u * 0.8;
+        const sx = input.x + Math.cos(a) * ringR * 0.9;
+        const sy = input.y - 36 + Math.sin(a) * ringR * 0.9;
+        g.fillStyle(k % 2 ? 0xffd280 : crackCol, 0.9 * out.shatter);
+        g.fillTriangle(sx, sy - 5, sx + 4, sy + 3, sx - 4, sy + 3);
       }
     }
   }

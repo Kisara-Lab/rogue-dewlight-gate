@@ -2,6 +2,19 @@ import type Phaser from "phaser";
 import type { CombatDrop } from "../drops.ts";
 import type { EnemyProjectile, GroundWave, VenomPool } from "../projectiles.ts";
 import { drawElfHazard, drawElfProjectile } from "./elf-vfx.ts";
+import { drawFrostPillars, type FrostPillar } from "./frost-pillars.ts";
+import {
+  drawChimeEntities,
+  type ChimeBell,
+  type ChimePulse,
+  type ChimeUpdraft,
+} from "./chime-bells.ts";
+import {
+  drawPrismEntities,
+  type PrismBeamEffect,
+  type PrismMirror,
+  type PrismPreviewBeam,
+} from "./prism-mirrors.ts";
 
 export interface ThunderBolt {
   id: string;
@@ -50,6 +63,19 @@ export interface ElfHazard {
   sourceId: string;
 }
 
+export interface WitchHazard {
+  id: string;
+  kind: "witch-bind" | "witch-explosion";
+  x: number;
+  y: number;
+  radius: number;
+  born: number;
+  at: number;
+  end: number;
+  hit: boolean;
+  sourceId: string;
+}
+
 export interface CombatHazardDrawContext {
   clock: number;
   reduced: boolean;
@@ -61,6 +87,15 @@ export interface CombatHazardDrawContext {
   lotusMines: readonly LotusMine[];
   knightSnares: readonly KnightSnare[];
   elfHazards?: readonly ElfHazard[];
+  witchHazards?: readonly WitchHazard[];
+  frostPillars?: readonly FrostPillar[];
+  chimeBells?: readonly ChimeBell[];
+  chimeUpdrafts?: readonly ChimeUpdraft[];
+  chimePulses?: readonly ChimePulse[];
+  chimeChordWarning?: boolean;
+  prismMirrors?: readonly PrismMirror[];
+  prismBeams?: readonly PrismBeamEffect[];
+  prismPreviewBeams?: readonly PrismPreviewBeam[];
   groundWaves: readonly GroundWave[];
   projectiles: readonly EnemyProjectile[];
   drops: readonly CombatDrop[];
@@ -185,6 +220,62 @@ export function drawCombatHazards(
   for (const h of ctx.elfHazards ?? []) {
     drawElfHazard(cg, h, clock, reduced);
   }
+  for (const w of ctx.witchHazards ?? []) {
+    const isExp = w.kind === "witch-explosion";
+    if (clock < w.at) {
+      const u = Math.max(
+        0,
+        Math.min(1, (clock - w.born) / Math.max(0.01, w.at - w.born)),
+      );
+      const col = isExp ? 0xff4d7a : 0xc084fc;
+      const trim = isExp ? 0xffd280 : 0xf2d4ff;
+      cg.fillStyle(col, 0.14 + u * 0.22);
+      cg.fillEllipse(w.x, w.y - 2, w.radius * 2 * u, isExp ? 28 : 18);
+      cg.lineStyle(isExp ? 2.8 : 2.2, col, 0.65 + u * 0.35);
+      cg.strokeEllipse(w.x, w.y - 2, w.radius * 2, isExp ? 28 : 18);
+      if (isExp) {
+        cg.lineStyle(1.6, trim, 0.72 + u * 0.28);
+        cg.strokeEllipse(w.x, w.y - 2, w.radius * 1.45, 20);
+        // Twin rotating ritual hexagrams on floor
+        for (let k = 0; k < 6; k++) {
+          const a = clock * 2.2 + (k * Math.PI) / 3;
+          const px = w.x + Math.cos(a) * w.radius * 0.78 * (0.45 + 0.55 * u);
+          const py = w.y - 3 + Math.sin(a) * 11;
+          cg.fillStyle(k % 2 ? trim : col, 0.75 + u * 0.25);
+          cg.fillTriangle(px, py - 10 * u - 3, px + 4, py, px - 4, py);
+        }
+      } else {
+        for (let k = 0; k < 6; k++) {
+          const a = -clock * 2.8 + (k * Math.PI) / 3;
+          const px = w.x + Math.cos(a) * w.radius * 0.8 * (1 - u * 0.3);
+          const py = w.y - 3 + Math.sin(a) * 8;
+          cg.fillStyle(k % 2 ? trim : col, 0.8);
+          cg.fillCircle(px, py, 3);
+        }
+      }
+    } else {
+      const f = Math.max(0, 1 - (clock - w.at) / Math.max(0.1, w.end - w.at));
+      if (isExp) {
+        cg.fillStyle(0xff4d7a, 0.38 * f);
+        cg.fillEllipse(w.x, w.y - 18, w.radius * 2.2, 54);
+        cg.fillStyle(0xffd280, 0.45 * f);
+        cg.fillRect(
+          w.x - w.radius * 0.5 * f,
+          w.y - 210 * f,
+          w.radius * f,
+          210 * f,
+        );
+        cg.lineStyle(3, 0xfff5cc, 0.92 * f);
+        cg.strokeEllipse(w.x, w.y - 4, w.radius * (2.1 + (1 - f) * 0.6), 30);
+      } else {
+        cg.lineStyle(4.5, 0xc084fc, 0.5 * f);
+        cg.lineBetween(w.x - 24, w.y, w.x - 24, w.y - 84);
+        cg.lineBetween(w.x + 24, w.y, w.x + 24, w.y - 84);
+        cg.lineStyle(2.2, 0xffd280, 0.88 * f);
+        cg.strokeEllipse(w.x, w.y - 4, w.radius * 1.9, 20);
+      }
+    }
+  }
   for (const w of ctx.groundWaves) {
     const dir = Math.sign(w.vx) || 1;
     if (w.knight) {
@@ -221,6 +312,24 @@ export function drawCombatHazards(
     cg.lineStyle(2.5, 0xffd0c4, 0.94);
     cg.strokeEllipse(w.x, w.y - 12, w.radius * 1.2, 24);
   }
+  drawFrostPillars(cg, ctx.frostPillars, clock, reduced);
+  drawChimeEntities(
+    cg,
+    ctx.chimeBells,
+    ctx.chimeUpdrafts,
+    ctx.chimePulses,
+    clock,
+    reduced,
+    ctx.chimeChordWarning,
+  );
+  drawPrismEntities(
+    cg,
+    ctx.prismMirrors,
+    ctx.prismBeams,
+    ctx.prismPreviewBeams,
+    clock,
+    reduced,
+  );
   if (ctx.dollRecoveryActive) {
     const pulse = reduced ? 0.85 : 0.72 + 0.28 * Math.sin(clock * 18);
     const radius = 34 + (reduced ? 0 : Math.sin(clock * 18) * 4);
@@ -232,6 +341,57 @@ export function drawCombatHazards(
   }
   for (const p of ctx.projectiles) {
     if (drawElfProjectile(cg, p, clock, reduced)) continue;
+    if (p.chimeNote) {
+      const ang = Math.atan2(p.vy, p.vx);
+      const nx = Math.cos(ang);
+      const ny = Math.sin(ang);
+      cg.lineStyle(8, p.reflected ? 0xffe48a : 0x76e8b8, 0.3);
+      cg.lineBetween(p.x, p.y, p.x - p.vx * 0.06, p.y - p.vy * 0.06);
+      cg.fillStyle(p.reflected ? 0xfff6be : 0x9ef7cd, 0.96);
+      cg.fillCircle(p.x, p.y, p.radius);
+      cg.lineStyle(2.5, 0xffe89c, 0.96);
+      cg.beginPath();
+      cg.arc(
+        p.x - nx * 4,
+        p.y - ny * 4,
+        p.radius * 1.25,
+        ang - 1.05,
+        ang + 1.05,
+        false,
+      );
+      cg.strokePath();
+      continue;
+    }
+    if (p.fireball) {
+      cg.lineStyle(10, p.reflected ? 0xffe490 : 0xff5a2b, 0.34);
+      cg.lineBetween(p.x, p.y, p.x - p.vx * 0.08, p.y - p.vy * 0.08);
+      cg.fillStyle(p.reflected ? 0xfff3b0 : 0xff7b36, 0.95);
+      cg.fillCircle(p.x, p.y, p.radius * 1.15);
+      cg.fillStyle(0xfff6d2, 0.98);
+      cg.fillCircle(p.x, p.y, p.radius * 0.55);
+      continue;
+    }
+    if (p.prismNeedle) {
+      const speed = Math.max(1, Math.hypot(p.vx, p.vy));
+      const ux = p.vx / speed;
+      const uy = p.vy / speed;
+      const nx = -uy;
+      const ny = ux;
+      cg.lineStyle(6, p.reflected ? 0xffe48a : 0x9ef4ff, 0.32);
+      cg.lineBetween(p.x, p.y, p.x - p.vx * 0.055, p.y - p.vy * 0.055);
+      cg.fillStyle(p.reflected ? 0xfff5bd : 0xe4fbff, 0.98);
+      cg.fillTriangle(
+        p.x + ux * 14,
+        p.y + uy * 14,
+        p.x - ux * 8 + nx * 5,
+        p.y - uy * 8 + ny * 5,
+        p.x - ux * 8 - nx * 5,
+        p.y - uy * 8 - ny * 5,
+      );
+      cg.fillStyle(0xff8ec8, 0.9);
+      cg.fillCircle(p.x, p.y, 2.5);
+      continue;
+    }
     if (p.crescent) {
       const dir = p.facing ?? (Math.sign(p.vx) || 1);
       const cx = p.x - dir * 8;

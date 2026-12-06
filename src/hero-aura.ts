@@ -56,6 +56,15 @@ export interface HeroPose {
   snareBreakAt?: number;
   chilled?: boolean;
   chillRemaining?: number;
+  frozen?: boolean;
+  frozenRemaining?: number;
+  freezeStruggleAt?: number;
+  freezeBreakAt?: number;
+  freezeStruggleCount?: number;
+  deflectedUntil?: number;
+  deflectedAt?: number;
+  stunned?: boolean;
+  stunRemaining?: number;
   statusPreview?: import("@dewlight/action-a").StatusInput;
 }
 
@@ -229,4 +238,61 @@ export function drawHeroAura(
       }
     }
   }
+
+  // 9. Stunned state (3s Rift Witch Arcane Bind): rising violet-gold seal pillars + countdown arc
+  if (pose.stunned) {
+    const pulse = reduced ? 0.9 : 0.78 + 0.22 * Math.sin(clock * 10);
+    const ratio = clamp01((pose.stunRemaining ?? 1) / 3.0);
+    g.fillStyle(0x4c1d95, 0.24 * pulse);
+    g.fillEllipse(x, y - 2, 60, 16);
+    g.lineStyle(2.4, 0xc084fc, 0.92 * pulse);
+    g.strokeEllipse(x, y - 2, 60, 16);
+    g.lineStyle(1.8, 0xffd280, 0.72 * pulse);
+    g.lineBetween(x - 24, y - 62, x - 24, y - 2);
+    g.lineBetween(x + 24, y - 62, x + 24, y - 2);
+    g.lineStyle(3.2, 0xffdf80, 0.9);
+    g.beginPath();
+    g.arc(x, y - 34, 34, -Math.PI / 2, -Math.PI / 2 + ratio * Math.PI * 2);
+    g.strokePath();
+  }
+
+  // 10. Frozen state: outer frost countdown arc + 3 struggle shatter pips
+  if (pose.frozen) {
+    const pulse = reduced ? 0.9 : 0.78 + 0.22 * Math.sin(clock * 11);
+    const ratio = clamp01((pose.frozenRemaining ?? 1) / 2.4);
+    const struggleHits = Math.max(
+      0,
+      Math.min(3, pose.freezeStruggleCount ?? 0),
+    );
+    g.fillStyle(0x4cc9f0, 0.2 * pulse);
+    g.fillEllipse(x, y - 2, 58, 15);
+    g.lineStyle(2.4, 0x9ef6ff, 0.92 * pulse);
+    g.strokeEllipse(x, y - 2, 58, 15);
+    g.lineStyle(3, 0xbef8ff, 0.92);
+    g.beginPath();
+    g.arc(x, y - 36, 36, -Math.PI / 2, -Math.PI / 2 + ratio * Math.PI * 2);
+    g.strokePath();
+    for (let s = 0; s < 3; s++) {
+      const cracked = s < struggleHits;
+      const px = x + (s - 1) * 14;
+      const py = y - 82;
+      g.fillStyle(cracked ? 0xffe494 : 0x7ee8ff, cracked ? 0.96 : 0.38);
+      g.fillTriangle(px, py - 5, px + 4, py + 3, px - 4, py + 3);
+      g.lineStyle(1, 0xffffff, cracked ? 0.9 : 0.45);
+      g.strokeTriangle(px, py - 5, px + 4, py + 3, px - 4, py + 3);
+    }
+  }
+
+  // 11. Ice breakout shockwave burst
+  const freezeBreakAge = clock - (pose.freezeBreakAt ?? -999);
+  if (freezeBreakAge >= 0 && freezeBreakAge < 0.35 && !reduced) {
+    const u = freezeBreakAge / 0.35;
+    const rad = 22 + u * 92;
+    g.lineStyle(3.2 * (1 - u) + 1, 0xc0f6ff, (1 - u) * 0.92);
+    g.strokeCircle(x, y - 28, rad);
+  }
+}
+
+function clamp01(v: number) {
+  return Math.max(0, Math.min(1, v));
 }

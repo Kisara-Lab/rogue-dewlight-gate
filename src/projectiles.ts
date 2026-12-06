@@ -17,6 +17,9 @@ export interface EnemyProjectile {
   elfArrow?: boolean;
   arcaneOrb?: boolean;
   elfBladeWave?: boolean;
+  fireball?: boolean;
+  chimeNote?: boolean;
+  prismNeedle?: boolean;
   enchant?: "flame" | "frost" | "arcane";
   sourceId?: string;
   facing?: number;
@@ -37,6 +40,7 @@ export interface GroundWave {
   hitPlayer?: boolean;
   color?: number;
   knight?: boolean;
+  frostWave?: boolean;
 }
 
 export interface VenomPool {
@@ -66,8 +70,8 @@ export function reflectProjectile(
   p.born = now;
   p.life = 2.4;
   p.damage = Math.max(p.snipe ? 3 : 2, p.damage + bonusDamage);
-  if (p.arcaneOrb) p.armorBreak = true;
-  p.color = p.lotus || p.arcaneOrb ? 0xfff3b0 : 0xfff0b2;
+  if (p.arcaneOrb || p.fireball) p.armorBreak = true;
+  p.color = p.lotus || p.arcaneOrb || p.fireball ? 0xfff3b0 : 0xfff0b2;
   p.hitIds = [];
   return p;
 }
