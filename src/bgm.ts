@@ -49,7 +49,7 @@ export interface BgmCue {
 }
 
 export const PAUSE_BGM_DUCK_GAIN = 0.38;
-export const CODEX_BGM_DUCK_GAIN = 0.26;
+export const CODEX_BGM_DUCK_GAIN = PAUSE_BGM_DUCK_GAIN;
 
 export interface BgmMix {
   muted: boolean;

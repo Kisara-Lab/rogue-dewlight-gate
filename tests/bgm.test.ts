@@ -270,9 +270,7 @@ test("晨星王女对峙圆舞曲 p1 与战斗双曲 p2 裁决正确", () => {
 });
 
 test("打开晨露博物志时以低音量播放主题曲，且卷六试听仍全音量覆写", () => {
-  assert.ok(
-    CODEX_BGM_DUCK_GAIN > 0 && CODEX_BGM_DUCK_GAIN < PAUSE_BGM_DUCK_GAIN,
-  );
+  assert.equal(CODEX_BGM_DUCK_GAIN, PAUSE_BGM_DUCK_GAIN);
 
   assert.deepEqual(
     resolveBgmCue({
