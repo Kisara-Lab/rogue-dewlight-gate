@@ -145,6 +145,7 @@ export class ActionActor<V extends ActorView = ActorView> {
       braceHand(state, input);
       state.contact.endFrame(dt);
       this.follow.apply(pose, input, dt);
+      state.floatingShield.update(input, dt);
       this.view.submit(input);
       this.blade.update(input, previous, dt, this.composer.reacting);
       for (const event of this.composer.events)

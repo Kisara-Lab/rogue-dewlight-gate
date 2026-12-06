@@ -8,6 +8,34 @@ import {
   type CorpseCollisionHit,
 } from "./ai/corpse.ts";
 import { stepElfStrike } from "./ai/elf-legion.ts";
+import { stepRiftScoutStrike } from "./ai/rift-scouts.ts";
+import {
+  ensureRiftWitchAegis,
+  isRiftWitch,
+  resolveRiftWitchAegisHit,
+  stepRiftWitchStrike,
+} from "./ai/rift-witch.ts";
+import {
+  FROST_IMPACT_STAGGER,
+  isFrostWarden,
+  stepFrostWardenStrike,
+} from "./ai/frost-warden.ts";
+import {
+  CHIME_CRASH_PARRY_STAGGER,
+  CHIME_HOVER_HEIGHT,
+  crashChimeSylph,
+  isChimeSylph,
+  stepChimeSylphStrike,
+} from "./ai/chime-sylph.ts";
+import {
+  isPrismWeaver,
+  overheatPrismWeaver,
+  PRISM_HOVER_HEIGHT,
+  PRISM_PARRY_STAGGER,
+  stepPrismWeaverStrike,
+  stepPrismWindupAim,
+  tryPrismCloseBlink,
+} from "./ai/prism-weaver.ts";
 import {
   computeBallisticLead,
   eliteWindupDuration,
@@ -81,8 +109,19 @@ export function hurtCreature(
   direction: number,
   push = 12,
   armorBreak = false,
+  events?: CreatureEvent[],
 ): HurtResult {
   if (e.hp <= 0) return "dead";
+  if (isRiftWitch(e)) {
+    const aegis = resolveRiftWitchAegisHit(
+      e,
+      time,
+      direction,
+      armorBreak,
+      events,
+    );
+    if (aegis === "deflected") return "deflected";
+  }
   // A thorn shell counter-presses aggressively after turning aside a frontal blow.
   if (e.elite === "thorn" && !armorBreak && direction === -e.dir) {
     e.hurtAt = time;
@@ -112,6 +151,29 @@ export function hurtCreature(
     }
     e.elfShieldBrokenUntil = time + 1.8;
   }
+  // Rift Swordsman's shadow-ward stance blocks frontal light hits and snaps into a counter-lunge.
+  if (
+    e.elite === "rift-sword" &&
+    e.phase === "windup" &&
+    e.riftSkill === "guard" &&
+    direction === -e.dir
+  ) {
+    if (!armorBreak) {
+      e.hurtAt = time;
+      e.blockedAt = time;
+      e.counterUntil = time + 0.85;
+      e.hitDirection = direction;
+      e.shove = direction * 10;
+      e.riftGuardCounterPending = true;
+      e.windupDur = Math.max(0.08, time - e.phaseAt + 0.08);
+      e.seenAt = time;
+      return "blocked";
+    }
+    e.riftGuardUntil = undefined;
+    e.riftGuardCounterPending = false;
+    e.riftSkill = undefined;
+    e.windupDur = undefined;
+  }
   // A warden's light shield absorbs one hit, then the link must rebuild.
   if ((e.wardShield ?? 0) > 0) {
     e.wardShield = 0;
@@ -123,6 +185,7 @@ export function hurtCreature(
     return "blocked";
   }
   const t = creatureTuning(e);
+  ensureRiftWitchAegis(e, time);
   const superArmor = !!(
     t.superArmorOnWindup &&
     e.phase === "windup" &&
@@ -135,7 +198,12 @@ export function hurtCreature(
     e.elfBladeSkill === "enchant";
   const poiseArmor =
     !armorBreak && e.elite === "knight" && time < (e.poiseArmorUntil ?? -999);
-  const resisted = superArmor || poiseArmor || enchantArmor;
+  const frostSlamArmor =
+    !armorBreak &&
+    isFrostWarden(e) &&
+    e.phase === "windup" &&
+    e.frostSkill === "slam";
+  const resisted = superArmor || poiseArmor || enchantArmor || frostSlamArmor;
   const chantBroken =
     e.elite === "elf-chanter" &&
     e.phase === "windup" &&
@@ -185,15 +253,21 @@ export function hurtCreature(
     e.phase = e.poiseEscape ? "engage" : "recover";
     e.phaseAt = time;
     e.warn = 0;
-    e.cool = chantBroken
-      ? time + 1.4
-      : e.poiseEscape
-        ? Math.min(e.cool, time + 0.25)
-        : isMajorOrLegionElite(e.elite)
-          ? time + 0.42
-          : e.elite
-            ? time + 0.52
-            : time + 0.65;
+    e.cool = Math.max(
+      e.witchStaggerUntil ?? -999,
+      e.frostStaggerUntil ?? -999,
+      e.chimeCrashUntil ?? -999,
+      e.prismStaggerUntil ?? -999,
+      chantBroken
+        ? time + 1.4
+        : e.poiseEscape
+          ? Math.min(e.cool, time + 0.25)
+          : isMajorOrLegionElite(e.elite)
+            ? time + 0.42
+            : e.elite
+              ? time + 0.52
+              : time + 0.65,
+    );
     e.token = false;
     resetEliteCombatState(e);
     e.x = clamp(e.x + direction * 12, roamMin(e, t), roamMax(e, t));
@@ -244,6 +318,7 @@ export function hurtCreature(
 /** Ambient creatures come back after a rest. Authored shadows never do. */
 export function reviveCreature(e: Enemy, time: number) {
   const t = creatureTuning(e);
+  ensureRiftWitchAegis(e, time);
   e.hp = e.maxHp ?? t.baseHp;
   e.x = e.home;
   e.y = e.floor;
@@ -296,6 +371,46 @@ export function reviveCreature(e: Enemy, time: number) {
   e.elfEnchant = e.elfLastEnchant = undefined;
   e.elfArcherShotCount = 0;
   e.elfHealedOnce = e.elfHasAllies = false;
+  e.riftCooldown = e.riftStaggerUntil = e.riftLastSkill = undefined;
+  e.riftFromX = e.riftToX = undefined;
+  e.witchStep = 0;
+  e.witchSpell = e.witchLastSpell = undefined;
+  e.witchTargetX = e.witchTargetY = undefined;
+  e.witchAegisCharges = 2;
+  e.witchAegisCooldownUntil =
+    e.witchAegisDeflectAt =
+    e.witchAegisDeflectSide =
+    e.witchAegisShatterAt =
+    e.witchStaggerUntil =
+    e.witchCastReleaseAt =
+      undefined;
+  e.frostSkill = e.frostLastSkill = undefined;
+  e.frostPillarCooldown =
+    e.frostStaggerUntil =
+    e.frostTargetX =
+    e.frostStepCount =
+      undefined;
+  e.chimeSkill = e.chimeLastSkill = undefined;
+  e.chimeStepCount =
+    e.chimeBellCooldown =
+    e.chimeDiveFromX =
+    e.chimeDiveFromY =
+    e.chimeDiveToX =
+    e.chimeCrashUntil =
+    e.chimeResonanceCount =
+    e.chimeResonanceAt =
+      undefined;
+  e.chimeUpdraftEmitted = false;
+  e.prismSkill = e.prismLastSkill = undefined;
+  e.prismStepCount =
+    e.prismMirrorCooldown =
+    e.prismBlinkCooldown =
+    e.prismStaggerUntil =
+    e.prismTargetX =
+    e.prismTargetY =
+    e.prismBlinkFromX =
+    e.prismBlinkAt =
+      undefined;
   resetEliteCombatState(e);
 }
 
@@ -331,8 +446,22 @@ export function staggerCreature(e: Enemy, time: number, direction: number) {
   const parriedKnight = e.elite === "knight";
   const parriedElfShield = e.elite === "elf-shield";
   const parriedElfBlade = e.elite === "elf-blade";
+  const parriedRiftSword = e.elite === "rift-sword";
+  const parriedRiftSaber = e.elite === "rift-saber";
+  if (isChimeSylph(e)) {
+    crashChimeSylph(e, time, CHIME_CRASH_PARRY_STAGGER, direction);
+    return;
+  }
+  if (isPrismWeaver(e)) {
+    overheatPrismWeaver(e, time, PRISM_PARRY_STAGGER, direction);
+    return;
+  }
+  const parriedFrostWarden = isFrostWarden(e);
   if (parriedElfShield) e.elfShieldBrokenUntil = time + 2.2;
   if (parriedKnight) e.knightStaggerUntil = time + 1.8;
+  if (parriedRiftSword) e.riftStaggerUntil = time + 1.9;
+  if (parriedRiftSaber) e.riftStaggerUntil = time + 2.0;
+  if (parriedFrostWarden) e.frostStaggerUntil = time + FROST_IMPACT_STAGGER;
   e.hurtAt = time;
   e.hitDirection = direction;
   e.phase = "recover";
@@ -342,9 +471,14 @@ export function staggerCreature(e: Enemy, time: number, direction: number) {
     time +
     (parriedKnight
       ? 2.1
-      : parriedThunder || parriedElfShield || parriedElfBlade
+      : parriedThunder ||
+          parriedElfShield ||
+          parriedElfBlade ||
+          parriedRiftSaber
         ? 2.0
-        : 1.4);
+        : parriedRiftSword || parriedFrostWarden
+          ? 1.9
+          : 1.4);
   e.token = false;
   resetEliteCombatState(e);
   e.seenAt = time;
@@ -352,7 +486,12 @@ export function staggerCreature(e: Enemy, time: number, direction: number) {
     direction *
     (parriedKnight
       ? 120
-      : parriedThunder || parriedElfShield || parriedElfBlade
+      : parriedThunder ||
+          parriedElfShield ||
+          parriedElfBlade ||
+          parriedRiftSword ||
+          parriedRiftSaber ||
+          parriedFrostWarden
         ? 115
         : 90) *
     SHOVE_RATE;
@@ -378,6 +517,7 @@ export function stepCreature(
     return false;
   }
   const t = creatureTuning(e);
+  ensureRiftWitchAegis(e, time);
   const lo = roamMin(e, t),
     hi = roamMax(e, t);
   if (e.shove) {
@@ -442,6 +582,7 @@ export function stepCreature(
   const age = time - e.phaseAt;
   if (e.phase === "windup") {
     stepLotusWindupAim(e, age, toward, player);
+    stepPrismWindupAim(e, age, toward, player);
     e.warn = Math.max(0, eliteWindupDuration(e, t.windup) - age);
     if (e.warn <= 0) {
       if (t.attackMode === "explode") {
@@ -460,7 +601,7 @@ export function stepCreature(
       }
       enter("strike");
       e.attackHit = false;
-      if (!emitEliteWindupEvents(e, t, time, lo, hi, player, events)) {
+      if (!emitEliteWindupEvents(e, t, time, lo, hi, player, events, enter)) {
         if (t.attackMode === "ranged") {
           const speed = t.projectileSpeed ?? 390;
           const sx = e.x + e.attackDir * 24;
@@ -515,8 +656,79 @@ export function stepCreature(
       enter,
       events,
     );
+    const riftStrike = !elfStrike.handled
+      ? stepRiftScoutStrike(
+          e,
+          t,
+          time,
+          dt,
+          age,
+          lo,
+          hi,
+          low,
+          player,
+          move,
+          enter,
+          events,
+        )
+      : { handled: false, hit: false };
+    const witchStrike =
+      !elfStrike.handled && !riftStrike.handled
+        ? stepRiftWitchStrike(e, t, time, age, low, enter)
+        : { handled: false, hit: false };
+    const frostStrike =
+      !elfStrike.handled && !riftStrike.handled && !witchStrike.handled
+        ? stepFrostWardenStrike(
+            e,
+            t,
+            time,
+            age,
+            lo,
+            hi,
+            low,
+            player,
+            move,
+            enter,
+          )
+        : { handled: false, hit: false };
+    const chimeStrike =
+      !elfStrike.handled &&
+      !riftStrike.handled &&
+      !witchStrike.handled &&
+      !frostStrike.handled
+        ? stepChimeSylphStrike(
+            e,
+            t,
+            time,
+            age,
+            lo,
+            hi,
+            low,
+            player,
+            enter,
+            events,
+          )
+        : { handled: false, hit: false };
+    const prismStrike =
+      !elfStrike.handled &&
+      !riftStrike.handled &&
+      !witchStrike.handled &&
+      !frostStrike.handled &&
+      !chimeStrike.handled
+        ? stepPrismWeaverStrike(e, t, time, age, low, enter)
+        : { handled: false, hit: false };
     if (elfStrike.handled) {
       hit = elfStrike.hit;
+    } else if (riftStrike.handled) {
+      hit = riftStrike.hit;
+    } else if (witchStrike.handled) {
+      hit = witchStrike.hit;
+    } else if (frostStrike.handled) {
+      hit = frostStrike.hit;
+    } else if (chimeStrike.handled) {
+      hit = chimeStrike.hit;
+    } else if (prismStrike.handled) {
+      hit = prismStrike.hit;
     } else if (e.thunderSlash) {
       hit = stepThunderStrike(
         e,
@@ -627,6 +839,10 @@ export function stepCreature(
     const waiting = e.token === false;
     let near = t.band[0],
       far = t.band[1];
+    if (isRiftWitch(e)) {
+      near = 175;
+      far = 380;
+    }
     if (low && !t.flying && t.attackMode === "melee") {
       near += 40;
       far += 40;
@@ -679,6 +895,9 @@ export function stepCreature(
         events,
       )
     ) {
+      return false;
+    }
+    if (tryPrismCloseBlink(e, time, lo, hi, distance, toward, enter)) {
       return false;
     }
     if (
@@ -765,9 +984,19 @@ export function stepCreature(
               ? 460
               : e.elite === "elf-chanter"
                 ? 480
-                : e.elite === "elf-blade"
+                : e.elite === "elf-blade" ||
+                    e.elite === "rift-sword" ||
+                    e.elite === "rift-saber"
                   ? 340
-                  : t.strikeRange;
+                  : e.elite === "rift-witch"
+                    ? 440
+                    : isChimeSylph(e)
+                      ? 430
+                      : isPrismWeaver(e)
+                        ? 490
+                        : isFrostWarden(e)
+                          ? 265
+                          : t.strikeRange;
       const inRange =
         distance < (supporting ? Math.min(t.strikeRange, 95) : knightRange) &&
         Math.abs(player.y - e.y) < t.strikeHeight;
@@ -830,7 +1059,13 @@ export function stepCreature(
   e.stackY =
     (e.stackY ?? 0) +
     ((e.slot ?? 0) * t.stack - (e.stackY ?? 0)) * (1 - Math.exp(-dt * 5));
-  if (t.flying && (t.kind === "moth" || t.kind === "spore")) {
+  if (
+    t.flying &&
+    !isRiftWitch(e) &&
+    !isChimeSylph(e) &&
+    !isPrismWeaver(e) &&
+    (t.kind === "moth" || t.kind === "spore")
+  ) {
     const maxAlt = t.kind === "moth" ? 105 : 95;
     const rate = t.kind === "moth" ? 4 : 2.8;
     const targetAlt = aware
@@ -840,22 +1075,35 @@ export function stepCreature(
       (e.altOffset ?? 0) +
       (targetAlt - (e.altOffset ?? 0)) * (1 - Math.exp(-dt * rate));
   }
-  const float = t.flying
-    ? (e.elite === "elf-chanter" ? 62 : t.hover) +
-      Math.sin(time * 2 + e.home) * t.bob +
-      e.stackY +
-      (e.altOffset ?? 0)
-    : 0;
+  const chimeCrashed = isChimeSylph(e) && time < (e.chimeCrashUntil ?? -999);
+  const float = chimeCrashed
+    ? 0
+    : t.flying
+      ? (isChimeSylph(e)
+          ? CHIME_HOVER_HEIGHT
+          : isPrismWeaver(e)
+            ? PRISM_HOVER_HEIGHT
+            : e.elite === "elf-chanter"
+              ? 62
+              : isRiftWitch(e)
+                ? 56
+                : t.hover) +
+        Math.sin(time * (isChimeSylph(e) ? 2.3 : 2) + e.home) *
+          (isChimeSylph(e) ? 8 : isPrismWeaver(e) ? 6 : t.bob) +
+        e.stackY +
+        (e.altOffset ?? 0)
+      : 0;
   const dive =
-    e.phase === "strike"
+    !chimeCrashed && e.phase === "strike"
       ? Math.sin(Math.min(1, phaseAge / t.strikeTime) * Math.PI) *
         t.dive *
         (e.slot ? 1.35 : 1)
       : 0;
-  const rise =
-    e.phase === "strike" &&
-    e.elite === "elf-blade" &&
-    e.elfBladeSkill === "rising"
+  const rise = chimeCrashed
+    ? 0
+    : e.phase === "strike" &&
+        e.elite === "elf-blade" &&
+        e.elfBladeSkill === "rising"
       ? Math.sin(Math.min(1, phaseAge / 0.36) * Math.PI) * 74
       : e.phase === "hop"
         ? Math.sin(Math.min(1, phaseAge / t.hop!.time) * Math.PI) *
@@ -864,7 +1112,9 @@ export function stepCreature(
           ? Math.sin(Math.min(1, phaseAge / t.pass!.time) * Math.PI) *
             t.pass!.rise
           : 0;
-  e.y = e.floor - float + dive - rise;
+  if (!(isChimeSylph(e) && e.phase === "strike" && e.chimeSkill === "dive")) {
+    e.y = e.floor - float + dive - rise;
+  }
   e.vx = dt > 1e-4 ? (e.x - before) / dt : 0;
   e.vy = dt > 1e-4 ? (e.y - beforeY) / dt : 0;
   return hit;

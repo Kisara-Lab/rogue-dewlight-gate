@@ -99,7 +99,8 @@ export function coordinateCreatures(
       tune.attackMode === "ranged" ||
       e.elite === "lotus" ||
       e.elite === "elf-archer" ||
-      e.elite === "elf-chanter";
+      e.elite === "elf-chanter" ||
+      e.elite === "rift-witch";
     const near =
       Math.abs(e.x - player.x) < FIGHT_RANGE &&
       Math.abs(e.floor - player.y) < FIGHT_HEIGHT;
@@ -146,7 +147,10 @@ export function coordinateCreatures(
     e.go = false;
     const distance = Math.abs(e.x - player.x);
     const effectiveRange =
-      e.elite === "knight" || e.elite === "elf-blade"
+      e.elite === "knight" ||
+      e.elite === "elf-blade" ||
+      e.elite === "rift-sword" ||
+      e.elite === "rift-saber"
         ? Math.max(tune.strikeRange, 340)
         : e.elite === "elf-shield"
           ? 210
@@ -154,7 +158,9 @@ export function coordinateCreatures(
             ? 460
             : e.elite === "elf-chanter"
               ? 480
-              : tune.strikeRange;
+              : e.elite === "rift-witch"
+                ? 440
+                : tune.strikeRange;
     const inRange =
       distance < effectiveRange && Math.abs(player.y - e.y) < tune.strikeHeight;
     const canAct = time >= e.cool && inRange;

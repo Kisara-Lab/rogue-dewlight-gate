@@ -79,6 +79,14 @@ export const COMBAT_MOTIONS = {
     [19, 2, 0, 2, 12, 19],
     [0.4, -1.25, -1.35, -1.3, -0.4, 0.4],
   ),
+  // Deflected off a floating arcane Aegis shield: blade violently bounces upward & back.
+  deflected: skillMotion(
+    [0, 0.05, 0.14, 0.24, 0.34],
+    [0.01, 0.16],
+    [22, -6, -10, 0, 6],
+    [4, -14, -8, 10, 19],
+    [0.5, -2.25, -2.5, -1.1, 0.4],
+  ),
   // Second stages: a flat cut through the line, and an overhead chop.
   "skill-branch2": skillMotion(
     [0, 0.04, 0.08, 0.16, 0.26, BLINKS.branch2.duration],

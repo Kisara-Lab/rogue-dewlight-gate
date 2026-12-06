@@ -57,6 +57,11 @@ export function ensureSkin(scene: Phaser.Scene) {
     "lotus",
     "knight",
     "elf-shield",
+    "rift-scout",
+    "witch",
+    "frost",
+    "chime",
+    "prism",
   ] as const) {
     const baseRig = createRig(kind);
     for (const skin of baseRig.skin)

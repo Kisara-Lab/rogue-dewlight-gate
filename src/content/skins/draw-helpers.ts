@@ -309,6 +309,8 @@ export function paintTintedCape(c: C, part: string) {
     thunderCape: ["#1a2952", "#7ceeff"],
     lotusCape: ["#4a101d", "#ff8e6b"],
     knightCape: ["#241033", "#c484ff"],
+    witchCape: ["#251442", "#c084fc"],
+    frostCape: ["#1c3b52", "#9be8ff"],
     twinCape: ["#5fa6c4", "#e3f8ff"],
     twinCapeRight: ["#b55685", "#ffe3f2"],
     mirrorCape: ["rgba(155,195,245,.75)", "#ffffff"],

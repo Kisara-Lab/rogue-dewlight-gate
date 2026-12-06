@@ -5,6 +5,11 @@ import Phaser from "phaser";
 import { creatureKind, type CreatureKind } from "./content/creatures.ts";
 import type { ActorKind, SkinVariant } from "./content/rigs.ts";
 import { elfWindupDuration, isElfLegion } from "./ai/elf-legion.ts";
+import { isRiftScout, riftScoutWindupDuration } from "./ai/rift-scouts.ts";
+import { isRiftWitch, witchWindupDuration } from "./ai/rift-witch.ts";
+import { frostWardenWindupDuration, isFrostWarden } from "./ai/frost-warden.ts";
+import { chimeSylphWindupDuration, isChimeSylph } from "./ai/chime-sylph.ts";
+import { isPrismWeaver, prismWeaverWindupDuration } from "./ai/prism-weaver.ts";
 import { isMajorOrLegionElite } from "./content/elites.ts";
 import {
   drawElfChanterLinks,
@@ -108,7 +113,12 @@ export class CreatureDirector {
         e.elite === "thunder" ||
         e.elite === "lotus" ||
         e.elite === "knight" ||
-        e.elite === "elf-blade";
+        e.elite === "elf-blade" ||
+        isRiftScout(e) ||
+        isRiftWitch(e) ||
+        isFrostWarden(e) ||
+        isChimeSylph(e) ||
+        isPrismWeaver(e);
       const variant: SkinVariant =
         e.elite === "thunder" ||
         e.elite === "lotus" ||
@@ -116,7 +126,13 @@ export class CreatureDirector {
         e.elite === "elf-shield" ||
         e.elite === "elf-archer" ||
         e.elite === "elf-chanter" ||
-        e.elite === "elf-blade"
+        e.elite === "elf-blade" ||
+        e.elite === "rift-sword" ||
+        e.elite === "rift-saber" ||
+        e.elite === "rift-witch" ||
+        e.elite === "frost-warden" ||
+        e.elite === "chime-sylph" ||
+        e.elite === "prism-weaver"
           ? e.elite
           : kind;
       const actorKind: ActorKind =
@@ -128,11 +144,21 @@ export class CreatureDirector {
               ? "knight"
               : e.elite === "elf-shield"
                 ? "elf-shield"
-                : e.elite === "elf-archer" || e.elite === "elf-blade"
-                  ? "elf"
-                  : tune.flying
-                    ? "moth"
-                    : "moss";
+                : isRiftWitch(e)
+                  ? "witch"
+                  : isFrostWarden(e)
+                    ? "frost"
+                    : isChimeSylph(e)
+                      ? "chime"
+                      : isPrismWeaver(e)
+                        ? "prism"
+                        : isRiftScout(e)
+                          ? "rift-scout"
+                          : e.elite === "elf-archer" || e.elite === "elf-blade"
+                            ? "elf"
+                            : tune.flying
+                              ? "moth"
+                              : "moss";
       if (
         !entry ||
         entry.actorKind !== actorKind ||
@@ -339,6 +365,118 @@ export class CreatureDirector {
         }
       } else if (isElfLegion(e)) {
         drawElfUnitVfx(g, e, time, reduced);
+      } else if (isRiftScout(e)) {
+        const isSword = e.elite === "rift-sword";
+        const auraCol = isSword ? 0x9b5de5 : 0xf43f5e;
+        g.lineStyle(1.7, auraCol, 0.65);
+        g.strokeEllipse(e.x, e.y - 32, 54, 66);
+        if (!reduced) {
+          for (let n = 0; n < 3; n++) {
+            const p = (time * 0.9 + n * 0.33 + e.home) % 1;
+            const px = e.x + Math.sin(time * 3 + n * 2.1) * 18;
+            const py = e.floor - 8 - p * 36;
+            g.fillStyle(n % 2 ? auraCol : 0xd8b4fe, (1 - p) * 0.8);
+            g.fillCircle(px, py, 2);
+          }
+        }
+        if (isSword && time < (e.riftGuardUntil ?? -999)) {
+          const front = e.dir;
+          const flash = Math.max(0, 1 - (time - (e.blockedAt ?? -999)) / 0.25);
+          const col = flash > 0 ? 0xf5e0ff : 0xb36eff;
+          g.lineStyle(2.6, col, flash > 0 ? 0.96 : 0.8);
+          g.beginPath();
+          g.arc(
+            e.x + front * 12,
+            e.y - 32,
+            26,
+            front > 0 ? -0.95 : Math.PI - 0.95,
+            front > 0 ? 0.95 : Math.PI + 0.95,
+          );
+          g.strokePath();
+          g.lineStyle(1.5, 0xffd1e6, 0.72);
+          g.lineBetween(e.x + front * 22, e.y - 52, e.x + front * 22, e.y - 12);
+        }
+      } else if (isRiftWitch(e)) {
+        // Always-visible astral halo & strict 3-spell sequential rune pips (Ⅰ火 / Ⅱ禁 / Ⅲ爆)
+        const pulse = reduced ? 0 : Math.sin(time * 3.2 + e.home) * 0.14;
+        const haloX = e.x - e.dir * 6;
+        const haloY = e.y - 54;
+        g.lineStyle(1.8, 0xb874ff, 0.42 + pulse);
+        g.strokeCircle(haloX, haloY, 24);
+        g.lineStyle(1, 0xf2d179, 0.36 + pulse * 0.6);
+        g.strokeCircle(haloX, haloY, 29);
+        const pipColors = [0xff8c42, 0xc07dff, 0xff3d5a];
+        const activeStep = (e.witchStep ?? 0) % 3;
+        for (let s = 0; s < 3; s++) {
+          const isCur = s === activeStep;
+          const px = e.x + (s - 1) * 15;
+          const py = e.y - 90 - (isCur ? 3 : 0);
+          if (isCur) {
+            g.fillStyle(pipColors[s], 0.35);
+            g.fillCircle(px, py, 7.5);
+          }
+          g.fillStyle(pipColors[s], isCur ? 0.96 : 0.42);
+          g.fillCircle(px, py, isCur ? 4.2 : 2.6);
+          g.lineStyle(1.1, isCur ? 0xfff5d6 : 0x6b4f8c, isCur ? 0.9 : 0.45);
+          g.strokeCircle(px, py, isCur ? 4.8 : 2.8);
+        }
+      } else if (isFrostWarden(e)) {
+        const pulse = reduced
+          ? 0.65
+          : 0.55 + Math.sin(time * 2.8 + e.home) * 0.16;
+        g.lineStyle(1.8, 0x7ee8ff, pulse * 0.78);
+        g.strokeEllipse(e.x, e.y - 34, 58, 70);
+        if (!reduced) {
+          for (let n = 0; n < 4; n++) {
+            const a = time * 1.9 + (n * Math.PI) / 2;
+            const fx = e.x + Math.cos(a) * 28;
+            const fy = e.y - 34 + Math.sin(a) * 20;
+            g.fillStyle(n % 2 ? 0xd8faff : 0x7ee8ff, 0.85);
+            g.fillTriangle(fx, fy - 4, fx + 3, fy, fx - 3, fy + 4);
+          }
+        }
+      } else if (isChimeSylph(e)) {
+        const pulse = reduced
+          ? 0.65
+          : 0.55 + Math.sin(time * 3.4 + e.home) * 0.16;
+        g.lineStyle(1.6, 0x8ef7cd, pulse * 0.76);
+        g.strokeEllipse(e.x, e.y - 32, 54, 64);
+        if (!reduced) {
+          for (let n = 0; n < 3; n++) {
+            const a = time * 2.4 + (n * Math.PI * 2) / 3;
+            const fx = e.x + Math.cos(a) * 27;
+            const fy = e.y - 32 + Math.sin(a) * 18;
+            g.fillStyle(n === 0 ? 0xffeb9c : 0x9efad4, 0.88);
+            g.fillCircle(fx, fy, 2.5);
+          }
+        }
+      } else if (isPrismWeaver(e)) {
+        const rot = reduced ? 0 : time * 1.9;
+        const hx = e.x;
+        const hy = e.y - 44;
+        g.lineStyle(1.7, 0xffe48a, 0.68);
+        g.strokeCircle(hx, hy, 25);
+        g.lineStyle(1.2, 0x9ef2ff, 0.55);
+        g.strokeCircle(hx, hy, 31);
+        for (let n = 0; n < 3; n++) {
+          const a = rot + (n * Math.PI * 2) / 3;
+          const px = hx + Math.cos(a) * 28;
+          const py = hy + Math.sin(a) * 28;
+          g.fillStyle(n === 0 ? 0xffe48a : n === 1 ? 0x9ef2ff : 0xff9ed6, 0.92);
+          g.fillCircle(px, py, 2.6);
+        }
+        if (
+          !reduced &&
+          e.prismBlinkAt !== undefined &&
+          time - e.prismBlinkAt < 0.4 &&
+          e.prismBlinkFromX !== undefined
+        ) {
+          const fade = 1 - (time - e.prismBlinkAt) / 0.4;
+          g.lineStyle(6, 0x9ef2ff, 0.3 * fade);
+          g.lineBetween(e.prismBlinkFromX, e.y - 32, e.x, e.y - 32);
+          g.lineStyle(2.2, 0xfff6cf, 0.92 * fade);
+          g.lineBetween(e.prismBlinkFromX, e.y - 32, e.x, e.y - 32);
+        }
       }
 
       g.fillStyle(
@@ -368,41 +506,99 @@ export class CreatureDirector {
                 : 0.78
               : isElfLegion(e)
                 ? (elfWindupDuration(e) ?? tune.windup)
-                : tune.windup;
+                : isRiftWitch(e)
+                  ? (witchWindupDuration(e) ?? tune.windup)
+                  : isFrostWarden(e)
+                    ? (frostWardenWindupDuration(e) ?? tune.windup)
+                    : isChimeSylph(e)
+                      ? (chimeSylphWindupDuration(e) ?? tune.windup)
+                      : isPrismWeaver(e)
+                        ? (prismWeaverWindupDuration(e) ?? tune.windup)
+                        : isRiftScout(e)
+                          ? (riftScoutWindupDuration(e) ?? tune.windup)
+                          : tune.windup;
         const p = Math.max(0, Math.min(1, 1 - e.warn / windupDur)),
           dir = e.attackDir;
+        const witchSpell = e.witchSpell ?? "fireball";
+        const frostSkill = e.frostSkill ?? "sweep";
+        const chimeSkill = e.chimeSkill ?? "dive";
+        const prismSkill = e.prismSkill ?? "beam";
         const unparryable =
           (tune.attackMode === "slam" && e.elite !== "knight") ||
           tune.attackMode === "explode" ||
           knightSnare ||
+          isRiftWitch(e) ||
+          (isPrismWeaver(e) && prismSkill !== "beam") ||
+          (isFrostWarden(e) &&
+            (frostSkill === "slam" || frostSkill === "pillar")) ||
+          (isChimeSylph(e) &&
+            (chimeSkill === "chime-drop" || chimeSkill === "chord")) ||
           (e.elite === "elf-archer" && e.elfArcherMode === "rain") ||
           (e.elite === "elf-chanter" && e.elfChantMode === "buff") ||
           (e.elite === "elf-blade" &&
             (e.elfBladeSkill === "enchant" || e.elfBladeSkill === "rising"));
-        const arcColor = unparryable
-          ? knightSnare
-            ? 0xc878ff
-            : e.elite === "elf-chanter"
-              ? 0xf3d67a
-              : e.elite === "elf-archer"
-                ? 0x7ef5c8
-                : 0xff5e57
-          : e.thunderSlash
-            ? 0x8ceeff
-            : e.elite === "lotus"
-              ? 0xff7059
-              : e.elite === "knight"
-                ? 0xd99cff
-                : isElfLegion(e)
-                  ? 0x7ef5c8
-                  : 0xffe999;
-        const markerColor = unparryable
-          ? knightSnare
-            ? 0xe8bdff
-            : e.elite === "elf-chanter"
-              ? 0xfff2a8
-              : 0xff9482
-          : 0xfff7d1;
+        const arcColor = isRiftWitch(e)
+          ? witchSpell === "fireball"
+            ? 0xff8c42
+            : witchSpell === "bind"
+              ? 0xc07dff
+              : 0xff3d5a
+          : isFrostWarden(e)
+            ? frostSkill === "slam"
+              ? 0xff5e78
+              : 0x7ee8ff
+            : isChimeSylph(e)
+              ? chimeSkill === "chord"
+                ? 0xff8c5a
+                : 0x8ef7cd
+              : isPrismWeaver(e)
+                ? prismSkill === "beam"
+                  ? 0xffe48a
+                  : 0x9ef2ff
+                : unparryable
+                  ? knightSnare
+                    ? 0xc878ff
+                    : e.elite === "elf-chanter"
+                      ? 0xf3d67a
+                      : e.elite === "elf-archer"
+                        ? 0x7ef5c8
+                        : 0xff5e57
+                  : e.thunderSlash
+                    ? 0x8ceeff
+                    : e.elite === "lotus"
+                      ? 0xff7059
+                      : e.elite === "knight"
+                        ? 0xd99cff
+                        : isElfLegion(e)
+                          ? 0x7ef5c8
+                          : e.elite === "rift-sword"
+                            ? 0xb974ff
+                            : e.elite === "rift-saber"
+                              ? 0xff5a7a
+                              : 0xffe999;
+        const markerColor = isRiftWitch(e)
+          ? witchSpell === "fireball"
+            ? 0xffd089
+            : witchSpell === "bind"
+              ? 0xe9c8ff
+              : 0xff9eb0
+          : isFrostWarden(e)
+            ? frostSkill === "slam"
+              ? 0xff9eb0
+              : 0xd8faff
+            : isChimeSylph(e)
+              ? chimeSkill === "chord"
+                ? 0xffd0a8
+                : 0xfff7cf
+              : isPrismWeaver(e)
+                ? 0xfff8d6
+                : unparryable
+                  ? knightSnare
+                    ? 0xe8bdff
+                    : e.elite === "elf-chanter"
+                      ? 0xfff2a8
+                      : 0xff9482
+                  : 0xfff7d1;
         if (e.thunderSlash && e.thunderToX !== undefined) {
           // Horizontal lightning cross-slash telegraph line + landing ring
           const tx = e.thunderToX;
@@ -476,6 +672,151 @@ export class CreatureDirector {
           }
         } else if (isElfLegion(e)) {
           drawElfWindupTelegraph(g, e, p, dir, time, reduced, playerX, playerY);
+        } else if (isRiftScout(e)) {
+          if (e.elite === "rift-sword") {
+            if (e.riftSkill === "wave") {
+              g.lineStyle(2.8, 0xb974ff, 0.55 + p * 0.4);
+              g.beginPath();
+              g.arc(
+                e.x + dir * 22,
+                e.y - 32,
+                22 + p * 10,
+                dir > 0 ? -0.9 : Math.PI - 0.9,
+                dir > 0 ? 0.9 : Math.PI + 0.9,
+              );
+              g.strokePath();
+            } else {
+              const tx = e.riftToX ?? e.x + dir * 185;
+              g.lineStyle(6, 0x9333ea, 0.24 + p * 0.28);
+              g.lineBetween(e.x, e.y - 28, tx, e.y - 28);
+              g.lineStyle(2.2, p > 0.52 ? 0xf5e0ff : 0xc084fc, 0.78 + p * 0.22);
+              g.lineBetween(e.x, e.y - 28, tx, e.y - 28);
+              g.lineStyle(1.8, 0xe9d5ff, 0.85);
+              g.strokeCircle(tx, e.y - 28, 10 + (1 - p) * 14);
+            }
+          } else {
+            if (e.riftSkill === "leap") {
+              const tx = e.riftToX ?? e.x + dir * 180;
+              g.lineStyle(2.2, 0xff4d73, 0.65 + p * 0.35);
+              g.strokeEllipse(tx, e.floor - 4, 24 + (1 - p) * 38, 12);
+              g.fillStyle(0xff4d73, 0.14 + p * 0.2);
+              g.fillEllipse(tx, e.floor - 4, 56, 14);
+            } else if (e.riftSkill === "fade") {
+              g.lineStyle(2.4, 0xff5a7a, 0.55 + p * 0.4);
+              g.beginPath();
+              g.arc(
+                e.x + dir * 18,
+                e.y - 30,
+                20 + p * 8,
+                dir > 0 ? -0.8 : Math.PI - 0.8,
+                dir > 0 ? 0.8 : Math.PI + 0.8,
+              );
+              g.strokePath();
+            } else {
+              const tx = e.riftToX ?? e.x + dir * 240;
+              g.lineStyle(7, 0xe11d48, 0.24 + p * 0.3);
+              g.lineBetween(e.x, e.y - 26, tx, e.y - 26);
+              g.lineStyle(2.4, p > 0.52 ? 0xffe4ea : 0xff6b8b, 0.82 + p * 0.18);
+              g.lineBetween(e.x, e.y - 26, tx, e.y - 26);
+              g.lineStyle(1.8, 0xff9eb5, 0.85);
+              g.strokeCircle(tx, e.y - 26, 12 + (1 - p) * 16);
+            }
+          }
+        } else if (isRiftWitch(e)) {
+          const tx = e.witchTargetX ?? playerX;
+          const ty = e.witchTargetY ?? playerY ?? e.floor;
+          if (witchSpell === "fireball") {
+            const sx = e.x + dir * 24;
+            const sy = e.y - 46;
+            g.lineStyle(2.2, 0xff8c42, 0.48 + p * 0.45);
+            g.lineBetween(sx, sy, tx, ty - 28);
+            g.fillStyle(0xffaa52, 0.85);
+            g.fillCircle(sx, sy, 5 + p * 7);
+            g.fillStyle(0xfff1c9, 0.92);
+            g.fillCircle(sx, sy, 2.5 + p * 3.5);
+          } else if (witchSpell === "bind") {
+            const rad = 68;
+            const curR = rad * (1.28 - p * 0.28);
+            g.fillStyle(0xb36bff, 0.1 + p * 0.18);
+            g.fillEllipse(tx, ty - 2, rad * 2 * p, 22);
+            g.lineStyle(2.2, 0xd8a8ff, 0.55 + p * 0.42);
+            g.strokeEllipse(tx, ty - 2, curR * 2, 24);
+            g.lineStyle(1.4, 0xf2d179, 0.5 + p * 0.4);
+            g.strokeEllipse(tx, ty - 2, curR * 1.45, 16);
+          } else {
+            const rad = 118;
+            g.fillStyle(0xff3d5a, 0.08 + p * 0.22);
+            g.fillEllipse(tx, ty - 2, rad * 2 * p, 28);
+            g.lineStyle(2.8, 0xff5a76, 0.58 + p * 0.42);
+            g.strokeEllipse(tx, ty - 2, rad * 2, 30);
+            g.lineStyle(1.8, 0xf2d179, 0.55 + p * 0.4);
+            g.strokeEllipse(tx, ty - 2, rad * 1.45, 20);
+            g.lineBetween(tx - rad * 0.72, ty - 2, tx + rad * 0.72, ty - 2);
+          }
+        } else if (isFrostWarden(e)) {
+          if (frostSkill === "pillar") {
+            const tx = e.frostTargetX ?? e.x + dir * 130;
+            for (const off of [-56, 56]) {
+              g.fillStyle(0x7ee8ff, 0.14 + p * 0.24);
+              g.fillEllipse(tx + off, e.floor - 2, 40 * p, 12);
+              g.lineStyle(2, 0xbef5ff, 0.6 + p * 0.35);
+              g.strokeEllipse(tx + off, e.floor - 2, 36, 11);
+            }
+          } else if (frostSkill === "slam") {
+            g.fillStyle(0xff5e78, 0.1 + p * 0.2);
+            g.fillEllipse(e.x, e.floor - 2, 130 * 2 * p, 24);
+            g.lineStyle(2.6, 0xff8299, 0.65 + p * 0.35);
+            g.strokeEllipse(e.x, e.floor - 2, 256, 26);
+          } else {
+            g.fillStyle(0x7ee8ff, 0.14 + p * 0.16);
+            g.fillTriangle(
+              e.x,
+              e.y - 20,
+              e.x + dir * 124,
+              e.y - 44,
+              e.x + dir * 124,
+              e.y + 4,
+            );
+            g.lineStyle(2.2, 0xd8faff, 0.65 + p * 0.3);
+            g.lineBetween(e.x + dir * 18, e.y - 24, e.x + dir * 124, e.y - 24);
+          }
+        } else if (isChimeSylph(e)) {
+          if (chimeSkill === "dive") {
+            const tx = e.chimeDiveToX ?? e.x + dir * 240;
+            const midX = (e.x + tx) * 0.5;
+            g.lineStyle(6, 0x7be0b4, 0.22 + p * 0.25);
+            g.lineBetween(e.x, e.y - 24, midX, e.floor - 20);
+            g.lineBetween(midX, e.floor - 20, tx, e.y - 24);
+            g.lineStyle(2.4, p > 0.52 ? 0xfff8c8 : 0x9efad4, 0.8 + p * 0.2);
+            g.lineBetween(e.x, e.y - 24, midX, e.floor - 20);
+            g.lineBetween(midX, e.floor - 20, tx, e.y - 24);
+            g.lineStyle(2, 0xffe494, 0.85);
+            g.strokeEllipse(midX, e.floor - 4, 52 * p + 18, 12);
+          } else if (chimeSkill === "chord") {
+            const rad = 175;
+            g.fillStyle(0xff8c5a, 0.08 + p * 0.18);
+            g.fillCircle(e.x, e.y - 24, rad * p);
+            g.lineStyle(2.6, 0xffd27a, 0.6 + p * 0.35);
+            g.strokeCircle(e.x, e.y - 24, rad);
+          } else {
+            g.lineStyle(2.2, 0x8ef7cd, 0.55 + p * 0.4);
+            g.lineBetween(e.x, e.y - 24, e.x - 115, e.floor - 132);
+            g.lineBetween(e.x, e.y - 24, e.x + 115, e.floor - 164);
+          }
+        } else if (isPrismWeaver(e)) {
+          const sx = e.x + dir * 24;
+          const sy = e.y - 34;
+          if (prismSkill === "deploy") {
+            g.lineStyle(2, 0x9ef2ff, 0.55 + p * 0.4);
+            g.lineBetween(sx, sy, e.x - 90, e.floor - 72);
+            g.lineBetween(sx, sy, e.x + 90, e.floor - 112);
+          } else if (prismSkill === "beam") {
+            g.fillStyle(0xffe48a, 0.45 + p * 0.45);
+            g.fillCircle(sx, sy, 4 + p * 6);
+          } else {
+            g.lineStyle(2.2, 0x9ef2ff, 0.8);
+            g.strokeCircle(e.x, e.y - 32, 20 * (1 - p) + 12);
+          }
         } else if (tune.attackMode === "ranged") {
           g.lineStyle(1.8, 0xffe999, 0.48 + p * 0.45);
           g.lineBetween(e.x + dir * 20, e.y - 34, e.x + dir * 340, e.y - 34);
@@ -602,17 +943,27 @@ export class CreatureDirector {
       ) {
         const barY =
           e.y -
-          (e.elite === "lotus"
-            ? 98
-            : isElfLegion(e)
-              ? 84
-              : kind === "crusher"
-                ? 84
-                : kind === "spitter" || kind === "stalker"
-                  ? 74
-                  : kind === "spore"
-                    ? 70
-                    : 65);
+          (isRiftWitch(e)
+            ? 108
+            : isFrostWarden(e)
+              ? 102
+              : isChimeSylph(e)
+                ? 98
+                : isPrismWeaver(e)
+                  ? 102
+                  : e.elite === "lotus"
+                    ? 98
+                    : isRiftScout(e)
+                      ? 104
+                      : isElfLegion(e)
+                        ? 86
+                        : kind === "crusher"
+                          ? 84
+                          : kind === "spitter" || kind === "stalker"
+                            ? 74
+                            : kind === "spore"
+                              ? 70
+                              : 65);
         if (totalHp <= 8) {
           const barW = (totalHp - 1) * 9 + 7;
           const startX = e.x - barW / 2;

@@ -1,5 +1,10 @@
 import type { MovePose, RigDefinition } from "../definition.ts";
 import type { RigPart } from "../part.ts";
+import {
+  FloatingShieldController,
+  type FloatingShieldInput,
+  type FloatingShieldOutput,
+} from "../aegis/controller.ts";
 import { ContactController } from "../contact/controller.ts";
 import { AnimationLayer, type WorldPose } from "../core.ts";
 import type { DollHitState } from "../doll-hit/state.ts";
@@ -16,7 +21,13 @@ import {
   type SupportSurface,
 } from "../support/controller.ts";
 
-export type { StatusInput, StatusKind };
+export type {
+  FloatingShieldInput,
+  FloatingShieldOutput,
+  StatusInput,
+  StatusKind,
+};
+export { FloatingShieldController };
 
 /** Off-hand casting IK choreography for dual-action spellblade/hybrid casters. */
 export interface OffhandCastInput {
@@ -116,6 +127,8 @@ export interface ActorInput {
   dualCast?: DualCastInput;
   /** Up to 2 enchanted elemental energy strands swirling along the weapon blade (0xRRGGBB). */
   bladeEnchants?: [number?, number?];
+  /** Autonomous floating arcane parry shield (e.g. Rift Witch Aegis). */
+  floatingShield?: FloatingShieldInput;
 }
 export interface Point {
   x: number;
@@ -144,6 +157,7 @@ export class ActorState {
   readonly support = new SupportController();
   readonly recovery = new RecoveryController();
   readonly status = new StatusController();
+  readonly floatingShield = new FloatingShieldController();
   readonly contacts = this.support.contacts;
   readonly hand: Point = { x: 0, y: 0 };
   readonly pelvisOffset: Point = { x: 0, y: 0 };
@@ -196,6 +210,7 @@ export class ActorState {
     this.support.reset();
     this.recovery.reset();
     this.status.reset();
+    this.floatingShield.reset();
     Object.values(this.layers).forEach((layer) => layer.reset());
     this.hand.x = this.hand.y = 0;
     this.pelvisOffset.x = this.pelvisOffset.y = 0;

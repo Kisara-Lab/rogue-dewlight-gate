@@ -160,6 +160,46 @@ function chronicleSpecimenGraphic(artKey: string, accent: string): string {
         <path d="M64 46L92 74L64 102M156 46L128 74L156 102" opacity=".82" />
         <circle cx="110" cy="74" r="34" stroke-dasharray="5 4" opacity=".55" />
       </g>`;
+    case "demon-scouts":
+      return `<g stroke="${accent}" fill="none" stroke-width="2" stroke-linecap="round">
+        <ellipse cx="110" cy="74" rx="44" ry="26" fill="${accent}16" stroke-dasharray="5 4" />
+        <line x1="70" y1="114" x2="146" y2="34" stroke="#c084fc" stroke-width="2.8" />
+        <path d="M148 112Q114 78 72 36" stroke="#ff5a7a" stroke-width="2.8" />
+        <circle cx="110" cy="74" r="10" fill="#1b122b" stroke="#f5d0fe" stroke-width="1.8" />
+        <circle cx="110" cy="74" r="3.5" fill="#ff5a7a" />
+      </g>`;
+    case "witch-codex":
+      return `<g stroke="${accent}" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M52 104Q80 94 110 106Q140 94 168 104V46Q140 36 110 48Q80 36 52 46Z" fill="${accent}16" />
+        <line x1="110" y1="48" x2="110" y2="106" stroke="#ffd280" stroke-width="1.5" />
+        <circle cx="80" cy="74" r="11" stroke="#ff8c42" fill="#ff8c4222" />
+        <polygon points="140,62 150,82 130,82" stroke="#c084fc" fill="#c084fc24" />
+        <polygon points="140,86 150,66 130,66" stroke="#ff4d7a" opacity=".85" />
+        <circle cx="110" cy="30" r="5" fill="#ffd280" />
+      </g>`;
+    case "frost-automatons":
+      return `<g stroke="${accent}" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="110" cy="74" r="36" fill="${accent}16" />
+        <circle cx="110" cy="74" r="24" stroke="#ffffff" stroke-dasharray="4 3" opacity=".78" />
+        <path d="M110 38V110M74 74H146M85 49L135 99M135 49L85 99" opacity=".6" />
+        <polygon points="110,56 122,74 110,92 98,74" fill="#d8faff44" stroke="#ffffff" />
+      </g>`;
+    case "windchime-canopy":
+      return `<g stroke="${accent}" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M54 96Q110 42 166 96" stroke="#ffe89c" stroke-width="2" opacity=".78" />
+        <circle cx="110" cy="52" r="26" fill="${accent}18" stroke-dasharray="5 3" />
+        <polygon points="78,74 68,100 88,100" fill="#e8be6638" stroke="#ffe89c" />
+        <polygon points="142,66 132,92 152,92" fill="#8ef7cd38" stroke="#ffffff" />
+        <path d="M110 66V116M98 96L110 82L122 96" stroke="#9efad4" stroke-width="2.1" />
+      </g>`;
+    case "prism-optics":
+      return `<g stroke="${accent}" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="48" y1="96" x2="104" y2="48" stroke="#ff7aa8" stroke-width="2.2" />
+        <line x1="104" y1="48" x2="156" y2="88" stroke="#ffffff" stroke-width="2.4" />
+        <line x1="156" y1="88" x2="68" y2="54" stroke="${accent}" stroke-width="2.4" />
+        <polygon points="104,32 118,48 104,64 90,48" fill="#9ef2ff33" stroke="#9ef2ff" />
+        <polygon points="156,72 170,88 156,104 142,88" fill="#ffe48a38" stroke="#ffffff" />
+      </g>`;
     case "prisms":
       return `<g stroke="${accent}" fill="none" stroke-width="1.8">
         <polygon points="110,26 144,98 76,98" fill="${accent}22" />
@@ -260,6 +300,42 @@ export function codexSpecimenSvg(entry: CodexEntry): string {
         <circle cx="76" cy="54" r="7" fill="#ff7b4288" stroke="#ff7b42" />
         <circle cx="146" cy="96" r="7" fill="#78dcff88" stroke="#78dcff" />
         <circle cx="110" cy="34" r="6" fill="#f3d67a99" stroke="#fff4c4" />`;
+    } else if (entry.artKey === "rift-sword") {
+      body = `<line x1="74" y1="114" x2="148" y2="34" stroke="#e9d5ff" stroke-width="3.2" stroke-linecap="round" />
+        <line x1="82" y1="92" x2="104" y2="112" stroke="${accent}" stroke-width="2.6" stroke-linecap="round" />
+        <path d="M124 38A34 34 0 0 1 156 88" fill="none" stroke="${accent}" stroke-width="2.2" stroke-dasharray="4 3" />
+        <circle cx="93" cy="102" r="4.5" fill="${accent}" stroke="#fff" stroke-width="1" />`;
+    } else if (entry.artKey === "rift-saber") {
+      body = `<path d="M68 106Q118 86 154 36" fill="none" stroke="#ffe4ea" stroke-width="3" stroke-linecap="round" />
+        <path d="M64 114Q126 98 164 46" fill="none" stroke="${accent}" stroke-width="1.8" opacity=".8" />
+        <path d="M84 96L94 112" stroke="#c084fc" stroke-width="2.4" stroke-linecap="round" />
+        <circle cx="148" cy="48" r="5" fill="${accent}" />`;
+    } else if (entry.artKey === "rift-witch") {
+      body = `<polygon points="110,22 136,54 84,54" fill="#1f1235" stroke="${accent}" stroke-width="2" />
+        <ellipse cx="110" cy="54" rx="34" ry="7" fill="${accent}26" stroke="#ffd280" stroke-width="1.6" />
+        <polygon points="74,78 86,62 98,78 98,98 86,112 74,98" fill="${accent}24" stroke="#f5d0fe" stroke-width="1.8" />
+        <line x1="142" y1="36" x2="128" y2="120" stroke="#ffd280" stroke-width="2.4" stroke-linecap="round" />
+        <circle cx="143" cy="34" r="7" fill="#ff8c4266" stroke="#ff8c42" stroke-width="1.5" />
+        <circle cx="96" cy="30" r="3.5" fill="#ff8c42" />
+        <circle cx="110" cy="20" r="3.5" fill="#c084fc" />
+        <circle cx="124" cy="30" r="3.5" fill="#ff4d7a" />`;
+    } else if (entry.artKey === "frost-warden") {
+      body = `<polygon points="110,24 128,48 122,102 98,102 92,48" fill="${accent}20" stroke="#e8fbff" stroke-width="2" />
+        <line x1="66" y1="118" x2="152" y2="30" stroke="#d8f9ff" stroke-width="2.8" stroke-linecap="round" />
+        <polygon points="154,26 164,46 138,54 134,34" fill="${accent}55" stroke="#ffffff" stroke-width="1.6" />
+        <polygon points="74,78 86,62 96,78 92,118 78,118" fill="#4cc9f036" stroke="${accent}" stroke-width="1.6" />`;
+    } else if (entry.artKey === "chime-sylph") {
+      body = `<path d="M110 36Q72 44 66 78Q90 70 110 82Q130 70 154 78Q148 44 110 36Z" fill="${accent}24" stroke="${accent}" stroke-width="1.9" />
+        <line x1="68" y1="114" x2="150" y2="34" stroke="#ffe89c" stroke-width="2.4" stroke-linecap="round" />
+        <polygon points="152,26 160,44 140,42" fill="#9efad466" stroke="#ffffff" stroke-width="1.4" />
+        <polygon points="74,76 64,100 84,100" fill="#e8be6638" stroke="#ffe89c" stroke-width="1.6" />
+        <circle cx="74" cy="105" r="3" fill="#b8ffe6" />`;
+    } else if (entry.artKey === "prism-weaver") {
+      body = `<circle cx="110" cy="74" r="34" fill="none" stroke="${accent}88" stroke-dasharray="5 3" stroke-width="1.4" />
+        <polygon points="110,24 126,56 110,88 94,56" fill="#9ef2ff33" stroke="#ffffff" stroke-width="1.8" />
+        <polygon points="72,88 86,70 100,88 86,106" fill="${accent}36" stroke="${accent}" stroke-width="1.6" />
+        <polygon points="148,88 162,70 176,88 162,106" fill="#9ef2ff2a" stroke="#9ef2ff" stroke-width="1.6" />
+        <line x1="86" y1="88" x2="162" y2="88" stroke="#ffffff" stroke-width="2" />`;
     } else {
       body = `<circle cx="110" cy="74" r="38" fill="${accent}1c" stroke="${accent}" stroke-width="2" />
         <polygon points="110,28 124,62 158,74 124,86 110,120 96,86 62,74 96,62" fill="${accent}26" stroke="${accent}" stroke-width="1.4" />`;

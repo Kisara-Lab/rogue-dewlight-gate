@@ -178,7 +178,7 @@ test("18 处弹跳露苞均落在安全地面且避开训练区、遭遇战与�
   }
 });
 
-test("全地图涵盖 6 种敌影与 12 种精英（含精灵国军团 4 兵种与魔剑骑士），且 22 枚爆裂露晶全部位于遭遇战安全地面", () => {
+test("全地图涵盖 6 种敌影与 18 种精英（含精灵国军团 4 兵种、魔剑骑士、暗渊双斥候、裂隙魔女莎慕、霜眠晶卫、鸣风铃羽与折镜织光使），且 22 枚爆裂露晶全部位于遭遇战安全地面", () => {
   const allCreatures = [
     ...enemySpawns,
     ...wildSpawns,
@@ -187,7 +187,15 @@ test("全地图涵盖 6 种敌影与 12 种精英（含精灵国军团 4 兵种�
   assert.equal(new Set(allCreatures.map((c) => c.type)).size, 6);
   assert.equal(
     new Set(allCreatures.map((c) => c.elite).filter(Boolean)).size,
-    12,
+    18,
+  );
+  assert.ok(
+    allCreatures.some((e) => e.elite === "chime-sylph"),
+    "expected chime-sylph elite spawns in level",
+  );
+  assert.ok(
+    allCreatures.some((e) => e.elite === "prism-weaver"),
+    "expected prism-weaver elite spawns in level",
   );
   for (const elf of [
     "elf-shield",
@@ -209,6 +217,34 @@ test("全地图涵盖 6 种敌影与 12 种精英（含精灵国军团 4 兵种�
         a.wave2.some((e) => e.elite === "elf-blade"),
     ),
     "expected a full 4-unit Elven Legion formation wave in encounters",
+  );
+  const ambush2 = encounters.find((a) => a.id === "room-2-ambush-2");
+  assert.ok(ambush2, "expected room-2-ambush-2 encounter");
+  assert.equal(ambush2.wave2.length, 2);
+  assert.ok(
+    ambush2.wave2.some((e) => e.elite === "rift-sword") &&
+      ambush2.wave2.some((e) => e.elite === "rift-saber"),
+    "expected room-2-ambush-2 wave2 to spawn paired rift-sword and rift-saber",
+  );
+  assert.ok(
+    wildSpawns.some((e) => e.room === 3 && e.elite === "rift-witch"),
+    "expected room 3 wild spawns to include rift-witch",
+  );
+  const ambush42 = encounters.find((a) => a.id === "room-4-ambush-2");
+  assert.ok(ambush42, "expected room-4-ambush-2 encounter");
+  assert.ok(
+    ambush42.wave2.some((e) => e.elite === "rift-witch"),
+    "expected room-4-ambush-2 wave2 to spawn rift-witch",
+  );
+  const ambush12 = encounters.find((a) => a.id === "room-1-ambush-2");
+  assert.ok(ambush12, "expected room-1-ambush-2 encounter");
+  assert.ok(
+    ambush12.wave2.some((e) => e.elite === "frost-warden"),
+    "expected room-1-ambush-2 wave2 to spawn frost-warden",
+  );
+  assert.ok(
+    wildSpawns.some((e) => e.room === 3 && e.elite === "frost-warden"),
+    "expected room 3 wild spawns to include frost-warden",
   );
   assert.ok(
     allCreatures.some((e) => e.elite === "knight"),

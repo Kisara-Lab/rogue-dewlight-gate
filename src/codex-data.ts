@@ -73,7 +73,7 @@ export const CODEX_CATEGORIES: readonly CodexCategoryMeta[] = [
     id: "bosses",
     numeral: "卷二",
     title: "精英与守关者",
-    subtitle: "12 种精英与五位首领对策",
+    subtitle: "18 种精英与五位首领对策",
   },
   {
     id: "boons",
@@ -103,7 +103,7 @@ export const CODEX_CATEGORIES: readonly CodexCategoryMeta[] = [
     id: "chronicles",
     numeral: "卷七",
     title: "纪元与阵营志",
-    subtitle: "12 篇世界起源、阵营与器物考据",
+    subtitle: "17 篇世界起源、阵营与器物考据",
   },
 ];
 
@@ -260,6 +260,36 @@ const ELITE_META: Record<
     accent: "#ffd578",
     lore: "兼修火、冰、奥三重附魔的精灵魔剑士，随战局轮转灼热火径、寒霜迟缓环与可弹反奥术剑气，并会在连受轻击时瞬步脱身；顺着附魔前摇看破下一式最为关键。",
     related: ["skill:parry", "elite:elf-chanter", "boon:mirror-riposte"],
+  },
+  "rift-sword": {
+    accent: "#a86eff",
+    lore: "魔王麾下潜入碎镜长桥的暗渊剑士，持裂隙直剑擅使二段连刺、可弹反的暗渊剑气波，并在中段竖起「暗渊招架架势」格挡轻击、迫近触发反刺；以重斩破甲或迎刃弹反即可令其失衡。",
+    related: ["skill:parry", "elite:rift-saber", "garden:2"],
+  },
+  "rift-saber": {
+    accent: "#ff5a7a",
+    lore: "与维尔结对潜行的暗蚀刀客，执紫红幽炎长太刀伏身积蓄「暗蚀居合」横斩与「裂隙跃斩」砸地弧波，贴身压迫时则会后跃拉距并挥出追击刀气；抓准红紫刀光闪点弹反即可重创其身法节奏。",
+    related: ["skill:parry", "elite:rift-sword", "garden:2"],
+  },
+  "rift-witch": {
+    accent: "#c084fc",
+    lore: "外域极渊派出的高阶裂隙术士「莎慕」，悬空游曳于温室与风铃长廊之间，周身悬浮着能弹开寻常轻剑的「固有防卫」六角晶盾；她无法跳跃吟唱，只按「火球术 → 3秒星渊禁锢 → 爆裂魔法」的死序逐一施法。",
+    related: ["skill:parry", "skill:branch", "garden:3", "garden:4"],
+  },
+  "frost-warden": {
+    accent: "#7ee8ff",
+    lore: "原初庭院旧园丁锻造的控温机偶，因漫长霜眠期温枢冰封而对所有暖源抱持敌意；挥舞霜晶战戟施加「二段叠霜→2.4秒冰封」，并顿戟召出可被旅者斩飞回撞破核的「琉璃冰柱」。",
+    related: ["skill:parry", "skill:combo", "garden:1", "garden:3"],
+  },
+  "chime-sylph": {
+    accent: "#8ef7cd",
+    lore: "原初庭院旧园丁造于「风铃树冠」的轻敏制空音律构装；盘旋半空悬起可作空中 Pogo 踏板的「共鸣铜铃」，并在裂风俯冲后留下一道 2.8 秒翠金上升风柱。",
+    related: ["skill:parry", "skill:air", "garden:4"],
+  },
+  "prism-weaver": {
+    accent: "#ffe48a",
+    lore: "校准「碎镜长桥」晨曦倾角的旧园丁光学遗构；贴身会被「折光瞬步」拉开，唯有挥剑反转浮空折光镜打出单镜 2 伤/双镜 4 伤回光激光，或右键极限弹光逆穿破核。",
+    related: ["skill:parry", "skill:combo", "garden:2"],
   },
 };
 

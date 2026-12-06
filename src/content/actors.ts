@@ -35,6 +35,31 @@ import {
   princessFootOffset,
 } from "./princess-motion.ts";
 import {
+  riftScoutCombatMask,
+  riftScoutCombatMotion,
+  riftScoutFootOffset,
+} from "./rift-scout-motion.ts";
+import {
+  witchBody,
+  witchCombatMask,
+  witchCombatMotion,
+} from "./witch-motion.ts";
+import {
+  frostBody,
+  frostCombatMask,
+  frostCombatMotion,
+} from "./frost-motion.ts";
+import {
+  chimeBody,
+  chimeCombatMask,
+  chimeCombatMotion,
+} from "./chime-motion.ts";
+import {
+  prismBody,
+  prismCombatMask,
+  prismCombatMotion,
+} from "./prism-motion.ts";
+import {
   applySkinVariant,
   createRig,
   getClip,
@@ -120,9 +145,25 @@ export function actorDefinition(
                 ? { motion: knightCombatMotion, mask: knightCombatMask }
                 : rig.kind === "elf-shield"
                   ? { motion: shieldCombatMotion, mask: shieldCombatMask }
-                  : rig.armed
-                    ? { motion: combatMotion, mask: combatMask }
-                    : undefined,
+                  : rig.kind === "rift-scout"
+                    ? {
+                        motion: riftScoutCombatMotion,
+                        mask: riftScoutCombatMask,
+                      }
+                    : rig.kind === "witch"
+                      ? { motion: witchCombatMotion, mask: witchCombatMask }
+                      : rig.kind === "frost"
+                        ? { motion: frostCombatMotion, mask: frostCombatMask }
+                        : rig.kind === "chime"
+                          ? { motion: chimeCombatMotion, mask: chimeCombatMask }
+                          : rig.kind === "prism"
+                            ? {
+                                motion: prismCombatMotion,
+                                mask: prismCombatMask,
+                              }
+                            : rig.armed
+                              ? { motion: combatMotion, mask: combatMask }
+                              : undefined,
       bodyMotion:
         rig.kind === "elf-princess"
           ? princessBody
@@ -134,13 +175,23 @@ export function actorDefinition(
                 ? knightBody
                 : rig.kind === "elf-shield"
                   ? shieldBody
-                  : rig.armed
-                    ? swordBody
-                    : rig.kind === "elf"
-                      ? elfWarriorBody
-                      : rig.flying
-                        ? wingBody
-                        : walkerBody,
+                  : rig.kind === "rift-scout"
+                    ? elfWarriorBody
+                    : rig.kind === "witch"
+                      ? witchBody
+                      : rig.kind === "frost"
+                        ? frostBody
+                        : rig.kind === "chime"
+                          ? chimeBody
+                          : rig.kind === "prism"
+                            ? prismBody
+                            : rig.armed
+                              ? swordBody
+                              : rig.kind === "elf"
+                                ? elfWarriorBody
+                                : rig.flying
+                                  ? wingBody
+                                  : walkerBody,
       footOffset:
         rig.kind === "elf-princess"
           ? (move, side, weight, out) =>
@@ -148,13 +199,18 @@ export function actorDefinition(
           : rig.kind === "lotus"
             ? (move, side, weight, out) =>
                 lotusFootOffset(move, side, weight, out)
-            : rig.kind === "knight" || rig.kind === "elf-shield"
+            : rig.kind === "knight" ||
+                rig.kind === "elf-shield" ||
+                rig.kind === "frost"
               ? (move, side, weight, out) =>
                   archetypeFootOffset(move, side, weight, out)
-              : rig.armed
+              : rig.kind === "rift-scout"
                 ? (move, side, weight, out) =>
-                    skillFootOffset(move as SkillPose, side, weight, out)
-                : undefined,
+                    riftScoutFootOffset(move, side, weight, out)
+                : rig.armed
+                  ? (move, side, weight, out) =>
+                      skillFootOffset(move as SkillPose, side, weight, out)
+                  : undefined,
     };
     definitions.set(key, definition);
   }
