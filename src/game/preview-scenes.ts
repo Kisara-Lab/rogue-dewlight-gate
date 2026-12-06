@@ -7,7 +7,7 @@ import { createGuardian, type DewGuardian, type Difficulty } from "../boss.ts";
 import { BOSSES, type BossId } from "../content/bosses.ts";
 import { ELITES, computeEliteMaxHp } from "../content/elites.ts";
 import { creatureTuning, type Enemy } from "../creature.ts";
-import { encounters, GROUND_Y } from "../level.ts";
+import { encounters, GROUND_Y, platforms } from "../level.ts";
 
 export interface PreviewSceneTarget {
   x: number;
@@ -1637,6 +1637,192 @@ export function applyPreviewScene(
       }
     }
     target.enemies = [weaver];
+    ops.resetFraming();
+    ops.renderHud();
+    return true;
+  }
+  if (preview === "porch") {
+    ops.startFresh();
+    target.training = false;
+    target.guideEnabled = false;
+    ops.clearToast();
+    const spot =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("spot")
+        : null;
+    const x = spot === "wall" ? 1150 : 250;
+    target.x = x;
+    target.y = GROUND_Y;
+    target.facing = 1;
+    target.onGround = true;
+    target.vx = 0;
+    target.vy = 0;
+    target.region = 0;
+    target.safe = { x: target.x, y: target.y };
+    target.enemies = [];
+    target.bosses = [];
+    ops.resetFraming();
+    ops.renderHud();
+    return true;
+  }
+  if (preview === "brook") {
+    ops.startFresh();
+    target.training = false;
+    target.guideEnabled = false;
+    ops.clearToast();
+    const spot =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("spot")
+        : null;
+    target.x = spot === "bridge" ? 8950 : 7100;
+    target.y = GROUND_Y;
+    target.facing = 1;
+    target.onGround = true;
+    target.vx = 0;
+    target.vy = 0;
+    target.region = 0;
+    target.safe = { x: target.x, y: target.y };
+    target.enemies = [];
+    target.bosses = [];
+    ops.resetFraming();
+    ops.renderHud();
+    return true;
+  }
+  if (preview === "bridge") {
+    ops.startFresh();
+    target.training = false;
+    target.guideEnabled = false;
+    ops.clearToast();
+    const spot =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("spot")
+        : null;
+    target.x = spot === "pit" ? 13540 : 13850;
+    target.y = GROUND_Y;
+    target.facing = 1;
+    target.onGround = true;
+    target.vx = 0;
+    target.vy = 0;
+    target.region = 1;
+    target.safe = { x: target.x, y: target.y };
+    target.enemies = [];
+    target.bosses = [];
+    ops.resetFraming();
+    ops.renderHud();
+    return true;
+  }
+  if (preview === "greenhouse") {
+    ops.startFresh();
+    target.training = false;
+    target.guideEnabled = false;
+    ops.clearToast();
+    const spot =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("spot")
+        : null;
+    let pos = { x: 19200, y: GROUND_Y };
+    if (spot === "pit") {
+      pos = { x: 21380, y: GROUND_Y };
+    } else if (spot === "leaves") {
+      const movingLeaf = platforms.find((p) => p.room === 3 && p.moving);
+      if (movingLeaf) {
+        pos = {
+          x: Math.round(movingLeaf.x + movingLeaf.w * 0.5),
+          y: movingLeaf.y,
+        };
+      }
+    }
+    target.x = pos.x;
+    target.y = pos.y;
+    target.facing = 1;
+    target.onGround = true;
+    target.vx = 0;
+    target.vy = 0;
+    target.region = 1;
+    target.safe = { x: target.x, y: target.y };
+    target.enemies = [];
+    target.bosses = [];
+    ops.resetFraming();
+    ops.renderHud();
+    return true;
+  }
+  if (preview === "canopy") {
+    ops.startFresh();
+    target.training = false;
+    target.guideEnabled = false;
+    ops.clearToast();
+    const spot =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("spot")
+        : null;
+    const canopyPlatforms = platforms.filter((p) => p.room === 4);
+    const snapTo = (targetX: number, maxY: number) => {
+      const match = canopyPlatforms
+        .filter((p) => p.y <= maxY)
+        .sort(
+          (a, b) =>
+            Math.abs(a.x + a.w * 0.5 - targetX) -
+            Math.abs(b.x + b.w * 0.5 - targetX),
+        )[0];
+      return match
+        ? { x: Math.round(match.x + match.w * 0.5), y: match.y }
+        : { x: targetX, y: GROUND_Y };
+    };
+    let pos = { x: 25250, y: GROUND_Y };
+    if (spot === "entrance") pos = { x: 24260, y: GROUND_Y };
+    else if (spot === "pit") pos = { x: 25540, y: GROUND_Y };
+    else if (spot === "elven") pos = snapTo(26650, 760);
+    else if (spot === "high") pos = snapTo(27800, 380);
+    target.x = pos.x;
+    target.y = pos.y;
+    target.facing = 1;
+    target.onGround = true;
+    target.vx = 0;
+    target.vy = 0;
+    target.region = 2;
+    target.safe = { x: target.x, y: target.y };
+    target.enemies = [];
+    target.bosses = [];
+    ops.resetFraming();
+    ops.renderHud();
+    return true;
+  }
+  if (preview === "sanctuary") {
+    ops.startFresh();
+    target.training = false;
+    target.guideEnabled = false;
+    ops.clearToast();
+    const spot =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("spot")
+        : null;
+    const sanctuaryPlatforms = platforms.filter((p) => p.room === 5);
+    const snapTo = (targetX: number, maxY: number) => {
+      const match = sanctuaryPlatforms
+        .filter((p) => p.y <= maxY)
+        .sort(
+          (a, b) =>
+            Math.abs(a.x + a.w * 0.5 - targetX) -
+            Math.abs(b.x + b.w * 0.5 - targetX),
+        )[0];
+      return match
+        ? { x: Math.round(match.x + match.w * 0.5), y: match.y }
+        : { x: targetX, y: GROUND_Y };
+    };
+    let pos = { x: 31420, y: GROUND_Y };
+    if (spot === "pit") pos = { x: 31540, y: GROUND_Y };
+    else if (spot === "arena") pos = { x: 32700, y: GROUND_Y };
+    else if (spot === "high") pos = snapTo(33800, 380);
+    target.x = pos.x;
+    target.y = pos.y;
+    target.facing = 1;
+    target.onGround = true;
+    target.vx = 0;
+    target.vy = 0;
+    target.region = 2;
+    target.safe = { x: target.x, y: target.y };
+    target.enemies = [];
+    target.bosses = [];
     ops.resetFraming();
     ops.renderHud();
     return true;

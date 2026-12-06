@@ -146,7 +146,7 @@ export function drawWorldInteractables(
   for (const pit of groundPits) {
     if (pit.right < camScrollX - 120 || pit.left > camScrollX + viewW + 120)
       continue;
-    drawGroundPit(g, pit.left, pit.right, GROUND_Y, clock, reduced);
+    drawGroundPit(g, pit.left, pit.right, GROUND_Y, clock, reduced, pit.room);
   }
   const act1Ready = save.stones.includes(0) || ctx.bossCleared("dew-crown");
   for (const portal of [

@@ -1,5 +1,7 @@
 import Phaser from "phaser";
 import { paintHangingCharm } from "./biomes";
+import { paintCanopyWindchimeCharm } from "./canopy-theme";
+import { paintSanctuaryBlossomCharm } from "./sanctuary-theme";
 type C = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
 function rng(seed: number) {
@@ -424,14 +426,19 @@ export class Dreamscape {
       oval(c, 58, 98, 7, 2, "rgba(255,215,186,.7)", -0.5);
     });
     texture("glass-charm", 96, 144, (c) => paintHangingCharm(c, 1));
-    texture("canopy-charm", 96, 144, (c) => paintHangingCharm(c, 2));
+    texture("canopy-charm", 96, 144, paintSanctuaryBlossomCharm);
+    texture("canopy-windchime", 96, 144, paintCanopyWindchimeCharm);
     texture("dream-mote-cyan", 48, 48, (c) => {
       halo(c, 24, 24, 23, "rgba(173,218,246,.6)");
       oval(c, 24, 24, 1.8, 1.8, "#edfbff");
     });
     texture("dream-mote-pink", 48, 48, (c) => {
-      halo(c, 24, 24, 23, "rgba(242,186,209,.55)");
-      oval(c, 24, 24, 1.8, 1.8, "#fff0d5");
+      halo(c, 24, 24, 23, "rgba(255,208,162,.62)");
+      oval(c, 24, 24, 1.8, 1.8, "#fff4d4");
+    });
+    texture("dream-mote-star", 48, 48, (c) => {
+      halo(c, 24, 24, 23, "rgba(220,244,255,.68)");
+      oval(c, 24, 24, 1.9, 1.9, "#fff6d8");
     });
     texture("dream-shard", 64, 32, (c) => {
       c.beginPath();
@@ -488,7 +495,10 @@ export class Dreamscape {
     const t = reduced ? 0 : time;
     this.mist.forEach((image, n) => {
       image.setVisible(visible && (rich || n < 3));
-      image.setTint([0xe2e9ca, 0xb9d6f0, 0xddbbdb][region]);
+      image.setTint(
+        [0xe2e9ca, 0xb9d6f0, 0xf4d2bc, 0xdaf0f4, 0xc6eedb, 0xd4eed6][region] ??
+          0xe2e9ca,
+      );
       image.setPosition(
         cam.scrollX + w * (0.15 + n * 0.17) + Math.sin(t * 0.05 + n) * 40,
         cam.scrollY + h * (0.47 + n * 0.07),
@@ -514,7 +524,14 @@ export class Dreamscape {
           (h + 60)) -
         30;
       image.setTexture(
-        ["dream-mote", "dream-mote-cyan", "dream-mote-pink"][region],
+        [
+          "dream-mote",
+          "dream-mote-cyan",
+          "dream-mote-pink",
+          "dream-mote-star",
+          "dream-mote",
+          "dream-mote",
+        ][region] ?? "dream-mote",
       );
       const size =
         (n % 9 === 0 ? 26 : 8 + (n % 5) * 2) *
@@ -527,7 +544,10 @@ export class Dreamscape {
     this.petals.forEach((image, n) => {
       image.setVisible(visible && !reduced && (rich || n < 7));
       image.setTexture(region === 1 ? "dream-shard" : "dream-petal");
-      image.setTint([0xffffff, 0xa5e4f3, 0xffd2ae][region]);
+      image.setTint(
+        [0xffffff, 0xa5e4f3, 0xffd8be, 0xc2f2d8, 0xb2f2cf, 0xd6f4c8][region] ??
+          0xffffff,
+      );
       const x =
         ((((n * 137 + t * 13 - cam.scrollX * 0.33) % (w + 160)) + (w + 160)) %
           (w + 160)) -
@@ -551,7 +571,16 @@ export class Dreamscape {
     });
     this.dew.forEach((image, n) => {
       image.setVisible(visible && (rich || n < 2));
-      image.setTexture(["dream-dew", "glass-charm", "canopy-charm"][region]);
+      image.setTexture(
+        [
+          "dream-dew",
+          "glass-charm",
+          "canopy-charm",
+          "canopy-windchime",
+          "dream-dew",
+          "canopy-charm",
+        ][region] ?? "dream-dew",
+      );
       const x =
         ((((n * 227 - cam.scrollX * 0.13) % (w + 200)) + (w + 200)) %
           (w + 200)) -

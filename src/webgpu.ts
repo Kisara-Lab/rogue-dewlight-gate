@@ -56,18 +56,24 @@ fn blur(uv: vec2f, axis: vec2f) -> vec4f {
             textureSample(source,linearSampler,sampleUV-vec2f(.65/frame.resolution.x,0)).r;
   c+=vec3f(prism*.13,-abs(prism)*.025,-prism*.12);
   let haze=smoothstep(.4,1.,uv.y)*.018*(.5+.5*sin(uv.x*8+t*.09));
-  let fog=select(vec3f(.68,.82,.79),vec3f(.73,.62,.82),frame.region>1.5);
+  var fog=select(vec3f(.68,.82,.79),vec3f(.90,.75,.68),frame.region>1.5);
+  if(frame.region>2.5){fog=vec3f(.78,.89,.92);}
+  if(frame.region>3.5){fog=vec3f(.68,.88,.82);}
+  if(frame.region>4.5){fog=vec3f(.75,.90,.82);}
   c=mix(c,fog,haze);
   // Screen-space shafts scatter in the painted haze, suppressed over dark rock.
   let ray=pow(max(0.,sin((uv.x+uv.y*.23)*38.+sin(uv.y*5.+t*.07)*.5)),14.);
   let rayMask=smoothstep(.15,.45,uv.y)*(1.-smoothstep(.72,1.,uv.y))*smoothstep(.18,.64,luminance(c));
   var rayColor=vec3f(.96,.81,.53);
   if(frame.region>.5){rayColor=vec3f(.55,.77,1.);}
-  if(frame.region>1.5){rayColor=vec3f(1.,.66,.81);}
+  if(frame.region>1.5){rayColor=vec3f(1.,.81,.55);}
+  if(frame.region>2.5){rayColor=vec3f(.82,.92,1.);}
+  if(frame.region>3.5){rayColor=vec3f(.68,.95,.84);}
+  if(frame.region>4.5){rayColor=vec3f(.82,.95,.78);}
   c+=rayColor*ray*rayMask*.034;
   // Twelve occlusion samples gather painted highlights into a localized sun veil.
   // This is screen-space scattering; dark foreground suppresses it without inventing geometry.
-  let sun=vec2f(select(.73,.62,frame.region>1.5),.14);
+  let sun=vec2f(select(select(.73,.72,frame.region>1.5),.70,frame.region>2.5),select(.14,.38,frame.region>1.5 && frame.region<2.5));
   let delta=(sun-uv)/12.;
   var shaft=vec3f(0);var weight=1.;
   for(var n=0;n<12;n++){

@@ -1,4 +1,22 @@
 import Phaser from "phaser";
+import {
+  paintWindchimeCanopyForeground,
+  paintWindchimeCanopyVista,
+} from "./canopy-theme";
+import {
+  paintSanctuaryCathedralMidground,
+  paintSanctuaryDawnSky,
+  paintSanctuaryForeground,
+  paintSanctuaryVista,
+} from "./sanctuary-theme";
+import {
+  paintBrookForeground,
+  paintBrookVista,
+  paintGreenhouseForeground,
+  paintGreenhouseVista,
+  paintMirrorBridgeVista,
+  paintPorchVista,
+} from "./early-gardens-theme";
 type C = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
 function gradient(
@@ -316,146 +334,37 @@ export function paintGlassForest(c: C) {
   }
 }
 export function paintCanopySky(c: C) {
-  c.fillStyle = gradient(c, 0, 0, 0, 1000, [
-    "#24243f",
-    "#725e83",
-    "#a6a5a2",
-    "#839f9a",
-  ]);
-  c.fillRect(0, 0, 1600, 1000);
-  halo(c, 1100, 260, 500, "rgba(255,212,170,.3)");
-  halo(c, 350, 500, 420, "rgba(189,156,222,.2)");
-  // A luminous ancient tree and rings of floating seed islands.
-  c.save();
-  c.translate(1100, 990);
-  for (let side of [-1, 1]) {
-    c.beginPath();
-    c.moveTo(side * 65, 70);
-    c.bezierCurveTo(side * 10, -220, side * 120, -500, side * 10, -730);
-    c.strokeStyle = "rgba(77,91,100,.34)";
-    c.lineWidth = 62;
-    c.stroke();
-    for (let n = 0; n < 6; n++) {
-      const y = -220 - n * 85;
-      c.beginPath();
-      c.moveTo(side * 20, y);
-      c.bezierCurveTo(
-        side * 130,
-        y - 70,
-        side * 230,
-        y + 40,
-        side * (300 - n * 20),
-        y - 120,
-      );
-      c.strokeStyle = "rgba(107,128,125,.3)";
-      c.lineWidth = 13 - n;
-      c.stroke();
-      leaf(
-        c,
-        side * (245 - n * 19),
-        y - 74,
-        side * 125,
-        22,
-        side * 0.3,
-        "rgba(174,188,155,.21)",
-      );
-    }
-  }
-  blossom(c, 0, -730, 120);
-  ring(c, 0, -730, 145, 0.15);
-  c.restore();
-  // Dusk amber cloud ribbons drifting across the canopy sky.
-  for (let n = 0; n < 5; n++) {
-    ellipse(
-      c,
-      240 + n * 280,
-      300 + (n % 2) * 55,
-      150,
-      18,
-      n % 2 ? "rgba(247,196,170,.08)" : "rgba(196,174,226,.08)",
-    );
-  }
-  for (let n = 0; n < 10; n++) {
-    const x = 90 + n * 170,
-      y = 610 + Math.sin(n * 2) * 180;
-    ellipse(c, x, y, 50, 6, "rgba(145,174,151,.2)");
-    c.beginPath();
-    c.moveTo(x - 35, y);
-    c.quadraticCurveTo(x - 12, y + 65, x + 25, y + 20);
-    c.strokeStyle = "rgba(93,122,114,.24)";
-    c.lineWidth = 12;
-    c.stroke();
-    blossom(c, x, y - 20, 22 + (n % 3) * 10);
-    bell(c, x + 15, y + 30, 10, n % 2 === 0);
-  }
-  for (let layer = 0; layer < 3; layer++) {
-    c.beginPath();
-    c.moveTo(0, 1050);
-    for (let x = 0; x <= 1620; x += 30)
-      c.lineTo(x, 790 + layer * 70 + Math.sin(x / 190 + layer) * 70);
-    c.lineTo(1620, 1050);
-    c.closePath();
-    c.fillStyle = [
-      "rgba(113,151,145,.18)",
-      "rgba(72,115,121,.3)",
-      "rgba(40,78,98,.35)",
-    ][layer];
-    c.fill();
-  }
+  paintSanctuaryDawnSky(c);
 }
 export function paintCanopyForest(c: C) {
-  for (let n = 0; n < 7; n++) {
-    const x = -70 + n * 310;
-    for (const side of [-1, 1]) {
-      c.beginPath();
-      c.moveTo(x + side * 13, 1100);
-      c.bezierCurveTo(
-        x + side * 130,
-        790,
-        x - side * 70,
-        430,
-        x + side * 80,
-        -100,
-      );
-      c.strokeStyle = side < 0 ? "rgba(36,65,77,.62)" : "rgba(54,90,90,.57)";
-      c.lineWidth = 22;
-      c.stroke();
-      c.strokeStyle = "rgba(192,196,150,.27)";
-      c.lineWidth = 1.4;
-      c.stroke();
-    }
-    for (let k = 0; k < 7; k++) {
-      const y = 60 + k * 145,
-        side = k % 2 ? -1 : 1,
-        px = x + Math.sin(k * 2) * 40;
-      leaf(
-        c,
-        px,
-        y,
-        side * (80 + (k % 3) * 30),
-        15 + (k % 2) * 8,
-        side * 0.6,
-        "rgba(114,160,132,.34)",
-      );
-      c.beginPath();
-      c.moveTo(px, y);
-      c.bezierCurveTo(
-        px + side * 60,
-        y - 50,
-        px + side * 110,
-        y + 40,
-        px + side * 80,
-        y + 80,
-      );
-      c.strokeStyle = "rgba(143,167,132,.4)";
-      c.lineWidth = 1.1;
-      c.stroke();
-      if (k % 2 === 0) bell(c, px + side * 80, y + 80, 15, k % 4 === 0);
-    }
-  }
+  paintSanctuaryCathedralMidground(c);
 }
 
 function paintVista(c: C, room: number) {
+  if (room === 0) {
+    paintPorchVista(c);
+    return;
+  }
+  if (room === 1) {
+    paintBrookVista(c);
+    return;
+  }
+  if (room === 2) {
+    paintMirrorBridgeVista(c);
+    return;
+  }
+  if (room === 3) {
+    paintGreenhouseVista(c);
+    return;
+  }
+  if (room === 4) {
+    paintWindchimeCanopyVista(c);
+    return;
+  }
+  if (room === 5) {
+    paintSanctuaryVista(c);
+    return;
+  }
   c.translate(500, 820);
   const region = Math.floor(room / 2),
     second = room % 2 === 1;
@@ -605,10 +514,14 @@ export class GardenVistas {
   private images: Phaser.GameObjects.Image[] = [];
   private frames: Phaser.GameObjects.Image[] = [];
   constructor(scene: Phaser.Scene) {
-    for (let region = 0; region < 3; region++) {
-      const key = `near-garden-${region}`,
+    for (let theme = 0; theme < 6; theme++) {
+      const key = `near-garden-${theme}`,
         t = scene.textures.createCanvas(key, 1000, 700)!;
-      paintForeground(t.context, region);
+      if (theme === 3) paintWindchimeCanopyForeground(t.context);
+      else if (theme === 2) paintSanctuaryForeground(t.context);
+      else if (theme === 4) paintBrookForeground(t.context);
+      else if (theme === 5) paintGreenhouseForeground(t.context);
+      else paintForeground(t.context, theme);
       t.refresh();
       this.frames.push(scene.add.image(0, 0, key).setOrigin(0).setDepth(13));
     }
