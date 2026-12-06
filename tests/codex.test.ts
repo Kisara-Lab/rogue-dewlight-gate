@@ -10,13 +10,13 @@ import {
 import { renderCodexBody } from "../src/codex-ui.ts";
 import { fresh } from "../src/state.ts";
 
-test("晨露博物志生成 6 大卷宗共 72 篇独立词条且关联索引零断链", () => {
-  assert.equal(CODEX_CATEGORIES.length, 6);
+test("晨露博物志生成 7 大卷宗共 84 篇独立词条且关联索引零断链", () => {
+  assert.equal(CODEX_CATEGORIES.length, 7);
   const entries = buildCodexEntries(fresh(), { started: true });
-  assert.equal(entries.length, 72);
+  assert.equal(entries.length, 84);
 
   const ids = new Set(entries.map((e) => e.id));
-  assert.equal(ids.size, 72);
+  assert.equal(ids.size, 84);
 
   const counts = Object.fromEntries(
     CODEX_CATEGORIES.map((c) => [
@@ -31,6 +31,7 @@ test("晨露博物志生成 6 大卷宗共 72 篇独立词条且关联索引零�
     skills: 10,
     world: 9,
     music: 12,
+    chronicles: 12,
   });
 
   const p1 = entries.find((e) => e.id === "bgm:p1");
@@ -175,4 +176,61 @@ test("主题曲 Wild Orchard 在百科中收录并渲染完整歌词分段且不
   assert.match(rendered.detailHtml, /Rust along the iron garden gate/);
   assert.match(rendered.detailHtml, /I am whole enough to leave/);
   assert.doesNotMatch(rendered.detailHtml, /\b(Chorus|Verse|Bridge|Outro)\b/);
+});
+
+test("全书 84 篇词条具备独立世界观考据、阵营归属与典籍引语且卷七渲染正确", () => {
+  const entries = buildCodexEntries(fresh(), { started: true });
+
+  for (const entry of entries) {
+    assert.ok(entry.faction?.trim(), `missing faction on "${entry.id}"`);
+    assert.ok(
+      entry.chronicle && entry.chronicle.length > 0,
+      `missing chronicle on "${entry.id}"`,
+    );
+    assert.ok(
+      entry.quote?.text && entry.quote?.source,
+      `missing quote on "${entry.id}"`,
+    );
+  }
+
+  const boonLores = new Set(
+    entries.filter((e) => e.kind === "boon").map((e) => e.lore),
+  );
+  assert.equal(boonLores.size, 12, "all 12 boons should have unique lore");
+
+  const synergyLores = new Set(
+    entries.filter((e) => e.kind === "synergy").map((e) => e.lore),
+  );
+  assert.equal(synergyLores.size, 6, "all 6 synergies should have unique lore");
+
+  const elvenHits = filterCodexEntries(entries, { query: "精灵国" });
+  assert.ok(elvenHits.some((e) => e.id === "chronicle:elven-sovereign"));
+  assert.ok(elvenHits.some((e) => e.id === "boss:elf-princess"));
+  assert.ok(elvenHits.some((e) => e.id === "elite:elf-shield"));
+
+  const gardenerHits = filterCodexEntries(entries, { query: "旧园丁" });
+  assert.ok(gardenerHits.some((e) => e.id === "chronicle:old-gardener"));
+
+  const riftHits = filterCodexEntries(entries, { query: "裂隙" });
+  assert.ok(riftHits.some((e) => e.id === "chronicle:rift-hunters"));
+  assert.ok(riftHits.some((e) => e.id === "elite:knight"));
+
+  const renderedChronicle = renderCodexBody(
+    entries,
+    {
+      category: "chronicles",
+      selectedId: "chronicle:dawn-chronology",
+      query: "",
+      unlockedOnly: false,
+      previewTrack: null,
+      started: true,
+    },
+    (s) => s,
+  );
+  assert.match(renderedChronicle.detailHtml, /codex-faction-pill/);
+  assert.match(renderedChronicle.detailHtml, /codex-chronicle/);
+  assert.match(renderedChronicle.detailHtml, /codex-quote-cite/);
+  assert.match(renderedChronicle.detailHtml, /卷宗提要 · SYNOPSIS/);
+  assert.match(renderedChronicle.detailHtml, /实地线索 · FIELD LEADS/);
+  assert.match(renderedChronicle.detailHtml, /第一纪 · 筑园与折光/);
 });

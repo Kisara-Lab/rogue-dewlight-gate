@@ -1967,7 +1967,7 @@ input[type="checkbox"]:checked::after {
 }
 .codex-cats {
   display: flex;
-  gap: 7px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 .codex-cat {
@@ -1975,13 +1975,13 @@ input[type="checkbox"]:checked::after {
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  padding: 6px 12px;
+  padding: 5px 10px;
   border-radius: 8px;
   background: #143a3688;
   border: 1px solid #cde0b828;
   color: #bdd1bc;
   font:
-    12px "Microsoft YaHei",
+    11.5px "Microsoft YaHei",
     sans-serif;
   transition:
     background 0.15s ease,
@@ -2017,7 +2017,7 @@ input[type="checkbox"]:checked::after {
   align-items: center;
 }
 #codex-search {
-  width: 245px;
+  width: 222px;
   padding: 7px 28px 7px 11px;
   border-radius: 7px;
   background: #0c2625;
@@ -2187,6 +2187,18 @@ input[type="checkbox"]:checked::after {
   width: 220px;
   height: 148px;
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 10px;
+}
+.codex-specimen-wrap > svg {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: 100%;
+  display: block;
 }
 .codex-specimen-svg {
   width: 100%;
@@ -2357,6 +2369,66 @@ input[type="checkbox"]:checked::after {
 .codex-lore p {
   color: #cfd9be;
   font-style: italic;
+}
+.codex-tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+.codex-faction-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: #183f3bcc;
+  border: 1px solid #e7dfa844;
+  color: #e9e4c5;
+  font:
+    10.5px "Microsoft YaHei",
+    sans-serif;
+  letter-spacing: 0.6px;
+}
+.codex-chronicle {
+  border-left: 3px solid
+    color-mix(in srgb, var(--accent, var(--gold)) 72%, #f0dfa3);
+  background: linear-gradient(155deg, #103230c9, #0c2627c9);
+}
+.codex-chronicle-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.codex-chronicle-flow p {
+  color: #e4eed9;
+  line-height: 1.82;
+}
+.codex-quote-block {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px dashed #dfd09b33;
+}
+.codex-quote-text {
+  color: #f3edd1 !important;
+  font-style: normal !important;
+  line-height: 1.75;
+}
+.codex-quote-cite {
+  display: block;
+  margin-top: 4px;
+  text-align: right;
+  font:
+    11.5px "Microsoft YaHei",
+    sans-serif;
+  font-style: normal;
+  color: var(--gold);
+  opacity: 0.9;
+}
+#ui[data-contrast="high"] .codex-chronicle,
+#ui[data-contrast="high"] .codex-faction-pill {
+  background: #0e2d34f5;
+  border-color: #ebe0b077;
+  color: #fff8df;
 }
 .codex-lyrics {
   border-left: 3px solid var(--gold);

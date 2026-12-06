@@ -97,6 +97,94 @@ function creatureSpecimenGraphic(entry: CodexEntry): string {
   return `${body}${locked ? `<text x="110" y="136" text-anchor="middle" fill="#a8c9bc" font-size="11" letter-spacing="3">UNRECORDED</text>` : ""}`;
 }
 
+function chronicleSpecimenGraphic(artKey: string, accent: string): string {
+  switch (artKey) {
+    case "gate":
+      return `<g stroke="${accent}" fill="none" stroke-width="1.9">
+        <path d="M62 118V64Q62 28 110 28Q158 28 158 64V118" fill="${accent}16" />
+        <path d="M84 118V68Q84 46 110 46Q136 46 136 68V118M110 28V118" stroke-width="1.3" opacity=".8" />
+        <circle cx="110" cy="68" r="10" fill="#fff4c438" stroke="#fff4c4" />
+      </g>`;
+    case "gardener":
+      return `<g stroke="${accent}" fill="none" stroke-width="1.8">
+        <path d="M110 26L142 74L110 122L78 74Z" fill="${accent}1a" />
+        <path d="M64 74H156M110 26V122" stroke-width="1.2" opacity=".65" />
+        <circle cx="110" cy="74" r="16" stroke-dasharray="4 3" />
+        <circle cx="110" cy="74" r="5" fill="#fff6d4" />
+      </g>`;
+    case "traveler":
+      return `<g stroke="${accent}" fill="none" stroke-width="2">
+        <line x1="70" y1="114" x2="150" y2="34" stroke="#fff6d4" stroke-width="2.6" stroke-linecap="round" />
+        <path d="M84 86L104 106M66 60Q110 38 152 84" stroke="${accent}" />
+        <circle cx="150" cy="34" r="6" fill="${accent}44" />
+      </g>`;
+    case "gardens":
+      return `<g stroke="${accent}" fill="none" stroke-width="1.8">
+        <path d="M48 112H96V92H134V72H172" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M48 118H172" opacity=".5" />
+        <circle cx="72" cy="96" r="5" fill="${accent}55" />
+        <circle cx="115" cy="76" r="5" fill="${accent}55" />
+        <circle cx="154" cy="54" r="8" fill="#fff4c444" stroke="#fff4c4" />
+      </g>`;
+    case "ecology":
+      return `<g stroke="${accent}" fill="none" stroke-width="1.8">
+        <path d="M110 118V42" />
+        <path d="M110 92Q76 86 72 60Q98 62 110 82" fill="${accent}22" />
+        <path d="M110 76Q144 70 148 44Q122 46 110 66" fill="${accent}22" />
+        <circle cx="110" cy="34" r="7" fill="#fff4c444" />
+      </g>`;
+    case "wardens":
+      return `<g stroke="${accent}" fill="none" stroke-width="1.8">
+        <path d="M64 98L80 46L100 70L110 32L120 70L140 46L156 98Z" fill="${accent}20" />
+        <circle cx="80" cy="40" r="3.5" fill="${accent}" />
+        <circle cx="110" cy="24" r="4.5" fill="#fff4c4" />
+        <circle cx="140" cy="40" r="3.5" fill="${accent}" />
+      </g>`;
+    case "elven":
+      return `<g stroke="${accent}" fill="none" stroke-width="1.8">
+        <polygon points="110,24 146,88 74,88" fill="${accent}16" />
+        <polygon points="110,124 146,60 74,60" fill="${accent}16" />
+        <circle cx="110" cy="74" r="14" stroke="#fff4c4" />
+      </g>`;
+    case "princess":
+      return `<g stroke="${accent}" fill="none" stroke-width="1.8">
+        <path d="M60 72Q86 44 104 76M160 72Q134 44 116 76" stroke="#f7b2e0" stroke-width="2" />
+        <line x1="110" y1="24" x2="110" y2="122" stroke="#fff6d6" stroke-width="2.2" />
+        <circle cx="72" cy="52" r="11" stroke="#ff8c52" fill="#ff8c5222" />
+        <circle cx="148" cy="52" r="11" stroke="#80e8ff" fill="#80e8ff22" />
+        <polygon points="110,22 118,36 110,50 102,36" fill="#ffe59666" stroke="#fff9de" />
+      </g>`;
+    case "rift":
+      return `<g stroke="${accent}" fill="none" stroke-width="1.9">
+        <path d="M110 22L100 62L122 82L108 124" stroke="#fff4ff" stroke-width="2.2" />
+        <path d="M64 46L92 74L64 102M156 46L128 74L156 102" opacity=".82" />
+        <circle cx="110" cy="74" r="34" stroke-dasharray="5 4" opacity=".55" />
+      </g>`;
+    case "prisms":
+      return `<g stroke="${accent}" fill="none" stroke-width="1.8">
+        <polygon points="110,26 144,98 76,98" fill="${accent}22" />
+        <line x1="42" y1="74" x2="88" y2="74" stroke="#fff6d4" stroke-width="2" />
+        <line x1="132" y1="74" x2="178" y2="54" stroke="#9ef5b9" stroke-width="1.8" />
+        <line x1="132" y1="74" x2="178" y2="74" stroke="#ffe7b8" stroke-width="1.8" />
+        <line x1="132" y1="74" x2="178" y2="94" stroke="#bce6ff" stroke-width="1.8" />
+      </g>`;
+    case "winds":
+      return `<g stroke="${accent}" fill="none" stroke-width="1.9" stroke-linecap="round">
+        <path d="M48 64Q92 40 132 58Q152 66 164 52" />
+        <path d="M56 84Q104 64 146 82Q162 88 172 76" opacity=".85" />
+        <path d="M68 104Q108 92 142 104" opacity=".65" />
+        <circle cx="110" cy="40" r="5" fill="#fff4c455" />
+      </g>`;
+    default:
+      return `<g stroke="${accent}" fill="none" stroke-width="1.8">
+        <circle cx="110" cy="74" r="38" fill="${accent}14" />
+        <circle cx="110" cy="74" r="26" stroke-dasharray="4 4" opacity=".75" />
+        <path d="M110 36V74L134 90" stroke="#fff4c4" stroke-width="2" stroke-linecap="round" />
+        <circle cx="110" cy="74" r="4.5" fill="#fff4c4" />
+      </g>`;
+  }
+}
+
 export function codexSpecimenSvg(entry: CodexEntry): string {
   const accent = entry.accent;
   const frame = `<defs>
@@ -184,6 +272,8 @@ export function codexSpecimenSvg(entry: CodexEntry): string {
     body = `<path d="M90 116V48L110 28L130 48V116Z" fill="${accent}22" stroke="${accent}" stroke-width="2" />
       <circle cx="110" cy="64" r="9" fill="#fff4c4aa" />
       <path d="M74 116H146" stroke="${accent}" stroke-width="2" />`;
+  } else if (entry.kind === "chronicle") {
+    body = chronicleSpecimenGraphic(entry.artKey, accent);
   } else {
     body = `<path d="M58 114V66Q58 32 110 32Q162 32 162 66V114" fill="${accent}14" stroke="${accent}" stroke-width="2" />
       <path d="M44 114H176M82 114V76Q82 54 110 54Q138 54 138 76V114" fill="none" stroke="${accent}88" stroke-width="1.3" />
