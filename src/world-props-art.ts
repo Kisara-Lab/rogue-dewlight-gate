@@ -209,7 +209,7 @@ export function drawPrism(
   }
 }
 
-/** Crumbled stone pit edges, dark chasm haze, mist plumes, and guide lanterns. */
+/** Crumbled stone pit edges, dark chasm haze, mist plumes, and guide lanterns (or Canopy Cloud-Gap in Room 4). */
 export function drawGroundPit(
   g: G,
   left: number,
@@ -217,42 +217,163 @@ export function drawGroundPit(
   groundY: number,
   time: number,
   reduced: boolean,
+  room?: number,
 ) {
   const w = right - left;
-  g.fillStyle(0x06161d, 0.78);
-  g.fillRect(left + 2, groundY + 4, w - 4, 240);
-  g.fillStyle(0x091d25, 0.45);
-  g.fillRect(left + 2, groundY + 6, w - 4, 96);
+  if (room === 4) {
+    // Canopy Cloud-Gap: open dawn cloud sea beneath parted ancient boughs (zero dark pit shaft)
+    for (let layer = 0; layer < 3; layer++) {
+      const cy = groundY + 34 + layer * 44;
+      const sway = reduced ? 0 : Math.sin(time * 0.45 + layer * 1.4) * 14;
+      g.fillStyle(
+        layer === 0 ? 0xdff0ee : layer === 1 ? 0xf6ebd2 : 0xb8d8e0,
+        0.22 - layer * 0.04,
+      );
+      g.fillEllipse((left + right) * 0.5 + sway, cy, w * (0.95 + layer * 0.2), 34 + layer * 10);
+    }
+    for (let m = 0; m < 4; m++) {
+      const rise = reduced ? 0.45 : (time * 0.25 + m * 0.25) % 1;
+      const mx = left + ((m + 0.5) * w) / 4;
+      g.fillStyle(m % 2 ? 0xfff0c8 : 0xd6f4ef, (1 - rise) * 0.28);
+      g.fillEllipse(mx, groundY + 70 - rise * 78, w * 0.44, 15);
+    }
+    // Torn bough tips & dangling vines framing both sides of the canopy gap
+    g.fillStyle(0x314b4a, 0.92);
+    g.fillTriangle(left - 20, groundY, left + 4, groundY, left - 6, groundY + 26);
+    g.fillTriangle(
+      right - 4,
+      groundY,
+      right + 20,
+      groundY,
+      right + 6,
+      groundY + 26,
+    );
+    g.lineStyle(2.5, 0x5c8470, 0.72);
+    g.lineBetween(left - 4, groundY + 8, left + 4, groundY + 46);
+    g.lineBetween(right + 4, groundY + 8, right - 5, groundY + 42);
+    g.lineStyle(3, 0xf2f0c4, 0.9);
+    g.lineBetween(left - 24, groundY + 1, left, groundY + 1);
+    g.lineBetween(right, groundY + 1, right + 24, groundY + 1);
+  } else if (room === 5) {
+    // Dawn Flower-Ravine Gap: warm morning mist & twin flowering vines reaching across
+    for (let layer = 0; layer < 3; layer++) {
+      const cy = groundY + 34 + layer * 42;
+      const sway = reduced ? 0 : Math.sin(time * 0.42 + layer * 1.3) * 12;
+      g.fillStyle(
+        layer === 0 ? 0xffdfc0 : layer === 1 ? 0xfad2cf : 0xf4e8c4,
+        0.22 - layer * 0.04,
+      );
+      g.fillEllipse(
+        (left + right) * 0.5 + sway,
+        cy,
+        w * (0.95 + layer * 0.18),
+        32 + layer * 10,
+      );
+    }
+    for (let m = 0; m < 4; m++) {
+      const rise = reduced ? 0.45 : (time * 0.24 + m * 0.25) % 1;
+      const mx = left + ((m + 0.5) * w) / 4;
+      g.fillStyle(m % 2 ? 0xffe4b0 : 0xffced4, (1 - rise) * 0.28);
+      g.fillEllipse(mx, groundY + 68 - rise * 74, w * 0.42, 14);
+    }
+    // Paired blossoming vines stretching toward each other from both chasm rims
+    g.lineStyle(3, 0x6ba676, 0.85);
+    g.lineBetween(left - 10, groundY + 8, left + w * 0.28, groundY + 26);
+    g.lineBetween(right + 10, groundY + 8, right - w * 0.28, groundY + 24);
+    g.fillStyle(0xffd2d6, 0.88);
+    g.fillCircle(left + w * 0.28, groundY + 26, 4.2);
+    g.fillStyle(0xffe6a6, 0.88);
+    g.fillCircle(right - w * 0.28, groundY + 24, 4.2);
+    g.lineStyle(3, 0xfff0c8, 0.92);
+    g.lineBetween(left - 24, groundY + 1, left, groundY + 1);
+    g.lineBetween(right, groundY + 1, right + 24, groundY + 1);
+  } else if (room === 2) {
+    // Shattered Mirror-Bridge Chasm Gap: frosty gorge haze, jagged bridge ends, crystal shards & rift glint
+    for (let layer = 0; layer < 3; layer++) {
+      const cy = groundY + 34 + layer * 44;
+      const sway = reduced ? 0 : Math.sin(time * 0.45 + layer * 1.4) * 12;
+      g.fillStyle(
+        layer === 0 ? 0xaedff0 : layer === 1 ? 0xc8b8f2 : 0x7daecc,
+        0.22 - layer * 0.04,
+      );
+      g.fillEllipse((left + right) * 0.5 + sway, cy, w * (0.95 + layer * 0.2), 34 + layer * 10);
+    }
+    for (let m = 0; m < 4; m++) {
+      const rise = reduced ? 0.45 : (time * 0.25 + m * 0.25) % 1;
+      const mx = left + ((m + 0.5) * w) / 4;
+      g.fillStyle(m % 2 ? 0xc4f0ff : 0xd8b8ff, (1 - rise) * 0.28);
+      g.fillEllipse(mx, groundY + 72 - rise * 78, w * 0.42, 15);
+    }
+    // Fractured bridge piers & suspended crystal splinters
+    g.fillStyle(0x365b73, 0.94);
+    g.fillTriangle(left - 18, groundY, left + 4, groundY, left - 4, groundY + 32);
+    g.fillTriangle(right - 4, groundY, right + 18, groundY, right + 4, groundY + 32);
+    g.fillStyle(0xb6e8f8, 0.72);
+    g.fillTriangle(left + w * 0.3, groundY + 26, left + w * 0.36, groundY + 12, left + w * 0.42, groundY + 30);
+    g.fillStyle(0xd2b0ff, 0.65);
+    g.fillTriangle(right - w * 0.34, groundY + 20, right - w * 0.28, groundY + 6, right - w * 0.22, groundY + 26);
+    g.lineStyle(3, 0xdcf6ff, 0.92);
+    g.lineBetween(left - 24, groundY + 1, left, groundY + 1);
+    g.lineBetween(right, groundY + 1, right + 24, groundY + 1);
+  } else if (room === 3) {
+    // Greenhouse Sunken Aqueduct Channel: bronze sluice grates, warm mist & jade canal water
+    g.fillStyle(0x1f4f54, 0.62);
+    g.fillRect(left + 2, groundY + 46, w - 4, 180);
+    g.fillStyle(0x6fd8c6, 0.22);
+    g.fillRect(left + 2, groundY + 46, w - 4, 12);
+    g.lineStyle(2, 0xb89c60, 0.55);
+    for (let bar = 1; bar < 5; bar++) {
+      const bx = left + (bar * w) / 5;
+      g.lineBetween(bx, groundY + 12, bx, groundY + 56);
+    }
+    for (let m = 0; m < 4; m++) {
+      const rise = reduced ? 0.45 : (time * 0.24 + m * 0.25) % 1;
+      const mx = left + ((m + 0.5) * w) / 4;
+      g.fillStyle(m % 2 ? 0xcaf7dc : 0xffe8b4, (1 - rise) * 0.28);
+      g.fillEllipse(mx, groundY + 66 - rise * 72, w * 0.42, 14);
+    }
+    g.fillStyle(0x3a6a64, 0.92);
+    g.fillTriangle(left - 16, groundY, left + 2, groundY, left - 2, groundY + 24);
+    g.fillTriangle(right - 2, groundY, right + 16, groundY, right + 2, groundY + 24);
+    g.lineStyle(3, 0xd8f8cc, 0.9);
+    g.lineBetween(left - 24, groundY + 1, left, groundY + 1);
+    g.lineBetween(right, groundY + 1, right + 24, groundY + 1);
+  } else {
+    g.fillStyle(0x06161d, 0.78);
+    g.fillRect(left + 2, groundY + 4, w - 4, 240);
+    g.fillStyle(0x091d25, 0.45);
+    g.fillRect(left + 2, groundY + 6, w - 4, 96);
 
-  // Rising pit mist ribbons
-  for (let m = 0; m < 4; m++) {
-    const rise = reduced ? 0.45 : (time * 0.28 + m * 0.25) % 1;
-    const mx = left + ((m + 0.5) * w) / 4;
-    g.fillStyle(0xb7e8d8, (1 - rise) * 0.24);
-    g.fillEllipse(mx, groundY + 76 - rise * 82, w * 0.42, 16);
+    // Rising pit mist ribbons
+    for (let m = 0; m < 4; m++) {
+      const rise = reduced ? 0.45 : (time * 0.28 + m * 0.25) % 1;
+      const mx = left + ((m + 0.5) * w) / 4;
+      g.fillStyle(0xb7e8d8, (1 - rise) * 0.24);
+      g.fillEllipse(mx, groundY + 76 - rise * 82, w * 0.42, 16);
+    }
+
+    // Crumbled cliff stones & high-contrast lip highlights
+    g.fillStyle(0x2d514b, 0.9);
+    g.fillTriangle(left - 18, groundY, left + 2, groundY, left - 2, groundY + 26);
+    g.fillTriangle(
+      right - 2,
+      groundY,
+      right + 18,
+      groundY,
+      right + 2,
+      groundY + 26,
+    );
+    g.lineStyle(3, 0xd9f6c6, 0.88);
+    g.lineBetween(left - 24, groundY + 1, left, groundY + 1);
+    g.lineBetween(right, groundY + 1, right + 24, groundY + 1);
   }
-
-  // Crumbled cliff stones & high-contrast lip highlights
-  g.fillStyle(0x2d514b, 0.9);
-  g.fillTriangle(left - 18, groundY, left + 2, groundY, left - 2, groundY + 26);
-  g.fillTriangle(
-    right - 2,
-    groundY,
-    right + 18,
-    groundY,
-    right + 2,
-    groundY + 26,
-  );
-  g.lineStyle(3, 0xd9f6c6, 0.88);
-  g.lineBetween(left - 24, groundY + 1, left, groundY + 1);
-  g.lineBetween(right, groundY + 1, right + 24, groundY + 1);
 
   for (const lx of [left - 15, right + 15]) {
     const sway = reduced ? 0 : Math.sin(time * 2.8 + lx) * 1.8;
-    g.lineStyle(2.2, 0x5c8c77, 0.92);
+    g.lineStyle(2.2, room === 4 ? 0xb89c62 : 0x5c8c77, 0.92);
     g.lineBetween(lx, groundY, lx, groundY - 22);
     g.lineBetween(lx, groundY - 22, lx + sway, groundY - 17);
-    g.fillStyle(0xffe6a3, 0.24);
+    g.fillStyle(room === 4 ? 0xffe4a0 : 0xffe6a3, 0.26);
     g.fillCircle(lx + sway, groundY - 15, 13);
     g.fillStyle(0xfff3c4, 0.95);
     g.fillCircle(lx + sway, groundY - 15, 3.6);

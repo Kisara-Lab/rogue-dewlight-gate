@@ -20,6 +20,9 @@ import * as elfVfx from "../src/game/elf-vfx.ts";
 import * as frostPillars from "../src/game/frost-pillars.ts";
 import * as chimeBells from "../src/game/chime-bells.ts";
 import * as prismMirrors from "../src/game/prism-mirrors.ts";
+import * as canopyTheme from "../src/canopy-theme.ts";
+import * as sanctuaryTheme from "../src/sanctuary-theme.ts";
+import * as earlyGardensTheme from "../src/early-gardens-theme.ts";
 import * as hazards from "../src/game/hazards.ts";
 
 test("SKIN_PARTS 与 PART_PAINTERS 保持 1:1 完整覆盖且无遗漏或冗余", () => {
@@ -54,5 +57,13 @@ test("拆分后的 AI、动作片段与纯数据模块可在纯 Node 环境零 P
   assert.equal(typeof frostPillars.spawnFrostPillars, "function");
   assert.equal(typeof chimeBells.spawnChimeBells, "function");
   assert.equal(typeof prismMirrors.spawnPrismMirrors, "function");
+  assert.equal(typeof canopyTheme.roomVisualTheme, "function");
+  assert.equal(typeof canopyTheme.paintWindchimeCanopySky, "function");
+  assert.equal(typeof sanctuaryTheme.sanctuaryPlatformKind, "function");
+  assert.equal(typeof sanctuaryTheme.paintSanctuaryDawnSky, "function");
+  assert.equal(typeof earlyGardensTheme.paintPorchSky, "function");
+  assert.equal(typeof earlyGardensTheme.paintBrookSky, "function");
+  assert.equal(typeof earlyGardensTheme.paintMirrorBridgeSky, "function");
+  assert.equal(typeof earlyGardensTheme.paintGreenhouseSky, "function");
   assert.equal(typeof hazards.drawCombatHazards, "function");
 });

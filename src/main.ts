@@ -24,6 +24,7 @@ import Phaser from "phaser";
 import "./style.css";
 import { WebGPUCompositor } from "./webgpu";
 import { ArtDirector } from "./art";
+import { worldXVisualTheme } from "./canopy-theme";
 import { JourneyCamera } from "./camera";
 import { WindArt } from "./wind-art";
 import { sampleWind, windZones } from "./wind";
@@ -3235,7 +3236,7 @@ class Journey extends Phaser.Scene {
         viewWidth: this.scale.width / cam.zoom,
         viewHeight: this.scale.height / cam.zoom,
         time: this.clock,
-        region: this.region,
+        region: worldXVisualTheme(this.x),
         reduced,
         playerX: ((this.x - cam.scrollX) * cam.zoom) / this.scale.width,
         playerY: ((this.y - 30 - cam.scrollY) * cam.zoom) / this.scale.height,
@@ -7248,6 +7249,9 @@ class Journey extends Phaser.Scene {
     bg.setPosition(cam.scrollX, cam.scrollY).setScale(1 / cam.zoom);
     bg.clear();
     this.updateAttention();
+    const visualTheme = worldXVisualTheme(this.x);
+    const canopyWindDir =
+      (this.windTurns["wind-glide-4"] ?? -1) > this.clock ? -1 : 1;
     this.art.draw(
       this,
       cam,
@@ -7258,6 +7262,8 @@ class Journey extends Phaser.Scene {
       mode === "title" || !this.started,
       quality !== "soft",
       inCombat,
+      visualTheme,
+      canopyWindDir,
     );
     this.effects.draw(effectTime, this, reduced);
     this.skillArt.draw(

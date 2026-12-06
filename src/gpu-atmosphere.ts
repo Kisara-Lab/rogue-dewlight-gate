@@ -56,7 +56,10 @@ fn hash(n:f32)->f32{return fract(sin(n*127.1+311.7)*43758.5453);}
  let focus=smoothstep(.035,.11,distance);
  var color=vec3f(.85,1.,.71);
  if(f.region>.5){color=vec3f(.65,.84,1.);}
- if(f.region>1.5){color=vec3f(1.,.73,.86);}
+ if(f.region>1.5){color=vec3f(1.,.85,.66);}
+ if(f.region>2.5){color=vec3f(.84,.95,1.);}
+ if(f.region>3.5){color=vec3f(.70,.97,.82);}
+ if(f.region>4.5){color=vec3f(.85,.98,.80);}
  let a=shape*v.alpha*occlusion*focus;
  return vec4f(color*a,a);
 }`;

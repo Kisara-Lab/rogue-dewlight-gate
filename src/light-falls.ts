@@ -12,14 +12,22 @@ export class LightFalls {
   private beads: Phaser.GameObjects.Graphics;
   constructor(scene: Phaser.Scene, platforms: Platform[]) {
     this.beads = scene.add.graphics().setDepth(-5);
-    for (let region = 0; region < 3; region++) {
+    const fallColors = [
+      "174,232,208",
+      "177,202,245",
+      "252,216,164",
+      "182,232,242",
+      "150,236,214",
+      "186,238,212",
+    ];
+    for (let theme = 0; theme < 6; theme++) {
       const texture = scene.textures.createCanvas(
-        `light-fall-${region}`,
+        `light-fall-${theme}`,
         160,
         640,
       )!;
       const c = texture.context,
-        color = ["174,232,208", "177,202,245", "234,194,219"][region];
+        color = fallColors[theme];
       for (let strand = 0; strand < 9; strand++) {
         const x = 45 + strand * 8,
           g = c.createLinearGradient(0, 0, 0, 640);
@@ -54,23 +62,24 @@ export class LightFalls {
       c.fillStyle = splash;
       c.fillRect(26, 568, 108, 72);
       texture.refresh();
-      for (let room = region * 2; room < region * 2 + 2; room++) {
-        const choices = platforms.filter(
-          (p) => p.room === room && !p.moving && p.y > 200 && p.y < 750,
-        );
-        for (let n = 0; n < Math.min(4, choices.length); n++) {
-          const p = choices[Math.floor((n * choices.length) / 4)],
-            height = 230 + (n % 3) * 90;
-          this.falls.push({
-            image: scene.add
-              .image(p.x + p.w - 35, p.y + 12, `light-fall-${region}`)
-              .setOrigin(0.5, 0)
-              .setDepth(-6),
-            platform: p,
-            height,
-            phase: room * 7 + n,
-          });
-        }
+    }
+    for (let room = 0; room < 6; room++) {
+      const fallTheme = [0, 4, 1, 5, 3, 2][room] ?? 0;
+      const choices = platforms.filter(
+        (p) => p.room === room && !p.moving && p.y > 200 && p.y < 750,
+      );
+      for (let n = 0; n < Math.min(4, choices.length); n++) {
+        const p = choices[Math.floor((n * choices.length) / 4)],
+          height = 230 + (n % 3) * 90;
+        this.falls.push({
+          image: scene.add
+            .image(p.x + p.w - 35, p.y + 12, `light-fall-${fallTheme}`)
+            .setOrigin(0.5, 0)
+            .setDepth(-6),
+          platform: p,
+          height,
+          phase: room * 7 + n,
+        });
       }
     }
   }
@@ -103,7 +112,9 @@ export class LightFalls {
       for (let n = 0; n < 4; n++) {
         const progress = (t * 0.12 + n * 0.25 + fall.phase * 0.13) % 1;
         this.beads.fillStyle(
-          [0xc5e9d4, 0xc9e0ff, 0xf1ccdf][region],
+          [0xc5e9d4, 0xc9e0ff, 0xffe3b0, 0xdaf4ff, 0xaef7e2, 0xd4f7dd][
+            region
+          ] ?? 0xc5e9d4,
           Math.sin(progress * Math.PI) * 0.4,
         );
         this.beads.fillEllipse(

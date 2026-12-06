@@ -1,4 +1,12 @@
 import Phaser from "phaser";
+import { paintWindchimeCanopyArcade } from "./canopy-theme";
+import { paintSanctuaryArcade } from "./sanctuary-theme";
+import {
+  paintBrookArcade,
+  paintGreenhouseArcade,
+  paintMirrorBridgeArcade,
+  paintPorchArcade,
+} from "./early-gardens-theme";
 
 type C = CanvasRenderingContext2D;
 function ellipse(
@@ -292,20 +300,30 @@ function paint(c: C, region: number) {
 export class GardenArchitecture {
   private images: Phaser.GameObjects.Image[] = [];
   constructor(scene: Phaser.Scene) {
-    for (let region = 0; region < 3; region++) {
-      const key = `garden-arcade-${region}`,
-        t = scene.textures.createCanvas(key, 900, 650)!;
-      paint(t.context, region);
-      t.refresh();
-      for (let room = region * 2; room < region * 2 + 2; room++)
-        for (let n = 0; n < 2; n++)
-          this.images.push(
-            scene.add
-              .image(room * 6000 + 1250 + n * 2800, 890, key)
-              .setOrigin(0.5, 585 / 650)
-              .setDepth(-8)
-              .setScale(n ? 0.85 : 1),
-          );
+    const make = (key: string, fn: (c: C) => void) => {
+      const tex = scene.textures.createCanvas(key, 900, 650)!;
+      fn(tex.context);
+      tex.refresh();
+      return key;
+    };
+    const roomKeys = [
+      make("garden-arcade-porch", paintPorchArcade),
+      make("garden-arcade-brook", paintBrookArcade),
+      make("garden-arcade-bridge", paintMirrorBridgeArcade),
+      make("garden-arcade-greenhouse", paintGreenhouseArcade),
+      make("garden-arcade-canopy", paintWindchimeCanopyArcade),
+      make("garden-arcade-2", paintSanctuaryArcade),
+    ];
+    for (let room = 0; room < 6; room++) {
+      const texKey = roomKeys[room];
+      for (let n = 0; n < 2; n++)
+        this.images.push(
+          scene.add
+            .image(room * 6000 + 1250 + n * 2800, 890, texKey)
+            .setOrigin(0.5, 585 / 650)
+            .setDepth(-8)
+            .setScale(n ? 0.85 : 1),
+        );
     }
   }
   draw(cam: Phaser.Cameras.Scene2D.Camera, title: boolean) {

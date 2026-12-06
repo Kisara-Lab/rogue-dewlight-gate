@@ -13,6 +13,42 @@ import {
   paintDreamForest,
   paintDreamSprouts,
 } from "./dreamscape";
+import {
+  canopyPlatformKind,
+  drawCanopyLiveAtmosphere,
+  paintCanopyPlatform,
+  paintWindchimeCanopyGodRays,
+  paintWindchimeCanopyMidground,
+  paintWindchimeCanopySky,
+  worldXVisualTheme,
+  type VisualTheme,
+} from "./canopy-theme";
+import {
+  drawSanctuaryLiveAtmosphere,
+  paintSanctuaryGodRays,
+  paintSanctuaryPlatform,
+  sanctuaryPlatformKind,
+} from "./sanctuary-theme";
+import {
+  drawBrookLiveAtmosphere,
+  drawGreenhouseLiveAtmosphere,
+  greenhousePlatformKind,
+  paintBrookGodRays,
+  paintBrookMidground,
+  paintBrookPlatform,
+  paintBrookSky,
+  paintGreenhouseGodRays,
+  paintGreenhouseMidground,
+  paintGreenhousePlatform,
+  paintGreenhouseSky,
+  paintMirrorBridgeMidground,
+  paintMirrorBridgePlatform,
+  paintMirrorBridgeSky,
+  paintPorchMidground,
+  paintPorchPlatform,
+  paintPorchSky,
+  paintRustedIronGateOverlay,
+} from "./early-gardens-theme";
 import type { PhaserActor as ActionActor } from "@dewlight/action-a/phaser";
 import { createActor } from "./content/actors.ts";
 import { heroAction } from "./action-drivers";
@@ -134,6 +170,22 @@ function texture(
 }
 
 function paintGodRays(c: C, region: number) {
+  if (region === 3) {
+    paintWindchimeCanopyGodRays(c);
+    return;
+  }
+  if (region === 2) {
+    paintSanctuaryGodRays(c);
+    return;
+  }
+  if (region === 4) {
+    paintBrookGodRays(c);
+    return;
+  }
+  if (region === 5) {
+    paintGreenhouseGodRays(c);
+    return;
+  }
   const tints = [
     ["rgba(255,232,175,.16)", "rgba(182,238,209,.07)"],
     ["rgba(165,232,245,.15)", "rgba(218,186,245,.07)"],
@@ -159,10 +211,24 @@ function paintGodRays(c: C, region: number) {
 }
 
 function paintSky(c: C, region: number) {
-  [paintDreamSky, paintGlassSky, paintCanopySky][region](c);
+  [
+    paintPorchSky,
+    paintMirrorBridgeSky,
+    paintCanopySky,
+    paintWindchimeCanopySky,
+    paintBrookSky,
+    paintGreenhouseSky,
+  ][region](c);
 }
 function paintForest(c: C, region: number) {
-  [paintDreamForest, paintGlassForest, paintCanopyForest][region](c);
+  [
+    paintPorchMidground,
+    paintMirrorBridgeMidground,
+    paintCanopyForest,
+    paintWindchimeCanopyMidground,
+    paintBrookMidground,
+    paintGreenhouseMidground,
+  ][region](c);
 }
 
 function paintPlatform(
@@ -693,6 +759,7 @@ function paintGate(c: C) {
     c.lineWidth = 0.7;
     c.stroke();
   }
+  paintRustedIronGateOverlay(c);
   c.font = "14px Georgia";
   c.letterSpacing = "8px";
   c.fillStyle = "#e8e1b3";
@@ -750,27 +817,27 @@ export class ArtDirector {
       .graphics()
       .setDepth(-4)
       .setBlendMode(Phaser.BlendModes.ADD);
-    for (let region = 0; region < 3; region++) {
-      texture(scene, `sky-${region}`, 1600, 1000, (c) => paintSky(c, region));
-      texture(scene, `forest-${region}`, 1800, 1000, (c) =>
-        paintForest(c, region),
+    for (let theme = 0; theme < 6; theme++) {
+      texture(scene, `sky-${theme}`, 1600, 1000, (c) => paintSky(c, theme));
+      texture(scene, `forest-${theme}`, 1800, 1000, (c) =>
+        paintForest(c, theme),
       );
-      texture(scene, `god-rays-${region}`, 1600, 1000, (c) =>
-        paintGodRays(c, region),
+      texture(scene, `god-rays-${theme}`, 1600, 1000, (c) =>
+        paintGodRays(c, theme),
       );
       this.backgrounds.push(
-        scene.add.image(0, 0, `sky-${region}`).setOrigin(0).setDepth(-30),
+        scene.add.image(0, 0, `sky-${theme}`).setOrigin(0).setDepth(-30),
       );
       this.forest.push(
         scene.add
-          .tileSprite(0, 0, 1600, 1000, `forest-${region}`)
+          .tileSprite(0, 0, 1600, 1000, `forest-${theme}`)
           .setOrigin(0)
           .setDepth(-20)
-          .setAlpha(0.72),
+          .setAlpha(theme === 3 ? 0.8 : 0.72),
       );
       this.godRays.push(
         scene.add
-          .tileSprite(0, 0, 1600, 1000, `god-rays-${region}`)
+          .tileSprite(0, 0, 1600, 1000, `god-rays-${theme}`)
           .setOrigin(0)
           .setDepth(-14)
           .setBlendMode(Phaser.BlendModes.ADD)
@@ -790,6 +857,72 @@ export class ArtDirector {
     });
     this.vignette = scene.add.image(0, 0, "vignette").setOrigin(0).setDepth(20);
     platforms.forEach((p, i) => {
+      if (p.room === 0) {
+        const isGround = p.y >= 1080;
+        const key = `ledge-porch-${isGround}-${p.w}-${i % 19}`;
+        texture(scene, key, p.w + 4, 260, (c) =>
+          paintPorchPlatform(c, p.w, (i % 19) * 137, isGround),
+        );
+        this.ledges.push(
+          scene.add.image(p.x, p.y - 100, key).setOrigin(0).setDepth(-2),
+        );
+        return;
+      }
+      if (p.room === 1) {
+        const isGround = p.y >= 1080;
+        const key = `ledge-brook-${isGround}-${p.w}-${i % 19}`;
+        texture(scene, key, p.w + 4, 260, (c) =>
+          paintBrookPlatform(c, p.w, (i % 19) * 137 + 1, isGround),
+        );
+        this.ledges.push(
+          scene.add.image(p.x, p.y - 100, key).setOrigin(0).setDepth(-2),
+        );
+        return;
+      }
+      if (p.room === 2) {
+        const isGround = p.y >= 1080;
+        const key = `ledge-bridge-${isGround}-${p.w}-${i % 19}`;
+        texture(scene, key, p.w + 4, 260, (c) =>
+          paintMirrorBridgePlatform(c, p.w, (i % 19) * 137 + 2, isGround),
+        );
+        this.ledges.push(
+          scene.add.image(p.x, p.y - 100, key).setOrigin(0).setDepth(-2),
+        );
+        return;
+      }
+      if (p.room === 3) {
+        const kind = greenhousePlatformKind(p);
+        const key = `ledge-greenhouse-${kind}-${p.w}-${i % 19}`;
+        texture(scene, key, p.w + 4, 260, (c) =>
+          paintGreenhousePlatform(c, p.w, (i % 19) * 137 + 3, kind),
+        );
+        this.ledges.push(
+          scene.add.image(p.x, p.y - 100, key).setOrigin(0).setDepth(-2),
+        );
+        return;
+      }
+      if (p.room === 4) {
+        const kind = canopyPlatformKind(p);
+        const key = `ledge-canopy-${kind}-${p.w}-${i % 19}`;
+        texture(scene, key, p.w + 4, 260, (c) =>
+          paintCanopyPlatform(c, p.w, (i % 19) * 137 + 4, kind),
+        );
+        this.ledges.push(
+          scene.add.image(p.x, p.y - 100, key).setOrigin(0).setDepth(-2),
+        );
+        return;
+      }
+      if (p.room === 5) {
+        const kind = sanctuaryPlatformKind(p);
+        const key = `ledge-sanctuary-${kind}-${p.w}-${i % 19}`;
+        texture(scene, key, p.w + 4, 260, (c) =>
+          paintSanctuaryPlatform(c, p.w, (i % 19) * 137 + 5, kind),
+        );
+        this.ledges.push(
+          scene.add.image(p.x, p.y - 100, key).setOrigin(0).setDepth(-2),
+        );
+        return;
+      }
       const region = Math.floor((p.room ?? 0) / 2),
         glass = !!p.moving || (region === 1 && p.y < 1000),
         key = `ledge-${region}-${p.w}-${glass}-${i % 19}`;
@@ -843,12 +976,17 @@ export class ArtDirector {
     title: boolean,
     rich = true,
     inCombat = false,
+    visualTheme?: VisualTheme,
+    windDir = 1,
   ) {
-    this.dream.draw(cam, pose.clock, region, reduced, rich);
-    this.falls.draw(cam, pose.clock, region, reduced, title);
+    const theme: VisualTheme = title
+      ? (region as VisualTheme)
+      : (visualTheme ?? worldXVisualTheme(pose.x));
+    this.dream.draw(cam, pose.clock, theme, reduced, rich);
+    this.falls.draw(cam, pose.clock, theme, reduced, title);
     this.architecture.draw(cam, title);
     this.actionLight.draw(pose, title, reduced);
-    this.vistas.draw(cam, !title, region, rich, pose, inCombat);
+    this.vistas.draw(cam, !title, theme, rich, pose, inCombat);
     this.sanctuaries.forEach((image) =>
       image.setVisible(
         !title && Math.abs(image.x - pose.x) < cam.width / cam.zoom + 500,
@@ -856,13 +994,13 @@ export class ArtDirector {
     );
     const worldW = width / cam.zoom,
       worldH = height / cam.zoom;
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 6; i++) {
       this.backgrounds[i]
-        .setVisible(i === region)
+        .setVisible(i === theme)
         .setPosition(cam.scrollX, cam.scrollY)
         .setDisplaySize(worldW, worldH);
       this.forest[i]
-        .setVisible(i === region)
+        .setVisible(i === theme)
         .setPosition(cam.scrollX, cam.scrollY - worldH * 0.06)
         .setSize(worldW * 1.2, worldH * 1.15)
         .setScale(1)
@@ -870,7 +1008,7 @@ export class ArtDirector {
         .setTilePosition(cam.scrollX * 0.19, cam.scrollY * 0.05);
       const rayPulse = reduced ? 1 : 0.85 + Math.sin(pose.clock * 0.7) * 0.15;
       this.godRays[i]
-        .setVisible(i === region && rich)
+        .setVisible(i === theme && rich)
         .setPosition(cam.scrollX, cam.scrollY)
         .setSize(worldW * 1.1, worldH * 1.05)
         .setTileScale(worldH / 1000)
@@ -1003,7 +1141,22 @@ export class ArtDirector {
 
     const air = this.air;
     air.clear();
-    if (!reduced) {
+    if (!title && theme === 3) {
+      drawCanopyLiveAtmosphere(
+        air,
+        cam,
+        pose.clock,
+        windDir,
+        reduced,
+        inCombat,
+      );
+    } else if (!title && theme === 2) {
+      drawSanctuaryLiveAtmosphere(air, cam, pose.clock, reduced, inCombat);
+    } else if (!title && theme === 4) {
+      drawBrookLiveAtmosphere(air, cam, pose.clock, reduced, inCombat);
+    } else if (!title && theme === 5) {
+      drawGreenhouseLiveAtmosphere(air, cam, pose.clock, reduced, inCombat);
+    } else if (!reduced) {
       const t = pose.clock;
       if (region === 1) {
         for (let n = 0; n < 7; n++) {
