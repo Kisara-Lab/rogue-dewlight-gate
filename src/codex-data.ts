@@ -9,6 +9,20 @@ import {
 import { BGM_TRACKS, type BgmTrackId } from "./bgm.ts";
 import { BOSSES, BOSS_ORDER, type BossId } from "./content/bosses.ts";
 import {
+  BOON_DEEP_LORE,
+  BOSS_DEEP_LORE,
+  CHRONICLE_SPECS,
+  CREATURE_DEEP_LORE,
+  ELITE_DEEP_LORE,
+  GARDEN_DEEP_LORE,
+  MONUMENT_DEEP_LORE,
+  SKILL_DEEP_LORE,
+  SYNERGY_DEEP_LORE,
+  TRACK_DEEP_LORE,
+  type CodexQuote,
+  type LoreSupplement,
+} from "./content/codex-lore.ts";
+import {
   CREATURES,
   CREATURE_KINDS,
   creatureKind,
@@ -33,7 +47,13 @@ import {
 import { names, stories, type Save } from "./state.ts";
 
 export type CodexCategoryId =
-  "creatures" | "bosses" | "boons" | "skills" | "world" | "music";
+  | "creatures"
+  | "bosses"
+  | "boons"
+  | "skills"
+  | "world"
+  | "music"
+  | "chronicles";
 
 export interface CodexCategoryMeta {
   id: CodexCategoryId;
@@ -53,7 +73,7 @@ export const CODEX_CATEGORIES: readonly CodexCategoryMeta[] = [
     id: "bosses",
     numeral: "卷二",
     title: "精英与守关者",
-    subtitle: "5 种词缀与四幕冠冕对策",
+    subtitle: "12 种精英与五位首领对策",
   },
   {
     id: "boons",
@@ -77,7 +97,13 @@ export const CODEX_CATEGORIES: readonly CodexCategoryMeta[] = [
     id: "music",
     numeral: "卷六",
     title: "庭院原声鉴赏",
-    subtitle: "10 首原创配乐 · 支持卷内即时试听",
+    subtitle: "12 首原创配乐 · 支持卷内即时试听",
+  },
+  {
+    id: "chronicles",
+    numeral: "卷七",
+    title: "纪元与阵营志",
+    subtitle: "12 篇世界起源、阵营与器物考据",
   },
 ];
 
@@ -106,11 +132,13 @@ export interface CodexEntry {
     | "skill"
     | "garden"
     | "monument"
-    | "bgm";
+    | "bgm"
+    | "chronicle";
   artKey: string;
   title: string;
   subtitle: string;
   tag: string;
+  faction?: string;
   accent: string;
   unlocked: boolean;
   owned?: boolean;
@@ -118,6 +146,8 @@ export interface CodexEntry {
   summary: string;
   tactics: string;
   lore: string;
+  chronicle?: readonly string[];
+  quote?: CodexQuote;
   lyrics?: readonly (readonly string[])[];
   stats: CodexStat[];
   relatedIds: string[];
@@ -471,6 +501,33 @@ function buildSearchText(parts: readonly (string | undefined)[]): string {
   return parts.filter(Boolean).join(" ").toLowerCase();
 }
 
+function enrichEntry(
+  entry: CodexEntry,
+  supplement?: LoreSupplement,
+): CodexEntry {
+  if (!supplement) return entry;
+  const lore = supplement.lore ?? entry.lore;
+  const relatedIds = supplement.extraRelated?.length
+    ? [...new Set([...entry.relatedIds, ...supplement.extraRelated])]
+    : entry.relatedIds;
+  return {
+    ...entry,
+    faction: supplement.faction,
+    lore,
+    chronicle: supplement.chronicle,
+    quote: supplement.quote,
+    relatedIds,
+    searchText: buildSearchText([
+      entry.searchText,
+      supplement.faction,
+      lore,
+      ...supplement.chronicle,
+      supplement.quote.text,
+      supplement.quote.source,
+    ]),
+  };
+}
+
 export function buildCodexEntries(
   save: Save,
   options: {
@@ -500,128 +557,138 @@ export function buildCodexEntries(
         .filter(Boolean)
         .slice(0, 2),
     ];
-    entries.push({
-      id: `creature:${kind}`,
-      category: "creatures",
-      kind: "creature",
-      artKey: kind,
-      title: spec.name,
-      subtitle: `${spec.role} · 出没于 ${habitats.join(" / ") || "各庭院"}`,
-      tag: `ENEMY 0${idx + 1}`,
-      accent:
-        kind === "spitter"
-          ? "#9ef5b9"
-          : kind === "crusher"
-            ? "#f7c59f"
-            : kind === "stalker"
-              ? "#ff94b8"
-              : kind === "spore"
-                ? "#d6ff9e"
-                : "#b8e6d2",
-      unlocked,
-      count,
-      summary: meta.summary,
-      tactics: unlocked
-        ? spec.weakness
-        : `尚未记录击败档案：前往 ${habitats.slice(0, 2).join(" 或 ")} 击败 1 只即可解锁弱点剖析。`,
-      lore: meta.lore,
-      stats: [
+    entries.push(
+      enrichEntry(
         {
-          label: "基础生命",
-          value: `${spec.baseHp} HP`,
-          pct: Math.round((spec.baseHp / 5) * 100),
-          tone: "dew",
+          id: `creature:${kind}`,
+          category: "creatures",
+          kind: "creature",
+          artKey: kind,
+          title: spec.name,
+          subtitle: `${spec.role} · 出没于 ${habitats.join(" / ") || "各庭院"}`,
+          tag: `ENEMY 0${idx + 1}`,
+          accent:
+            kind === "spitter"
+              ? "#9ef5b9"
+              : kind === "crusher"
+                ? "#f7c59f"
+                : kind === "stalker"
+                  ? "#ff94b8"
+                  : kind === "spore"
+                    ? "#d6ff9e"
+                    : "#b8e6d2",
+          unlocked,
+          count,
+          summary: meta.summary,
+          tactics: unlocked
+            ? spec.weakness
+            : `尚未记录击败档案：前往 ${habitats.slice(0, 2).join(" 或 ")} 击败 1 只即可解锁弱点剖析。`,
+          lore: meta.lore,
+          stats: [
+            {
+              label: "基础生命",
+              value: `${spec.baseHp} HP`,
+              pct: Math.round((spec.baseHp / 5) * 100),
+              tone: "dew",
+            },
+            {
+              label: "追击移速",
+              value: `${spec.chase} px/s`,
+              pct: Math.min(100, Math.round((spec.chase / 180) * 100)),
+              tone: "violet",
+            },
+            {
+              label: "攻击距离",
+              value: `${spec.strikeRange} px`,
+              pct: Math.min(100, Math.round((spec.strikeRange / 450) * 100)),
+              tone: "gold",
+            },
+            {
+              label: "预警前摇",
+              value: `${spec.windup.toFixed(2)}s`,
+              pct: Math.min(100, Math.round((spec.windup / 1) * 100)),
+              tone: "ember",
+            },
+          ],
+          relatedIds: related,
+          searchText: buildSearchText([
+            spec.name,
+            spec.role,
+            spec.weakness,
+            meta.summary,
+            meta.lore,
+            ...habitats,
+            kind,
+          ]),
         },
-        {
-          label: "追击移速",
-          value: `${spec.chase} px/s`,
-          pct: Math.min(100, Math.round((spec.chase / 180) * 100)),
-          tone: "violet",
-        },
-        {
-          label: "攻击距离",
-          value: `${spec.strikeRange} px`,
-          pct: Math.min(100, Math.round((spec.strikeRange / 450) * 100)),
-          tone: "gold",
-        },
-        {
-          label: "预警前摇",
-          value: `${spec.windup.toFixed(2)}s`,
-          pct: Math.min(100, Math.round((spec.windup / 1) * 100)),
-          tone: "ember",
-        },
-      ],
-      relatedIds: related,
-      searchText: buildSearchText([
-        spec.name,
-        spec.role,
-        spec.weakness,
-        meta.summary,
-        meta.lore,
-        ...habitats,
-        kind,
-      ]),
-    });
+        CREATURE_DEEP_LORE[kind],
+      ),
+    );
   });
 
-  // 2. Volume II: 5 Elites + 4 Bosses
+  // 2. Volume II: 12 Elites + 5 Bosses
   ELITE_KINDS.forEach((ek) => {
     const el = ELITES[ek];
     const em = ELITE_META[ek];
     const count = save.bestiary[`elite:${ek}`] ?? 0;
     const unlocked = count > 0;
-    entries.push({
-      id: `elite:${ek}`,
-      category: "bosses",
-      kind: "elite",
-      artKey: ek,
-      title: `精英 · ${el.name}`,
-      subtitle: `词缀强化 · +${el.hp} HP（挑战 1.3×） · 击破奖励 ${el.dropEnergy} 光能`,
-      tag: "ELITE AFFIX",
-      accent: em.accent,
-      unlocked,
-      count,
-      summary: el.summary,
-      tactics: unlocked
-        ? el.weakness
-        : "尚未正面击破此精英词缀：击败携带该词缀的敌人一次后解锁对策详注。",
-      lore: em.lore,
-      stats: [
+    entries.push(
+      enrichEntry(
         {
-          label: "额外生命",
-          value: `+${el.hp} HP（挑战 1.3×）`,
-          pct: Math.min(100, Math.round((el.hp / 27) * 100)),
-          tone: "gold",
+          id: `elite:${ek}`,
+          category: "bosses",
+          kind: "elite",
+          artKey: ek,
+          title: `精英 · ${el.name}`,
+          subtitle: `词缀强化 · +${el.hp} HP（挑战 1.3×） · 击破奖励 ${el.dropEnergy} 光能`,
+          tag: "ELITE AFFIX",
+          accent: em.accent,
+          unlocked,
+          count,
+          summary: el.summary,
+          tactics: unlocked
+            ? el.weakness
+            : "尚未正面击破此精英词缀：击败携带该词缀的敌人一次后解锁对策详注。",
+          lore: em.lore,
+          stats: [
+            {
+              label: "额外生命",
+              value: `+${el.hp} HP（挑战 1.3×）`,
+              pct: Math.min(100, Math.round((el.hp / 27) * 100)),
+              tone: "gold",
+            },
+            {
+              label: "移速倍率",
+              value: `${Math.round(el.speed * 100)}%`,
+              pct: Math.min(100, Math.round((el.speed / 1.4) * 100)),
+              tone: "dew",
+            },
+            {
+              label: "冷却间隔",
+              value: `${Math.round(el.cooldown * 100)}%`,
+              pct: Math.min(100, Math.round((el.cooldown / 1.2) * 100)),
+              tone: "ember",
+            },
+            {
+              label: "击败掉落",
+              value: el.dropBead ? `+${el.dropEnergy}光 · 微光珠` : "高阶护甲",
+              pct: 80,
+              tone: "violet",
+            },
+          ],
+          relatedIds: em.related,
+          searchText: buildSearchText([
+            el.name,
+            el.summary,
+            el.weakness,
+            em.lore,
+            "精英",
+            ek,
+          ]),
         },
-        {
-          label: "移速倍率",
-          value: `${Math.round(el.speed * 100)}%`,
-          pct: Math.min(100, Math.round((el.speed / 1.4) * 100)),
-          tone: "dew",
-        },
-        {
-          label: "冷却间隔",
-          value: `${Math.round(el.cooldown * 100)}%`,
-          pct: Math.min(100, Math.round((el.cooldown / 1.2) * 100)),
-          tone: "ember",
-        },
-        {
-          label: "击败掉落",
-          value: el.dropBead ? `+${el.dropEnergy}光 · 微光珠` : "高阶护甲",
-          pct: 80,
-          tone: "violet",
-        },
-      ],
-      relatedIds: em.related,
-      searchText: buildSearchText([
-        el.name,
-        el.summary,
-        el.weakness,
-        em.lore,
-        "精英",
-        ek,
-      ]),
-    });
+        ELITE_DEEP_LORE[ek],
+      ),
+    );
   });
 
   BOSS_ORDER.forEach((id, idx) => {
@@ -630,142 +697,154 @@ export function buildCodexEntries(
     const cleared = save.clearedBosses.includes(id);
     const count = save.bestiary[`boss:${id}`] ?? (cleared ? 1 : 0);
     const unlocked = cleared || count > 0;
-    entries.push({
-      id: `boss:${id}`,
-      category: "bosses",
-      kind: "boss",
-      artKey: id,
-      title: boss.name,
-      subtitle: `${bm.titleSub} · ${rooms[boss.room].name}`,
-      tag: `ACT 0${idx + 1} BOSS`,
-      accent: bm.accent,
-      unlocked,
-      owned: cleared,
-      count,
-      summary: bm.summary,
-      tactics: unlocked
-        ? bm.tactics
-        : `前往第 ${idx + 1} 幕（${rooms[boss.room].name}）唤醒并击败「${boss.name}」后解锁完整对策并开启再战入口。`,
-      lore: bm.lore,
-      stats: [
+    entries.push(
+      enrichEntry(
         {
-          label: "普通 / 挑战",
-          value: `${boss.normalHp} / ${boss.challengeHp} HP`,
-          pct: Math.round((boss.challengeHp / 150) * 100),
-          tone: "gold",
+          id: `boss:${id}`,
+          category: "bosses",
+          kind: "boss",
+          artKey: id,
+          title: boss.name,
+          subtitle: `${bm.titleSub} · ${rooms[boss.room].name}`,
+          tag: `ACT 0${idx + 1} BOSS`,
+          accent: bm.accent,
+          unlocked,
+          owned: cleared,
+          count,
+          summary: bm.summary,
+          tactics: unlocked
+            ? bm.tactics
+            : `前往第 ${idx + 1} 幕（${rooms[boss.room].name}）唤醒并击败「${boss.name}」后解锁完整对策并开启再战入口。`,
+          lore: bm.lore,
+          stats: [
+            {
+              label: "普通 / 挑战",
+              value: `${boss.normalHp} / ${boss.challengeHp} HP`,
+              pct: Math.round((boss.challengeHp / 150) * 100),
+              tone: "gold",
+            },
+            {
+              label: "形态机制",
+              value: boss.twin
+                ? "双体共斗"
+                : boss.shield
+                  ? `${boss.shield} 层镜盾`
+                  : boss.alwaysEnraged
+                    ? "全程狂怒"
+                    : "半血狂怒",
+              pct: 100,
+              tone: boss.alwaysEnraged ? "ember" : "dew",
+            },
+            {
+              label: "前摇节奏",
+              value: `${Math.round(boss.warningScale * 100)}%`,
+              pct: Math.round(boss.warningScale * 85),
+              tone: "violet",
+            },
+            {
+              label: "讨伐状态",
+              value: unlocked ? `已击败 ${count} 次` : "守护中",
+              pct: unlocked ? 100 : 18,
+              tone: "gold",
+            },
+          ],
+          relatedIds: [
+            `garden:${boss.room}`,
+            `bgm:${bm.trackId}`,
+            "skill:parry",
+            "skill:bind",
+          ],
+          action:
+            started && cleared
+              ? { kind: "rematch", target: id, label: "立刻再次挑战" }
+              : undefined,
+          searchText: buildSearchText([
+            boss.name,
+            bm.titleSub,
+            bm.summary,
+            bm.tactics,
+            bm.lore,
+            rooms[boss.room].name,
+            id,
+          ]),
         },
-        {
-          label: "形态机制",
-          value: boss.twin
-            ? "双体共斗"
-            : boss.shield
-              ? `${boss.shield} 层镜盾`
-              : boss.alwaysEnraged
-                ? "全程狂怒"
-                : "半血狂怒",
-          pct: 100,
-          tone: boss.alwaysEnraged ? "ember" : "dew",
-        },
-        {
-          label: "前摇节奏",
-          value: `${Math.round(boss.warningScale * 100)}%`,
-          pct: Math.round(boss.warningScale * 85),
-          tone: "violet",
-        },
-        {
-          label: "讨伐状态",
-          value: unlocked ? `已击败 ${count} 次` : "守护中",
-          pct: unlocked ? 100 : 18,
-          tone: "gold",
-        },
-      ],
-      relatedIds: [
-        `garden:${boss.room}`,
-        `bgm:${bm.trackId}`,
-        "skill:parry",
-        "skill:bind",
-      ],
-      action:
-        started && cleared
-          ? { kind: "rematch", target: id, label: "立刻再次挑战" }
-          : undefined,
-      searchText: buildSearchText([
-        boss.name,
-        bm.titleSub,
-        bm.summary,
-        bm.tactics,
-        bm.lore,
-        rooms[boss.room].name,
-        id,
-      ]),
-    });
+        BOSS_DEEP_LORE[id],
+      ),
+    );
   });
 
   const princessCount = save.bestiary["boss:elf-princess"] ?? 0;
   const princessUnlocked = princessCount > 0;
-  entries.push({
-    id: "boss:elf-princess",
-    category: "bosses",
-    kind: "boss",
-    artKey: "elf-princess",
-    title: "晨星王女 · 艾蕾诺亚",
-    subtitle: "ELVEN SOVEREIGN · 精灵国隐藏首领",
-    tag: "SECRET BOSS",
-    accent: "#f4a4d6",
-    unlocked: princessUnlocked,
-    owned: princessUnlocked,
-    count: princessCount,
-    summary:
-      "击溃精灵国军团后以 50% 概率降临庭院的隐藏王女。为示公正，她会在对峙前为你回满生命与光能并净化减益——你可以选择「诚恳道歉」体面退避，亦可「挑衅开战」直面游戏最极限的高速双咏唱决斗。",
-    tactics: princessUnlocked
-      ? "【共享双槽 · 双重咏唱】每次 0.95s/0.80s 咏唱可同时填入双附魔、附魔+法术或双法术（赤焰/霜华/霆威/星穹），附带雷霆加速、星辉护盾与一次星穹回血。对策：趁双手展开六芒星阵时用重击（三段/T/技能）直接打断并造成 1.8s 失衡；高频疾斩前摇留有 0.52s 金色闪光可供右键招架，打出 2.2s 破盾大硬直；轻击连砍 3 次会触发瞬步反击，注意留力收招。"
-      : "击败第 5 关精灵军团后有 50% 概率触发王女降临。选择「2 挑衅开战」并将其击败后解锁完整档案与再战入口。",
-    lore: "「莫以庸剑亵渎晨星之冠。」她并未敌视晨露门扉，只是巡视高庭时不容任何外客未致礼便踏过星屑。",
-    stats: [
+  entries.push(
+    enrichEntry(
       {
-        label: "普通 / 挑战",
-        value: "90 / 115 HP",
-        pct: 86,
-        tone: "gold",
+        id: "boss:elf-princess",
+        category: "bosses",
+        kind: "boss",
+        artKey: "elf-princess",
+        title: "晨星王女 · 艾蕾诺亚",
+        subtitle: "ELVEN SOVEREIGN · 精灵国隐藏首领",
+        tag: "SECRET BOSS",
+        accent: "#f4a4d6",
+        unlocked: princessUnlocked,
+        owned: princessUnlocked,
+        count: princessCount,
+        summary:
+          "击溃精灵国军团后以 50% 概率降临庭院的隐藏王女。为示公正，她会在对峙前为你回满生命与光能并净化减益——你可以选择「诚恳道歉」体面退避，亦可「挑衅开战」直面游戏最极限的高速双咏唱决斗。",
+        tactics: princessUnlocked
+          ? "【共享双槽 · 双重咏唱】每次 0.95s/0.80s 咏唱可同时填入双附魔、附魔+法术或双法术（赤焰/霜华/霆威/星穹），附带雷霆加速、星辉护盾与一次星穹回血。对策：趁双手展开六芒星阵时用重击（三段/T/技能）直接打断并造成 1.8s 失衡；高频疾斩前摇留有 0.52s 金色闪光可供右键招架，打出 2.2s 破盾大硬直；轻击连砍 3 次会触发瞬步反击，注意留力收招。"
+          : "击败第 5 关精灵军团后有 50% 概率触发王女降临。选择「2 挑衅开战」并将其击败后解锁完整档案与再战入口。",
+        lore: "「莫以庸剑亵渎晨星之冠。」她并未敌视晨露门扉，只是巡视高庭时不容任何外客未致礼便踏过星屑。",
+        stats: [
+          {
+            label: "普通 / 挑战",
+            value: "90 / 115 HP",
+            pct: 86,
+            tone: "gold",
+          },
+          {
+            label: "机制体系",
+            value: "共享双槽 · 力速双 A",
+            pct: 100,
+            tone: "ember",
+          },
+          {
+            label: "触发与礼仪",
+            value: "50% 降临 · 道歉或开战",
+            pct: 92,
+            tone: "violet",
+          },
+          {
+            label: "讨伐状态",
+            value: princessUnlocked
+              ? `已战胜 ${princessCount} 次`
+              : "隐秘巡庭中",
+            pct: princessUnlocked ? 100 : 18,
+            tone: "dew",
+          },
+        ],
+        relatedIds: [
+          "elite:elf-blade",
+          "elite:elf-chanter",
+          "garden:4",
+          "bgm:p1",
+          "bgm:p2",
+          "skill:parry",
+          "skill:bind",
+        ],
+        action:
+          started && princessUnlocked
+            ? { kind: "rematch", target: "elf-princess", label: "再次挑衅王女" }
+            : undefined,
+        searchText: buildSearchText([
+          "晨星王女 艾蕾诺亚 精灵公主 隐藏首领 双重咏唱 双槽 力速双A",
+          "elf-princess",
+          "风铃树冠",
+        ]),
       },
-      {
-        label: "机制体系",
-        value: "共享双槽 · 力速双 A",
-        pct: 100,
-        tone: "ember",
-      },
-      {
-        label: "触发与礼仪",
-        value: "50% 降临 · 道歉或开战",
-        pct: 92,
-        tone: "violet",
-      },
-      {
-        label: "讨伐状态",
-        value: princessUnlocked ? `已战胜 ${princessCount} 次` : "隐秘巡庭中",
-        pct: princessUnlocked ? 100 : 18,
-        tone: "dew",
-      },
-    ],
-    relatedIds: [
-      "elite:elf-blade",
-      "elite:elf-chanter",
-      "garden:4",
-      "bgm:p1",
-      "bgm:p2",
-      "skill:parry",
-      "skill:bind",
-    ],
-    action:
-      started && princessUnlocked
-        ? { kind: "rematch", target: "elf-princess", label: "再次挑衅王女" }
-        : undefined,
-    searchText: buildSearchText([
-      "晨星王女 艾蕾诺亚 精灵公主 隐藏首领 双重咏唱 双槽 力速双A",
-      "elf-princess",
-      "风铃树冠",
-    ]),
-  });
+      BOSS_DEEP_LORE["elf-princess"],
+    ),
+  );
 
   // 3. Volume III: 12 Boons + 6 Synergies
   for (const id of BOON_IDS) {
@@ -781,80 +860,96 @@ export function buildCodexEntries(
       ...matchingSyn.map((s) => `synergy:${s.id}`),
       ...partnerIds,
     ];
-    entries.push({
-      id: `boon:${id}`,
-      category: "boons",
-      kind: "boon",
-      artKey: id,
-      title: b.name,
-      subtitle: `${b.tag}流派祝福 · ${owned ? "本局已融入" : "可通过三选一获取"}`,
-      tag: `BOON · ${b.tag}`,
-      accent: b.accent,
-      unlocked: true,
-      owned,
-      summary: b.summary,
-      tactics: matchingSyn.length
-        ? `与「${matchingSyn.map((s) => BOONS[s.requires.find((r) => r !== id)!].name).join(" / ")}」同时拥有时，将自动觉醒共鸣羁绊「${matchingSyn.map((s) => s.name).join(" / ")}」。`
-        : "每次肃清遭遇战或首次击败守关者均会弹出三选一祝福界面。",
-      lore: `晨露从剑锋滴落时凝成的微光契约，赋予旅者「${b.tag}」维度的崭新本能。`,
-      stats: [
+    entries.push(
+      enrichEntry(
         {
-          label: "构筑流派",
-          value: b.tag,
-          pct: 100,
-          tone: "dew",
+          id: `boon:${id}`,
+          category: "boons",
+          kind: "boon",
+          artKey: id,
+          title: b.name,
+          subtitle: `${b.tag}流派祝福 · ${owned ? "本局已融入" : "可通过三选一获取"}`,
+          tag: `BOON · ${b.tag}`,
+          accent: b.accent,
+          unlocked: true,
+          owned,
+          summary: b.summary,
+          tactics: matchingSyn.length
+            ? `与「${matchingSyn.map((s) => BOONS[s.requires.find((r) => r !== id)!].name).join(" / ")}」同时拥有时，将自动觉醒共鸣羁绊「${matchingSyn.map((s) => s.name).join(" / ")}」。`
+            : "每次肃清遭遇战或首次击败守关者均会弹出三选一祝福界面。",
+          lore: `晨露从剑锋滴落时凝成的微光契约，赋予旅者「${b.tag}」维度的崭新本能。`,
+          stats: [
+            {
+              label: "构筑流派",
+              value: b.tag,
+              pct: 100,
+              tone: "dew",
+            },
+            {
+              label: "本局状态",
+              value: owned ? "✦ 已获取" : "未获取",
+              pct: owned ? 100 : 20,
+              tone: owned ? "gold" : "violet",
+            },
+            {
+              label: "联动羁绊",
+              value: matchingSyn.map((s) => s.name).join(" / ") || "独立强化",
+              pct: matchingSyn.length ? 100 : 50,
+              tone: "ember",
+            },
+          ],
+          relatedIds: related,
+          searchText: buildSearchText([
+            b.name,
+            b.tag,
+            b.summary,
+            ...matchingSyn.map((s) => `${s.name} ${s.summary}`),
+            id,
+          ]),
         },
-        {
-          label: "本局状态",
-          value: owned ? "✦ 已获取" : "未获取",
-          pct: owned ? 100 : 20,
-          tone: owned ? "gold" : "violet",
-        },
-        {
-          label: "联动羁绊",
-          value: matchingSyn.map((s) => s.name).join(" / ") || "独立强化",
-          pct: matchingSyn.length ? 100 : 50,
-          tone: "ember",
-        },
-      ],
-      relatedIds: related,
-      searchText: buildSearchText([
-        b.name,
-        b.tag,
-        b.summary,
-        ...matchingSyn.map((s) => `${s.name} ${s.summary}`),
-        id,
-      ]),
-    });
+        BOON_DEEP_LORE[id],
+      ),
+    );
   }
 
   for (const sid of SYNERGY_IDS) {
     const s = SYNERGIES[sid];
     const awakened = unlockedSynergies.has(sid);
     const reqNames = s.requires.map((r) => BOONS[r].name).join(" + ");
-    entries.push({
-      id: `synergy:${sid}`,
-      category: "boons",
-      kind: "synergy",
-      artKey: sid,
-      title: `羁绊 · ${s.name}`,
-      subtitle: `前置组合：${reqNames}`,
-      tag: "DUAL SYNERGY",
-      accent: s.accent,
-      unlocked: true,
-      owned: awakened,
-      summary: s.summary,
-      tactics: `集齐「${reqNames}」两项祝福后无需额外操作，立刻在全身流光中自动觉醒并持续生效。选卡界面中会有金色羁绊提示条提醒你凑齐。`,
-      lore: "当两道同源微光在同一位旅者手中交汇，清晨便能改写原本的规则。",
-      stats: s.requires.map((req) => ({
-        label: BOONS[req].name,
-        value: save.boons.includes(req) ? "✧ 已就位" : "待选取",
-        pct: save.boons.includes(req) ? 100 : 15,
-        tone: save.boons.includes(req) ? "gold" : "dew",
-      })),
-      relatedIds: s.requires.map((r) => `boon:${r}`),
-      searchText: buildSearchText([s.name, s.summary, reqNames, "羁绊", sid]),
-    });
+    entries.push(
+      enrichEntry(
+        {
+          id: `synergy:${sid}`,
+          category: "boons",
+          kind: "synergy",
+          artKey: sid,
+          title: `羁绊 · ${s.name}`,
+          subtitle: `前置组合：${reqNames}`,
+          tag: "DUAL SYNERGY",
+          accent: s.accent,
+          unlocked: true,
+          owned: awakened,
+          summary: s.summary,
+          tactics: `集齐「${reqNames}」两项祝福后无需额外操作，立刻在全身流光中自动觉醒并持续生效。选卡界面中会有金色羁绊提示条提醒你凑齐。`,
+          lore: "当两道同源微光在同一位旅者手中交汇，清晨便能改写原本的规则。",
+          stats: s.requires.map((req) => ({
+            label: BOONS[req].name,
+            value: save.boons.includes(req) ? "✧ 已就位" : "待选取",
+            pct: save.boons.includes(req) ? 100 : 15,
+            tone: save.boons.includes(req) ? "gold" : "dew",
+          })),
+          relatedIds: s.requires.map((r) => `boon:${r}`),
+          searchText: buildSearchText([
+            s.name,
+            s.summary,
+            reqNames,
+            "羁绊",
+            sid,
+          ]),
+        },
+        SYNERGY_DEEP_LORE[sid],
+      ),
+    );
   }
 
   // 4. Volume IV: 10 Combat Techniques & Mechanics
@@ -1181,18 +1276,23 @@ export function buildCodexEntries(
   ];
 
   for (const se of skillEntries) {
-    entries.push({
-      ...se,
-      category: "skills",
-      unlocked: true,
-      searchText: buildSearchText([
-        se.title,
-        se.subtitle,
-        se.summary,
-        se.tactics,
-        se.lore,
-      ]),
-    });
+    entries.push(
+      enrichEntry(
+        {
+          ...se,
+          category: "skills",
+          unlocked: true,
+          searchText: buildSearchText([
+            se.title,
+            se.subtitle,
+            se.summary,
+            se.tactics,
+            se.lore,
+          ]),
+        },
+        SKILL_DEEP_LORE[se.id],
+      ),
+    );
   }
 
   // 5. Volume V: 6 Gardens + 3 Monuments
@@ -1229,183 +1329,239 @@ export function buildCodexEntries(
       ...(roomBoss ? [`boss:${roomBoss}`] : []),
       `bgm:${i < 2 ? "s1" : i < 4 ? "s2" : "s3"}`,
     ];
-    entries.push({
-      id: `garden:${i}`,
-      category: "world",
-      kind: "garden",
-      artKey: `garden-${i}`,
-      title: `0${i + 1} · ${r.name}`,
-      subtitle: gm.sub,
-      tag: `GARDEN 0${i + 1}`,
-      accent: i < 2 ? "#a8e6c6" : i < 4 ? "#bce6ff" : "#ffe2aa",
-      unlocked: true,
-      owned: prismCount === 4,
-      summary: gm.summary,
-      tactics: `本园出没敌影：${typesHere.map((c) => c.name).join("、")}${roomBoss ? `；深处镇守者为「${BOSSES[roomBoss].name}」` : ""}。遭遇战最佳评级：${gradesText}。`,
-      lore: gm.lore,
-      stats: [
+    entries.push(
+      enrichEntry(
         {
-          label: "棱镜点亮",
-          value: `${prismCount} / 4`,
-          pct: Math.round((prismCount / 4) * 100),
-          tone: "dew",
+          id: `garden:${i}`,
+          category: "world",
+          kind: "garden",
+          artKey: `garden-${i}`,
+          title: `0${i + 1} · ${r.name}`,
+          subtitle: gm.sub,
+          tag: `GARDEN 0${i + 1}`,
+          accent: i < 2 ? "#a8e6c6" : i < 4 ? "#bce6ff" : "#ffe2aa",
+          unlocked: true,
+          owned: prismCount === 4,
+          summary: gm.summary,
+          tactics: `本园出没敌影：${typesHere.map((c) => c.name).join("、")}${roomBoss ? `；深处镇守者为「${BOSSES[roomBoss].name}」` : ""}。遭遇战最佳评级：${gradesText}。`,
+          lore: gm.lore,
+          stats: [
+            {
+              label: "棱镜点亮",
+              value: `${prismCount} / 4`,
+              pct: Math.round((prismCount / 4) * 100),
+              tone: "dew",
+            },
+            {
+              label: "庭院遭遇战",
+              value: `${roomEncounters.length} 场`,
+              pct: 100,
+              tone: "gold",
+            },
+            {
+              label: "最佳评级",
+              value: gradesText,
+              pct: gradesText.includes("S")
+                ? 100
+                : gradesText === "未评级"
+                  ? 20
+                  : 75,
+              tone: "ember",
+            },
+          ],
+          relatedIds: related,
+          action: canWarp
+            ? { kind: "warp", target: String(i), label: `传送至 ${r.name}` }
+            : undefined,
+          searchText: buildSearchText([
+            r.name,
+            gm.sub,
+            gm.summary,
+            gm.lore,
+            ...typesHere.map((c) => c.name),
+          ]),
         },
-        {
-          label: "庭院遭遇战",
-          value: `${roomEncounters.length} 场`,
-          pct: 100,
-          tone: "gold",
-        },
-        {
-          label: "最佳评级",
-          value: gradesText,
-          pct: gradesText.includes("S")
-            ? 100
-            : gradesText === "未评级"
-              ? 20
-              : 75,
-          tone: "ember",
-        },
-      ],
-      relatedIds: related,
-      action: canWarp
-        ? { kind: "warp", target: String(i), label: `传送至 ${r.name}` }
-        : undefined,
-      searchText: buildSearchText([
-        r.name,
-        gm.sub,
-        gm.summary,
-        gm.lore,
-        ...typesHere.map((c) => c.name),
-      ]),
-    });
+        GARDEN_DEEP_LORE[i],
+      ),
+    );
   });
 
   names.forEach((name, idx) => {
     const awake = save.stones.includes(idx);
-    entries.push({
-      id: `monument:${idx}`,
-      category: "world",
-      kind: "monument",
-      artKey: `monument-${idx}`,
-      title: `石碑 · ${name}`,
-      subtitle: `第 ${idx + 1} 幕休息与存档检查点`,
-      tag: `MONUMENT 0${idx + 1}`,
-      accent: "#f1dfa2",
-      unlocked: true,
-      owned: awake,
-      summary: `位于第 ${idx === 0 ? 1 : idx * 2} 花园末端的古老石碑，按 F 唤醒或休憩可立即回复全部生命与光能，并将当前位置写入安全检查点。`,
-      tactics:
-        "战败时会自动在最近唤醒的石碑苏醒，玻璃珠、祝福、图鉴与已击败守关者全部完整保留。",
-      lore: stories[idx],
-      stats: [
+    entries.push(
+      enrichEntry(
         {
-          label: "石碑状态",
-          value: awake ? "✧ 已唤醒" : "沉睡中",
-          pct: awake ? 100 : 25,
-          tone: "gold",
+          id: `monument:${idx}`,
+          category: "world",
+          kind: "monument",
+          artKey: `monument-${idx}`,
+          title: `石碑 · ${name}`,
+          subtitle: `第 ${idx + 1} 幕休息与存档检查点`,
+          tag: `MONUMENT 0${idx + 1}`,
+          accent: "#f1dfa2",
+          unlocked: true,
+          owned: awake,
+          summary: `位于第 ${idx === 0 ? 1 : idx * 2} 花园末端的古老石碑，按 F 唤醒或休憩可立即回复全部生命与光能，并将当前位置写入安全检查点。`,
+          tactics:
+            "战败时会自动在最近唤醒的石碑苏醒，玻璃珠、祝福、图鉴与已击败守关者全部完整保留。",
+          lore: stories[idx],
+          stats: [
+            {
+              label: "石碑状态",
+              value: awake ? "✧ 已唤醒" : "沉睡中",
+              pct: awake ? 100 : 25,
+              tone: "gold",
+            },
+            {
+              label: "碑文铭言",
+              value: `序章 0${idx + 1}`,
+              pct: 100,
+              tone: "dew",
+            },
+          ],
+          relatedIds: [
+            `garden:${idx * 2 === 0 ? 0 : idx * 2 - 1}`,
+            "skill:heal",
+          ],
+          searchText: buildSearchText([name, stories[idx], "石碑", "检查点"]),
         },
-        {
-          label: "碑文铭言",
-          value: `序章 0${idx + 1}`,
-          pct: 100,
-          tone: "dew",
-        },
-      ],
-      relatedIds: [`garden:${idx * 2 === 0 ? 0 : idx * 2 - 1}`, "skill:heal"],
-      searchText: buildSearchText([name, stories[idx], "石碑", "检查点"]),
-    });
+        MONUMENT_DEEP_LORE[idx],
+      ),
+    );
   });
 
-  // 6. Volume VI: 10 Original BGM Tracks
+  // 6. Volume VI: 12 Original BGM Tracks
   (Object.keys(BGM_TRACKS) as BgmTrackId[]).forEach((trackId, idx) => {
     const meta = BGM_TRACKS[trackId];
     const det = TRACK_DETAILS[trackId];
     const isPlayingThis = options.previewTrack === trackId;
+    entries.push(
+      enrichEntry(
+        {
+          id: `bgm:${trackId}`,
+          category: "music",
+          kind: "bgm",
+          artKey: trackId,
+          title: meta.title,
+          subtitle: `${det.cue} · ${det.bpm} BPM${det.lyrics?.length ? " · 含原声歌词" : ""}`,
+          tag: `TRACK ${(idx + 1).toString().padStart(2, "0")}`,
+          accent: trackId.startsWith("p")
+            ? "#f4a4d6"
+            : trackId.startsWith("b")
+              ? "#ffba94"
+              : trackId === "s4"
+                ? "#ffd89a"
+                : "#b5f0d8",
+          unlocked: true,
+          owned: isPlayingThis,
+          summary: det.palette,
+          tactics: `点击下方留声机按钮即可直接在百科内全音量试听《${meta.title}》；合上博物志后自动平滑淡回当前游戏场景音乐。`,
+          lore: det.lore,
+          ...(det.lyrics ? { lyrics: det.lyrics } : {}),
+          stats: [
+            {
+              label: "节拍速率",
+              value: `${det.bpm} BPM`,
+              pct: Math.min(100, Math.round((det.bpm / 155) * 100)),
+              tone: "gold",
+            },
+            {
+              label: "触发状态",
+              value: det.cue,
+              pct: 100,
+              tone: "dew",
+            },
+            {
+              label: "循环方式",
+              value: meta.loop ? "无缝循环" : "单次演奏",
+              pct: 90,
+              tone: "violet",
+            },
+          ],
+          relatedIds:
+            trackId === "p1" || trackId === "p2"
+              ? ["boss:elf-princess", "garden:4"]
+              : trackId === "b1"
+                ? ["boss:dew-crown"]
+                : trackId === "b2"
+                  ? ["boss:twin"]
+                  : trackId === "b3"
+                    ? ["boss:mirror"]
+                    : trackId === "b4"
+                      ? ["boss:final"]
+                      : trackId === "s1"
+                        ? ["garden:0", "garden:1"]
+                        : trackId === "s2"
+                          ? ["garden:2", "garden:3"]
+                          : trackId === "s3"
+                            ? ["garden:4", "garden:5"]
+                            : trackId === "s4"
+                              ? ["skill:props", "creature:spitter"]
+                              : ["monument:0"],
+          action: isPlayingThis
+            ? {
+                kind: "stop-bgm",
+                target: trackId,
+                label: "停止试听（切回当前曲目）",
+              }
+            : {
+                kind: "preview-bgm",
+                target: trackId,
+                label: `试听《${meta.title}》`,
+              },
+          searchText: buildSearchText([
+            meta.title,
+            det.cue,
+            det.palette,
+            det.lore,
+            det.lyrics?.length ? "歌词 lyrics" : undefined,
+            ...(det.lyrics?.flat() ?? []),
+            `${det.bpm}`,
+            trackId,
+          ]),
+        },
+        TRACK_DEEP_LORE[trackId],
+      ),
+    );
+  });
+
+  // 7. Volume VII: 12 World Chronicles & Faction Archives
+  for (const ch of CHRONICLE_SPECS) {
     entries.push({
-      id: `bgm:${trackId}`,
-      category: "music",
-      kind: "bgm",
-      artKey: trackId,
-      title: meta.title,
-      subtitle: `${det.cue} · ${det.bpm} BPM${det.lyrics?.length ? " · 含原声歌词" : ""}`,
-      tag: `TRACK ${(idx + 1).toString().padStart(2, "0")}`,
-      accent: trackId.startsWith("p")
-        ? "#f4a4d6"
-        : trackId.startsWith("b")
-          ? "#ffba94"
-          : trackId === "s4"
-            ? "#ffd89a"
-            : "#b5f0d8",
+      id: ch.id,
+      category: "chronicles",
+      kind: "chronicle",
+      artKey: ch.artKey,
+      title: ch.title,
+      subtitle: ch.subtitle,
+      tag: ch.tag,
+      faction: ch.faction,
+      accent: ch.accent,
       unlocked: true,
-      owned: isPlayingThis,
-      summary: det.palette,
-      tactics: `点击下方留声机按钮即可直接在百科内全音量试听《${meta.title}》；合上博物志后自动平滑淡回当前游戏场景音乐。`,
-      lore: det.lore,
-      ...(det.lyrics ? { lyrics: det.lyrics } : {}),
-      stats: [
-        {
-          label: "节拍速率",
-          value: `${det.bpm} BPM`,
-          pct: Math.min(100, Math.round((det.bpm / 155) * 100)),
-          tone: "gold",
-        },
-        {
-          label: "触发状态",
-          value: det.cue,
-          pct: 100,
-          tone: "dew",
-        },
-        {
-          label: "循环方式",
-          value: meta.loop ? "无缝循环" : "单次演奏",
-          pct: 90,
-          tone: "violet",
-        },
-      ],
-      relatedIds:
-        trackId === "p1" || trackId === "p2"
-          ? ["boss:elf-princess", "garden:4"]
-          : trackId === "b1"
-            ? ["boss:dew-crown"]
-            : trackId === "b2"
-              ? ["boss:twin"]
-              : trackId === "b3"
-                ? ["boss:mirror"]
-                : trackId === "b4"
-                  ? ["boss:final"]
-                  : trackId === "s1"
-                    ? ["garden:0", "garden:1"]
-                    : trackId === "s2"
-                      ? ["garden:2", "garden:3"]
-                      : trackId === "s3"
-                        ? ["garden:4", "garden:5"]
-                        : trackId === "s4"
-                          ? ["skill:props", "creature:spitter"]
-                          : ["monument:0"],
-      action: isPlayingThis
-        ? {
-            kind: "stop-bgm",
-            target: trackId,
-            label: "停止试听（切回当前曲目）",
-          }
-        : {
-            kind: "preview-bgm",
-            target: trackId,
-            label: `试听《${meta.title}》`,
-          },
+      summary: ch.summary,
+      tactics: ch.tactics,
+      lore: ch.lore,
+      chronicle: ch.chronicle,
+      quote: ch.quote,
+      stats: ch.stats.map((st) => ({ ...st })),
+      relatedIds: [...ch.relatedIds],
       searchText: buildSearchText([
-        meta.title,
-        det.cue,
-        det.palette,
-        det.lore,
-        det.lyrics?.length ? "歌词 lyrics" : undefined,
-        ...(det.lyrics?.flat() ?? []),
-        `${det.bpm}`,
-        trackId,
+        ch.title,
+        ch.subtitle,
+        ch.tag,
+        ch.faction,
+        ch.summary,
+        ch.tactics,
+        ch.lore,
+        ...ch.chronicle,
+        ch.quote.text,
+        ch.quote.source,
+        "世界观",
+        "编年史",
+        ch.artKey,
       ]),
     });
-  });
+  }
 
   return entries;
 }

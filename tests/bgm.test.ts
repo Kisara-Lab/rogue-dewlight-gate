@@ -1,6 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BGM_TRACKS, resolveBgmCue, type BgmTrackId } from "../src/bgm.ts";
+import {
+  BGM_TRACKS,
+  CODEX_BGM_DUCK_GAIN,
+  PAUSE_BGM_DUCK_GAIN,
+  resolveBgmCue,
+  type BgmTrackId,
+} from "../src/bgm.ts";
 import { defaultPreferences, parsePreferences } from "../src/preferences.ts";
 
 test("BGM 清单包含全部 12 首曲目且路径与增益合法", () => {
@@ -258,6 +264,41 @@ test("晨星王女对峙圆舞曲 p1 与战斗双曲 p2 裁决正确", () => {
       region: 2,
       inEncounter: true,
       princessMode: "phase2",
+    }),
+    { track: "p2", intensity: "enraged", ducked: false },
+  );
+});
+
+test("打开晨露博物志时以低音量播放主题曲，且卷六试听仍全音量覆写", () => {
+  assert.ok(
+    CODEX_BGM_DUCK_GAIN > 0 && CODEX_BGM_DUCK_GAIN < PAUSE_BGM_DUCK_GAIN,
+  );
+
+  assert.deepEqual(
+    resolveBgmCue({
+      mode: "codex",
+      started: true,
+      region: 2,
+      inEncounter: true,
+      bossId: "final",
+      bossPhase: "stalk",
+      bossEnraged: true,
+    }),
+    {
+      track: "theme",
+      intensity: "normal",
+      ducked: true,
+      duckGain: CODEX_BGM_DUCK_GAIN,
+    },
+  );
+
+  assert.deepEqual(
+    resolveBgmCue({
+      mode: "codex",
+      started: true,
+      region: 2,
+      inEncounter: false,
+      previewTrack: "p2",
     }),
     { track: "p2", intensity: "enraged", ducked: false },
   );

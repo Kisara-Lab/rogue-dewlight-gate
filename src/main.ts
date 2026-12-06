@@ -287,7 +287,7 @@ function currentBgmCue(): BgmCue {
       ? scene.princess
       : undefined;
   return resolveBgmCue({
-    mode: boonChoices || mode === "codex" ? "pause" : mode,
+    mode: mode === "codex" ? "codex" : boonChoices ? "pause" : mode,
     started: scene?.started ?? false,
     region: scene?.region ?? 0,
     inEncounter: scene?.inEncounter ?? false,

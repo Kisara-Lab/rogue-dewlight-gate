@@ -29,7 +29,7 @@ export interface BgmTrackMeta {
 }
 
 export interface BgmContext {
-  mode: "title" | "play" | "pause" | "end";
+  mode: "title" | "play" | "pause" | "codex" | "end";
   started: boolean;
   region: number;
   inEncounter: boolean;
@@ -44,7 +44,12 @@ export interface BgmCue {
   track: BgmTrackId;
   intensity: BgmIntensity;
   ducked: boolean;
+  /** Optional custom ducking multiplier (0..1) when ducked is true. */
+  duckGain?: number;
 }
+
+export const PAUSE_BGM_DUCK_GAIN = 0.38;
+export const CODEX_BGM_DUCK_GAIN = 0.26;
 
 export interface BgmMix {
   muted: boolean;
@@ -196,6 +201,14 @@ export function resolveBgmCue(ctx: BgmContext): BgmCue {
       ducked: false,
     };
   }
+  if (ctx.mode === "codex") {
+    return {
+      track: "theme",
+      intensity: "normal",
+      ducked: true,
+      duckGain: CODEX_BGM_DUCK_GAIN,
+    };
+  }
   const ducked = ctx.mode === "pause";
   if (ctx.mode === "title") {
     return { track: "theme", intensity: "normal", ducked: false };
@@ -300,6 +313,11 @@ export class BgmPlayer {
       : meta.baseGain;
   }
 
+  private targetDuckGain(cue: BgmCue): number {
+    if (!cue.ducked) return 1;
+    return clamp01(cue.duckGain ?? PAUSE_BGM_DUCK_GAIN);
+  }
+
   private computeEffectiveVolume(): number {
     if (!this.active || !this.isAudible()) return 0;
     return clamp01(
@@ -374,7 +392,7 @@ export class BgmPlayer {
     const prevCue = this.cue;
     this.cue = nextCue;
     if (!this.canPlayAudio()) {
-      this.duckGain = nextCue.ducked ? 0.38 : 1;
+      this.duckGain = this.targetDuckGain(nextCue);
       this.intensityGain = this.targetIntensityGain(nextCue);
       return;
     }
@@ -441,7 +459,7 @@ export class BgmPlayer {
     }
 
     this.intensityGain = this.targetIntensityGain(nextCue);
-    this.duckGain = nextCue.ducked ? 0.38 : 1;
+    this.duckGain = this.targetDuckGain(nextCue);
     this.active = {
       id: nextCue.track,
       audio,
@@ -456,7 +474,7 @@ export class BgmPlayer {
     const dt = Math.max(0, Math.min(0.1, dtSeconds));
     if (dt <= 0) return;
 
-    const targetDuck = this.cue.ducked ? 0.38 : 1;
+    const targetDuck = this.targetDuckGain(this.cue);
     this.duckGain = rampToward(this.duckGain, targetDuck, 1 / 0.35, dt);
 
     const targetIntensity = this.targetIntensityGain(this.cue);
