@@ -49,6 +49,18 @@ function bossSpecimenGraphic(
       <polygon points="110,22 117,34 110,46 103,34" fill="#ffe596" stroke="#fff9de" />
     </g>`;
   }
+  if (artKey === "morga") {
+    return `<g stroke="${accent}" fill="none" stroke-width="1.8" opacity="${opacity}">
+      <line x1="86" y1="12" x2="96" y2="48" stroke="#ff8c5c" stroke-width="2" stroke-dasharray="5 3" />
+      <line x1="134" y1="12" x2="124" y2="48" stroke="#ff8c5c" stroke-width="2" stroke-dasharray="5 3" />
+      <path d="M84 48L72 28L96 42L124 42L148 28L136 48Z" fill="#2e1226" />
+      <rect x="86" y="48" width="48" height="48" rx="9" fill="#240f1e" stroke="${accent}" stroke-width="2.2" />
+      <circle cx="110" cy="72" r="11" fill="#ff5a4244" stroke="#ff9472" />
+      <circle cx="110" cy="72" r="4" fill="#ffe5b8" />
+      <line x1="138" y1="68" x2="164" y2="46" stroke="#ffd2b8" stroke-width="2.2" />
+      <rect x="156" y="32" width="22" height="16" rx="3" fill="#2b1224" stroke="#ff8a66" stroke-width="1.8" />
+    </g>`;
+  }
   return `<g stroke="${accent}" fill="none" stroke-width="1.8" opacity="${opacity}">
     <path d="M82 96C82 60 95 36 110 30C125 36 138 60 138 96Z" fill="${accent}22" />
     <path d="M76 58L94 42L110 54L126 42L144 58" />
@@ -336,6 +348,32 @@ export function codexSpecimenSvg(entry: CodexEntry): string {
         <polygon points="72,88 86,70 100,88 86,106" fill="${accent}36" stroke="${accent}" stroke-width="1.6" />
         <polygon points="148,88 162,70 176,88 162,106" fill="#9ef2ff2a" stroke="#9ef2ff" stroke-width="1.6" />
         <line x1="86" y1="88" x2="162" y2="88" stroke="#ffffff" stroke-width="2" />`;
+    } else if (entry.artKey === "abyss-halberdier") {
+      body = `<line x1="68" y1="118" x2="152" y2="30" stroke="#e2c8ff" stroke-width="2.8" stroke-linecap="round" />
+        <polygon points="154,24 166,44 140,54 134,34" fill="${accent}44" stroke="#ffb8e6" stroke-width="1.6" />
+        <polygon points="94,52 110,36 126,52 120,104 100,104" fill="#1e102b" stroke="${accent}" stroke-width="1.9" />
+        <circle cx="110" cy="68" r="5" fill="#ff78ba" />`;
+    } else if (entry.artKey === "abyss-imp") {
+      body = `<path d="M110 68L68 38L78 78L110 76L142 78L152 38Z" fill="#230e2c" stroke="${accent}" stroke-width="2" />
+        <polygon points="110,48 122,74 110,104 98,74" fill="${accent}38" stroke="#ffb8d2" stroke-width="1.6" />
+        <circle cx="102" cy="62" r="2.8" fill="#ff9472" />
+        <circle cx="118" cy="62" r="2.8" fill="#ff9472" />`;
+    } else if (entry.artKey === "abyss-arbalest") {
+      body = `<path d="M84 42Q144 74 84 106" fill="none" stroke="${accent}" stroke-width="2.8" />
+        <line x1="84" y1="42" x2="84" y2="106" stroke="#d8a8ff" stroke-width="1.4" />
+        <line x1="68" y1="74" x2="156" y2="74" stroke="#ffd2ee" stroke-width="2.4" />
+        <polygon points="164,74 148,66 148,82" fill="#ff70a8" />`;
+    } else if (entry.artKey === "abyss-brute") {
+      body = `<rect x="82" y="42" width="56" height="62" rx="10" fill="#210e24" stroke="${accent}" stroke-width="2.2" />
+        <path d="M138 66Q160 54 166 78" fill="none" stroke="#a480c4" stroke-width="2" stroke-dasharray="4 3" />
+        <circle cx="166" cy="88" r="14" fill="#2b1230" stroke="#ff7a5c" stroke-width="2" />
+        <circle cx="110" cy="70" r="7" fill="#ff6b4a88" stroke="#ffd2b8" />`;
+    } else if (entry.artKey === "abyss-forgemaster") {
+      body = `<polygon points="110,24 128,60 110,96 92,60" fill="#1a0b26" stroke="${accent}" stroke-width="2.1" />
+        <polygon points="154,48 168,68 154,88 140,68" fill="#140820" stroke="#ff82d6" stroke-width="1.8" />
+        <circle cx="154" cy="68" r="4" fill="#ffe6f7" />
+        <line x1="72" y1="36" x2="72" y2="118" stroke="#d8b4fe" stroke-width="2.2" stroke-linecap="round" />
+        <polygon points="72,24 80,36 72,48 64,36" fill="${accent}66" stroke="#ffd8f5" />`;
     } else {
       body = `<circle cx="110" cy="74" r="38" fill="${accent}1c" stroke="${accent}" stroke-width="2" />
         <polygon points="110,28 124,62 158,74 124,86 110,120 96,86 62,74 96,62" fill="${accent}26" stroke="${accent}" stroke-width="1.4" />`;

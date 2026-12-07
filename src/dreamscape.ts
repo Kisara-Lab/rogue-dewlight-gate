@@ -496,8 +496,16 @@ export class Dreamscape {
     this.mist.forEach((image, n) => {
       image.setVisible(visible && (rich || n < 3));
       image.setTint(
-        [0xe2e9ca, 0xb9d6f0, 0xf4d2bc, 0xdaf0f4, 0xc6eedb, 0xd4eed6][region] ??
+        [
           0xe2e9ca,
+          0xb9d6f0,
+          0xf4d2bc,
+          0xdaf0f4,
+          0xc6eedb,
+          0xd4eed6,
+          0x8f4ec4,
+          0xba3e6e,
+        ][region] ?? 0xe2e9ca,
       );
       image.setPosition(
         cam.scrollX + w * (0.15 + n * 0.17) + Math.sin(t * 0.05 + n) * 40,
@@ -531,6 +539,8 @@ export class Dreamscape {
           "dream-mote-star",
           "dream-mote",
           "dream-mote",
+          "dream-mote-pink",
+          "dream-mote-pink",
         ][region] ?? "dream-mote",
       );
       const size =
@@ -541,8 +551,9 @@ export class Dreamscape {
         .setDisplaySize(size, size)
         .setAlpha(n % 9 === 0 ? 0.2 : 0.3);
     });
+    const hideBotanical = region >= 6;
     this.petals.forEach((image, n) => {
-      image.setVisible(visible && !reduced && (rich || n < 7));
+      image.setVisible(visible && !hideBotanical && !reduced && (rich || n < 7));
       image.setTexture(region === 1 ? "dream-shard" : "dream-petal");
       image.setTint(
         [0xffffff, 0xa5e4f3, 0xffd8be, 0xc2f2d8, 0xb2f2cf, 0xd6f4c8][region] ??
@@ -570,7 +581,7 @@ export class Dreamscape {
         .setAlpha(n % 5 === 0 ? 0.45 : 0.26);
     });
     this.dew.forEach((image, n) => {
-      image.setVisible(visible && (rich || n < 2));
+      image.setVisible(visible && !hideBotanical && (rich || n < 2));
       image.setTexture(
         [
           "dream-dew",
@@ -591,7 +602,7 @@ export class Dreamscape {
         .setPosition(cam.scrollX + x, cam.scrollY + y)
         .setScale(scale)
         .setAlpha(n % 3 === 0 ? 0.28 : 0.43);
-      if (visible) {
+      if (visible && !hideBotanical) {
         this.silk.lineStyle(0.6, 0xe7edcf, 0.12);
         this.silk.beginPath();
         this.silk.moveTo(cam.scrollX + x - 7, cam.scrollY - 20);

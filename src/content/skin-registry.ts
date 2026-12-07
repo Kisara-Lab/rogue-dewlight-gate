@@ -44,7 +44,12 @@ export type SkinVariant =
   | "rift-witch"
   | "frost-warden"
   | "chime-sylph"
-  | "prism-weaver";
+  | "prism-weaver"
+  | "abyss-halberdier"
+  | "abyss-imp"
+  | "abyss-arbalest"
+  | "abyss-brute"
+  | "abyss-forgemaster";
 
 export interface SkinOverride {
   texture: string;
@@ -236,6 +241,36 @@ export const SKIN_PARTS = [
   "prismGlove",
   "prismLeg",
   "prismBoot",
+  "abyssArm",
+  "abyssGlove",
+  "abyssLeg",
+  "abyssBoot",
+  "halberdierShell",
+  "halberdierHead",
+  "halberdierCrown",
+  "halberdierCape",
+  "abyssHalberd",
+  "impShell",
+  "impHead",
+  "impCrown",
+  "impCape",
+  "impWing",
+  "impLantern",
+  "arbalestShell",
+  "arbalestHead",
+  "arbalestCrown",
+  "arbalestCape",
+  "abyssCrossbow",
+  "bruteShell",
+  "bruteHead",
+  "bruteCrown",
+  "bruteCape",
+  "abyssFlail",
+  "forgemasterShell",
+  "forgemasterHead",
+  "forgemasterCrown",
+  "forgemasterCape",
+  "forgemasterRod",
 ] as const;
 
 export const SKIN_VARIANTS: Record<
@@ -423,6 +458,56 @@ export const SKIN_VARIANTS: Record<
     armBack: { texture: "prismArm", width: 8.5, height: 17 },
     fore: { texture: "prismGlove", width: 9, height: 16 },
     foreBack: { texture: "prismGlove", width: 8.5, height: 16 },
+  },
+  "abyss-halberdier": {
+    torso: { texture: "halberdierShell", width: 38, height: 46 },
+    head: { texture: "halberdierHead", width: 28, height: 30 },
+    crown: { texture: "halberdierCrown", width: 38, height: 30 },
+    cape: { texture: "halberdierCape", width: 46, height: 56 },
+    arm: { texture: "abyssArm", width: 11, height: 21 },
+    armBack: { texture: "abyssArm", width: 10, height: 21 },
+    fore: { texture: "abyssGlove", width: 11, height: 19 },
+    foreBack: { texture: "abyssGlove", width: 10, height: 19 },
+  },
+  "abyss-imp": {
+    torso: { texture: "impShell", width: 28, height: 38 },
+    head: { texture: "impHead", width: 24, height: 26 },
+    crown: { texture: "impCrown", width: 38, height: 30 },
+    cape: { texture: "impCape", width: 40, height: 48 },
+    arm: { texture: "abyssArm", width: 9, height: 17 },
+    armBack: { texture: "abyssArm", width: 8.5, height: 17 },
+    fore: { texture: "abyssGlove", width: 9, height: 16 },
+    foreBack: { texture: "abyssGlove", width: 8.5, height: 16 },
+  },
+  "abyss-arbalest": {
+    torso: { texture: "arbalestShell", width: 34, height: 42 },
+    head: { texture: "arbalestHead", width: 26, height: 30 },
+    crown: { texture: "arbalestCrown", width: 32, height: 26 },
+    cape: { texture: "arbalestCape", width: 44, height: 54 },
+    arm: { texture: "abyssArm", width: 9.5, height: 19 },
+    armBack: { texture: "abyssArm", width: 9, height: 19 },
+    fore: { texture: "abyssGlove", width: 9.5, height: 17 },
+    foreBack: { texture: "abyssGlove", width: 9, height: 17 },
+  },
+  "abyss-brute": {
+    torso: { texture: "bruteShell", width: 52, height: 52 },
+    head: { texture: "bruteHead", width: 34, height: 32 },
+    crown: { texture: "bruteCrown", width: 48, height: 34 },
+    cape: { texture: "bruteCape", width: 56, height: 60 },
+    arm: { texture: "abyssArm", width: 14, height: 24 },
+    armBack: { texture: "abyssArm", width: 13, height: 24 },
+    fore: { texture: "abyssGlove", width: 14, height: 22 },
+    foreBack: { texture: "abyssGlove", width: 13, height: 22 },
+  },
+  "abyss-forgemaster": {
+    torso: { texture: "forgemasterShell", width: 38, height: 46 },
+    head: { texture: "forgemasterHead", width: 26, height: 34 },
+    crown: { texture: "forgemasterCrown", width: 44, height: 34 },
+    cape: { texture: "forgemasterCape", width: 48, height: 58 },
+    arm: { texture: "abyssArm", width: 10, height: 19 },
+    armBack: { texture: "abyssArm", width: 9.5, height: 19 },
+    fore: { texture: "abyssGlove", width: 10, height: 17 },
+    foreBack: { texture: "abyssGlove", width: 9.5, height: 17 },
   },
 };
 
@@ -647,6 +732,72 @@ export const SKIN_VARIANT_EXTRAS: Partial<
       depth: 6,
     },
   ],
+  "abyss-halberdier": [
+    {
+      bone: "weapon",
+      texture: "abyssHalberd",
+      width: 30,
+      height: 108,
+      originY: 0.78,
+      depth: 5.5,
+    },
+  ],
+  "abyss-imp": [
+    {
+      bone: "wingBack",
+      texture: "impWing",
+      width: 44,
+      height: 46,
+      originY: 0.55,
+      depth: -5,
+    },
+    {
+      bone: "wingFront",
+      texture: "impWing",
+      width: 38,
+      height: 40,
+      originY: 0.55,
+      depth: -2,
+    },
+    {
+      bone: "weapon",
+      texture: "impLantern",
+      width: 22,
+      height: 40,
+      originY: 0.35,
+      depth: 5.5,
+    },
+  ],
+  "abyss-arbalest": [
+    {
+      bone: "weapon",
+      texture: "abyssCrossbow",
+      width: 28,
+      height: 54,
+      originY: 0.5,
+      depth: 5.5,
+    },
+  ],
+  "abyss-brute": [
+    {
+      bone: "weapon",
+      texture: "abyssFlail",
+      width: 42,
+      height: 98,
+      originY: 0.78,
+      depth: 6,
+    },
+  ],
+  "abyss-forgemaster": [
+    {
+      bone: "weapon",
+      texture: "forgemasterRod",
+      width: 30,
+      height: 98,
+      originY: 0.76,
+      depth: 5.5,
+    },
+  ],
 };
 
 export const SKIN_VARIANT_LEGS: Partial<
@@ -832,6 +983,61 @@ export const SKIN_VARIANT_LEGS: Partial<
     legFrame: "prismLeg",
     shinFrame: "prismLeg",
     bootFrame: "prismBoot",
+  },
+  "abyss-halberdier": {
+    width: 9.5,
+    shin: 8,
+    knee: 9.5,
+    ankle: 8,
+    footWidth: 20,
+    footHeight: 11,
+    legFrame: "abyssLeg",
+    shinFrame: "abyssLeg",
+    bootFrame: "abyssBoot",
+  },
+  "abyss-imp": {
+    width: 6.5,
+    shin: 5.5,
+    knee: 6.5,
+    ankle: 5.5,
+    footWidth: 15,
+    footHeight: 8.5,
+    legFrame: "abyssLeg",
+    shinFrame: "abyssLeg",
+    bootFrame: "abyssBoot",
+  },
+  "abyss-arbalest": {
+    width: 7.5,
+    shin: 6.5,
+    knee: 7.5,
+    ankle: 6.5,
+    footWidth: 17,
+    footHeight: 9.5,
+    legFrame: "abyssLeg",
+    shinFrame: "abyssLeg",
+    bootFrame: "abyssBoot",
+  },
+  "abyss-brute": {
+    width: 11.5,
+    shin: 9.5,
+    knee: 11.5,
+    ankle: 9.5,
+    footWidth: 24,
+    footHeight: 13,
+    legFrame: "abyssLeg",
+    shinFrame: "abyssLeg",
+    bootFrame: "abyssBoot",
+  },
+  "abyss-forgemaster": {
+    width: 7,
+    shin: 6,
+    knee: 7,
+    ankle: 6,
+    footWidth: 16,
+    footHeight: 9,
+    legFrame: "abyssLeg",
+    shinFrame: "abyssLeg",
+    bootFrame: "abyssBoot",
   },
 };
 

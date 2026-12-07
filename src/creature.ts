@@ -36,6 +36,7 @@ import {
   stepPrismWindupAim,
   tryPrismCloseBlink,
 } from "./ai/prism-weaver.ts";
+import { stepOutlandStrike } from "./ai/outland-vanguard.ts";
 import {
   computeBallisticLead,
   eliteWindupDuration,
@@ -150,6 +151,21 @@ export function hurtCreature(
       return "blocked";
     }
     e.elfShieldBrokenUntil = time + 1.8;
+  }
+  if (
+    e.elite === "abyss-halberdier" &&
+    !armorBreak &&
+    e.phase !== "windup" &&
+    e.phase !== "recover" &&
+    direction === -e.dir
+  ) {
+    e.hurtAt = time;
+    e.blockedAt = time;
+    e.hitDirection = direction;
+    e.shove = direction * 12;
+    e.cool = Math.min(e.cool, time + 0.25);
+    e.seenAt = time;
+    return "blocked";
   }
   // Rift Swordsman's shadow-ward stance blocks frontal light hits and snaps into a counter-lunge.
   if (
@@ -717,6 +733,15 @@ export function stepCreature(
       !chimeStrike.handled
         ? stepPrismWeaverStrike(e, t, time, age, low, enter)
         : { handled: false, hit: false };
+    const outlandStrike =
+      !elfStrike.handled &&
+      !riftStrike.handled &&
+      !witchStrike.handled &&
+      !frostStrike.handled &&
+      !chimeStrike.handled &&
+      !prismStrike.handled
+        ? stepOutlandStrike(e, t, time, age, lo, hi, low, player, move, enter)
+        : { handled: false, hit: false };
     if (elfStrike.handled) {
       hit = elfStrike.hit;
     } else if (riftStrike.handled) {
@@ -729,6 +754,8 @@ export function stepCreature(
       hit = chimeStrike.hit;
     } else if (prismStrike.handled) {
       hit = prismStrike.hit;
+    } else if (outlandStrike.handled) {
+      hit = outlandStrike.hit;
     } else if (e.thunderSlash) {
       hit = stepThunderStrike(
         e,

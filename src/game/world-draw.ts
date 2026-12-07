@@ -27,6 +27,13 @@ import {
   drawRoomGate,
   drawSpringPad,
 } from "../world-props-art.ts";
+import {
+  isInOutland,
+  OUTLAND_ENTRY,
+  outlandMemories,
+  RIFT_GATE_SURFACE,
+} from "../outland-level.ts";
+import { drawRiftGatePortal } from "../outland-theme.ts";
 
 export interface WorldDrawContext {
   camScrollX: number;
@@ -34,8 +41,9 @@ export interface WorldDrawContext {
   clock: number;
   reduced: boolean;
   x: number;
+  y?: number;
   training: boolean;
-  save: Pick<Save, "stones" | "lenses" | "angles">;
+  save: Pick<Save, "stones" | "lenses" | "angles" | "outlandGateUnlocked">;
   gateOpen: (room: number) => boolean;
   lockedEncounter?: Encounter;
   bosses: readonly DewGuardian[];
@@ -93,7 +101,60 @@ export function drawWorldInteractables(
   if (seal) {
     const left = seal.x - seal.width / 2 + 32,
       right = seal.x + seal.width / 2 - 32;
-    drawEncounterSeal(g, left, right, GROUND_Y, clock, reduced);
+    drawEncounterSeal(g, left, right, seal.y, clock, reduced, seal.room >= 6);
+  }
+  const riftUnlocked = save.outlandGateUnlocked === true;
+  if (
+    RIFT_GATE_SURFACE.x >= camScrollX - 180 &&
+    RIFT_GATE_SURFACE.x <= camScrollX + viewW + 180
+  ) {
+    const nearGate =
+      Math.abs(ctx.x - RIFT_GATE_SURFACE.x) < 110 &&
+      Math.abs((ctx.y ?? GROUND_Y) - RIFT_GATE_SURFACE.y) < 95;
+    drawRiftGatePortal(
+      g,
+      RIFT_GATE_SURFACE.x,
+      RIFT_GATE_SURFACE.y,
+      clock,
+      riftUnlocked,
+      nearGate,
+      false,
+      reduced,
+    );
+    if (riftUnlocked) {
+      ctx.worldText(
+        "✧ 极渊裂隙门",
+        RIFT_GATE_SURFACE.x - 42,
+        RIFT_GATE_SURFACE.y - 156,
+        12,
+        0xf2a6ff,
+      );
+    }
+  }
+  if (
+    OUTLAND_ENTRY.x >= camScrollX - 180 &&
+    OUTLAND_ENTRY.x <= camScrollX + viewW + 180
+  ) {
+    const nearReturn =
+      Math.abs(ctx.x - OUTLAND_ENTRY.x) < 110 &&
+      Math.abs((ctx.y ?? GROUND_Y) - OUTLAND_ENTRY.y) < 95;
+    drawRiftGatePortal(
+      g,
+      OUTLAND_ENTRY.x,
+      OUTLAND_ENTRY.y,
+      clock,
+      true,
+      nearReturn,
+      true,
+      reduced,
+    );
+    ctx.worldText(
+      "✦ 归返碎镜长桥",
+      OUTLAND_ENTRY.x - 46,
+      OUTLAND_ENTRY.y - 156,
+      12,
+      0xb5f4ff,
+    );
   }
   const bossArenas = [
     ...new Set(
@@ -169,10 +230,10 @@ export function drawWorldInteractables(
       portal.ready ? 0xf2e4ad : 0x9ab8a8,
     );
   }
-  memories.forEach((m) => {
-    if (m.x < camScrollX - 80 || m.x > camScrollX + viewW + 80) return;
+  for (const m of [...memories, ...outlandMemories]) {
+    if (m.x < camScrollX - 80 || m.x > camScrollX + viewW + 80) continue;
     drawMemory(g, m.x, m.y, clock, reduced);
-  });
+  }
   stones.forEach((s, i) => {
     const active = save.stones.includes(i);
     drawMonument(g, s.x, s.y, active, i, clock, reduced);
@@ -196,7 +257,7 @@ export function drawWorldInteractables(
     if (cp.x < camScrollX - 80 || cp.x > camScrollX + viewW + 80) continue;
     drawCombatProp(g, cp.x, cp.y, clock, reduced);
   }
-  if (!reduced) {
+  if (!reduced && !isInOutland(ctx.x)) {
     g.fillStyle(0xf5edb4, 0.5);
     for (let i = 0; i < 65; i++) {
       const px =

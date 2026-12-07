@@ -55,10 +55,15 @@ const BASE_KIND: Record<SkinVariant, ActorKind> = {
   "frost-warden": "frost",
   "chime-sylph": "chime",
   "prism-weaver": "prism",
+  "abyss-halberdier": "frost",
+  "abyss-imp": "chime",
+  "abyss-arbalest": "lotus",
+  "abyss-brute": "knight",
+  "abyss-forgemaster": "elf-float",
 };
 
-test("all base rigs and 25 enemy/boss skin variants resolve valid textures in SKIN_PARTS", () => {
-  assert.equal(ALL_SKIN_VARIANTS.length, 25);
+test("all base rigs and 30 enemy/boss skin variants resolve valid textures in SKIN_PARTS", () => {
+  assert.equal(ALL_SKIN_VARIANTS.length, 30);
   for (const kind of [
     "hero",
     "moss",
@@ -155,7 +160,7 @@ test("every enemy archetype and act boss uses distinct head/torso/crown skin tex
 });
 
 test("hero rig equips bespoke silhouette, limb, leg, scarf and crest parts within atlas budget", () => {
-  const cols = 12;
+  const cols = 16;
   const rows = Math.ceil(SKIN_PARTS.length / cols);
   assert.ok(cols * 256 <= 4096, `atlas width ${cols * 256} exceeds 4096`);
   assert.ok(rows * 256 <= 4096, `atlas height ${rows * 256} exceeds 4096`);

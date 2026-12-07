@@ -60,6 +60,8 @@ fn hash(n:f32)->f32{return fract(sin(n*127.1+311.7)*43758.5453);}
  if(f.region>2.5){color=vec3f(.84,.95,1.);}
  if(f.region>3.5){color=vec3f(.70,.97,.82);}
  if(f.region>4.5){color=vec3f(.85,.98,.80);}
+ if(f.region>5.5){color=vec3f(.82,.45,.96);}
+ if(f.region>6.5){color=vec3f(1.,.48,.42);}
  let a=shape*v.alpha*occlusion*focus;
  return vec4f(color*a,a);
 }`;

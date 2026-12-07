@@ -26,6 +26,10 @@ export interface Save {
   bestiary: Record<string, number>;
   /** Best rank achieved in each encounter arena. */
   bestGrades: Record<string, EncounterGrade>;
+  /** Hidden Outland rift gate torn open at Shattered Mirror Bridge. */
+  outlandGateUnlocked?: boolean;
+  /** Outland relic seal granted upon defeating Forge Lord Morga. */
+  outlandSeal?: boolean;
 }
 export const fresh = (): Save => ({
   version: 2,
@@ -45,6 +49,8 @@ export const fresh = (): Save => ({
   boons: [],
   bestiary: {},
   bestGrades: {},
+  outlandGateUnlocked: false,
+  outlandSeal: false,
 });
 export const KEY = "dewlight.save.v2";
 const GRADE_ORDER: Record<EncounterGrade, number> = { S: 3, A: 2, B: 1 };
@@ -187,6 +193,8 @@ export function parseSave(raw: string | null): Save | null {
               ),
             )
           : {},
+      outlandGateUnlocked: s.outlandGateUnlocked === true,
+      outlandSeal: s.outlandSeal === true,
     };
   } catch {
     return null;

@@ -205,7 +205,50 @@ import {
 } from "./game/prism-mirrors.ts";
 import { applyPreviewScene } from "./game/preview-scenes.ts";
 import { drawWorldInteractables } from "./game/world-draw.ts";
+import {
+  ABYSS_PRISM_RADIUS,
+  drawAbyssPrisms,
+  slashAbyssPrisms,
+  spawnAbyssPrism,
+  stepAbyssPrisms,
+  type AbyssPrism,
+} from "./game/abyss-prisms.ts";
+import {
+  isInOutland,
+  OUTLAND_B1_Y,
+  OUTLAND_B2_Y,
+  OUTLAND_BOSS_ARENA,
+  OUTLAND_DIVIDER_BOTTOM,
+  OUTLAND_ELEVATOR,
+  OUTLAND_ENTRY,
+  OUTLAND_MAX_X,
+  OUTLAND_ORIGIN_X,
+  OUTLAND_WIDTH,
+  RIFT_GATE_SURFACE,
+  outlandDividerSlabs,
+  outlandEncounters,
+  outlandFloorAt,
+  outlandMemories,
+  outlandPlatforms,
+  outlandWildSpawns,
+  outlandZoneAt,
+} from "./outland-level.ts";
+import { outlandVisualTheme } from "./outland-theme.ts";
+import {
+  bindMorgaBoss,
+  createMorgaBoss,
+  detonateMorgaCrystal,
+  hitMorgaBoss,
+  parryMorgaBoss,
+  stepMorgaBoss,
+  type MorgaBoss,
+} from "./morga-boss.ts";
+import { MorgaArt } from "./morga-art.ts";
 import type { HeroPose } from "./hero-aura.ts";
+
+const allPlatforms: Platform[] = [...platforms, ...outlandPlatforms];
+const allEncounters: Encounter[] = [...encounters, ...outlandEncounters];
+const allWildSpawns = [...wildSpawns, ...outlandWildSpawns];
 import {
   fresh,
   parseSave,
@@ -342,14 +385,26 @@ function currentBgmCue(): BgmCue {
     scene?.princess && !["dialog", "defeated"].includes(scene.princess.phase)
       ? scene.princess
       : undefined;
+  const outlandZone =
+    scene?.started && isInOutland(scene.x)
+      ? scene.morga &&
+        scene.morga.hp > 0 &&
+        !["sleep", "defeated"].includes(scene.morga.phase)
+        ? "boss"
+        : scene.y >= 1520
+          ? "b2"
+          : "b1"
+      : undefined;
   return resolveBgmCue({
     mode: mode === "codex" ? "codex" : boonChoices ? "pause" : mode,
     started: scene?.started ?? false,
     region: scene?.region ?? 0,
     inEncounter: scene?.inEncounter ?? false,
+    outlandZone,
     bossId: awakeBoss?.bossId,
     bossPhase: awakeBoss?.phase,
-    bossEnraged: bossGroup.some((b) => b.enraged),
+    bossEnraged:
+      bossGroup.some((b) => b.enraged) || !!scene?.morga?.phase2,
     princessMode: princessDialogActive
       ? "dialog"
       : activePrincess
@@ -633,6 +688,7 @@ function render() {
       ? {
           started: scene.started,
           x: scene.x,
+          y: scene.y,
           region: scene.region,
           hp: scene.hp,
           maxHp: scene.maxHp,
@@ -1122,6 +1178,11 @@ class Journey extends Phaser.Scene {
   chimePulses: ChimePulse[] = [];
   prismMirrors: PrismMirror[] = [];
   prismBeams: PrismBeamEffect[] = [];
+  abyssPrisms: AbyssPrism[] = [];
+  morga: MorgaBoss | null = null;
+  private morgaArt?: MorgaArt;
+  private wasInOutland = false;
+  private elevatorCooldownUntil = -999;
   private drops: CombatDrop[] = [];
   private brokenProps = new Set<string>();
   private projSerial = 0;
@@ -1165,6 +1226,7 @@ class Journey extends Phaser.Scene {
     this.chimePulses = [];
     this.prismMirrors = [];
     this.prismBeams = [];
+    this.abyssPrisms = [];
     this.snaredUntil = -999;
     this.snareBreakUntil = -999;
     this.snareStruggleAt = -999;
@@ -1205,7 +1267,7 @@ class Journey extends Phaser.Scene {
     });
   }
   get maxHp() {
-    return this.stats.maxHp;
+    return this.stats.maxHp + (save.outlandSeal ? 1 : 0);
   }
   get encounterStatus() {
     const a = this.lockedEncounter;
@@ -1615,11 +1677,16 @@ class Journey extends Phaser.Scene {
   }
   private applyEliteAuras(now: number) {
     const wardens = this.enemies.filter(
-      (e) => e.elite === "warden" && e.hp > 0 && !e.dormant && e.bound <= now,
+      (e) =>
+        (e.elite === "warden" || e.elite === "abyss-forgemaster") &&
+        e.hp > 0 &&
+        !e.dormant &&
+        e.bound <= now,
     );
     const radius = ELITES.warden.auraRadius ?? 420;
     for (const e of this.enemies) {
-      if (e.hp <= 0 || e.elite === "warden") continue;
+      if (e.hp <= 0 || e.elite === "warden" || e.elite === "abyss-forgemaster")
+        continue;
       const warden = wardens.find(
         (w) =>
           w.id !== e.id &&
@@ -1639,8 +1706,107 @@ class Journey extends Phaser.Scene {
     }
   }
 
+  private stepMorga(now: number, dt: number) {
+    const m = this.morga;
+    if (!m || m.hp <= 0 || m.phase === "defeated") return;
+    if (!isInOutland(this.x) || this.y < 1400) return;
+    const prevPhase = m.phase;
+    const mEvents = stepMorgaBoss(
+      m,
+      { x: this.x, y: this.y },
+      dt,
+      now,
+      (dmg, dir, stagger) => {
+        const hitCtx: HitContext = {
+          kind: stagger ? "charge" : "ground",
+          sourceX: m.x,
+          sourceY: m.y,
+          direction: dir,
+          instance: `morga:${m.phase}:${Math.floor(now * 20)}`,
+        };
+        const parried = this.damage(false, dir, hitCtx, true, dmg);
+        if (parried && parryMorgaBoss(m, now)) {
+          this.energy = Math.min(100, this.energy + 18);
+          sfx.play("shieldBreak");
+          this.effects.burst(m.x, m.y - 72, now, "awaken", reduced);
+          this.spawnFloatText("断链破核!", m.x, m.y - 165, "#ffe494");
+          toast("精准招架震断莫尔加锁链 · 2.6 秒破核增伤窗口！");
+        }
+      },
+    );
+    if (prevPhase !== m.phase) {
+      if (m.phase === "intro") {
+        sfx.play("bossRoar");
+        this.safe = { x: OUTLAND_BOSS_ARENA.right - 90, y: OUTLAND_B2_Y };
+        this.hp = this.maxHp;
+        this.energy = 100;
+        syncBgm(0);
+        toast("烬渊铸主 · 莫尔加苏醒！右键招架链锤横扫 · 斩爆暗蚀炉晶破核！");
+      } else if (m.phase.endsWith("-warn")) {
+        sfx.play("bossWarn", 240);
+      } else if (m.phase === "hammer-slam") {
+        sfx.play("bossSlam");
+        if (!reduced && preferences.shake) this.cameras.main.shake(220, 0.011);
+      } else if (m.phase === "chain-sweep") {
+        sfx.play("heavySlash");
+      }
+    }
+    for (const ev of mEvents) {
+      if (ev.kind === "hammer-wave") {
+        this.groundWaves.push({
+          id: `mwave-${++this.projSerial}`,
+          x: ev.x,
+          y: ev.y,
+          vx: ev.dir * 390,
+          radius: 34,
+          height: 48,
+          born: now,
+          life: 1.45,
+          color: 0xff6b54,
+        });
+      } else if (ev.kind === "furnace-pillars") {
+        for (const tx of ev.targets) {
+          this.witchHazards.push({
+            id: `mpillar-${++this.projSerial}`,
+            kind: "witch-explosion",
+            sourceId: m.id,
+            x: tx,
+            y: ev.y,
+            radius: ev.radius,
+            born: now,
+            at: now + 0.16,
+            end: now + 0.56,
+            hit: false,
+          });
+        }
+        sfx.play("explode");
+      } else if (ev.kind === "spawn-crystal") {
+        spawnAbyssPrism(this.abyssPrisms, {
+          x: ev.x,
+          y: ev.y,
+          clock: now,
+          source: "morga",
+          ownerId: m.id,
+        });
+        this.effects.burst(ev.x, ev.y - 54, now, "collect", reduced);
+      } else if (ev.kind === "meteor-impact") {
+        sfx.play("bossSlam");
+        this.effects.burst(ev.x, ev.y - 24, now, "defeat", reduced);
+        this.skillArt.wave(ev.x, ev.y, now, 1.15, true);
+        if (!reduced && preferences.shake) this.cameras.main.shake(280, 0.014);
+      } else if (ev.kind === "phase2") {
+        sfx.play("bossRoar");
+        this.effects.burst(ev.x, ev.y - 72, now, "awaken", reduced);
+        syncBgm(0);
+        toast("莫尔加进入「裂隙熔核暴走」！高台躲避光束或斩碎炉晶反噬炉心！");
+        if (!reduced && preferences.shake) this.cameras.main.shake(420, 0.013);
+      }
+    }
+  }
+
   private stepBosses(now: number, dt: number) {
     if (this.freezePreviewAi) return;
+    this.stepMorga(now, dt);
     const twinSync = coordinateTwins(this.bosses, now, this);
     if (twinSync.survivorEnraged) {
       const s = twinSync.survivorEnraged;
@@ -2293,6 +2459,44 @@ class Journey extends Phaser.Scene {
       }
       if (res.defeated) this.onPrincessDefeated(pr, now);
     }
+    if (
+      this.morga &&
+      this.morga.hp > 0 &&
+      !["sleep", "defeated"].includes(this.morga.phase) &&
+      inRange(this.morga.x, this.morga.y, true) &&
+      this.skills.claim(hit, `morga:${this.morga.id}`)
+    ) {
+      const m = this.morga;
+      const isHeavyMove =
+        !attack || hit.skill === "slash3" || hit.skill === "rise2";
+      let dmg =
+        (isHeavyMove ? 2 : 1) +
+        heavyBonus +
+        aerialBonus +
+        (save.outlandSeal && !attack ? 1 : 0);
+      if (
+        riposteReady &&
+        !riposteUsed &&
+        !riposteWave?.hitIds?.includes(`morga:${m.id}`)
+      ) {
+        dmg += stats.riposteBonus;
+        riposteUsed = true;
+        riposteWave?.hitIds?.push(`morga:${m.id}`);
+        this.spawnFloatText(
+          `反击 +${stats.riposteBonus}`,
+          m.x,
+          m.y - 148,
+          "#fff0b5",
+        );
+      }
+      if (hitMorgaBoss(m, dmg, now)) {
+        spark(m.x, m.y - 72);
+        landed++;
+        heavy = heavy || isHeavyMove;
+        if (attack) this.energy = Math.min(100, this.energy + 6);
+        if (m.hp <= 0) this.onMorgaDefeated(m, now);
+      }
+    }
     for (const e of this.enemies) {
       if (e.dormant || !inRange(e.x, e.y)) continue;
       if (e.hp <= 0) {
@@ -2403,6 +2607,9 @@ class Journey extends Phaser.Scene {
       }
       if (heavyBonus > 0 && e.hp > 0) {
         hurtCreature(e, now, hit.facing, 12, true);
+      }
+      if (save.outlandSeal && !attack && e.hp > 0) {
+        hurtCreature(e, now, hit.facing, 10, true);
       }
       if (aerialBonus > 0 && e.hp > 0) {
         hurtCreature(e, now, hit.facing, 12, true);
@@ -2527,6 +2734,57 @@ class Journey extends Phaser.Scene {
         sfx.play("bead", 1060);
         this.skillArt.wave(pm.x, pm.y, now, 0.58, false);
         this.spawnFloatText("镜面反转 · 回光锁定!", pm.x, pm.y - 40, "#ffe48a");
+      }
+    }
+    const prismHitBox = {
+      left: hit.bothSides
+        ? this.x - hit.reach - 28
+        : this.x + (hit.facing > 0 ? -24 : -hit.reach - 28),
+      right: hit.bothSides
+        ? this.x + hit.reach + 28
+        : this.x + (hit.facing > 0 ? hit.reach + 28 : 24),
+      top: this.y - hit.height - 32,
+      bottom: this.y + 32,
+    };
+    const abyssDetonations = slashAbyssPrisms(this.abyssPrisms, prismHitBox);
+    for (const det of abyssDetonations) {
+      landed++;
+      heavy = true;
+      sfx.play("explode");
+      this.effects.burst(det.x, det.y, now, "awaken", reduced);
+      this.skillArt.wave(det.x, det.y, now, 1.15, true);
+      if (!reduced && preferences.shake) this.cameras.main.shake(175, 0.009);
+      this.spawnFloatText("✦ 碎镜过载爆裂!", det.x, det.y - 46, "#ffb3f6");
+      for (const e of this.enemies) {
+        if (e.dormant || e.hp <= 0) continue;
+        if (Math.hypot(e.x - det.x, e.y - 28 - det.y) > det.radius) continue;
+        e.wardShield = 0;
+        e.wardedBy = undefined;
+        const pdir = Math.sign(e.x - det.x) || hit.facing;
+        for (let k = 0; k < det.damage && e.hp > 0; k++) {
+          hurtCreature(e, now, pdir, k === 0 ? 48 : 10, true);
+        }
+        e.bound = Math.max(e.bound, now + 2.2);
+        this.effects.burst(e.x, e.y - 24, now, "hit", reduced, pdir);
+        if (e.hp <= 0) this.onEnemyDefeated(e, now);
+      }
+      if (
+        this.morga &&
+        this.morga.hp > 0 &&
+        !["sleep", "defeated"].includes(this.morga.phase) &&
+        Math.hypot(this.morga.x - det.x, this.morga.y - 48 - det.y) <=
+          det.radius + 110
+      ) {
+        if (detonateMorgaCrystal(this.morga, now, det.bossDamage)) {
+          this.morgaArt?.triggerBackfire(det.x, det.y, now + 0.55);
+          this.spawnFloatText(
+            `炉晶反噬 -${det.bossDamage}!`,
+            this.morga.x,
+            this.morga.y - 160,
+            "#ffe494",
+          );
+          if (this.morga.hp <= 0) this.onMorgaDefeated(this.morga, now);
+        }
       }
     }
     if (riposteUsed) {
@@ -2711,7 +2969,12 @@ class Journey extends Phaser.Scene {
   get inEncounter() {
     return (
       !!this.lockedEncounter ||
-      !!(this.princess && !["dialog", "defeated"].includes(this.princess.phase))
+      !!(this.princess && !["dialog", "defeated"].includes(this.princess.phase)) ||
+      !!(
+        this.morga &&
+        this.morga.hp > 0 &&
+        !["sleep", "defeated"].includes(this.morga.phase)
+      )
     );
   }
   get bgmState() {
@@ -2774,7 +3037,7 @@ class Journey extends Phaser.Scene {
   get dollFloor() {
     if (!this.doll.state.active) return undefined;
     let floor = Infinity;
-    for (const p of platforms)
+    for (const p of allPlatforms)
       if (this.x + 13 > p.x && this.x - 13 < p.x + p.w && p.y >= this.y - 9)
         floor = Math.min(floor, p.y - this.y);
     return floor;
@@ -2816,6 +3079,13 @@ class Journey extends Phaser.Scene {
     if (b)
       return { left: b.arena.left, right: b.arena.right, floor: b.arena.y };
     if (
+      this.morga &&
+      this.morga.hp > 0 &&
+      !["sleep", "defeated"].includes(this.morga.phase)
+    ) {
+      return this.morga.arena;
+    }
+    if (
       this.princess &&
       !["dialog", "defeated"].includes(this.princess.phase)
     ) {
@@ -2826,6 +3096,62 @@ class Journey extends Phaser.Scene {
       };
     }
     return undefined;
+  }
+  spawnMorga(phase2 = false) {
+    if (save.outlandSeal && !phase2) {
+      this.morga = null;
+      this.morgaArt?.hide();
+      return;
+    }
+    this.morga = createMorgaBoss({
+      difficulty: save.difficulty ?? selectedDifficulty,
+      clock: this.clock,
+      phase2,
+    });
+    this.morgaArt ??= new MorgaArt(this);
+  }
+  onMorgaDefeated(b: MorgaBoss, now: number) {
+    recordBestiary(save, "boss:morga");
+    this.abyssPrisms = [];
+    this.groundWaves = [];
+    this.effects.burst(b.x, b.y - 60, now, "awaken", reduced);
+    sfx.play("victory");
+    if (!reduced) {
+      this.slowLeft = Math.max(this.slowLeft, 0.7);
+      this.skillArt.flash(now, 1);
+      this.punch(0.09);
+      if (preferences.shake) this.cameras.main.shake(480, 0.012);
+    }
+    const firstClear = !save.outlandSeal;
+    save.outlandSeal = true;
+    this.hp = this.maxHp;
+    this.energy = 100;
+    const logLine =
+      "极渊铸主 · 莫尔加：铸心铁链断裂，魔王先遣锻炉陷入沉寂，旅者获赐「极渊锻印」。";
+    if (!save.logs.includes(logLine)) save.logs.push(logLine);
+    persist();
+    syncBgm(0);
+    toast(
+      firstClear
+        ? "获得「极渊锻印」：生命上限 +1，战技附带暗蚀破甲火光！左侧上升裂隙电梯已启动"
+        : "再次击败烬渊铸主 · 莫尔加！",
+    );
+    render();
+  }
+  applyOutlandBounds(force = false) {
+    const inOut = isInOutland(this.x);
+    if (!force && inOut === this.wasInOutland) return;
+    this.wasInOutland = inOut;
+    if (inOut) {
+      this.cameras.main.setBounds(
+        OUTLAND_ORIGIN_X - 400,
+        -300,
+        OUTLAND_WIDTH + 800,
+        OUTLAND_B2_Y + 900,
+      );
+    } else {
+      this.cameras.main.setBounds(0, -120, WORLD_WIDTH, GROUND_Y + 450);
+    }
   }
   guardianArt!: GuardianArt;
   resetAnimations() {
@@ -2852,6 +3178,7 @@ class Journey extends Phaser.Scene {
     }
     this.bosses = list;
     this.guardian = list.find((b) => b.bossId === "dew-crown")!;
+    this.spawnMorga(false);
     while (this.guardianArts.length < list.length) {
       const b = list[this.guardianArts.length];
       const variant =
@@ -3182,7 +3509,7 @@ class Journey extends Phaser.Scene {
     });
     this.cameras.main.setBounds(0, -120, WORLD_WIDTH, GROUND_Y + 450);
     this.cameras.main.setOrigin(0, 0);
-    this.art = new ArtDirector(this, platforms);
+    this.art = new ArtDirector(this, allPlatforms);
     this.creatures = new CreatureDirector(this);
     this.effects = new Effects(this);
     this.guardianArts = [new GuardianArt(this)];
@@ -3236,7 +3563,9 @@ class Journey extends Phaser.Scene {
         viewWidth: this.scale.width / cam.zoom,
         viewHeight: this.scale.height / cam.zoom,
         time: this.clock,
-        region: worldXVisualTheme(this.x),
+        region: isInOutland(this.x)
+          ? outlandVisualTheme(this.x, this.y)
+          : worldXVisualTheme(this.x),
         reduced,
         playerX: ((this.x - cam.scrollX) * cam.zoom) / this.scale.width,
         playerY: ((this.y - 30 - cam.scrollY) * cam.zoom) / this.scale.height,
@@ -3342,6 +3671,39 @@ class Journey extends Phaser.Scene {
         },
         unlockStoneZero: () => {
           if (!save.stones.includes(0)) save.stones.push(0);
+        },
+        unlockOutlandGate: () => {
+          save.outlandGateUnlocked = true;
+          this.encountered.add(RIFT_GATE_SURFACE.unlockEncounterId);
+          this.encounterCleared.add(RIFT_GATE_SURFACE.unlockEncounterId);
+        },
+        enterOutland: (x, y) => {
+          this.lockedEncounter = undefined;
+          this.clearTransientCombat();
+          this.x = x;
+          this.y = y;
+          this.vx = 0;
+          this.vy = 0;
+          this.onGround = true;
+          this.safe = { x, y };
+          const outRoom = y >= 1520 ? 7 : 6;
+          this.lastRoom = outRoom;
+          this.roomBannerIndex = outRoom;
+          this.roomBannerAt = this.clock;
+          this.applyOutlandBounds(true);
+        },
+        spawnMorgaPreview: (phase2) => {
+          this.morgaArt ??= new MorgaArt(this);
+          this.morga = createMorgaBoss({
+            difficulty: save.difficulty ?? selectedDifficulty,
+            clock: this.clock,
+            phase2: Boolean(phase2),
+          });
+          if (this.morga) {
+            this.morga.phase = phase2 ? "stalk" : "intro";
+            this.morga.phaseAt = this.clock;
+            this.morga.until = this.clock + 0.8;
+          }
         },
         resetFraming: () => this.framing.reset(),
         renderHud: () => render(),
@@ -3472,7 +3834,7 @@ class Journey extends Phaser.Scene {
     this.roomBannerIndex = startRoom;
     this.roomBannerAt = 0;
     this.bossTrail.clear();
-    platforms.forEach((p, i) => {
+    allPlatforms.forEach((p, i) => {
       p.baseY ??= p.y;
       p.y = p.baseY;
       p.phase = i;
@@ -3484,7 +3846,7 @@ class Journey extends Phaser.Scene {
       id: string,
       extra: Partial<Enemy> = {},
     ): Enemy => {
-      const support = platforms.find(
+      const support = allPlatforms.find(
         (p) => e.x >= p.x && e.x <= p.x + p.w && Math.abs(p.y - e.y) < 1,
       );
       const elite = e.elite ? ELITES[e.elite] : undefined;
@@ -3526,14 +3888,14 @@ class Journey extends Phaser.Scene {
     // The first twenty ids are bead ids: keep their order for old saves.
     this.enemies = [
       ...enemySpawns.map((e, i) => makeEnemy(e, `enemy-${i}`, { hp: 2 })),
-      ...wildSpawns.map((e, i) =>
+      ...allWildSpawns.map((e, i) =>
         makeEnemy(e, `wild-${i}`, {
           wild: true,
           ambient: true,
           room: e.room,
         }),
       ),
-      ...encounters.flatMap((a) => {
+      ...allEncounters.flatMap((a) => {
         const bounds = encounterBounds(a);
         return [a.wave, a.wave2].flatMap((wave, waveIndex) =>
           wave.map((e, i) => {
@@ -3840,22 +4202,25 @@ class Journey extends Phaser.Scene {
     if (skillStep.blink) {
       const fromX = this.x,
         fromY = this.y;
+      const inOutB = isInOutland(this.x);
       let x = Phaser.Math.Clamp(
         this.x + skillStep.blink.dx,
-        35,
-        WORLD_WIDTH - 40,
+        inOutB ? OUTLAND_ORIGIN_X + 36 : 35,
+        inOutB ? OUTLAND_MAX_X - 36 : WORLD_WIDTH - 40,
       );
       const arena = this.arena;
       if (arena) x = Phaser.Math.Clamp(x, arena.left + 15, arena.right - 15);
       const seal = this.encounterSeal();
       if (seal) x = Phaser.Math.Clamp(x, seal.left, seal.right);
       // A closed gate stops a blink like any other step.
-      for (const room of rooms) {
-        const roomIndex = rooms.indexOf(room);
-        const gate = room.gate - 15;
-        if (!gateOpen(roomIndex) && fromX <= gate && x > gate) {
-          x = gate;
-          this.notifyClosedGate(roomIndex, now);
+      if (!inOutB) {
+        for (const room of rooms) {
+          const roomIndex = rooms.indexOf(room);
+          const gate = room.gate - 15;
+          if (!gateOpen(roomIndex) && fromX <= gate && x > gate) {
+            x = gate;
+            this.notifyClosedGate(roomIndex, now);
+          }
         }
       }
       this.x = x;
@@ -3895,7 +4260,7 @@ class Journey extends Phaser.Scene {
       }
     });
     if (this.onGround && this.groundIndex >= 0) {
-      const p = platforms[this.groundIndex];
+      const p = allPlatforms[this.groundIndex];
       this.y += p.y - (p.prevY ?? p.y);
     }
     const moving = this.skills.active
@@ -3916,7 +4281,7 @@ class Journey extends Phaser.Scene {
       if (
         (this.down("S") || this.down("DOWN")) &&
         this.onGround &&
-        this.y < GROUND_Y - 10
+        this.y < (isInOutland(this.x) ? outlandFloorAt(this.x, this.y) : GROUND_Y) - 10
       ) {
         this.dropIndex = this.groundIndex;
         this.dropUntil = now + 0.25;
@@ -4198,6 +4563,21 @@ class Journey extends Phaser.Scene {
               : "藤蔓束缚晨星王女 1.8 秒 · 趁机输出！",
         );
         if (br.defeated) this.onPrincessDefeated(pr, now);
+      } else if (
+        this.morga &&
+        this.morga.hp > 0 &&
+        !["sleep", "defeated"].includes(this.morga.phase) &&
+        Math.abs(this.morga.x - this.x) < 360 &&
+        Math.abs(this.morga.y - this.y) < 190 &&
+        this.energy >= stats.bindCost
+      ) {
+        this.energy -= stats.bindCost;
+        this.bindAt = now;
+        this.bindTarget = { x: this.morga.x, y: this.morga.y - 68 };
+        this.effects.burst(this.morga.x, this.morga.y - 68, now, "bind", reduced);
+        bindMorgaBoss(this.morga, now);
+        sfx.play("bind");
+        toast("藤蔓短暂扼住莫尔加 · 1.8 秒！");
       } else {
         const targets = [
           ...this.enemies
@@ -4208,7 +4588,7 @@ class Journey extends Phaser.Scene {
               enemy: e,
               platform: undefined as Platform | undefined,
             })),
-          ...platforms
+          ...allPlatforms
             .filter((p) => p.moving)
             .map((p) => ({
               x: Phaser.Math.Clamp(this.x, p.x, p.x + p.w),
@@ -4370,10 +4750,11 @@ class Journey extends Phaser.Scene {
     const beforeSkillX = this.x;
     // Consume even the last partial substep when .26 falls between 120 Hz ticks.
     const skillMoving = Math.abs(skillStep.dx) > 1e-9;
+    const inOutNow = isInOutland(this.x);
     this.x = Phaser.Math.Clamp(
       this.x + (skillMoving ? skillStep.dx : this.vx * dt),
-      35,
-      WORLD_WIDTH - 40,
+      inOutNow ? OUTLAND_ORIGIN_X + 36 : 35,
+      inOutNow ? OUTLAND_MAX_X - 36 : WORLD_WIDTH - 40,
     );
     if (skillMoving)
       for (const boss of this.bosses)
@@ -4409,26 +4790,28 @@ class Journey extends Phaser.Scene {
         this.vx = this.doll.wall(this.vx);
       }
     }
-    for (const room of rooms) {
-      const roomIndex = rooms.indexOf(room);
-      if (
-        !gateOpen(roomIndex) &&
-        previousX <= room.gate - 15 &&
-        this.x > room.gate - 15 &&
-        this.x > previousX
-      ) {
-        this.x = room.gate - 15;
-        if (locked) this.vx = 0;
-        if (move > 0) detectedWall = { side: 1, x: room.gate };
-        this.notifyClosedGate(roomIndex, now);
+    if (!inOutNow) {
+      for (const room of rooms) {
+        const roomIndex = rooms.indexOf(room);
+        if (
+          !gateOpen(roomIndex) &&
+          previousX <= room.gate - 15 &&
+          this.x > room.gate - 15 &&
+          this.x > previousX
+        ) {
+          this.x = room.gate - 15;
+          if (locked) this.vx = 0;
+          if (move > 0) detectedWall = { side: 1, x: room.gate };
+          this.notifyClosedGate(roomIndex, now);
+        }
+        if (
+          skillMoving &&
+          !gateOpen(roomIndex) &&
+          previousX >= room.gate + 80 &&
+          this.x < room.gate + 80
+        )
+          this.x = room.gate + 80;
       }
-      if (
-        skillMoving &&
-        !gateOpen(roomIndex) &&
-        previousX >= room.gate + 80 &&
-        this.x < room.gate + 80
-      )
-        this.x = room.gate + 80;
     }
     const seal = this.encounterSeal();
     if (seal) {
@@ -4485,8 +4868,8 @@ class Journey extends Phaser.Scene {
     if (this.vy >= 0) {
       let landing = -1;
       let landingY = 0;
-      for (let i = 0; i < platforms.length; i++) {
-        const p = platforms[i];
+      for (let i = 0; i < allPlatforms.length; i++) {
+        const p = allPlatforms[i];
         if (i === this.dropIndex && now < this.dropUntil) continue;
         const py = p.slope || p.steps ? samplePlatformHeight(p, this.x) : p.y;
         const prevPy =
@@ -4506,7 +4889,7 @@ class Journey extends Phaser.Scene {
         }
       }
       if (landing >= 0) {
-        const p = platforms[landing];
+        const p = allPlatforms[landing];
         if (this.vy > 180)
           this.effects.burst(this.x, landingY, now, "land", reduced);
         if (!wasGrounded) this.landingSpeed = this.vy;
@@ -4525,9 +4908,49 @@ class Journey extends Phaser.Scene {
           this.safe = { x: this.x, y: this.y };
       }
     }
+    if (inOutNow) {
+      for (const slab of outlandDividerSlabs) {
+        if (this.x + 12 > slab.left && this.x - 12 < slab.right) {
+          if (this.vy < 0 && oldY - 54 >= slab.bottom && this.y - 54 < slab.bottom) {
+            this.y = slab.bottom + 54;
+            this.vy = 20;
+          }
+        }
+        if (this.y - 44 < slab.bottom && this.y > slab.top + 28) {
+          if (previousX <= slab.left - 13 && this.x > slab.left - 13) {
+            this.x = slab.left - 13;
+          } else if (previousX >= slab.right + 13 && this.x < slab.right + 13) {
+            this.x = slab.right + 13;
+          }
+        }
+      }
+      // Ascending Rift Elevator on B2 left after defeating Morga
+      if (
+        save.outlandSeal &&
+        this.x >= OUTLAND_ELEVATOR.left &&
+        this.x <= OUTLAND_ELEVATOR.right &&
+        this.y > OUTLAND_B1_Y + 6 &&
+        this.y <= OUTLAND_B2_Y + 10 &&
+        now >= this.elevatorCooldownUntil
+      ) {
+        this.y = Math.max(OUTLAND_B1_Y, this.y - 540 * dt);
+        this.vy = 0;
+        this.onGround = false;
+        this.groundIndex = -1;
+        this.airJumps = stats.maxAirJumps;
+        if (this.y <= OUTLAND_B1_Y) {
+          this.y = OUTLAND_B1_Y;
+          this.onGround = true;
+          this.elevatorCooldownUntil = now + 2.5;
+          this.safe = { x: this.x, y: OUTLAND_B1_Y };
+          sfx.play("boon");
+          toast("已搭乘上升裂隙电梯返回地下一层「渊铁前哨」！");
+        }
+      }
+    }
     if (!this.onGround && !locked && !snared && !dash) {
       if (!detectedWall) {
-        for (const p of platforms) {
+        for (const p of allPlatforms) {
           if (Math.abs(p.y - GROUND_Y) >= 4) continue;
           if (this.y <= p.y + 12 || this.y >= GROUND_Y + 260) continue;
           if (move > 0 && Math.abs(this.x - (p.x - 15)) <= 10) {
@@ -4593,7 +5016,8 @@ class Journey extends Phaser.Scene {
       this.punch(0.05);
     }
     for (const hit of skillStep.hits) this.resolveSkillHit(hit);
-    if (this.y > GROUND_Y + 190) {
+    const fallFloor = isInOutland(this.x) ? OUTLAND_B2_Y + 190 : GROUND_Y + 190;
+    if (this.y > fallFloor) {
       if (this.clock < this.invulnUntil || this.clock - this.hurtAt < 1.5) {
         this.doll.reset();
         this.art.actor.reset();
@@ -5476,8 +5900,53 @@ class Journey extends Phaser.Scene {
             }
           }
         }
+      } else if (ev.kind === "abyss-fireball" || ev.kind === "abyss-bolt") {
+        const snipe = ev.kind === "abyss-bolt";
+        this.projectiles.push({
+          id: `abyss-${++this.projSerial}`,
+          x: ev.x,
+          y: ev.y,
+          vx: ev.vx,
+          vy: ev.vy,
+          radius: snipe ? 10 : 9,
+          born: now,
+          life: snipe ? 2.4 : 2.8,
+          sourceId: ev.enemy.id,
+          damage: 1,
+          color: snipe ? 0xf28aff : 0xff6e54,
+        });
+        sfx.play(snipe ? "heavySlash" : "spit");
+      } else if (ev.kind === "abyss-magma-wave") {
+        sfx.play("bossSlam");
+        if (!reduced && preferences.shake) this.cameras.main.shake(155, 0.0085);
+        this.effects.burst(ev.x, ev.y - 24, now, "hit", reduced, ev.dir);
+        for (const wdir of [-1, 1] as const) {
+          this.groundWaves.push({
+            id: `awave-${++this.projSerial}`,
+            x: ev.x + wdir * 18,
+            y: ev.y,
+            vx: wdir * 380,
+            radius: 30,
+            height: 46,
+            born: now,
+            life: 0.9,
+            color: 0xff6e54,
+          });
+        }
+      } else if (ev.kind === "abyss-prism-summon") {
+        spawnAbyssPrism(this.abyssPrisms, {
+          x: ev.x,
+          y: ev.floor,
+          clock: now,
+          source: "forgemaster",
+          ownerId: ev.enemy.id,
+        });
+        sfx.play("bead", 900);
+        this.effects.burst(ev.x, ev.floor - 54, now, "collect", reduced);
+        this.spawnFloatText("黑化棱镜! 挥剑斩爆", ev.x, ev.floor - 92, "#ffb3f6");
       }
     }
+    stepAbyssPrisms(this.abyssPrisms, now);
     this.stepPrincess(now, dt);
     this.stepCombatSystems(now, dt);
 
@@ -5506,9 +5975,16 @@ class Journey extends Phaser.Scene {
     const interact = stones.findIndex(
       (s) => Math.abs(this.x - s.x) < 85 && Math.abs(this.y - s.y) < 90,
     );
-    const memory = memories.find(
+    const memory = [...memories, ...outlandMemories].find(
       (m) => Math.abs(this.x - m.x) < 90 && Math.abs(this.y - m.y) < 85,
     );
+    const nearSurfaceRiftGate =
+      !!save.outlandGateUnlocked &&
+      Math.abs(this.x - RIFT_GATE_SURFACE.x) < 95 &&
+      Math.abs(this.y - RIFT_GATE_SURFACE.y) < 90;
+    const nearOutlandReturn =
+      Math.abs(this.x - OUTLAND_ENTRY.x) < 95 &&
+      Math.abs(this.y - OUTLAND_ENTRY.y) < 90;
     const vaneNearby = windZones.find(
       (z) =>
         z.push !== 0 &&
@@ -5570,7 +6046,57 @@ class Journey extends Phaser.Scene {
         .setPosition(12080, 948)
         .setText("F · 回访晨露庭院（可选探索）");
     }
+    if (nearSurfaceRiftGate) {
+      this.label
+        .setVisible(true)
+        .setPosition(RIFT_GATE_SURFACE.x, RIFT_GATE_SURFACE.y - 120)
+        .setText("F · 踏入极渊裂隙门（魔王先遣外域）");
+    }
+    if (nearOutlandReturn) {
+      this.label
+        .setVisible(true)
+        .setPosition(OUTLAND_ENTRY.x, OUTLAND_ENTRY.y - 120)
+        .setText("F · 返回碎镜长桥");
+    }
     if (!locked && !this.skillPose && this.pressed("F")) {
+      if (nearSurfaceRiftGate) {
+        this.lockedEncounter = undefined;
+        this.clearTransientCombat();
+        this.x = OUTLAND_ENTRY.x;
+        this.y = OUTLAND_ENTRY.y;
+        this.vx = 0;
+        this.vy = 0;
+        this.onGround = true;
+        this.groundIndex = -1;
+        this.safe = { x: OUTLAND_ENTRY.x, y: OUTLAND_ENTRY.y };
+        this.applyOutlandBounds(true);
+        this.resetAnimations();
+        this.framing.reset();
+        persist();
+        syncBgm(0);
+        sfx.play("blink");
+        toast("踏入魔王先遣外域 · 地下一层「渊铁前哨」");
+        return;
+      }
+      if (nearOutlandReturn) {
+        this.lockedEncounter = undefined;
+        this.clearTransientCombat();
+        this.x = RIFT_GATE_SURFACE.x;
+        this.y = RIFT_GATE_SURFACE.y;
+        this.vx = 0;
+        this.vy = 0;
+        this.onGround = true;
+        this.groundIndex = -1;
+        this.safe = { x: RIFT_GATE_SURFACE.x, y: RIFT_GATE_SURFACE.y };
+        this.applyOutlandBounds(true);
+        this.resetAnimations();
+        this.framing.reset();
+        persist();
+        syncBgm(0);
+        sfx.play("blink");
+        toast("穿过裂隙锚点 · 归返碎镜长桥");
+        return;
+      }
       if (
         act1Ready &&
         Math.abs(this.x - 12080) < 85 &&
@@ -5669,14 +6195,23 @@ class Journey extends Phaser.Scene {
         persist();
       }
     }
-    const roomIndex = Math.min(
-      rooms.length - 1,
-      Math.max(0, Math.floor(this.x / ROOM_WIDTH)),
-    );
-    if (roomIndex !== this.lastRoom) {
-      this.lastRoom = roomIndex;
-      this.roomBannerIndex = roomIndex;
-      this.roomBannerAt = now;
+    if (!isInOutland(this.x)) {
+      const roomIndex = Math.min(
+        rooms.length - 1,
+        Math.max(0, Math.floor(this.x / ROOM_WIDTH)),
+      );
+      if (roomIndex !== this.lastRoom) {
+        this.lastRoom = roomIndex;
+        this.roomBannerIndex = roomIndex;
+        this.roomBannerAt = now;
+      }
+    } else {
+      const outRoom = this.y >= 1520 ? 7 : 6;
+      if (outRoom !== this.lastRoom) {
+        this.lastRoom = outRoom;
+        this.roomBannerIndex = outRoom;
+        this.roomBannerAt = now;
+      }
     }
     for (const b of this.bosses) {
       const target = Math.max(0, Math.min(100, (b.hp / b.maxHp) * 100));
@@ -5687,20 +6222,22 @@ class Journey extends Phaser.Scene {
         cur > target ? Math.max(target, cur - dt * 28) : target,
       );
     }
-    const region = Math.min(
-      2,
-      Math.floor(this.x / (ROOM_WIDTH * ROOMS_PER_REGION)),
-    );
-    if (region !== this.region) {
-      this.region = region;
-      if (!this.regionSeen.has(region)) {
-        this.regionSeen.add(region);
-        const t =
-          region === 1
-            ? "玻璃阶地：左键攻击，Shift 冲刺；留意敌人的金红色预警。"
-            : "藤冠高台：用T 键束缚影子，也能固定带叶片的平台。";
-        if (!save.logs.includes(t)) save.logs.push(t);
-        toast(t);
+    if (!isInOutland(this.x)) {
+      const region = Math.min(
+        2,
+        Math.floor(this.x / (ROOM_WIDTH * ROOMS_PER_REGION)),
+      );
+      if (region !== this.region) {
+        this.region = region;
+        if (!this.regionSeen.has(region)) {
+          this.regionSeen.add(region);
+          const t =
+            region === 1
+              ? "玻璃阶地：左键攻击，Shift 冲刺；留意敌人的金红色预警。"
+              : "藤冠高台：用T 键束缚影子，也能固定带叶片的平台。";
+          if (!save.logs.includes(t)) save.logs.push(t);
+          toast(t);
+        }
       }
     }
   }
@@ -6398,7 +6935,11 @@ class Journey extends Phaser.Scene {
   private stepCombatSystems(now: number, dt: number) {
     const stats = this.stats;
     const seal = this.encounterSeal();
-    const bounds = seal ?? { left: 20, right: WORLD_WIDTH - 20 };
+    const bounds =
+      seal ??
+      (isInOutland(this.x)
+        ? { left: OUTLAND_ORIGIN_X + 20, right: OUTLAND_MAX_X - 20 }
+        : { left: 20, right: WORLD_WIDTH - 20 });
     const targets = this.enemies.filter((e) => !e.dormant && e.hp > 0);
     stepProjectiles(this.projectiles, dt, now, bounds, targets, {
       x: this.x,
@@ -6902,9 +7443,12 @@ class Journey extends Phaser.Scene {
   }
 
   private tickEncounters(now: number) {
-    for (const a of encounters) {
+    if (this.freezePreviewAi) return;
+    const encounterRoomTitle = (room: number) =>
+      room === 6 ? "渊铁前哨" : room === 7 ? "极渊铸心殿" : rooms[room].name;
+    for (const a of allEncounters) {
       const inside =
-        Math.abs(this.x - a.x) <= a.width / 2 && Math.abs(this.y - a.y) <= 260;
+        Math.abs(this.x - a.x) <= a.width / 2 && Math.abs(this.y - a.y) <= 160;
       if (!this.encountered.has(a.id)) {
         if (!inside) continue;
         this.encountered.add(a.id);
@@ -6920,7 +7464,11 @@ class Journey extends Phaser.Scene {
           maxStreak: this.killStreak,
         };
         this.wakeEncounterWave(a, 1, now);
-        toast(`敌人来袭 · ${rooms[a.room].name} · 藤蔓封路`);
+        toast(
+          a.room >= 6
+            ? `敌人来袭 · ${encounterRoomTitle(a.room)} · 裂隙封锁`
+            : `敌人来袭 · ${encounterRoomTitle(a.room)} · 藤蔓封路`,
+        );
       } else if (
         inside &&
         !this.encounterCleared.has(a.id) &&
@@ -6944,7 +7492,7 @@ class Journey extends Phaser.Scene {
       if (!this.secondWave.has(a.id)) {
         this.secondWave.add(a.id);
         this.wakeEncounterWave(a, 2, now);
-        toast(`第二波 · ${rooms[a.room].name}`);
+        toast(`第二波 · ${encounterRoomTitle(a.room)}`);
         continue;
       }
       if (this.encounterCleared.has(a.id)) continue;
@@ -6980,12 +7528,22 @@ class Journey extends Phaser.Scene {
         sBonusText = "无伤/速攻嘉奖 · 光能 +15 · 玻璃珠 +3";
       }
       gradeBanner = {
-        room: rooms[a.room].name,
+        room: encounterRoomTitle(a.room),
         grade,
         isNewBest,
         detail: sBonusText,
         until: performance.now() + 4200,
       };
+      if (
+        a.id === RIFT_GATE_SURFACE.unlockEncounterId &&
+        !save.outlandGateUnlocked
+      ) {
+        save.outlandGateUnlocked = true;
+        const gateLog =
+          "碎镜长桥暗蚀裂隙：击败维尔与鸦影后，桥心撕开了一道通往魔王先遣外域的隐蔽裂隙门。";
+        if (!save.logs.includes(gateLog)) save.logs.push(gateLog);
+        toast("✦ 碎镜长桥的暗蚀裂隙被撕开了——按 F 可踏入魔王先遣外域！");
+      }
       persist();
       sfx.play("grade");
       const isLegion = a.wave2.some((w) => w.elite?.startsWith("elf-"));
@@ -6999,13 +7557,17 @@ class Journey extends Phaser.Scene {
           a.id,
           encounterBounds(a),
           true,
-          encounters.indexOf(a) * 19 + 7,
+          allEncounters.indexOf(a) * 19 + 7,
         );
         toast("✦ 星辉垂落！晨星王女艾蕾诺亚降临庭院");
         continue;
       }
-      toast(`${rooms[a.room].name} · 庭院肃清 [RANK ${grade}] · 藤蔓退去`);
-      offerBoon(encounters.indexOf(a) * 19 + 7);
+      toast(
+        a.room >= 6
+          ? `${encounterRoomTitle(a.room)} · 裂隙肃清 [RANK ${grade}] · 裂隙消散`
+          : `${encounterRoomTitle(a.room)} · 庭院肃清 [RANK ${grade}] · 藤蔓退去`,
+      );
+      offerBoon(allEncounters.indexOf(a) * 19 + 7);
     }
     if (this.lockedEncounter) {
       const bounds = encounterBounds(this.lockedEncounter);
@@ -7099,20 +7661,34 @@ class Journey extends Phaser.Scene {
       this.doll.reset();
       this.art.defeat(this.x, this.y, this.clock, this.facing);
       this.art.actor.reset();
+      const wasInOutlandDeath = isInOutland(this.x);
+      const fightingMorga =
+        this.morga &&
+        this.morga.hp > 0 &&
+        !["sleep", "defeated"].includes(this.morga.phase);
       const arena = this.arenaBoss;
-      const cp = arena
-        ? { x: arena.arena.left + 80, y: arena.arena.y }
-        : (save.checkpointAt ??
-          (save.checkpoint
-            ? stones[save.checkpoint - 1]
-            : { x: 130, y: GROUND_Y }));
+      const cp = wasInOutlandDeath
+        ? fightingMorga
+          ? { x: OUTLAND_BOSS_ARENA.right - 80, y: OUTLAND_B2_Y }
+          : this.y >= 1520
+            ? { x: 44820, y: OUTLAND_B2_Y }
+            : OUTLAND_ENTRY
+        : arena
+          ? { x: arena.arena.left + 80, y: arena.arena.y }
+          : (save.checkpointAt ??
+            (save.checkpoint
+              ? stones[save.checkpoint - 1]
+              : { x: 130, y: GROUND_Y }));
       if (arena) this.spawnBosses();
       else {
         this.activeRematch = undefined;
         this.spawnBosses();
       }
-      this.x = cp.x - (arena || save.checkpointAt ? 0 : 65);
+      this.x =
+        cp.x -
+        (wasInOutlandDeath || arena || save.checkpointAt ? 0 : 65);
       this.y = cp.y;
+      if (wasInOutlandDeath) this.applyOutlandBounds(true);
       this.snaredUntil = -999;
       this.snareBreakUntil = -999;
       this.snareStruggleAt = -999;
@@ -7171,6 +7747,8 @@ class Journey extends Phaser.Scene {
     persist();
   }
   draw() {
+    const inOutDraw = isInOutland(this.x);
+    this.applyOutlandBounds();
     const cam = this.cameras.main;
     const vw = this.scale.width,
       vh = this.scale.height;
@@ -7181,7 +7759,7 @@ class Journey extends Phaser.Scene {
     const inCombat = !!(this.arena || this.lockedEncounter);
     const lookDown =
       this.onGround &&
-      this.y < GROUND_Y - 40 &&
+      this.y < (inOutDraw ? outlandFloorAt(this.x, this.y) : GROUND_Y) - 40 &&
       Math.abs(this.vx) < 25 &&
       this.downHoldAt >= 0 &&
       this.clock - this.downHoldAt > 0.22;
@@ -7193,7 +7771,7 @@ class Journey extends Phaser.Scene {
       : undefined;
     const groundPlatform =
       this.onGround && this.groundIndex >= 0
-        ? platforms[this.groundIndex]
+        ? allPlatforms[this.groundIndex]
         : undefined;
     const groundY = groundPlatform
       ? (groundPlatform.baseY ?? groundPlatform.y)
@@ -7228,9 +7806,10 @@ class Journey extends Phaser.Scene {
       vw,
       vh,
       pixelRatio() * Math.max(0.65, Math.min(1.35, vh / pixelRatio() / 740)),
-      WORLD_WIDTH,
-      GROUND_Y,
+      inOutDraw ? OUTLAND_MAX_X : WORLD_WIDTH,
+      inOutDraw ? OUTLAND_B2_Y : GROUND_Y,
       reduced,
+      inOutDraw ? OUTLAND_ORIGIN_X : 0,
     );
     const jolt = (this.clock - this.punchAt) / 0.24;
     const zoom =
@@ -7249,7 +7828,9 @@ class Journey extends Phaser.Scene {
     bg.setPosition(cam.scrollX, cam.scrollY).setScale(1 / cam.zoom);
     bg.clear();
     this.updateAttention();
-    const visualTheme = worldXVisualTheme(this.x);
+    const visualTheme = inOutDraw
+      ? outlandVisualTheme(this.x, this.y)
+      : worldXVisualTheme(this.x);
     const canopyWindDir =
       (this.windTurns["wind-glide-4"] ?? -1) > this.clock ? -1 : 1;
     this.art.draw(
@@ -7264,6 +7845,10 @@ class Journey extends Phaser.Scene {
       inCombat,
       visualTheme,
       canopyWindDir,
+      {
+        elevatorActive: !!save.outlandSeal,
+        bossPhase2: !!this.morga?.phase2,
+      },
     );
     this.effects.draw(effectTime, this, reduced);
     this.skillArt.draw(
@@ -7293,6 +7878,18 @@ class Journey extends Phaser.Scene {
       );
     } else {
       this.princessArt?.hide();
+    }
+    if (this.morga && this.started && mode !== "title" && inOutDraw) {
+      this.morgaArt ??= new MorgaArt(this);
+      this.morgaArt.draw(
+        this.morga,
+        this.clock,
+        this.y >= 1300 && Math.abs(this.x - this.morga.x) < 1800,
+        reduced,
+        viewW,
+      );
+    } else {
+      this.morgaArt?.hide();
     }
     this.guideArt.draw(
       this.clock,
@@ -7355,6 +7952,7 @@ class Journey extends Phaser.Scene {
       clock: this.clock,
       reduced,
       x: this.x,
+      y: this.y,
       training: this.training,
       save,
       gateOpen,
@@ -7429,6 +8027,9 @@ class Journey extends Phaser.Scene {
       drops: this.drops,
       worldText,
     });
+    if (this.abyssPrisms.length > 0) {
+      drawAbyssPrisms(cg, this.abyssPrisms, this.enemies, this.clock, reduced);
+    }
     if (this.terrainPreviewMode) {
       const tg = (this.terrainG ??= this.add.graphics().setDepth(4));
       tg.clear();

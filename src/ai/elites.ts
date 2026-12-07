@@ -36,6 +36,12 @@ import {
   tryStartPrismWeaverWindup,
 } from "./prism-weaver.ts";
 import {
+  emitOutlandWindupEvents,
+  outlandWindupDuration,
+  resetOutlandState,
+  tryStartOutlandWindup,
+} from "./outland-vanguard.ts";
+import {
   clamp,
   computeBallisticLead,
   type CreatureEvent,
@@ -60,6 +66,7 @@ export function resetEliteCombatState(e: Enemy) {
   resetFrostWardenState(e);
   resetChimeSylphState(e);
   resetPrismWeaverState(e);
+  resetOutlandState(e);
 }
 
 /** Return the windup duration overridden by active elite attacks. */
@@ -77,6 +84,8 @@ export function eliteWindupDuration(e: Enemy, fallback: number): number {
   if (chimeDur !== undefined) return chimeDur;
   const prismDur = prismWeaverWindupDuration(e);
   if (prismDur !== undefined) return prismDur;
+  const outlandDur = outlandWindupDuration(e);
+  if (outlandDur !== undefined) return outlandDur;
   if (e.thunderSlash) return (e.thunderChain ?? 0) === 0 ? 0.52 : 0.62;
   if (e.elite === "lotus") return e.lotusMode === "snipe" ? 0.72 : 0.66;
   if (e.elite === "knight") return e.knightSkill === "snare" ? 0.56 : 0.78;
@@ -126,6 +135,7 @@ export function emitEliteWindupEvents(
   if (emitFrostWardenWindupEvents(e, time, lo, hi, player, events)) return true;
   if (emitChimeSylphWindupEvents(e, time, lo, hi, player, events)) return true;
   if (emitPrismWeaverWindupEvents(e, time, lo, hi, player, events)) return true;
+  if (emitOutlandWindupEvents(e, time, lo, hi, player, events)) return true;
   if (e.thunderSlash) {
     e.thunderFromX = e.x;
     e.thunderSlashAt = time;
@@ -425,6 +435,8 @@ export function tryStartEliteWindup(
   if (
     tryStartPrismWeaverWindup(e, time, lo, hi, distance, toward, player, enter)
   )
+    return true;
+  if (tryStartOutlandWindup(e, time, lo, hi, distance, toward, player, enter))
     return true;
   if (e.elite === "thunder" && time >= (e.thunderCooldown ?? -999)) {
     e.thunderSlash = true;

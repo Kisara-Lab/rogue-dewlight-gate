@@ -8,14 +8,14 @@ const CANOPY_ROOM_INDEX = 4;
 const ELVEN_FRONTIER_MIN_X = 26200;
 const ELVEN_FRONTIER_MAX_X = 27200;
 
-export type VisualTheme = 0 | 1 | 2 | 3 | 4 | 5;
+export type VisualTheme = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 export type CanopyPlatformKind =
   | "bough-ground"
   | "bough-branch"
   | "elven-terrace";
 
-const ROOM_THEMES: readonly VisualTheme[] = [0, 4, 1, 5, 3, 2];
+const ROOM_THEMES: readonly VisualTheme[] = [0, 4, 1, 5, 3, 2, 6, 7];
 
 /** Resolve a unique visual biome theme for each of the 6 gardens (Rooms 4 & 5 preserved). */
 export function roomVisualTheme(room: number): VisualTheme {

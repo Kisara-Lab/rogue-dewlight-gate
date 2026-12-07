@@ -74,9 +74,33 @@ export function drawEncounterSeal(
   groundY: number,
   time: number,
   reduced: boolean,
+  outland = false,
 ) {
   const pulse = reduced ? 0.8 : 0.75 + 0.25 * Math.sin(time * 4);
+  const topY = outland ? (groundY >= 1520 ? 1480 : 180) : 175;
   for (const x of [left, right]) {
+    if (outland) {
+      g.fillStyle(0xb840a8, 0.09);
+      g.fillRect(x - 20, topY, 40, groundY - topY);
+      g.fillStyle(0xff6b8b, 0.16);
+      g.fillEllipse(x, groundY - 3, 56, 12);
+      for (let n = 0; n < 3; n++) {
+        const base = x - 18 + n * 14;
+        g.lineStyle(4.5 - n * 0.7, n % 2 ? 0x6f326b : 0x3b1f44, 0.94);
+        g.beginPath();
+        g.moveTo(base, groundY);
+        for (let y = groundY - 40; y >= topY; y -= 40)
+          g.lineTo(base + Math.sin(y * 0.05 + n * 1.4) * 9, y);
+        g.strokePath();
+      }
+      for (let y = topY + 60; y < groundY - 60; y += 110) {
+        g.fillStyle(0xd95aff, 0.45 * pulse);
+        g.fillCircle(x, y, 7);
+        g.fillStyle(0xffd2ee, 0.9);
+        g.fillCircle(x, y, 3.2);
+      }
+      continue;
+    }
     g.fillStyle(0xa7dc9b, 0.08);
     g.fillRect(x - 22, 175, 44, groundY - 175);
     g.fillStyle(0xc8f0ba, 0.14);
