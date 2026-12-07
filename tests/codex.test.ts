@@ -8,6 +8,7 @@ import {
   filterCodexEntries,
 } from "../src/codex-data.ts";
 import { renderCodexBody } from "../src/codex-ui.ts";
+import { BOSS_ORDER, gateOpenForSave } from "../src/content/bosses.ts";
 import { fresh } from "../src/state.ts";
 
 test("晨露博物志生成 7 大卷宗共 107 篇独立词条且关联索引零断链", () => {
@@ -294,4 +295,27 @@ test("全书 87 篇词条具备独立世界观考据、阵营归属与典籍引�
   assert.match(renderedChronicle.detailHtml, /卷宗提要 · SYNOPSIS/);
   assert.match(renderedChronicle.detailHtml, /实地线索 · FIELD LEADS/);
   assert.match(renderedChronicle.detailHtml, /第一纪 · 筑园与折光/);
+});
+
+test("博物志花园传送门槛与路线图 gateOpenForSave 完全一致，不可用棱镜跳过守关者", () => {
+  const allBosses = BOSS_ORDER;
+  for (let mask = 0; mask < 1 << allBosses.length; mask++) {
+    const cleared = allBosses.filter((_, bIdx) => (mask & (1 << bIdx)) !== 0);
+    for (const lenses of [[], ["lens-0-0", "lens-1-0", "lens-2-0"]]) {
+      const s = fresh();
+      s.clearedBosses = cleared;
+      s.lenses = lenses;
+      const entries = buildCodexEntries(s, { started: true });
+      for (let i = 0; i < 6; i++) {
+        const g = entries.find((e) => e.id === `garden:${i}`);
+        assert.ok(g);
+        const expected = i === 0 || gateOpenForSave(s, i - 1);
+        assert.equal(
+          g.action?.kind === "warp",
+          expected,
+          `mismatch for garden:${i} cleared=[${cleared.join(",")}] lenses=[${lenses.join(",")}]`,
+        );
+      }
+    }
+  }
 });
