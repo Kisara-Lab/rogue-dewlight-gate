@@ -30,6 +30,10 @@ export interface Save {
   outlandGateUnlocked?: boolean;
   /** Outland relic seal granted upon defeating Forge Lord Morga. */
   outlandSeal?: boolean;
+  /** One-time cutscene seen: Moon Princess Serena's Lunar-Stag encounter at Elven Sky-Gate. */
+  moonDeerMet?: boolean;
+  /** Locked key relic bestowed by Serena: Moon Mirror shard for future Elven Sky-Gate ascent. */
+  moonMirror?: boolean;
 }
 export const fresh = (): Save => ({
   version: 2,
@@ -51,6 +55,8 @@ export const fresh = (): Save => ({
   bestGrades: {},
   outlandGateUnlocked: false,
   outlandSeal: false,
+  moonDeerMet: false,
+  moonMirror: false,
 });
 export const KEY = "dewlight.save.v2";
 const GRADE_ORDER: Record<EncounterGrade, number> = { S: 3, A: 2, B: 1 };
@@ -195,6 +201,8 @@ export function parseSave(raw: string | null): Save | null {
           : {},
       outlandGateUnlocked: s.outlandGateUnlocked === true,
       outlandSeal: s.outlandSeal === true,
+      moonDeerMet: s.moonDeerMet === true,
+      moonMirror: s.moonMirror === true,
     };
   } catch {
     return null;

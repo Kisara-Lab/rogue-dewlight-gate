@@ -11,13 +11,13 @@ import { renderCodexBody } from "../src/codex-ui.ts";
 import { BOSS_ORDER, gateOpenForSave } from "../src/content/bosses.ts";
 import { fresh } from "../src/state.ts";
 
-test("晨露博物志生成 7 大卷宗共 112 篇独立词条且关联索引零断链", () => {
+test("晨露博物志生成 7 大卷宗共 113 篇独立词条且关联索引零断链", () => {
   assert.equal(CODEX_CATEGORIES.length, 7);
   const entries = buildCodexEntries(fresh(), { started: true });
-  assert.equal(entries.length, 112);
+  assert.equal(entries.length, 113);
 
   const ids = new Set(entries.map((e) => e.id));
-  assert.equal(ids.size, 112);
+  assert.equal(ids.size, 113);
 
   const counts = Object.fromEntries(
     CODEX_CATEGORIES.map((c) => [
@@ -32,7 +32,7 @@ test("晨露博物志生成 7 大卷宗共 112 篇独立词条且关联索引零
     skills: 10,
     world: 12,
     music: 15,
-    chronicles: 22,
+    chronicles: 23,
   });
 
   const p1 = entries.find((e) => e.id === "bgm:p1");
@@ -158,6 +158,8 @@ test("百科检索、仅看已解锁筛选与全书完成度计算准确", () =>
     ["龙之国", "chronicle:dragon-realm-flame"],
     ["魔法火龙", "chronicle:dragon-realm-flame"],
     ["王国勇者", "chronicle:sivi-heroes-dispatch"],
+    ["塞蕾娜", "chronicle:moon-princess-serena"],
+    ["月之镜", "chronicle:moon-princess-serena"],
   ] as const) {
     const hits = filterCodexEntries(entries, { query: q });
     assert.ok(hits.some((e) => e.id === expectedId), `query "${q}" should match ${expectedId}`);

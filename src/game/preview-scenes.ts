@@ -78,6 +78,7 @@ export interface PreviewSceneOps {
   enterOutland?: (x: number, y: number) => void;
   spawnMorgaPreview?: (phase2?: boolean, pose?: string | null) => void;
   setElvenGateRoyalState?: () => void;
+  startMoonDeerPreview?: (variant?: string | null) => void;
   suppressRoomBanner?: () => void;
   resetFraming: () => void;
   renderHud: () => void;
@@ -2179,6 +2180,33 @@ export function applyPreviewScene(
     ops.syncGuardianArts(0);
     ops.suppressRoomBanner?.();
     ops.resetFraming();
+    ops.renderHud();
+    return true;
+  }
+  if (preview === "moon-deer") {
+    ops.startFresh();
+    target.freezePreviewAi = true;
+    target.training = false;
+    target.guideEnabled = false;
+    ops.clearToast();
+    const variant =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("variant")
+        : null;
+    target.x = ELVEN_SKY_GATE.x - 95;
+    target.y = ELVEN_SKY_GATE.platformY;
+    target.facing = 1;
+    target.onGround = true;
+    target.vx = 0;
+    target.vy = 0;
+    target.region = 2;
+    target.safe = { x: target.x, y: target.y };
+    target.enemies = [];
+    target.bosses = [];
+    ops.syncGuardianArts(0);
+    ops.suppressRoomBanner?.();
+    ops.resetFraming();
+    ops.startMoonDeerPreview?.(variant);
     ops.renderHud();
     return true;
   }

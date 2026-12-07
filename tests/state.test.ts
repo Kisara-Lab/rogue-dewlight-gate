@@ -81,3 +81,19 @@ test("图鉴击杀与遭遇战最佳评级持久化校验并兼容旧档", () =>
   bad.bestGrades = { "room-0-ambush-1": "Z" };
   assert.equal(parseSave(JSON.stringify(bad)), null);
 });
+
+test("月之鹿相遇与月之镜字段持久化且兼容未含字段的旧存档", () => {
+  const old: any = fresh();
+  delete old.moonDeerMet;
+  delete old.moonMirror;
+  const migrated = parseSave(JSON.stringify(old));
+  assert.equal(migrated?.moonDeerMet, false);
+  assert.equal(migrated?.moonMirror, false);
+
+  const s = fresh();
+  s.moonDeerMet = true;
+  s.moonMirror = true;
+  const loaded = parseSave(JSON.stringify(s));
+  assert.equal(loaded?.moonDeerMet, true);
+  assert.equal(loaded?.moonMirror, true);
+});

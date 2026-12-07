@@ -87,10 +87,27 @@ export interface ElvenGateInspection {
 }
 
 export function elvenGateInspectionText(
-  save: Pick<Save, "bestiary" | "outlandSeal">,
+  save: Pick<Save, "bestiary" | "outlandSeal" | "moonMirror">,
 ): ElvenGateInspection {
   const metPrincess = (save.bestiary["boss:elf-princess"] ?? 0) > 0;
   const sealedOutland = save.outlandSeal === true;
+  const hasMirror = save.moonMirror === true;
+  if (hasMirror) {
+    const extra =
+      metPrincess && sealedOutland
+        ? "艾蕾诺亚之认可与极渊平息之证亦同照星盘，"
+        : metPrincess
+          ? "星盘同时记住了艾蕾诺亚的剑礼印记，"
+          : sealedOutland
+            ? "地底极渊震颤虽已平息，"
+            : "";
+    return {
+      title: "星盘昇空仪 · 月之镜共鸣",
+      body: `怀中「月之镜」泛起银蓝微光与星盘月槽隐约共鸣——然${extra}尚缺其余启关信物与星穹解封，暂时仍无法启用！`,
+      log: "垂星界关 · 月镜回响：你怀中的「月之镜」与星盘昇空仪产生银蓝共鸣，但星盘仍缺其余信物与高庭解封，暂不可用。",
+      royalResonance: true,
+    };
+  }
   if (metPrincess && sealedOutland) {
     return {
       title: "星盘昇空仪 · 王庭双印共鸣",

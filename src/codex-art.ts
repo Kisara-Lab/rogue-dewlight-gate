@@ -262,6 +262,16 @@ function chronicleSpecimenGraphic(artKey: string, accent: string): string {
         <path d="M74 32L116 44L74 58Z" fill="${accent}33" stroke="${accent}" />
         <circle cx="112" cy="88" r="9" fill="#9c426055" stroke="#ff9cb8" />
       </g>`;
+    case "moon-deer":
+      return `<g stroke="${accent}" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="110" cy="70" r="40" stroke="${accent}55" stroke-dasharray="5 4" />
+        <path d="M110 22A12 12 0 1 0 121 38A9 9 0 1 1 110 22Z" fill="#eef9ff" stroke="#fff5ca" stroke-width="1.1" />
+        <path d="M98 54Q86 42 82 26M89 41L76 38M122 54Q134 42 138 26M131 41L144 38" stroke="#dff5ff" stroke-width="2.1" />
+        <path d="M96 62Q110 52 124 62L118 86Q110 92 102 86Z" fill="#234b74aa" stroke="#dff5ff" />
+        <ellipse cx="152" cy="82" rx="11" ry="15" fill="#183658" stroke="#f2fbff" stroke-width="1.6" />
+        <path d="M152 75A6 6 0 1 0 157 85A4.5 4.5 0 1 1 152 75Z" fill="#fff5c8" stroke="none" />
+        <rect x="147" y="95" width="10" height="8" rx="2" fill="#0d2238" stroke="#ffd88c" stroke-width="1.2" />
+      </g>`;
     default:
       return `<g stroke="${accent}" fill="none" stroke-width="1.8">
         <circle cx="110" cy="74" r="38" fill="${accent}14" />

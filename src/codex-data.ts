@@ -108,7 +108,7 @@ export const CODEX_CATEGORIES: readonly CodexCategoryMeta[] = [
     id: "chronicles",
     numeral: "卷七",
     title: "纪元与阵营志",
-    subtitle: "18 篇世界起源、阵营与外域考据",
+    subtitle: "23 篇世界起源、阵营与外域考据",
   },
 ];
 

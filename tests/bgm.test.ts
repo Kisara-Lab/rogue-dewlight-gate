@@ -351,4 +351,14 @@ test("极渊外域三首专属音轨（d1 / d2 / db1）按区域与 Boss 正确�
     }),
     { track: "db1", intensity: "enraged", ducked: false },
   );
+  assert.deepEqual(
+    resolveBgmCue({
+      mode: "play",
+      started: true,
+      region: 2,
+      inEncounter: false,
+      moonDeerCutscene: true,
+    }),
+    { track: "s3", intensity: "normal", ducked: false },
+  );
 });

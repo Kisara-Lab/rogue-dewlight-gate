@@ -41,6 +41,7 @@ export interface BgmContext {
   bossPhase?: BossPhase;
   bossEnraged?: boolean;
   princessMode?: "dialog" | "combat" | "phase2";
+  moonDeerCutscene?: boolean;
   previewTrack?: BgmTrackId | null;
 }
 
@@ -260,6 +261,10 @@ export function resolveBgmCue(ctx: BgmContext): BgmCue {
       intensity: ctx.princessMode === "phase2" ? "enraged" : "normal",
       ducked,
     };
+  }
+  if (ctx.moonDeerCutscene) {
+    // Reserved dedicated hook for Moon Princess Serena's cutscene (reuses Canopy s3 for now).
+    return { track: "s3", intensity: "normal", ducked };
   }
   if (ctx.outlandZone === "boss") {
     return {
