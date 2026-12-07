@@ -29,6 +29,7 @@ import * as outlandVanguard from "../src/ai/outland-vanguard.ts";
 import * as abyssPrisms from "../src/game/abyss-prisms.ts";
 import * as morgaBoss from "../src/morga-boss.ts";
 import * as hazards from "../src/game/hazards.ts";
+import * as elvenGate from "../src/elven-gate.ts";
 
 test("SKIN_PARTS 与 PART_PAINTERS 保持 1:1 完整覆盖且无遗漏或冗余", () => {
   const registryKeys = new Set<string>(SKIN_PARTS);
@@ -77,4 +78,6 @@ test("拆分后的 AI、动作片段与纯数据模块可在纯 Node 环境零 P
   assert.equal(typeof abyssPrisms.slashAbyssPrisms, "function");
   assert.equal(typeof morgaBoss.createMorgaBoss, "function");
   assert.equal(typeof hazards.drawCombatHazards, "function");
+  assert.equal(typeof elvenGate.drawElvenSkyGateBack, "function");
+  assert.equal(typeof elvenGate.sampleElvenStarDraft, "function");
 });

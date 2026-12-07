@@ -36,6 +36,7 @@ import {
   paintOutlandPlatform,
 } from "./outland-theme";
 import { isInOutland, OUTLAND_ORIGIN_X } from "./outland-level";
+import { drawElvenSkyGateBack, drawElvenSkyGateGlow } from "./elven-gate";
 import {
   drawSanctuaryLiveAtmosphere,
   paintSanctuaryGodRays,
@@ -820,6 +821,7 @@ export class ArtDirector {
   private halo: Phaser.GameObjects.Image;
   private air: Phaser.GameObjects.Graphics;
   private outlandStruct: Phaser.GameObjects.Graphics;
+  private elvenGateBack: Phaser.GameObjects.Graphics;
   constructor(
     private scene: Phaser.Scene,
     private platforms: Platform[],
@@ -840,6 +842,7 @@ export class ArtDirector {
     this.contact = scene.add.graphics().setDepth(5);
     this.heroAura = scene.add.graphics().setDepth(6.4);
     this.outlandStruct = scene.add.graphics().setDepth(-1.5);
+    this.elvenGateBack = scene.add.graphics().setDepth(-5.5);
     this.air = scene.add
       .graphics()
       .setDepth(-4)
@@ -1017,6 +1020,7 @@ export class ArtDirector {
     visualTheme?: VisualTheme,
     windDir = 1,
     outlandState?: { elevatorActive: boolean; bossPhase2: boolean },
+    elvenGateState?: { pulseAge: number; royalResonance: boolean },
   ) {
     const inOutland = !title && isInOutland(pose.x);
     const theme: VisualTheme = title
@@ -1185,6 +1189,18 @@ export class ArtDirector {
 
     const air = this.air;
     air.clear();
+    if (!title && !inOutland && theme === 3) {
+      drawElvenSkyGateBack(
+        this.elvenGateBack,
+        cam,
+        pose.clock,
+        reduced,
+        elvenGateState?.pulseAge ?? 999,
+        elvenGateState?.royalResonance ?? false,
+      );
+    } else {
+      this.elvenGateBack.clear();
+    }
     if (inOutland) {
       drawOutlandStructureAndAtmosphere(
         this.outlandStruct,
@@ -1208,6 +1224,14 @@ export class ArtDirector {
         windDir,
         reduced,
         inCombat,
+      );
+      drawElvenSkyGateGlow(
+        air,
+        cam,
+        pose.clock,
+        reduced,
+        elvenGateState?.pulseAge ?? 999,
+        elvenGateState?.royalResonance ?? false,
       );
     } else if (!title && theme === 2) {
       drawSanctuaryLiveAtmosphere(air, cam, pose.clock, reduced, inCombat);

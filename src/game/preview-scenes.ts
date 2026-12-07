@@ -16,6 +16,7 @@ import {
   outlandWildSpawns,
   RIFT_GATE_SURFACE,
 } from "../outland-level.ts";
+import { ELVEN_SKY_GATE } from "../elven-gate.ts";
 import type { AbyssPrism } from "./abyss-prisms.ts";
 import { spawnAbyssPrism } from "./abyss-prisms.ts";
 
@@ -76,6 +77,8 @@ export interface PreviewSceneOps {
   unlockOutlandGate?: () => void;
   enterOutland?: (x: number, y: number) => void;
   spawnMorgaPreview?: (phase2?: boolean) => void;
+  setElvenGateRoyalState?: () => void;
+  suppressRoomBanner?: () => void;
   resetFraming: () => void;
   renderHud: () => void;
 }
@@ -1675,6 +1678,7 @@ export function applyPreviewScene(
     target.safe = { x: target.x, y: target.y };
     target.enemies = [];
     target.bosses = [];
+    ops.syncGuardianArts(0);
     ops.resetFraming();
     ops.renderHud();
     return true;
@@ -1698,6 +1702,7 @@ export function applyPreviewScene(
     target.safe = { x: target.x, y: target.y };
     target.enemies = [];
     target.bosses = [];
+    ops.syncGuardianArts(0);
     ops.resetFraming();
     ops.renderHud();
     return true;
@@ -1721,6 +1726,7 @@ export function applyPreviewScene(
     target.safe = { x: target.x, y: target.y };
     target.enemies = [];
     target.bosses = [];
+    ops.syncGuardianArts(0);
     ops.resetFraming();
     ops.renderHud();
     return true;
@@ -1756,6 +1762,7 @@ export function applyPreviewScene(
     target.safe = { x: target.x, y: target.y };
     target.enemies = [];
     target.bosses = [];
+    ops.syncGuardianArts(0);
     ops.resetFraming();
     ops.renderHud();
     return true;
@@ -1797,6 +1804,7 @@ export function applyPreviewScene(
     target.safe = { x: target.x, y: target.y };
     target.enemies = [];
     target.bosses = [];
+    ops.syncGuardianArts(0);
     ops.resetFraming();
     ops.renderHud();
     return true;
@@ -1837,6 +1845,7 @@ export function applyPreviewScene(
     target.safe = { x: target.x, y: target.y };
     target.enemies = [];
     target.bosses = [];
+    ops.syncGuardianArts(0);
     ops.resetFraming();
     ops.renderHud();
     return true;
@@ -1908,6 +1917,7 @@ export function applyPreviewScene(
     target.safe = { x: target.x, y: target.y };
     target.enemies = [];
     target.bosses = [];
+    ops.syncGuardianArts(0);
     ops.resetFraming();
     ops.renderHud();
     return true;
@@ -2051,6 +2061,41 @@ export function applyPreviewScene(
           eliteName: ELITES[idx === 0 ? "abyss-brute" : "abyss-arbalest"].name,
         }));
     }
+    ops.resetFraming();
+    ops.renderHud();
+    return true;
+  }
+  if (preview === "elven-gate") {
+    ops.startFresh();
+    target.freezePreviewAi = true;
+    target.training = false;
+    target.guideEnabled = false;
+    ops.clearToast();
+    const qs =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search)
+        : null;
+    const spot = qs?.get("spot");
+    const state = qs?.get("state");
+    if (state === "royal") ops.setElvenGateRoyalState?.();
+    if (spot === "ground") {
+      target.x = ELVEN_SKY_GATE.waystoneX + 24;
+      target.y = ELVEN_SKY_GATE.groundY;
+      target.facing = 1;
+    } else {
+      target.x = ELVEN_SKY_GATE.x;
+      target.y = ELVEN_SKY_GATE.platformY;
+      target.facing = -1;
+    }
+    target.onGround = true;
+    target.vx = 0;
+    target.vy = 0;
+    target.region = 2;
+    target.safe = { x: target.x, y: target.y };
+    target.enemies = [];
+    target.bosses = [];
+    ops.syncGuardianArts(0);
+    ops.suppressRoomBanner?.();
     ops.resetFraming();
     ops.renderHud();
     return true;

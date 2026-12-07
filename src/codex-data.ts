@@ -1565,6 +1565,65 @@ export function buildCodexEntries(
       relatedIds: ["outland:b1", "boss:morga", "elite:abyss-brute", "bgm:d2", "bgm:db1"],
       searchText: buildSearchText(["极渊铸心殿", "B2", "莫尔加", "极渊锻印", "上升电梯", "Boss"]),
     },
+    {
+      id: "landmark:elven-sky-gate",
+      category: "world",
+      kind: "garden",
+      artKey: "elven-sky-gate",
+      title: "界关 · 垂星界关与星盘昇空仪",
+      subtitle: "CELESTIAL BOUNDARY · 风铃树冠云巅之上的精灵国入口",
+      tag: "SKY GATE",
+      accent: "#9ef6e0",
+      unlocked: true,
+      owned:
+        (save.bestiary["boss:elf-princess"] ?? 0) > 0 &&
+        save.outlandSeal === true,
+      summary:
+        "矗立于第 5 关「风铃树冠」东侧边界的垂直巨构：地面「垂星锚座」与双柱星轨直贯云霄，中段为四链锁死的「星盘昇空仪」，正上方云雾之上即是「星穹精灵国 · 底部关口」。",
+      tactics:
+        "在地面界碑按 F 可抬头远眺全塔，随后跳入双柱间的星屑上升气流直抵顶层主台；击败晨星王女艾蕾诺亚或封印极渊外域莫尔加后，查验星盘会触发王庭双印共鸣铭文。",
+      lore: "风铃以下归晨露，风铃以上归星穹——一道尚未解封、正静候云上新篇的通天门扉。",
+      faction: "星穹精灵国 · 边境界关",
+      chronicle: [
+        "由旧园丁与星穹高庭共筑的垂直界关，是晨露山谷与悬空精灵王城之间唯一的正式往返通道；如今因《星穹敕令 · 封关律》而四链封停。",
+      ],
+      quote: {
+        text: "抬头望向双柱星轨尽头的人，迟早会问起云层之上藏着怎样的国度。",
+        source: "《风铃树冠 · 边疆旅人记》",
+      },
+      stats: [
+        { label: "垂直结构", value: "地面锚座 → 星盘仪 → 底部关口", pct: 100, tone: "dew" },
+        {
+          label: "共鸣印记",
+          value:
+            (save.bestiary["boss:elf-princess"] ?? 0) > 0 && save.outlandSeal
+              ? "✧ 双印已共鸣"
+              : (save.bestiary["boss:elf-princess"] ?? 0) > 0 || save.outlandSeal
+                ? "◇ 单印微鸣"
+                : "封停沉睡中",
+          pct:
+            (save.bestiary["boss:elf-princess"] ?? 0) > 0 && save.outlandSeal
+              ? 100
+              : 45,
+          tone: "gold",
+        },
+      ],
+      relatedIds: [
+        "garden:4",
+        "boss:elf-princess",
+        "chronicle:elven-sky-gate",
+        "chronicle:elven-sovereign",
+        "bgm:s3",
+      ],
+      searchText: buildSearchText([
+        "垂星界关",
+        "星盘昇空仪",
+        "星穹精灵国",
+        "底部关口",
+        "风铃树冠",
+        "星屑上升气流",
+      ]),
+    },
   );
 
   names.forEach((name, idx) => {
