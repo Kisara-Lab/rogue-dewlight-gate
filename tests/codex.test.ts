@@ -11,13 +11,13 @@ import { renderCodexBody } from "../src/codex-ui.ts";
 import { BOSS_ORDER, gateOpenForSave } from "../src/content/bosses.ts";
 import { fresh } from "../src/state.ts";
 
-test("晨露博物志生成 7 大卷宗共 107 篇独立词条且关联索引零断链", () => {
+test("晨露博物志生成 7 大卷宗共 112 篇独立词条且关联索引零断链", () => {
   assert.equal(CODEX_CATEGORIES.length, 7);
   const entries = buildCodexEntries(fresh(), { started: true });
-  assert.equal(entries.length, 107);
+  assert.equal(entries.length, 112);
 
   const ids = new Set(entries.map((e) => e.id));
-  assert.equal(ids.size, 107);
+  assert.equal(ids.size, 112);
 
   const counts = Object.fromEntries(
     CODEX_CATEGORIES.map((c) => [
@@ -30,9 +30,9 @@ test("晨露博物志生成 7 大卷宗共 107 篇独立词条且关联索引零
     bosses: 29,
     boons: 18,
     skills: 10,
-    world: 11,
+    world: 12,
     music: 15,
-    chronicles: 18,
+    chronicles: 22,
   });
 
   const p1 = entries.find((e) => e.id === "bgm:p1");
@@ -134,6 +134,47 @@ test("百科检索、仅看已解锁筛选与全书完成度计算准确", () =>
     (id) => id,
   );
   assert.ok(prismRendered.detailHtml.includes("<svg"));
+
+  const skyGateHits = filterCodexEntries(entries, { query: "垂星界关" });
+  assert.ok(skyGateHits.some((e) => e.id === "landmark:elven-sky-gate"));
+  assert.ok(skyGateHits.some((e) => e.id === "chronicle:elven-sky-gate"));
+  const skyGateRendered = renderCodexBody(
+    entries,
+    {
+      category: "world",
+      selectedId: "landmark:elven-sky-gate",
+      query: "垂星界关",
+      unlockedOnly: false,
+      previewTrack: null,
+      started: true,
+    },
+    (id) => id,
+  );
+  assert.ok(skyGateRendered.detailHtml.includes("<svg"));
+
+  for (const [q, expectedId] of [
+    ["西维王国", "chronicle:origin-continent-sivi"],
+    ["拉法瑞尔山", "chronicle:origin-continent-sivi"],
+    ["龙之国", "chronicle:dragon-realm-flame"],
+    ["魔法火龙", "chronicle:dragon-realm-flame"],
+    ["王国勇者", "chronicle:sivi-heroes-dispatch"],
+  ] as const) {
+    const hits = filterCodexEntries(entries, { query: q });
+    assert.ok(hits.some((e) => e.id === expectedId), `query "${q}" should match ${expectedId}`);
+    const rendered = renderCodexBody(
+      entries,
+      {
+        category: "chronicles",
+        selectedId: expectedId,
+        query: q,
+        unlockedOnly: false,
+        previewTrack: null,
+        started: true,
+      },
+      (id) => id,
+    );
+    assert.ok(rendered.detailHtml.includes("<svg"));
+  }
 
   const b1 = entries.find((e) => e.id === "bgm:b1");
   assert.equal(b1?.action?.kind, "stop-bgm");

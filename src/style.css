@@ -1436,7 +1436,8 @@ input[type="checkbox"]:checked::after {
   box-shadow: 0 0 10px #fff2ba;
 }
 .toast {
-  bottom: 118px;
+  bottom: 138px;
+  z-index: 4;
 }
 .boon-cards {
   display: grid;

@@ -13,6 +13,8 @@ export class JourneyCamera {
   private viewport = "";
   private focus: { x: number; y: number; born: number } | null = null;
   private peek = 0;
+  private liftY = 0;
+  private minYLimit = -120;
   awaken(x: number, y: number, clock: number) {
     this.focus = { x, y, born: clock };
   }
@@ -24,6 +26,8 @@ export class JourneyCamera {
     this.leadDir = 0;
     this.turnOriginX = 0;
     this.peek = 0;
+    this.liftY = 0;
+    this.minYLimit = -120;
   }
   update(
     p: {
@@ -40,6 +44,8 @@ export class JourneyCamera {
       arena?: { left: number; right: number; floor: number };
       encounter?: { left: number; right: number; floor: number };
       lookDown?: boolean;
+      lookUp?: number;
+      minY?: number;
     },
     width: number,
     height: number,
@@ -110,6 +116,14 @@ export class JourneyCamera {
     this.peek = snap
       ? 0
       : this.peek + ((p.lookDown ? 95 : 0) - this.peek) * ease(6);
+    const targetLift = p.arena || p.encounter ? 0 : (p.lookUp ?? 0);
+    const targetMinY = p.arena || p.encounter ? -120 : (p.minY ?? -120);
+    this.liftY = snap
+      ? targetLift
+      : this.liftY + (targetLift - this.liftY) * ease(3.2);
+    this.minYLimit = snap
+      ? targetMinY
+      : this.minYLimit + (targetMinY - this.minYLimit) * ease(4.5);
     let tx = p.x - w * 0.5 + this.lead;
 
     if (p.onGround && !snap) {
@@ -125,6 +139,7 @@ export class JourneyCamera {
 
     let ty = this.anchorY - h * 0.64;
     if (p.onGround && !p.arena && !p.encounter) ty += this.peek;
+    if (!p.arena && !p.encounter) ty -= this.liftY;
 
     const trueFall =
       !p.onGround &&
@@ -172,7 +187,10 @@ export class JourneyCamera {
       this.y += dy;
     }
     this.x = Math.max(minX, Math.min(Math.max(minX, worldWidth - w), this.x));
-    this.y = Math.max(-120, Math.min(Math.max(-120, floor + 290 - h), this.y));
+    this.y = Math.max(
+      this.minYLimit,
+      Math.min(Math.max(this.minYLimit, floor + 290 - h), this.y),
+    );
     this.clock = p.clock;
     this.viewport = viewport;
     this.playerX = p.x;

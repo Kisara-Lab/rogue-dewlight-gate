@@ -244,9 +244,23 @@ import {
   type MorgaBoss,
 } from "./morga-boss.ts";
 import { MorgaArt } from "./morga-art.ts";
+import {
+  ELVEN_GROUND_GAZE_TEXT,
+  ELVEN_SKY_GATE,
+  elvenGateInspectionText,
+  elvenGatePlatforms,
+  isInElvenGateSummitZone,
+  isNearElvenAstrolabeConsole,
+  isNearElvenGroundWaystone,
+  sampleElvenStarDraft,
+} from "./elven-gate.ts";
 import type { HeroPose } from "./hero-aura.ts";
 
-const allPlatforms: Platform[] = [...platforms, ...outlandPlatforms];
+const allPlatforms: Platform[] = [
+  ...platforms,
+  ...outlandPlatforms,
+  ...elvenGatePlatforms,
+];
 const allEncounters: Encounter[] = [...encounters, ...outlandEncounters];
 const allWildSpawns = [...wildSpawns, ...outlandWildSpawns];
 import {
@@ -2967,6 +2981,8 @@ class Journey extends Phaser.Scene {
   private streakToasted = 0;
   private blockedToastAt = -999;
   private gateToastAt = -999;
+  private elvenGatePulseAt = -999;
+  private elvenGazeUntil = -999;
   private encountered = new Set<string>();
   private secondWave = new Set<string>();
   encounterCleared = new Set<string>();
@@ -3155,7 +3171,7 @@ class Journey extends Phaser.Scene {
         OUTLAND_B2_Y + 900,
       );
     } else {
-      this.cameras.main.setBounds(0, -120, WORLD_WIDTH, GROUND_Y + 450);
+      this.cameras.main.setBounds(0, -640, WORLD_WIDTH, GROUND_Y + 970);
     }
   }
   guardianArt!: GuardianArt;
@@ -3512,7 +3528,7 @@ class Journey extends Phaser.Scene {
       const key = aliases[event.code] ?? event.code.replace(/^Key/, "");
       if (this.keys[key]) this.pendingKeys.add(key);
     });
-    this.cameras.main.setBounds(0, -120, WORLD_WIDTH, GROUND_Y + 450);
+    this.cameras.main.setBounds(0, -640, WORLD_WIDTH, GROUND_Y + 970);
     this.cameras.main.setOrigin(0, 0);
     this.art = new ArtDirector(this, allPlatforms);
     this.creatures = new CreatureDirector(this);
@@ -3710,6 +3726,18 @@ class Journey extends Phaser.Scene {
             this.morga.until = this.clock + 0.8;
           }
         },
+        setElvenGateRoyalState: () => {
+          save.bestiary["boss:elf-princess"] = Math.max(
+            1,
+            save.bestiary["boss:elf-princess"] ?? 0,
+          );
+          save.outlandSeal = true;
+          this.elvenGatePulseAt = this.clock;
+        },
+        suppressRoomBanner: () => {
+          this.lastRoom = 4;
+          this.roomBannerAt = -999;
+        },
         resetFraming: () => this.framing.reset(),
         renderHud: () => render(),
       });
@@ -3758,6 +3786,8 @@ class Journey extends Phaser.Scene {
     this.resetAnimations();
     this.regionSeen.clear();
     this.lastGround = -999;
+    this.elvenGatePulseAt = -999;
+    this.elvenGazeUntil = -999;
     this.saveClock = 0;
     this.label?.setVisible(false);
     this.started = true;
@@ -3813,7 +3843,7 @@ class Journey extends Phaser.Scene {
     const position = save.position;
     const safePosition =
       position &&
-      platforms.some(
+      [...platforms, ...elvenGatePlatforms].some(
         (p) =>
           !p.moving &&
           Math.abs((p.baseY ?? p.y) - position.y) < 1 &&
@@ -4396,9 +4426,12 @@ class Journey extends Phaser.Scene {
       this.y,
       now,
     );
+    const starDraft = inCombat
+      ? { lift: 0, active: false }
+      : sampleElvenStarDraft(this.x, this.y);
     const wind = {
       x: baseWind.x,
-      lift: baseWind.lift + updraft.lift,
+      lift: baseWind.lift + updraft.lift + starDraft.lift,
       zone: baseWind.zone,
     };
     if (!inCombat && wind.zone?.lift && wind.zone.lift > 1000) {
@@ -5991,6 +6024,8 @@ class Journey extends Phaser.Scene {
     const nearOutlandReturn =
       Math.abs(this.x - OUTLAND_ENTRY.x) < 95 &&
       Math.abs(this.y - OUTLAND_ENTRY.y) < 90;
+    const nearElvenGround = isNearElvenGroundWaystone(this.x, this.y);
+    const nearElvenSummit = isNearElvenAstrolabeConsole(this.x, this.y);
     const vaneNearby = windZones.find(
       (z) =>
         z.push !== 0 &&
@@ -6063,6 +6098,17 @@ class Journey extends Phaser.Scene {
         .setVisible(true)
         .setPosition(OUTLAND_ENTRY.x, OUTLAND_ENTRY.y - 120)
         .setText("F · 返回碎镜长桥");
+    }
+    if (!this.label.visible && nearElvenSummit) {
+      this.label
+        .setVisible(true)
+        .setPosition(ELVEN_SKY_GATE.x, ELVEN_SKY_GATE.platformY - 122)
+        .setText("F · 查验星盘昇空仪（封停中）");
+    } else if (!this.label.visible && nearElvenGround) {
+      this.label
+        .setVisible(true)
+        .setPosition(ELVEN_SKY_GATE.waystoneX, ELVEN_SKY_GATE.groundY - 126)
+        .setText("F · 仰望垂星界关");
     }
     if (!locked && !this.skillPose && this.pressed("F")) {
       if (nearSurfaceRiftGate) {
@@ -6201,6 +6247,35 @@ class Journey extends Phaser.Scene {
       } else if (memory) {
         if (!save.logs.includes(memory.text)) save.logs.push(memory.text);
         toast(memory.text);
+        persist();
+      } else if (nearElvenSummit) {
+        const info = elvenGateInspectionText(save);
+        this.elvenGatePulseAt = now;
+        sfx.play(info.royalResonance ? "victory" : "boon");
+        this.effects.burst(
+          ELVEN_SKY_GATE.x,
+          ELVEN_SKY_GATE.platformY - 62,
+          now,
+          info.royalResonance ? "awaken" : "collect",
+          reduced,
+        );
+        if (!save.logs.includes(info.log)) save.logs.push(info.log);
+        toast(info.body);
+        persist();
+      } else if (nearElvenGround) {
+        this.elvenGazeUntil = now + 2.8;
+        this.elvenGatePulseAt = now;
+        sfx.play("boon");
+        this.effects.burst(
+          ELVEN_SKY_GATE.waystoneX,
+          ELVEN_SKY_GATE.groundY - 64,
+          now,
+          "collect",
+          reduced,
+        );
+        if (!save.logs.includes(ELVEN_GROUND_GAZE_TEXT.log))
+          save.logs.push(ELVEN_GROUND_GAZE_TEXT.log);
+        toast(ELVEN_GROUND_GAZE_TEXT.toast);
         persist();
       }
     }
@@ -7780,6 +7855,12 @@ class Journey extends Phaser.Scene {
       Math.abs(this.vx) < 25 &&
       this.downHoldAt >= 0 &&
       this.clock - this.downHoldAt > 0.22;
+    const gazingElven =
+      !inOutDraw &&
+      this.clock < this.elvenGazeUntil &&
+      Math.abs(this.x - ELVEN_SKY_GATE.x) < 620;
+    const inElvenSummit =
+      !inOutDraw && isInElvenGateSummitZone(this.x, this.y);
     const encounter = this.lockedEncounter
       ? {
           ...encounterBounds(this.lockedEncounter),
@@ -7819,6 +7900,8 @@ class Journey extends Phaser.Scene {
             arena: this.arena,
             encounter,
             lookDown,
+            lookUp: gazingElven ? 780 : inElvenSummit ? 78 : 0,
+            minY: gazingElven || inElvenSummit ? -440 : -120,
           },
       vw,
       vh,
@@ -7865,6 +7948,12 @@ class Journey extends Phaser.Scene {
       {
         elevatorActive: !!save.outlandSeal,
         bossPhase2: !!this.morga?.phase2,
+      },
+      {
+        pulseAge: this.clock - this.elvenGatePulseAt,
+        royalResonance:
+          (save.bestiary["boss:elf-princess"] ?? 0) > 0 ||
+          save.outlandSeal === true,
       },
     );
     this.effects.draw(effectTime, this, reduced);

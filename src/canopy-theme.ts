@@ -521,9 +521,17 @@ export function paintWindchimeCanopySky(c: C) {
   }
 
   // Distant Elven Sovereign Floating Citadel & slender boundary spires (upper tier)
-  drawElvenSpire(c, 380, 225, 58, 128, 0.22);
-  drawElvenSpire(c, 1260, 245, 72, 162, 0.26);
-  drawElvenSpire(c, 815, 185, 42, 92, 0.16);
+  drawElvenSpire(c, 380, 225, 58, 128, 0.28);
+  drawElvenSpire(c, 1260, 245, 76, 174, 0.34);
+  drawElvenSpire(c, 815, 176, 56, 122, 0.24);
+  c.save();
+  c.strokeStyle = "rgba(220,246,255,.16)";
+  c.lineWidth = 1.4;
+  c.beginPath();
+  c.moveTo(220, 200);
+  c.quadraticCurveTo(815, 76, 1410, 220);
+  c.stroke();
+  c.restore();
   for (const [fx, fy] of [
     [380, 275],
     [1260, 310],

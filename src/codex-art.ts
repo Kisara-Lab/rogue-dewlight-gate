@@ -158,6 +158,18 @@ function chronicleSpecimenGraphic(artKey: string, accent: string): string {
         <polygon points="110,124 146,60 74,60" fill="${accent}16" />
         <circle cx="110" cy="74" r="14" stroke="#fff4c4" />
       </g>`;
+    case "elven-sky-gate":
+      return `<g stroke="${accent}" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M90 54V36Q110 18 130 36V54" fill="${accent}22" stroke="#f4dca0" />
+        <path d="M68 54H152L134 68H86Z" fill="#28466088" stroke="#d9eff9" />
+        <line x1="84" y1="54" x2="84" y2="122" stroke="#d9eff9" stroke-width="2.2" />
+        <line x1="136" y1="54" x2="136" y2="122" stroke="#d9eff9" stroke-width="2.2" />
+        <circle cx="110" cy="96" r="16" stroke="#f4dca0" stroke-width="1.9" />
+        <circle cx="110" cy="96" r="8" stroke="${accent}" />
+        <line x1="86" y1="84" x2="100" y2="91" stroke="#7cf0c8" />
+        <line x1="134" y1="84" x2="120" y2="91" stroke="#7cf0c8" />
+        <line x1="72" y1="122" x2="148" y2="122" stroke="#f4dca0" />
+      </g>`;
     case "princess":
       return `<g stroke="${accent}" fill="none" stroke-width="1.8">
         <path d="M60 72Q86 44 104 76M160 72Q134 44 116 76" stroke="#f7b2e0" stroke-width="2" />
@@ -226,6 +238,29 @@ function chronicleSpecimenGraphic(artKey: string, accent: string): string {
         <path d="M56 84Q104 64 146 82Q162 88 172 76" opacity=".85" />
         <path d="M68 104Q108 92 142 104" opacity=".65" />
         <circle cx="110" cy="40" r="5" fill="#fff4c455" />
+      </g>`;
+    case "sivi-mountain":
+      return `<g stroke="${accent}" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M36 116L78 46L106 86L136 36L184 116Z" fill="${accent}16" stroke="#d9eff9" />
+        <path d="M90 116V84Q110 66 130 84V116" fill="#163b3888" stroke="#f4dca0" stroke-width="2" />
+        <path d="M98 30L106 38L114 26L122 38L130 30" stroke="${accent}" stroke-width="1.8" />
+        <circle cx="110" cy="96" r="4" fill="#fff4c4" />
+      </g>`;
+    case "dragon-realm":
+      return `<g stroke="${accent}" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="110" cy="70" r="38" stroke="#f4dca0" stroke-dasharray="5 4" opacity=".82" />
+        <ellipse cx="110" cy="74" rx="18" ry="26" fill="#ff7b4228" stroke="#ffb88c" stroke-width="2" />
+        <path d="M46 76Q72 44 92 64M174 76Q148 44 128 64" stroke="${accent}" stroke-width="2.1" />
+        <path d="M66 114Q110 104 154 114" stroke="#a6e8d4" stroke-width="1.6" />
+        <circle cx="110" cy="68" r="5" fill="#ffe89c" />
+      </g>`;
+    case "sivi-heroes":
+      return `<g stroke="${accent}" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M46 116Q98 92 146 86Q166 84 182 68" stroke="#f4dca0" stroke-width="2.1" />
+        <path d="M128 74L154 34L178 72" stroke="#b9d8ea" opacity=".75" />
+        <line x1="74" y1="30" x2="74" y2="108" stroke="#fff4d6" stroke-width="2" />
+        <path d="M74 32L116 44L74 58Z" fill="${accent}33" stroke="${accent}" />
+        <circle cx="112" cy="88" r="9" fill="#9c426055" stroke="#ff9cb8" />
       </g>`;
     default:
       return `<g stroke="${accent}" fill="none" stroke-width="1.8">
@@ -386,7 +421,7 @@ export function codexSpecimenSvg(entry: CodexEntry): string {
     body = `<path d="M90 116V48L110 28L130 48V116Z" fill="${accent}22" stroke="${accent}" stroke-width="2" />
       <circle cx="110" cy="64" r="9" fill="#fff4c4aa" />
       <path d="M74 116H146" stroke="${accent}" stroke-width="2" />`;
-  } else if (entry.kind === "chronicle") {
+  } else if (entry.kind === "chronicle" || entry.artKey === "elven-sky-gate") {
     body = chronicleSpecimenGraphic(entry.artKey, accent);
   } else {
     body = `<path d="M58 114V66Q58 32 110 32Q162 32 162 66V114" fill="${accent}14" stroke="${accent}" stroke-width="2" />
