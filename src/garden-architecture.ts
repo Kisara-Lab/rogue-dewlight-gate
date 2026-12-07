@@ -329,9 +329,11 @@ export class GardenArchitecture {
   draw(cam: Phaser.Cameras.Scene2D.Camera, title: boolean) {
     const w = cam.width / cam.zoom,
       h = cam.height / cam.zoom;
+    const hideOutland = cam.scrollX >= 38000 && !title;
     this.images.forEach((image) =>
       image.setVisible(
         !title &&
+          !hideOutland &&
           image.x + 500 > cam.scrollX &&
           image.x - 500 < cam.scrollX + w &&
           image.y > cam.scrollY &&

@@ -23,6 +23,9 @@ test("BGM 清单包含全部 12 首曲目且路径与增益合法", () => {
     "p1",
     "p2",
     "e00",
+    "d1",
+    "d2",
+    "db1",
   ];
   assert.deepEqual(Object.keys(BGM_TRACKS).sort(), [...expected].sort());
   for (const id of expected) {
@@ -299,5 +302,39 @@ test("打开晨露博物志时以低音量播放主题曲，且卷六试听仍�
       previewTrack: "p2",
     }),
     { track: "p2", intensity: "enraged", ducked: false },
+  );
+});
+
+test("极渊外域三首专属音轨（d1 / d2 / db1）按区域与 Boss 正确裁决", () => {
+  assert.deepEqual(
+    resolveBgmCue({
+      mode: "play",
+      started: true,
+      region: 1,
+      inEncounter: false,
+      outlandZone: "b1",
+    }),
+    { track: "d1", intensity: "normal", ducked: false },
+  );
+  assert.deepEqual(
+    resolveBgmCue({
+      mode: "play",
+      started: true,
+      region: 1,
+      inEncounter: false,
+      outlandZone: "b2",
+    }),
+    { track: "d2", intensity: "normal", ducked: false },
+  );
+  assert.deepEqual(
+    resolveBgmCue({
+      mode: "play",
+      started: true,
+      region: 1,
+      inEncounter: true,
+      outlandZone: "boss",
+      bossEnraged: true,
+    }),
+    { track: "db1", intensity: "enraged", ducked: false },
   );
 });

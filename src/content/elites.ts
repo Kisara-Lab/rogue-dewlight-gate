@@ -17,7 +17,12 @@ export type EliteKind =
   | "rift-witch"
   | "frost-warden"
   | "chime-sylph"
-  | "prism-weaver";
+  | "prism-weaver"
+  | "abyss-halberdier"
+  | "abyss-imp"
+  | "abyss-arbalest"
+  | "abyss-brute"
+  | "abyss-forgemaster";
 
 export interface EliteSpec {
   kind: EliteKind;
@@ -55,6 +60,11 @@ export const ELITE_KINDS: readonly EliteKind[] = [
   "frost-warden",
   "chime-sylph",
   "prism-weaver",
+  "abyss-halberdier",
+  "abyss-imp",
+  "abyss-arbalest",
+  "abyss-brute",
+  "abyss-forgemaster",
 ];
 
 export const ELITES: Record<EliteKind, EliteSpec> = {
@@ -284,6 +294,72 @@ export const ELITES: Record<EliteKind, EliteSpec> = {
     dropEnergy: 24,
     dropBead: true,
   },
+  "abyss-halberdier": {
+    kind: "abyss-halberdier",
+    name: "渊铁戟兵",
+    summary:
+      "魔王先遣大本营的前锋黑曜甲士，列阵前压后发动长距戟刺，正面举戟格挡轻击并迅速反刺。",
+    weakness:
+      "重斩/战技破防或绕背切入，突刺前摇出现金红闪光时右键精准招架可打出大硬直。",
+    hp: 9,
+    speed: 1.05,
+    cooldown: 0.92,
+    dropEnergy: 12,
+    dropBead: false,
+  },
+  "abyss-imp": {
+    kind: "abyss-imp",
+    name: "裂隙灯翼魔",
+    summary:
+      "游弋在渊铁深井与高架铁桁间的先遣空战斥候，手提窃光黑灯投掷暗蚀火弹并伺机斜掠。",
+    weakness:
+      "火弹可被剑锋弹反回击；空中迎击或 Q/E 升锋追斩可迅速打落。",
+    hp: 7,
+    speed: 1.18,
+    cooldown: 0.9,
+    dropEnergy: 12,
+    dropBead: false,
+  },
+  "abyss-arbalest": {
+    kind: "abyss-arbalest",
+    name: "窃光弩手",
+    summary:
+      "操控黑化折光弩炮的魔王军射手，蓄力红紫瞄准线后射出高速贯通光矢。",
+    weakness:
+      "蓄力红紫瞄准线期间贴身切入，或在光矢临身一瞬右键精准弹反逆穿敌人。",
+    hp: 8,
+    speed: 0.96,
+    cooldown: 0.95,
+    dropEnergy: 14,
+    dropBead: false,
+  },
+  "abyss-brute": {
+    kind: "abyss-brute",
+    name: "铸渊链锤重铠",
+    summary:
+      "拖拽熔铁链锤的要塞重装卫士，蓄力起手自带霸体并轰出贴地熔浆冲击波。",
+    weakness:
+      "高跃跨过熔浆波绕背输出，或抓巨锤下砸前摇右键招架触发失衡硬直。",
+    hp: 15,
+    speed: 0.84,
+    cooldown: 1.04,
+    dropEnergy: 18,
+    dropBead: true,
+  },
+  "abyss-forgemaster": {
+    kind: "abyss-forgemaster",
+    name: "窃光铸司",
+    summary:
+      "极渊工坊的暗蚀督造精英，悬空召唤被黑化的「窃光棱镜」为周边魔军提供暗紫减伤护盾，并不断增幅同伴攻势。",
+    weakness:
+      "优先用剑锋斩碎战场中的「黑化棱镜」触发过载紫金爆裂——反炸周围全部魔军与铸司本体并打出 2.2s 破防硬直！",
+    hp: 16,
+    speed: 1.08,
+    cooldown: 0.9,
+    dropEnergy: 26,
+    dropBead: true,
+    auraRadius: 480,
+  },
 };
 
 export type EliteTier = "classic" | "major" | "legion";
@@ -307,9 +383,18 @@ export function eliteTier(elite?: EliteKind): EliteTier | undefined {
     elite === "rift-witch" ||
     elite === "frost-warden" ||
     elite === "chime-sylph" ||
-    elite === "prism-weaver"
+    elite === "prism-weaver" ||
+    elite === "abyss-forgemaster" ||
+    elite === "abyss-brute"
   ) {
     return "major";
+  }
+  if (
+    elite === "abyss-halberdier" ||
+    elite === "abyss-imp" ||
+    elite === "abyss-arbalest"
+  ) {
+    return "legion";
   }
   return "classic";
 }

@@ -8,6 +8,16 @@ import { BOSSES, type BossId } from "../content/bosses.ts";
 import { ELITES, computeEliteMaxHp } from "../content/elites.ts";
 import { creatureTuning, type Enemy } from "../creature.ts";
 import { encounters, GROUND_Y, platforms } from "../level.ts";
+import {
+  OUTLAND_B1_Y,
+  OUTLAND_B2_Y,
+  OUTLAND_BOSS_ARENA,
+  OUTLAND_SHAFT,
+  outlandWildSpawns,
+  RIFT_GATE_SURFACE,
+} from "../outland-level.ts";
+import type { AbyssPrism } from "./abyss-prisms.ts";
+import { spawnAbyssPrism } from "./abyss-prisms.ts";
 
 export interface PreviewSceneTarget {
   x: number;
@@ -47,6 +57,7 @@ export interface PreviewSceneTarget {
   chimePulses?: ChimePulse[];
   prismMirrors?: PrismMirror[];
   prismBeams?: PrismBeamEffect[];
+  abyssPrisms?: AbyssPrism[];
   enemies: Enemy[];
   bosses: DewGuardian[];
 }
@@ -62,6 +73,9 @@ export interface PreviewSceneOps {
     pose?: string | null,
   ) => void;
   unlockStoneZero: () => void;
+  unlockOutlandGate?: () => void;
+  enterOutland?: (x: number, y: number) => void;
+  spawnMorgaPreview?: (phase2?: boolean) => void;
   resetFraming: () => void;
   renderHud: () => void;
 }
@@ -1874,6 +1888,169 @@ export function applyPreviewScene(
     target.x = 3540;
     target.y = GROUND_Y;
     target.safe = { x: target.x, y: target.y };
+    ops.resetFraming();
+    ops.renderHud();
+    return true;
+  }
+  if (preview === "outland-gate") {
+    ops.startFresh();
+    target.training = false;
+    target.guideEnabled = false;
+    ops.clearToast();
+    ops.unlockOutlandGate?.();
+    target.x = RIFT_GATE_SURFACE.x - 140;
+    target.y = RIFT_GATE_SURFACE.y;
+    target.facing = 1;
+    target.onGround = true;
+    target.vx = 0;
+    target.vy = 0;
+    target.region = 1;
+    target.safe = { x: target.x, y: target.y };
+    target.enemies = [];
+    target.bosses = [];
+    ops.resetFraming();
+    ops.renderHud();
+    return true;
+  }
+  if (
+    preview === "outland-b1" ||
+    preview === "outland-shaft" ||
+    preview === "outland-b2" ||
+    preview === "outland-boss"
+  ) {
+    ops.startFresh();
+    target.training = false;
+    target.guideEnabled = false;
+    ops.clearToast();
+    ops.unlockOutlandGate?.();
+    const qs =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search)
+        : null;
+    const spot = qs?.get("spot");
+    const phase2 = qs?.get("phase") === "2";
+    const px =
+      preview === "outland-shaft"
+        ? OUTLAND_SHAFT.left - 80
+        : preview === "outland-b2"
+          ? 43320
+          : preview === "outland-boss"
+            ? OUTLAND_BOSS_ARENA.right - 220
+            : spot === "forge"
+              ? 42280
+              : 40420;
+    const py =
+      preview === "outland-b2" || preview === "outland-boss"
+        ? OUTLAND_B2_Y
+        : OUTLAND_B1_Y;
+    ops.enterOutland?.(px, py);
+    target.facing = preview === "outland-shaft" || preview === "outland-b1" ? 1 : -1;
+    target.bosses = [];
+    if (preview === "outland-boss") {
+      target.enemies = [];
+      ops.spawnMorgaPreview?.(phase2);
+      if (target.abyssPrisms) {
+        spawnAbyssPrism(target.abyssPrisms, {
+          x: OUTLAND_BOSS_ARENA.bossX + 220,
+          y: OUTLAND_B2_Y,
+          clock: target.clock,
+          source: "morga",
+        });
+      }
+    } else if (preview === "outland-b1" && spot === "forge") {
+      target.freezePreviewAi = true;
+      target.enemies = [
+        {
+          id: "preview-halberdier",
+          x: 42460,
+          y: OUTLAND_B1_Y,
+          home: 42460,
+          floor: OUTLAND_B1_Y,
+          type: 4,
+          hp: 14,
+          maxHp: 14,
+          dir: -1,
+          bound: 0,
+          warn: 0,
+          cool: 999,
+          phase: "patrol",
+          phaseAt: 0,
+          hurtAt: -999,
+          diedAt: -999,
+          attackDir: -1,
+          attackHit: false,
+          gait: 0,
+          minX: 42360,
+          maxX: 42560,
+          elite: "abyss-halberdier",
+          eliteName: ELITES["abyss-halberdier"].name,
+        },
+        {
+          id: "preview-forgemaster",
+          x: 42620,
+          y: OUTLAND_B1_Y - 64,
+          home: 42620,
+          floor: OUTLAND_B1_Y,
+          type: 4,
+          hp: 21,
+          maxHp: 21,
+          dir: -1,
+          bound: 0,
+          warn: 0,
+          cool: 999,
+          phase: "patrol",
+          phaseAt: 0,
+          hurtAt: -999,
+          diedAt: -999,
+          attackDir: -1,
+          attackHit: false,
+          gait: 0,
+          minX: 42500,
+          maxX: 42740,
+          elite: "abyss-forgemaster",
+          eliteName: ELITES["abyss-forgemaster"].name,
+        },
+      ];
+      if (target.abyssPrisms) {
+        spawnAbyssPrism(target.abyssPrisms, {
+          x: 42540,
+          y: OUTLAND_B1_Y,
+          clock: target.clock,
+          source: "forgemaster",
+          ownerId: "preview-forgemaster",
+        });
+      }
+    } else if (preview === "outland-b2") {
+      target.freezePreviewAi = true;
+      target.enemies = outlandWildSpawns
+        .filter((w) => w.y === OUTLAND_B2_Y - 190 || w.y === OUTLAND_B2_Y - 370)
+        .slice(0, 2)
+        .map((w, idx) => ({
+          id: `preview-b2-${idx}`,
+          x: 43120 + idx * 140,
+          y: OUTLAND_B2_Y,
+          home: 43120 + idx * 140,
+          floor: OUTLAND_B2_Y,
+          type: w.type,
+          hp: computeEliteMaxHp(creatureTuning(w).baseHp, w.elite, ops.difficulty, 7),
+          maxHp: computeEliteMaxHp(creatureTuning(w).baseHp, w.elite, ops.difficulty, 7),
+          dir: 1,
+          bound: 0,
+          warn: 0,
+          cool: 999,
+          phase: "patrol" as const,
+          phaseAt: 0,
+          hurtAt: -999,
+          diedAt: -999,
+          attackDir: 1,
+          attackHit: false,
+          gait: 0,
+          minX: 43000,
+          maxX: 43300,
+          elite: idx === 0 ? "abyss-brute" : "abyss-arbalest",
+          eliteName: ELITES[idx === 0 ? "abyss-brute" : "abyss-arbalest"].name,
+        }));
+    }
     ops.resetFraming();
     ops.renderHud();
     return true;

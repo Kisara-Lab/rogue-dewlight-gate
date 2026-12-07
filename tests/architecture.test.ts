@@ -23,6 +23,11 @@ import * as prismMirrors from "../src/game/prism-mirrors.ts";
 import * as canopyTheme from "../src/canopy-theme.ts";
 import * as sanctuaryTheme from "../src/sanctuary-theme.ts";
 import * as earlyGardensTheme from "../src/early-gardens-theme.ts";
+import * as outlandLevel from "../src/outland-level.ts";
+import * as outlandTheme from "../src/outland-theme.ts";
+import * as outlandVanguard from "../src/ai/outland-vanguard.ts";
+import * as abyssPrisms from "../src/game/abyss-prisms.ts";
+import * as morgaBoss from "../src/morga-boss.ts";
 import * as hazards from "../src/game/hazards.ts";
 
 test("SKIN_PARTS 与 PART_PAINTERS 保持 1:1 完整覆盖且无遗漏或冗余", () => {
@@ -31,7 +36,7 @@ test("SKIN_PARTS 与 PART_PAINTERS 保持 1:1 完整覆盖且无遗漏或冗余"
   const missing = [...registryKeys].filter((k) => !painterKeys.has(k));
   const extra = [...painterKeys].filter((k) => !registryKeys.has(k));
 
-  assert.equal(registryKeys.size, 183);
+  assert.equal(registryKeys.size, 213);
   assert.deepEqual(missing, []);
   assert.deepEqual(extra, []);
 });
@@ -65,5 +70,11 @@ test("拆分后的 AI、动作片段与纯数据模块可在纯 Node 环境零 P
   assert.equal(typeof earlyGardensTheme.paintBrookSky, "function");
   assert.equal(typeof earlyGardensTheme.paintMirrorBridgeSky, "function");
   assert.equal(typeof earlyGardensTheme.paintGreenhouseSky, "function");
+  assert.equal(typeof outlandLevel.isInOutland, "function");
+  assert.equal(typeof outlandTheme.paintOutlandB1Sky, "function");
+  assert.equal(typeof outlandTheme.paintOutlandB2Sky, "function");
+  assert.equal(typeof outlandVanguard.tryStartOutlandWindup, "function");
+  assert.equal(typeof abyssPrisms.slashAbyssPrisms, "function");
+  assert.equal(typeof morgaBoss.createMorgaBoss, "function");
   assert.equal(typeof hazards.drawCombatHazards, "function");
 });

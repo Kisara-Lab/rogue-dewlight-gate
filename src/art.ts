@@ -24,6 +24,19 @@ import {
   type VisualTheme,
 } from "./canopy-theme";
 import {
+  drawOutlandStructureAndAtmosphere,
+  outlandPlatformKind,
+  outlandVisualTheme,
+  paintOutlandB1GodRays,
+  paintOutlandB1Midground,
+  paintOutlandB1Sky,
+  paintOutlandB2GodRays,
+  paintOutlandB2Midground,
+  paintOutlandB2Sky,
+  paintOutlandPlatform,
+} from "./outland-theme";
+import { isInOutland, OUTLAND_ORIGIN_X } from "./outland-level";
+import {
   drawSanctuaryLiveAtmosphere,
   paintSanctuaryGodRays,
   paintSanctuaryPlatform,
@@ -186,6 +199,14 @@ function paintGodRays(c: C, region: number) {
     paintGreenhouseGodRays(c);
     return;
   }
+  if (region === 6) {
+    paintOutlandB1GodRays(c);
+    return;
+  }
+  if (region === 7) {
+    paintOutlandB2GodRays(c);
+    return;
+  }
   const tints = [
     ["rgba(255,232,175,.16)", "rgba(182,238,209,.07)"],
     ["rgba(165,232,245,.15)", "rgba(218,186,245,.07)"],
@@ -218,6 +239,8 @@ function paintSky(c: C, region: number) {
     paintWindchimeCanopySky,
     paintBrookSky,
     paintGreenhouseSky,
+    paintOutlandB1Sky,
+    paintOutlandB2Sky,
   ][region](c);
 }
 function paintForest(c: C, region: number) {
@@ -228,6 +251,8 @@ function paintForest(c: C, region: number) {
     paintWindchimeCanopyMidground,
     paintBrookMidground,
     paintGreenhouseMidground,
+    paintOutlandB1Midground,
+    paintOutlandB2Midground,
   ][region](c);
 }
 
@@ -794,6 +819,7 @@ export class ArtDirector {
   private vignette: Phaser.GameObjects.Image;
   private halo: Phaser.GameObjects.Image;
   private air: Phaser.GameObjects.Graphics;
+  private outlandStruct: Phaser.GameObjects.Graphics;
   constructor(
     private scene: Phaser.Scene,
     private platforms: Platform[],
@@ -813,11 +839,12 @@ export class ArtDirector {
     );
     this.contact = scene.add.graphics().setDepth(5);
     this.heroAura = scene.add.graphics().setDepth(6.4);
+    this.outlandStruct = scene.add.graphics().setDepth(-1.5);
     this.air = scene.add
       .graphics()
       .setDepth(-4)
       .setBlendMode(Phaser.BlendModes.ADD);
-    for (let theme = 0; theme < 6; theme++) {
+    for (let theme = 0; theme < 8; theme++) {
       texture(scene, `sky-${theme}`, 1600, 1000, (c) => paintSky(c, theme));
       texture(scene, `forest-${theme}`, 1800, 1000, (c) =>
         paintForest(c, theme),
@@ -923,6 +950,17 @@ export class ArtDirector {
         );
         return;
       }
+      if (p.room === 6 || p.room === 7) {
+        const kind = outlandPlatformKind(p);
+        const key = `ledge-outland-${kind}-${p.w}-${i % 19}`;
+        texture(scene, key, p.w + 4, 260, (c) =>
+          paintOutlandPlatform(c, p.w, (i % 19) * 137 + p.room!, kind),
+        );
+        this.ledges.push(
+          scene.add.image(p.x, p.y - 100, key).setOrigin(0).setDepth(-2),
+        );
+        return;
+      }
       const region = Math.floor((p.room ?? 0) / 2),
         glass = !!p.moving || (region === 1 && p.y < 1000),
         key = `ledge-${region}-${p.w}-${glass}-${i % 19}`;
@@ -978,10 +1016,14 @@ export class ArtDirector {
     inCombat = false,
     visualTheme?: VisualTheme,
     windDir = 1,
+    outlandState?: { elevatorActive: boolean; bossPhase2: boolean },
   ) {
+    const inOutland = !title && isInOutland(pose.x);
     const theme: VisualTheme = title
       ? (region as VisualTheme)
-      : (visualTheme ?? worldXVisualTheme(pose.x));
+      : inOutland
+        ? outlandVisualTheme(pose.x, pose.y)
+        : (visualTheme ?? worldXVisualTheme(pose.x));
     this.dream.draw(cam, pose.clock, theme, reduced, rich);
     this.falls.draw(cam, pose.clock, theme, reduced, title);
     this.architecture.draw(cam, title);
@@ -989,28 +1031,30 @@ export class ArtDirector {
     this.vistas.draw(cam, !title, theme, rich, pose, inCombat);
     this.sanctuaries.forEach((image) =>
       image.setVisible(
-        !title && Math.abs(image.x - pose.x) < cam.width / cam.zoom + 500,
+        !title &&
+          pose.x < OUTLAND_ORIGIN_X - 400 &&
+          Math.abs(image.x - pose.x) < cam.width / cam.zoom + 500,
       ),
     );
     const worldW = width / cam.zoom,
       worldH = height / cam.zoom;
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 8; i++) {
       this.backgrounds[i]
         .setVisible(i === theme)
-        .setPosition(cam.scrollX, cam.scrollY)
-        .setDisplaySize(worldW, worldH);
+        .setPosition(cam.scrollX - 48, cam.scrollY - 48)
+        .setDisplaySize(worldW + 96, worldH + 96);
       this.forest[i]
         .setVisible(i === theme)
-        .setPosition(cam.scrollX, cam.scrollY - worldH * 0.06)
-        .setSize(worldW * 1.2, worldH * 1.15)
+        .setPosition(cam.scrollX - 48, cam.scrollY - worldH * 0.06 - 48)
+        .setSize(worldW * 1.2 + 96, worldH * 1.15 + 96)
         .setScale(1)
         .setTileScale(worldH / 1000)
         .setTilePosition(cam.scrollX * 0.19, cam.scrollY * 0.05);
       const rayPulse = reduced ? 1 : 0.85 + Math.sin(pose.clock * 0.7) * 0.15;
       this.godRays[i]
         .setVisible(i === theme && rich)
-        .setPosition(cam.scrollX, cam.scrollY)
-        .setSize(worldW * 1.1, worldH * 1.05)
+        .setPosition(cam.scrollX - 48, cam.scrollY - 48)
+        .setSize(worldW * 1.1 + 96, worldH * 1.05 + 96)
         .setTileScale(worldH / 1000)
         .setTilePosition(cam.scrollX * 0.12, cam.scrollY * 0.03)
         .setAlpha((inCombat ? 0.25 : 0.72) * rayPulse);
@@ -1141,7 +1185,22 @@ export class ArtDirector {
 
     const air = this.air;
     air.clear();
-    if (!title && theme === 3) {
+    if (inOutland) {
+      drawOutlandStructureAndAtmosphere(
+        this.outlandStruct,
+        air,
+        cam,
+        pose.clock,
+        outlandState?.elevatorActive ?? false,
+        outlandState?.bossPhase2 ?? false,
+        reduced,
+      );
+    } else {
+      this.outlandStruct.clear();
+    }
+    if (inOutland) {
+      // Outland atmosphere & embers handled by drawOutlandStructureAndAtmosphere
+    } else if (!title && theme === 3) {
       drawCanopyLiveAtmosphere(
         air,
         cam,
@@ -1204,8 +1263,8 @@ export class ArtDirector {
       }
     }
     this.vignette
-      .setPosition(cam.scrollX, cam.scrollY)
-      .setDisplaySize(worldW, worldH)
+      .setPosition(cam.scrollX - 48, cam.scrollY - 48)
+      .setDisplaySize(worldW + 96, worldH + 96)
       .setAlpha(title ? 0.7 : 1);
   }
 }

@@ -10,6 +10,7 @@ import { isRiftWitch, witchWindupDuration } from "./ai/rift-witch.ts";
 import { frostWardenWindupDuration, isFrostWarden } from "./ai/frost-warden.ts";
 import { chimeSylphWindupDuration, isChimeSylph } from "./ai/chime-sylph.ts";
 import { isPrismWeaver, prismWeaverWindupDuration } from "./ai/prism-weaver.ts";
+import { isOutlandVanguard, outlandWindupDuration } from "./ai/outland-vanguard.ts";
 import { isMajorOrLegionElite } from "./content/elites.ts";
 import {
   drawElfChanterLinks,
@@ -118,37 +119,39 @@ export class CreatureDirector {
         isRiftWitch(e) ||
         isFrostWarden(e) ||
         isChimeSylph(e) ||
-        isPrismWeaver(e);
-      const variant: SkinVariant =
-        e.elite === "thunder" ||
-        e.elite === "lotus" ||
-        e.elite === "knight" ||
-        e.elite === "elf-shield" ||
-        e.elite === "elf-archer" ||
-        e.elite === "elf-chanter" ||
-        e.elite === "elf-blade" ||
-        e.elite === "rift-sword" ||
-        e.elite === "rift-saber" ||
-        e.elite === "rift-witch" ||
-        e.elite === "frost-warden" ||
-        e.elite === "chime-sylph" ||
-        e.elite === "prism-weaver"
+        isPrismWeaver(e) ||
+        isOutlandVanguard(e);
+      const variant: SkinVariant = isOutlandVanguard(e)
+        ? e.elite
+        : e.elite === "thunder" ||
+            e.elite === "lotus" ||
+            e.elite === "knight" ||
+            e.elite === "elf-shield" ||
+            e.elite === "elf-archer" ||
+            e.elite === "elf-chanter" ||
+            e.elite === "elf-blade" ||
+            e.elite === "rift-sword" ||
+            e.elite === "rift-saber" ||
+            e.elite === "rift-witch" ||
+            e.elite === "frost-warden" ||
+            e.elite === "chime-sylph" ||
+            e.elite === "prism-weaver"
           ? e.elite
           : kind;
       const actorKind: ActorKind =
-        e.elite === "elf-chanter"
+        e.elite === "elf-chanter" || e.elite === "abyss-forgemaster"
           ? "elf-float"
-          : e.elite === "lotus"
+          : e.elite === "lotus" || e.elite === "abyss-arbalest"
             ? "lotus"
-            : e.elite === "knight"
+            : e.elite === "knight" || e.elite === "abyss-brute"
               ? "knight"
               : e.elite === "elf-shield"
                 ? "elf-shield"
                 : isRiftWitch(e)
                   ? "witch"
-                  : isFrostWarden(e)
+                  : isFrostWarden(e) || e.elite === "abyss-halberdier"
                     ? "frost"
-                    : isChimeSylph(e)
+                    : isChimeSylph(e) || e.elite === "abyss-imp"
                       ? "chime"
                       : isPrismWeaver(e)
                         ? "prism"
@@ -514,9 +517,11 @@ export class CreatureDirector {
                       ? (chimeSylphWindupDuration(e) ?? tune.windup)
                       : isPrismWeaver(e)
                         ? (prismWeaverWindupDuration(e) ?? tune.windup)
-                        : isRiftScout(e)
-                          ? (riftScoutWindupDuration(e) ?? tune.windup)
-                          : tune.windup;
+                        : isOutlandVanguard(e)
+                          ? (outlandWindupDuration(e) ?? tune.windup)
+                          : isRiftScout(e)
+                            ? (riftScoutWindupDuration(e) ?? tune.windup)
+                            : tune.windup;
         const p = Math.max(0, Math.min(1, 1 - e.warn / windupDur)),
           dir = e.attackDir;
         const witchSpell = e.witchSpell ?? "fireball";
@@ -524,10 +529,11 @@ export class CreatureDirector {
         const chimeSkill = e.chimeSkill ?? "dive";
         const prismSkill = e.prismSkill ?? "beam";
         const unparryable =
-          (tune.attackMode === "slam" && e.elite !== "knight") ||
+          (tune.attackMode === "slam" && e.elite !== "knight" && e.elite !== "abyss-brute") ||
           tune.attackMode === "explode" ||
           knightSnare ||
           isRiftWitch(e) ||
+          (isOutlandVanguard(e) && e.outlandSkill === "prism") ||
           (isPrismWeaver(e) && prismSkill !== "beam") ||
           (isFrostWarden(e) &&
             (frostSkill === "slam" || frostSkill === "pillar")) ||
@@ -816,6 +822,39 @@ export class CreatureDirector {
           } else {
             g.lineStyle(2.2, 0x9ef2ff, 0.8);
             g.strokeCircle(e.x, e.y - 32, 20 * (1 - p) + 12);
+          }
+        } else if (isOutlandVanguard(e)) {
+          if (e.outlandSkill === "snipe" || e.outlandSkill === "firebolt") {
+            const sx = e.x + dir * 24;
+            const sy = e.y - 38;
+            const tx = e.outlandAimX ?? e.x + dir * 320;
+            const ty = e.outlandAimY ?? e.y - 34;
+            g.lineStyle(
+              e.outlandSkill === "snipe" ? 2.4 : 1.8,
+              e.outlandSkill === "snipe" ? 0xf28aff : 0xff7054,
+              0.55 + p * 0.4,
+            );
+            g.lineBetween(sx, sy, tx, ty);
+            g.fillStyle(0xffc4ec, 0.9);
+            g.fillCircle(sx, sy, 4 + p * 4);
+          } else if (e.outlandSkill === "slam") {
+            g.fillStyle(0xff5a54, 0.12 + p * 0.2);
+            g.fillEllipse(e.x, e.floor - 2, 260 * p, 24);
+            g.lineStyle(2.4, 0xff9268, 0.72 + p * 0.25);
+            g.strokeEllipse(e.x, e.floor - 2, 260, 24);
+          } else if (e.outlandSkill === "prism") {
+            g.lineStyle(2, 0xd984ff, 0.65 + p * 0.3);
+            g.strokeCircle(e.outlandAimX ?? e.x + dir * 95, e.floor - 54, 24 * p + 8);
+          } else {
+            g.fillStyle(0xe94fa8, 0.14 + p * 0.16);
+            g.fillTriangle(
+              e.x,
+              e.y - 22,
+              e.x + dir * 124,
+              e.y - 42,
+              e.x + dir * 124,
+              e.y + 4,
+            );
           }
         } else if (tune.attackMode === "ranged") {
           g.lineStyle(1.8, 0xffe999, 0.48 + p * 0.45);

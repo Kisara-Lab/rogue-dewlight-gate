@@ -762,6 +762,40 @@ export const CHRONICLE_SPECS: readonly ChronicleSpec[] = [
       "garden:2",
     ],
   },
+  {
+    id: "chronicle:abyssal-vanguard",
+    artKey: "abyssal-forge",
+    title: "极渊锻炉与魔王先遣大本营",
+    subtitle: "OUTLAND FORTRESS · 潜藏在碎镜长桥地底的双层立体魔工要塞",
+    tag: "LORE 18",
+    accent: "#e870d8",
+    faction: "魔王军 · 极渊先遣外域",
+    summary:
+      "顺着第二幕「碎镜长桥」崩碎后渗出的暗蚀裂隙深入地底，便是魔王尚未来临前先行立下的黑曜渊铁外域大本营——由上层「渊铁前哨」、千尺垂直「渊铁深井」与下层「极渊铸心殿」组成。",
+    tactics:
+      "在碎镜长桥击败维尔与鸦影后原地撕开隐蔽裂隙门即可踏入；穿过 B1 钢架防线并沿右侧渊铁深井垂直下潜 1200px 进入 B2 铸心殿，斩碎「黑化棱镜」与「暗蚀炉晶」反噬炉心。",
+    lore: "断桥之上是静止的清晨，断桥之下的千尺岩窟里，渊铁熔炉却早已轰鸣了百年。",
+    chronicle: [
+      "依据《碎镜长桥 · 渊铁密令残片》记载，魔王并未亲征晨露之门，而是命其先遣元帅兼铸造总管「烬渊铸主 · 莫尔加」于碎镜断谷正下方的极渊岩窟中建起双层前哨锻炉。一方面拆解窃取长桥折光琉璃改铸「窃光镜塔」，另一方面日夜锻造渊铁戟兵、灯翼魔与窃光弩手。",
+      "莫尔加不仅亲手锻造了维尔与鸦影这对潜入长桥的双生斥候，更将整座地下二层铸心殿悬吊在千尺黑铁锁链之上。唯有顺着深井垂直下潜、击溃其魔军阵线并震碎其护身链锤与暗蚀炉晶，方能彻底切断极渊渗向晨露庭院的根源。",
+    ],
+    quote: {
+      text: "若连表层的微光都敢顺着裂隙窥伺，那便让我的铁砧先碾碎他们的剑脊。",
+      source: "《极渊铸心殿 · 铁铭》",
+    },
+    stats: [
+      { label: "立体纵深", value: "B1 → 1200px 深井 → B2", pct: 100, tone: "violet" },
+      { label: "镇殿元帅", value: "烬渊铸主 · 莫尔加", pct: 100, tone: "ember" },
+      { label: "外域遗物", value: "极渊锻印（战技暗蚀火光）", pct: 96, tone: "gold" },
+    ],
+    relatedIds: [
+      "boss:morga",
+      "outland:b1",
+      "outland:b2",
+      "chronicle:demon-scouts",
+      "garden:2",
+    ],
+  },
 ];
 
 /** 卷一 · 6 种基础敌影深度世界观 */
@@ -1088,10 +1122,68 @@ export const ELITE_DEEP_LORE: Record<EliteKind, LoreSupplement> = {
       "garden:2",
     ],
   },
+  "abyss-halberdier": {
+    faction: "魔王先遣军 · 渊铁前卫",
+    chronicle: [
+      "由莫尔加亲手在地下熔炉淬火锻甲的渊铁戟兵，身披黑曜重铠、执长柄月牙战戟列阵守望 B1 钢架廊道。它们能正面架戟格挡匆忙劈来的轻剑。",
+    ],
+    quote: {
+      text: "渊铁只认重击与正道破防，浮躁的快剑只会震麻自己的腕骨。",
+      source: "《极渊军械簿 · 戟卫篇》",
+    },
+    extraRelated: ["chronicle:abyssal-vanguard", "outland:b1"],
+  },
+  "abyss-imp": {
+    faction: "魔王先遣军 · 竖井斥候",
+    chronicle: [
+      "生着蝠翼与熔金双角的裂隙灯翼魔，专司巡逻 B1 高架与千尺渊铁深井。手提的黑灯里燃着从碎镜长桥窃来的扭曲余烬，能不断抛掷暗蚀火弹阻截下潜旅者。",
+    ],
+    quote: {
+      text: "井壁的风在往下吹，而提灯的影魔总在半空截住你的坠势。",
+      source: "《极渊军械簿 · 翼魔篇》",
+    },
+    extraRelated: ["chronicle:abyssal-vanguard", "outland:b1", "outland:b2"],
+  },
+  "abyss-arbalest": {
+    faction: "魔王先遣军 · 窃光重弩",
+    chronicle: [
+      "窃光弩手将掠夺自长桥的黑化折光棱镜嵌入黑铁重弩，可在百步之外拉出紫红瞄准激光，随后击发极具穿透力的暗蚀光矢。",
+    ],
+    quote: {
+      text: "看见那道红紫瞄准线亮起时，别背身逃跑——迎面一记弹反正好能穿回它自己的胸甲。",
+      source: "《极渊防线手记》",
+    },
+    extraRelated: ["chronicle:abyssal-vanguard", "outland:b1", "outland:b2"],
+  },
+  "abyss-brute": {
+    faction: "魔王先遣军 · 熔铁重装",
+    chronicle: [
+      "体型魁梧的铸渊链锤重铠在胸腔嵌有小型熔炉，蓄力高举巨锤时自带不可撼动的霸体，一旦砸实地面便会向两侧掀起炽烈熔浆地波。",
+    ],
+    quote: {
+      text: "锤风落定前别贪最后一刀——腾空越过火浪或精准弹开巨锤，才是对付这头铁兽的正解。",
+      source: "《极渊防线手记》",
+    },
+    extraRelated: ["chronicle:abyssal-vanguard", "outland:b2"],
+  },
+  "abyss-forgemaster": {
+    faction: "魔王先遣军 · 极渊督造精英",
+    chronicle: [
+      "浮空吟唱的窃光铸司是大本营阵线真正的枢纽。它们能凌空凝出「黑化棱镜」，源源不断向周围魔军输送暗紫护盾，逼迫闯入者陷入苦战；然而黑棱镜本身极其脆弱，只需一剑斩碎便可触发整场过载反炸。",
+    ],
+    quote: {
+      text: "先斩碎悬在半空的那颗黑棱镜，整支先遣防线便会在自己的炉火里坍塌。",
+      source: "《极渊防线手记 · 破阵条》",
+    },
+    extraRelated: ["chronicle:abyssal-vanguard", "boss:morga"],
+  },
 };
 
 /** 卷二 · 4 守关者 + 晨星王女深度人物志 */
-export const BOSS_DEEP_LORE: Record<BossId | "elf-princess", LoreSupplement> = {
+export const BOSS_DEEP_LORE: Record<
+  BossId | "elf-princess" | "morga",
+  LoreSupplement
+> = {
   "dew-crown": {
     faction: "原初庭院 · 第一幕守关冠冕",
     chronicle: [
@@ -1155,7 +1247,21 @@ export const BOSS_DEEP_LORE: Record<BossId | "elf-princess", LoreSupplement> = {
       "chronicle:elven-sovereign",
     ],
   },
+  morga: {
+    faction: "魔王军 · 极渊先遣元帅",
+    chronicle: [
+      "「烬渊铸主 · 莫尔加」是维尔与鸦影的锻造之父，也是坐镇极渊铸心殿的最高指挥官。他身披黑曜熔金重铠，双肩牵系直通岩顶的粗重铁链，一手抡动焚炉巨锤、一手驾驭裂隙地火。",
+      "半血之后莫尔加会拉裂主炉盖进入「裂隙熔核暴走」，跃空甩链重劈并横扫黑镜光束；唯有用右键招架断链、或挥剑斩爆场中凝结的「暗蚀炉晶」反噬炉心，方能击溃这位大本营之主并夺取「极渊锻印」。",
+    ],
+    quote: {
+      text: "铁链绷直之时就是整座炉心最炽热的时刻——敢不敢接住我的重锤，由你的剑来回答。",
+      source: "烬渊铸主 · 莫尔加",
+    },
+    extraRelated: ["chronicle:abyssal-vanguard", "chronicle:demon-scouts", "outland:b2"],
+  },
 };
+
+export const BOSS_EXTENDED_LORE = BOSS_DEEP_LORE;
 
 /** 卷三 · 12 项祝福独立背景（彻底替换原通用模板） */
 export const BOON_DEEP_LORE: Record<BoonId, LoreSupplement> = {
@@ -1752,5 +1858,38 @@ export const TRACK_DEEP_LORE: Record<BgmTrackId, LoreSupplement> = {
       source: "《庭院留声机 · 尾声》",
     },
     extraRelated: ["chronicle:dawn-chronology"],
+  },
+  d1: {
+    faction: "外域原声 · 地下一层渊铁前哨",
+    chronicle: [
+      "为《极渊外域 · 渊铁前哨》预留的独立专属音轨槽位。正式谱曲音频尚未放入前采用静默安全占位，确保不混入表层轻柔花庭曲风。",
+    ],
+    quote: {
+      text: "深锁门后的铁链声，先在无声的黑暗里回响。",
+      source: "《外域音律预留手记》",
+    },
+    extraRelated: ["outland:b1", "chronicle:abyssal-vanguard"],
+  },
+  d2: {
+    faction: "外域原声 · 地下二层极渊铸心殿",
+    chronicle: [
+      "为《极渊外域 · 极渊铸心殿》预留的独立专属音轨槽位。沿渊铁深井坠入千尺熔炉后自动切换至此轨，静待日后重低音工业交响谱曲入库。",
+    ],
+    quote: {
+      text: "炉心沸腾前的寂静，同样能压得人喘不过气。",
+      source: "《外域音律预留手记》",
+    },
+    extraRelated: ["outland:b2", "chronicle:abyssal-vanguard"],
+  },
+  db1: {
+    faction: "外域原声 · 烬渊铸主决战",
+    chronicle: [
+      "为地下二层镇殿 Boss《烬渊铸主 · 莫尔加》预留的独立决斗战曲轨位，二阶段「裂隙熔核暴走」亦会推升强度增益，放入同名 MP3 后零代码生效。",
+    ],
+    quote: {
+      text: "千锤百炼之声，只待真正的锻炉战歌奏响。",
+      source: "《外域音律预留手记》",
+    },
+    extraRelated: ["boss:morga", "outland:b2"],
   },
 };

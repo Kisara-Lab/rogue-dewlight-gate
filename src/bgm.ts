@@ -13,7 +13,10 @@ export type BgmTrackId =
   | "b4"
   | "p1"
   | "p2"
-  | "e00";
+  | "e00"
+  | "d1"
+  | "d2"
+  | "db1";
 
 export type BgmIntensity = "normal" | "enraged";
 
@@ -33,6 +36,7 @@ export interface BgmContext {
   started: boolean;
   region: number;
   inEncounter: boolean;
+  outlandZone?: "b1" | "b2" | "boss";
   bossId?: BossId;
   bossPhase?: BossPhase;
   bossEnraged?: boolean;
@@ -180,6 +184,34 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackMeta> = {
     fadeOut: 1.2,
     loop: true,
   },
+  d1: {
+    id: "d1",
+    title: "渊铁前哨（待谱曲占位）",
+    src: "./audio/bgm/d1-abyssal-outpost.mp3",
+    baseGain: 0.76,
+    fadeIn: 0.9,
+    fadeOut: 0.9,
+    loop: true,
+  },
+  d2: {
+    id: "d2",
+    title: "极渊铸心殿（待谱曲占位）",
+    src: "./audio/bgm/d2-abyssal-foundry.mp3",
+    baseGain: 0.78,
+    fadeIn: 0.9,
+    fadeOut: 0.9,
+    loop: true,
+  },
+  db1: {
+    id: "db1",
+    title: "烬渊铸主 · 莫尔加（待谱曲占位）",
+    src: "./audio/bgm/db1-forge-lord-morga.mp3",
+    baseGain: 0.88,
+    enragedGain: 0.98,
+    fadeIn: 0.35,
+    fadeOut: 1.0,
+    loop: true,
+  },
 };
 
 const BOSS_TRACK_MAP: Record<BossId, BgmTrackId> = {
@@ -228,6 +260,19 @@ export function resolveBgmCue(ctx: BgmContext): BgmCue {
       intensity: ctx.princessMode === "phase2" ? "enraged" : "normal",
       ducked,
     };
+  }
+  if (ctx.outlandZone === "boss") {
+    return {
+      track: "db1",
+      intensity: ctx.bossEnraged ? "enraged" : "normal",
+      ducked,
+    };
+  }
+  if (ctx.outlandZone === "b2") {
+    return { track: "d2", intensity: "normal", ducked };
+  }
+  if (ctx.outlandZone === "b1") {
+    return { track: "d1", intensity: "normal", ducked };
   }
   if (
     ctx.bossId &&

@@ -47,6 +47,7 @@ export class JourneyCamera {
     worldWidth: number,
     floor: number,
     reduced: boolean,
+    minX = 0,
   ) {
     const dt = Math.min(0.05, Math.max(0, p.clock - this.clock));
     const viewport = `${width}/${height}/${baseZoom}`;
@@ -170,7 +171,7 @@ export class JourneyCamera {
       }
       this.y += dy;
     }
-    this.x = Math.max(0, Math.min(Math.max(0, worldWidth - w), this.x));
+    this.x = Math.max(minX, Math.min(Math.max(minX, worldWidth - w), this.x));
     this.y = Math.max(-120, Math.min(Math.max(-120, floor + 290 - h), this.y));
     this.clock = p.clock;
     this.viewport = viewport;

@@ -266,7 +266,20 @@ export interface Enemy {
   prismTargetY?: number;
   prismBlinkFromX?: number;
   prismBlinkAt?: number;
+  /** Outland Demon Vanguard combat telemetry. */
+  outlandSkill?: OutlandVanguardSkill;
+  outlandPrismCooldown?: number;
+  outlandStaggerUntil?: number;
+  outlandAimX?: number;
+  outlandAimY?: number;
 }
+
+export type OutlandVanguardSkill =
+  | "thrust"
+  | "firebolt"
+  | "snipe"
+  | "slam"
+  | "prism";
 
 export type PrismWeaverSkill = "deploy" | "beam" | "blink";
 
@@ -551,6 +564,36 @@ export type CreatureEvent =
       toX: number;
       y: number;
       floor: number;
+    }
+  | {
+      kind: "abyss-fireball";
+      enemy: Enemy;
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+    }
+  | {
+      kind: "abyss-bolt";
+      enemy: Enemy;
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+    }
+  | {
+      kind: "abyss-magma-wave";
+      enemy: Enemy;
+      x: number;
+      y: number;
+      dir: number;
+      radius: number;
+    }
+  | {
+      kind: "abyss-prism-summon";
+      enemy: Enemy;
+      x: number;
+      floor: number;
     };
 
 export function creatureTuning(e: {
@@ -584,6 +627,51 @@ export function creatureTuning(e: {
           sightHeight: 320,
           strikeHeight: 240,
           band: [210, 410] as const,
+        }
+      : {}),
+    ...(e.elite === "abyss-halberdier"
+      ? {
+          attackMode: "melee" as const,
+          strikeRange: 122,
+          band: [55, 112] as const,
+        }
+      : {}),
+    ...(e.elite === "abyss-imp"
+      ? {
+          flying: true,
+          hover: 88,
+          attackMode: "ranged" as const,
+          sight: Math.max(base.sight, 560),
+          sightHeight: 340,
+          strikeHeight: 260,
+          band: [130, 310] as const,
+        }
+      : {}),
+    ...(e.elite === "abyss-arbalest"
+      ? {
+          attackMode: "ranged" as const,
+          sight: Math.max(base.sight, 640),
+          sightHeight: 240,
+          strikeRange: 520,
+          band: [230, 420] as const,
+        }
+      : {}),
+    ...(e.elite === "abyss-brute"
+      ? {
+          attackMode: "slam" as const,
+          superArmorOnWindup: true,
+          strikeRange: 132,
+          band: [65, 118] as const,
+        }
+      : {}),
+    ...(e.elite === "abyss-forgemaster"
+      ? {
+          flying: true,
+          hover: 64,
+          attackMode: "ranged" as const,
+          sight: Math.max(base.sight, 600),
+          sightHeight: 280,
+          band: [200, 390] as const,
         }
       : {}),
     walk: base.walk * spec.speed,

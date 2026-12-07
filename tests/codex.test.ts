@@ -10,13 +10,13 @@ import {
 import { renderCodexBody } from "../src/codex-ui.ts";
 import { fresh } from "../src/state.ts";
 
-test("晨露博物志生成 7 大卷宗共 95 篇独立词条且关联索引零断链", () => {
+test("晨露博物志生成 7 大卷宗共 107 篇独立词条且关联索引零断链", () => {
   assert.equal(CODEX_CATEGORIES.length, 7);
   const entries = buildCodexEntries(fresh(), { started: true });
-  assert.equal(entries.length, 95);
+  assert.equal(entries.length, 107);
 
   const ids = new Set(entries.map((e) => e.id));
-  assert.equal(ids.size, 95);
+  assert.equal(ids.size, 107);
 
   const counts = Object.fromEntries(
     CODEX_CATEGORIES.map((c) => [
@@ -26,12 +26,12 @@ test("晨露博物志生成 7 大卷宗共 95 篇独立词条且关联索引零�
   );
   assert.deepEqual(counts, {
     creatures: 6,
-    bosses: 23,
+    bosses: 29,
     boons: 18,
     skills: 10,
-    world: 9,
-    music: 12,
-    chronicles: 17,
+    world: 11,
+    music: 15,
+    chronicles: 18,
   });
 
   const p1 = entries.find((e) => e.id === "bgm:p1");
@@ -147,8 +147,8 @@ test("百科检索、仅看已解锁筛选与全书完成度计算准确", () =>
 
   const comp = codexCompletion(s);
   assert.equal(comp.unlocked, 11);
-  assert.equal(comp.total, 73);
-  assert.equal(comp.pct, Math.round((11 / 73) * 100));
+  assert.equal(comp.total, 78);
+  assert.equal(comp.pct, Math.round((11 / 78) * 100));
 });
 
 test("百科原声试听正确覆写 BGM 裁决并支持清零恢复", () => {
@@ -270,6 +270,11 @@ test("全书 87 篇词条具备独立世界观考据、阵营归属与典籍引�
   assert.ok(demonHits.some((e) => e.id === "chronicle:demon-scouts"));
   assert.ok(demonHits.some((e) => e.id === "elite:rift-sword"));
   assert.ok(demonHits.some((e) => e.id === "elite:rift-saber"));
+  assert.ok(demonHits.some((e) => e.id === "boss:morga"));
+  assert.ok(demonHits.some((e) => e.id === "chronicle:abyssal-vanguard"));
+  const morgaHits = filterCodexEntries(entries, { query: "莫尔加" });
+  assert.ok(morgaHits.some((e) => e.id === "boss:morga"));
+  assert.ok(morgaHits.some((e) => e.id === "outland:b2"));
 
   const renderedChronicle = renderCodexBody(
     entries,

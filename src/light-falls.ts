@@ -19,8 +19,10 @@ export class LightFalls {
       "182,232,242",
       "150,236,214",
       "186,238,212",
+      "196,86,214",
+      "255,104,110",
     ];
-    for (let theme = 0; theme < 6; theme++) {
+    for (let theme = 0; theme < 8; theme++) {
       const texture = scene.textures.createCanvas(
         `light-fall-${theme}`,
         160,
@@ -112,9 +114,16 @@ export class LightFalls {
       for (let n = 0; n < 4; n++) {
         const progress = (t * 0.12 + n * 0.25 + fall.phase * 0.13) % 1;
         this.beads.fillStyle(
-          [0xc5e9d4, 0xc9e0ff, 0xffe3b0, 0xdaf4ff, 0xaef7e2, 0xd4f7dd][
-            region
-          ] ?? 0xc5e9d4,
+          [
+            0xc5e9d4,
+            0xc9e0ff,
+            0xffe3b0,
+            0xdaf4ff,
+            0xaef7e2,
+            0xd4f7dd,
+            0xd984ff,
+            0xff8478,
+          ][region] ?? 0xc5e9d4,
           Math.sin(progress * Math.PI) * 0.4,
         );
         this.beads.fillEllipse(

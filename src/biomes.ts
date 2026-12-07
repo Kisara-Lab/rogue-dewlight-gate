@@ -17,6 +17,12 @@ import {
   paintMirrorBridgeVista,
   paintPorchVista,
 } from "./early-gardens-theme";
+import {
+  paintOutlandB1Foreground,
+  paintOutlandB1Vista,
+  paintOutlandB2Foreground,
+  paintOutlandB2Vista,
+} from "./outland-theme";
 type C = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
 function gradient(
@@ -365,6 +371,14 @@ function paintVista(c: C, room: number) {
     paintSanctuaryVista(c);
     return;
   }
+  if (room === 6) {
+    paintOutlandB1Vista(c);
+    return;
+  }
+  if (room === 7) {
+    paintOutlandB2Vista(c);
+    return;
+  }
   c.translate(500, 820);
   const region = Math.floor(room / 2),
     second = room % 2 === 1;
@@ -514,13 +528,15 @@ export class GardenVistas {
   private images: Phaser.GameObjects.Image[] = [];
   private frames: Phaser.GameObjects.Image[] = [];
   constructor(scene: Phaser.Scene) {
-    for (let theme = 0; theme < 6; theme++) {
+    for (let theme = 0; theme < 8; theme++) {
       const key = `near-garden-${theme}`,
         t = scene.textures.createCanvas(key, 1000, 700)!;
       if (theme === 3) paintWindchimeCanopyForeground(t.context);
       else if (theme === 2) paintSanctuaryForeground(t.context);
       else if (theme === 4) paintBrookForeground(t.context);
       else if (theme === 5) paintGreenhouseForeground(t.context);
+      else if (theme === 6) paintOutlandB1Foreground(t.context);
+      else if (theme === 7) paintOutlandB2Foreground(t.context);
       else paintForeground(t.context, theme);
       t.refresh();
       this.frames.push(scene.add.image(0, 0, key).setOrigin(0).setDepth(13));
@@ -539,6 +555,25 @@ export class GardenVistas {
             .setAlpha(n ? 0.64 : 0.82)
             .setDepth(-11),
         );
+    }
+    for (const [room, xs, y] of [
+      [6, [41550, 43350], 1090],
+      [7, [41300, 43150], 2290],
+    ] as const) {
+      const key = `garden-vista-${room}`,
+        t = scene.textures.createCanvas(key, 1000, 900)!;
+      paintVista(t.context, room);
+      t.refresh();
+      xs.forEach((vx, n) =>
+        this.images.push(
+          scene.add
+            .image(vx, y, key)
+            .setOrigin(0.5, 1)
+            .setScale(n ? 0.86 : 1.02)
+            .setAlpha(0.84)
+            .setDepth(-11),
+        ),
+      );
     }
   }
   draw(

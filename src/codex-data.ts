@@ -73,7 +73,7 @@ export const CODEX_CATEGORIES: readonly CodexCategoryMeta[] = [
     id: "bosses",
     numeral: "卷二",
     title: "精英与守关者",
-    subtitle: "18 种精英与五位首领对策",
+    subtitle: "23 种精英与六位首领对策",
   },
   {
     id: "boons",
@@ -91,19 +91,19 @@ export const CODEX_CATEGORIES: readonly CodexCategoryMeta[] = [
     id: "world",
     numeral: "卷五",
     title: "六园风物志",
-    subtitle: "六座庭院地貌、评级与三座石碑",
+    subtitle: "六座庭院、极渊双层外域与三座石碑",
   },
   {
     id: "music",
     numeral: "卷六",
     title: "庭院原声鉴赏",
-    subtitle: "12 首原创配乐 · 支持卷内即时试听",
+    subtitle: "15 首原创与占位配乐 · 支持卷内即时试听",
   },
   {
     id: "chronicles",
     numeral: "卷七",
     title: "纪元与阵营志",
-    subtitle: "17 篇世界起源、阵营与器物考据",
+    subtitle: "18 篇世界起源、阵营与外域考据",
   },
 ];
 
@@ -290,6 +290,31 @@ const ELITE_META: Record<
     accent: "#ffe48a",
     lore: "校准「碎镜长桥」晨曦倾角的旧园丁光学遗构；贴身会被「折光瞬步」拉开，唯有挥剑反转浮空折光镜打出单镜 2 伤/双镜 4 伤回光激光，或右键极限弹光逆穿破核。",
     related: ["skill:parry", "skill:combo", "garden:2"],
+  },
+  "abyss-halberdier": {
+    accent: "#e94fa8",
+    lore: "魔王先遣军重甲长戟兵，正面立戟格挡轻击并以长距突刺压阵；重击或绕背破防，亦可抓取突刺前摇招架。",
+    related: ["outland:b1", "skill:parry", "chronicle:abyssal-vanguard"],
+  },
+  "abyss-imp": {
+    accent: "#ff6848",
+    lore: "常驻渊铁深井与高架铁梁的空战翼魔，提暗蚀提灯抛投可弹反紫红火弹，借立体链台与升锋追击击落。",
+    related: ["outland:b1", "outland:b2", "skill:aerial"],
+  },
+  "abyss-arbalest": {
+    accent: "#d984ff",
+    lore: "拆解黑化棱镜装配的渊铁重弩手，蓄力红紫瞄准线射出高速光矢；迎锋右键精准招架即可将光矢逆穿敌阵。",
+    related: ["outland:b1", "outland:b2", "skill:parry"],
+  },
+  "abyss-brute": {
+    accent: "#ff7a54",
+    lore: "拖拽熔铁链锤的要塞重装卫士，霸体砸地掀出双道熔浆地波，抓起锤前摇招架或高跃绕背皆可破敌。",
+    related: ["outland:b2", "skill:aerial", "boss:morga"],
+  },
+  "abyss-forgemaster": {
+    accent: "#ffb3f6",
+    lore: "暗蚀工坊督造祭司，悬空凝出「黑化棱镜」给周围魔军叠盾增幅；挥剑斩碎黑化棱镜即可触发紫金过载爆裂反炸全军。",
+    related: ["outland:b1", "outland:b2", "boss:morga"],
   },
 };
 
@@ -511,6 +536,24 @@ const TRACK_DETAILS: Record<
     cue: "结局 · 击败终末守卫后触发",
     palette: "卸下全部打击乐，仅剩温暖独奏钢琴与室内弦乐四重奏。",
     lore: "回收第一首《晨露门廊》与主题旋律，宣告清晨终于真正醒来。",
+  },
+  d1: {
+    bpm: 112,
+    cue: "外域 B1 · 渊铁前哨探索（占位）",
+    palette: "预留给重铁打击乐、低沉弦乐与窃光嗡鸣的专属地下前哨音轨。",
+    lore: "目前由合法静默音频安全占位，放入同名 MP3 文件即可直接生效。",
+  },
+  d2: {
+    bpm: 120,
+    cue: "外域 B2 · 极渊铸心殿（占位）",
+    palette: "预留给深层熔炉工业轰鸣与铜管暗涌的专属音轨。",
+    lore: "沿渊铁深井垂直下潜至地下二层时自动接管播放。",
+  },
+  db1: {
+    bpm: 146,
+    cue: "外域 Boss · 烬渊铸主莫尔加（占位）",
+    palette: "预留给沉重链锤交响与裂隙熔核暴走二阶段的专属 Boss 战曲。",
+    lore: "放入 db1-forge-lord-morga.mp3 即可立即唤醒完整战歌。",
   },
 };
 
@@ -873,6 +916,45 @@ export function buildCodexEntries(
         ]),
       },
       BOSS_DEEP_LORE["elf-princess"],
+    ),
+  );
+
+  entries.push(
+    enrichEntry(
+      {
+        id: "boss:morga",
+        category: "bosses",
+        kind: "boss",
+        artKey: "morga",
+        title: "烬渊铸主 · 莫尔加",
+        subtitle: "FORGE LORD MORGA · 极渊外域地下二层镇殿 Boss",
+        tag: "OUTLAND BOSS",
+        accent: "#ff704d",
+        unlocked: (save.bestiary["boss:morga"] ?? 0) > 0 || save.outlandSeal === true,
+        owned: save.outlandSeal === true,
+        count: save.bestiary["boss:morga"] ?? (save.outlandSeal ? 1 : 0),
+        summary:
+          "坐镇地下二层「极渊铸心殿」的魔王先遣元帅与维尔/鸦影之父。双肩悬链连接岩顶，以渊铁链锤砸地熔脉火浪、大范围断链横扫与二阶段「裂隙熔核暴走」压迫全殿。",
+        tactics:
+          "链锤横扫出现金色闪光时右键精准招架触发「断链破核」2.6 秒大硬直；挥剑斩碎其召出的「暗蚀炉晶」触发 10 点过载反噬并强断扫射光束，高跃链台亦可规避光束。",
+        lore: "莫尔加守候在长桥下方千尺的铁砧前，直到你带着表层的剑光垂直破门而入。",
+        stats: [
+          { label: "普通 / 挑战", value: "90 / 120 HP", pct: 92, tone: "ember" },
+          { label: "二阶段暴走", value: "裂隙熔核 + 扫射光束", pct: 100, tone: "violet" },
+          { label: "破核要诀", value: "招架断链 / 斩晶反噬", pct: 95, tone: "gold" },
+        ],
+        relatedIds: ["outland:b2", "elite:abyss-forgemaster", "bgm:db1", "skill:parry"],
+        searchText: buildSearchText([
+          "烬渊铸主",
+          "莫尔加",
+          "Morga",
+          "极渊",
+          "魔王先遣",
+          "地下二层",
+          "铸心殿",
+        ]),
+      },
+      BOSS_DEEP_LORE.morga,
     ),
   );
 
@@ -1416,6 +1498,77 @@ export function buildCodexEntries(
     );
   });
 
+  entries.push(
+    {
+      id: "outland:b1",
+      category: "world",
+      kind: "garden",
+      artKey: "outland-b1",
+      title: "B1 · 渊铁前哨",
+      subtitle: "OUTLAND LEVEL 1 · 魔王先遣外域上层要塞",
+      tag: "OUTLAND B1",
+      accent: "#d984ff",
+      unlocked: save.outlandGateUnlocked === true || save.outlandSeal === true,
+      owned: save.outlandGateUnlocked === true,
+      summary:
+        "于「碎镜长桥」击败暗渊双斥候后撕开裂隙门踏入的地下一层魔工要塞，铺设多层铆钉钢架、黑化窃光镜塔，右侧连通千尺垂直「渊铁深井」。",
+      tactics:
+        "入口常驻可随时退回碎镜长桥的归返锚点；向右清剿渊铁戟兵、灯翼魔与窃光铸司防线后，跃入右侧渊铁深井垂直下降 1200px 进入地下二层。",
+      lore: "碎镜裂隙背后藏着的并非荒野，而是正日夜运转的魔王先遣铁砧。",
+      faction: "魔王先遣外域 · 地下一层",
+      chronicle: [
+        "上层「渊铁前哨」是魔王军紧贴碎镜长桥裂隙建立的后勤工坊与重弩阵地，悬链钢架上日夜搬运着窃自表层的黑化棱镜碎片。",
+      ],
+      quote: {
+        text: "穿过紫暗裂隙的那一刻，花香与晨雾瞬间被机油、硫磺和冰冷的渊铁取代。",
+        source: "《极渊探勘录 · 上层篇》",
+      },
+      stats: [
+        { label: "立体入口", value: "碎镜长桥裂隙门", pct: 100, tone: "violet" },
+        { label: "垂直通道", value: "1200px 渊铁深井 ↓", pct: 100, tone: "ember" },
+      ],
+      relatedIds: [
+        "garden:2",
+        "outland:b2",
+        "elite:abyss-halberdier",
+        "elite:abyss-forgemaster",
+        "bgm:d1",
+      ],
+      searchText: buildSearchText(["渊铁前哨", "B1", "极渊", "外域", "深井", "裂隙门"]),
+    },
+    {
+      id: "outland:b2",
+      category: "world",
+      kind: "garden",
+      artKey: "outland-b2",
+      title: "B2 · 极渊铸心殿",
+      subtitle: "OUTLAND LEVEL 2 · 垂落铁链的千尺熔炉 Boss 殿",
+      tag: "OUTLAND B2",
+      accent: "#ff704d",
+      unlocked: save.outlandGateUnlocked === true || save.outlandSeal === true,
+      owned: save.outlandSeal === true,
+      summary:
+        "自渊铁深井无黑屏垂直下潜 1200px 抵达的地下二层核心铸造巨窟，向左深入高炉防线并在主祭坛迎战「烬渊铸主 · 莫尔加」；击败他后左侧上升裂隙电梯启动直通 B1 出口。",
+      tactics:
+        "殿内左右保留两座悬吊链台，可跃上规避莫尔加的熔核扫射光束，并伺机斩爆暗蚀炉晶打出高额反噬；战后获得「极渊锻印」强化。",
+      lore: "在最深的地底巨窟里，沸腾的熔炉光火与悬吊铁链替魔王守护着这座外域。",
+      faction: "魔王先遣外域 · 地下二层",
+      chronicle: [
+        "由巨型高炉与熔渊坩埚构成的地下二层铸心殿，通过千斤铁链悬吊于岩顶隔层之下，正是莫尔加锻造双生斥候与黑化棱镜的终极工厂。",
+      ],
+      quote: {
+        text: "垂直落入炽热井底之时，所有退路都只剩前方那尊连着锁链的铸主巨像。",
+        source: "《极渊探勘录 · 下层篇》",
+      },
+      stats: [
+        { label: "高程落差", value: "B2 (-1200px)", pct: 100, tone: "ember" },
+        { label: "镇殿首领", value: "烬渊铸主 · 莫尔加", pct: 100, tone: "gold" },
+      ],
+      relatedIds: ["outland:b1", "boss:morga", "elite:abyss-brute", "bgm:d2", "bgm:db1"],
+      searchText: buildSearchText(["极渊铸心殿", "B2", "莫尔加", "极渊锻印", "上升电梯", "Boss"]),
+    },
+  );
+
   names.forEach((name, idx) => {
     const awake = save.stones.includes(idx);
     entries.push(
@@ -1527,7 +1680,13 @@ export function buildCodexEntries(
                             ? ["garden:4", "garden:5"]
                             : trackId === "s4"
                               ? ["skill:props", "creature:spitter"]
-                              : ["monument:0"],
+                              : trackId === "d1"
+                                ? ["outland:b1"]
+                                : trackId === "d2"
+                                  ? ["outland:b2"]
+                                  : trackId === "db1"
+                                    ? ["boss:morga"]
+                                    : ["monument:0"],
           action: isPlayingThis
             ? {
                 kind: "stop-bgm",

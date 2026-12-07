@@ -60,6 +60,8 @@ fn blur(uv: vec2f, axis: vec2f) -> vec4f {
   if(frame.region>2.5){fog=vec3f(.78,.89,.92);}
   if(frame.region>3.5){fog=vec3f(.68,.88,.82);}
   if(frame.region>4.5){fog=vec3f(.75,.90,.82);}
+  if(frame.region>5.5){fog=vec3f(.32,.14,.42);}
+  if(frame.region>6.5){fog=vec3f(.48,.12,.26);}
   c=mix(c,fog,haze);
   // Screen-space shafts scatter in the painted haze, suppressed over dark rock.
   let ray=pow(max(0.,sin((uv.x+uv.y*.23)*38.+sin(uv.y*5.+t*.07)*.5)),14.);
@@ -70,6 +72,8 @@ fn blur(uv: vec2f, axis: vec2f) -> vec4f {
   if(frame.region>2.5){rayColor=vec3f(.82,.92,1.);}
   if(frame.region>3.5){rayColor=vec3f(.68,.95,.84);}
   if(frame.region>4.5){rayColor=vec3f(.82,.95,.78);}
+  if(frame.region>5.5){rayColor=vec3f(.78,.42,.92);}
+  if(frame.region>6.5){rayColor=vec3f(1.,.46,.42);}
   c+=rayColor*ray*rayMask*.034;
   // Twelve occlusion samples gather painted highlights into a localized sun veil.
   // This is screen-space scattering; dark foreground suppresses it without inventing geometry.
