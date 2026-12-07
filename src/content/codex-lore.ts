@@ -835,6 +835,7 @@ export const CHRONICLE_SPECS: readonly ChronicleSpec[] = [
       "chronicle:elven-sovereign",
       "chronicle:dragon-realm-flame",
       "chronicle:sivi-heroes-dispatch",
+      "chronicle:moon-princess-serena",
     ],
   },
   {
@@ -936,6 +937,42 @@ export const CHRONICLE_SPECS: readonly ChronicleSpec[] = [
       "chronicle:dragon-realm-flame",
       "chronicle:dewlight-gate",
       "chronicle:elven-sky-gate",
+    ],
+  },
+  {
+    id: "chronicle:moon-princess-serena",
+    artKey: "moon-deer",
+    title: "月之王女塞蕾娜与偷渡的月之镜",
+    subtitle: "LUNAR PRINCESS · 月镜映照全园的顽皮银鹿与暂锁信物",
+    tag: "LORE 23",
+    accent: "#9ad8ff",
+    faction: "星穹精灵国 · 王室秘录",
+    summary:
+      "晨星王女艾蕾诺亚之妹「月之王女 · 塞蕾娜」执掌「月镜映照与空域感知」秘术：即便身隔封停的云上关口，只要月光、微风与折光掠过拉法瑞尔山后六园及碎镜地底，旅者的强敌战绩、行囊声响乃至战斗气质全都无所遁形。她会趁机投下「月之鹿」一顿精准开盒毒舌嘲讽，再抛出一片暂封的「月之镜」。",
+    tactics:
+      "首次乘风铃树冠双柱间的星屑上升气流落足「星盘昇空仪」（y=160）即刻触发月之鹿突袭禁锢、月镜映照扫描与三连发精准吐槽；演出结束获赠的「月之镜」将常驻状态栏并令星盘浮现银蓝共鸣，但目前仍属暂封状态。",
+    lore: "「别瞪着那双眼睛啦——只要月光和微风掠过拉法瑞尔山后，你干过的每一件破事，全都清清楚楚映在本殿下的『月之镜』里！」",
+    chronicle: [
+      "与端庄肃杀、恪守决斗古礼的长姊艾蕾诺亚不同，星穹王室次女塞蕾娜执掌「月镜映照」与空间折光秘术，却终日嫌弃高庭规矩沉闷。凭着王室月镜对六园光风、草木震颤与地脉灵压的恐怖感知，即便未曾亲临下界，她也能把每一名闯入山谷者的行迹看得一清二楚。",
+      "自姐姐依《星穹敕令 · 封关律》将垂星界关四链锚死后，首位独自推开拉法瑞尔山前晨露之门、乘气流登顶星盘昇空仪的旅者刚一落地，便撞进塞蕾娜蓄谋已久的银月灵鹿投影——无论旅者是否曾与艾蕾诺亚交锋或踏足极渊，塞蕾娜都会当场展开「月镜映照」，将你沿途揍过的强敌军团、收集癖好与战斗脾性连珠炮般尽数抖落嘲讽。",
+      "临因察觉艾蕾诺亚星辉逼近而慌张碎散退场前，她偷偷掰下一片王室「月之镜」抛入旅者怀中。这枚信物确系日后撬开星穹通路的关键拼图之一，然在其余信物齐备、且高庭《封关律》未解之前，镜面仍保持银月封印，暂不可用。",
+    ],
+    quote: {
+      text: "糟、糟了！我感觉到姐姐的星辉探过来了！记住了，今天上面什么都没发生——你可别死在半路上啊，笨蛋！",
+      source: "月之王女 · 塞蕾娜（星盘临遁语录）",
+    },
+    stats: [
+      { label: "王室序列", value: "星穹次女 · 艾蕾诺亚之妹", pct: 95, tone: "violet" },
+      { label: "远程化身", value: "银蓝弯月双角 · 月之鹿", pct: 92, tone: "dew" },
+      { label: "所赠信物", value: "月之镜（暂封 · 不可使用）", pct: 100, tone: "gold" },
+    ],
+    relatedIds: [
+      "boss:elf-princess",
+      "landmark:elven-sky-gate",
+      "chronicle:elven-sky-gate",
+      "chronicle:morning-star-etiquette",
+      "chronicle:elven-sovereign",
+      "chronicle:sivi-heroes-dispatch",
     ],
   },
 ];

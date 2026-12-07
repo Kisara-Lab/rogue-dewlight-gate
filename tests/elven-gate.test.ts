@@ -141,6 +141,13 @@ test("垂星界关四态动态铭文、区域判定与负 Y 抬头相机行为�
     4,
   );
 
+  const mirrorSave = fresh();
+  mirrorSave.moonMirror = true;
+  const mirrorText = elvenGateInspectionText(mirrorSave);
+  assert.equal(mirrorText.royalResonance, true);
+  assert.match(mirrorText.body, /月之镜/);
+  assert.match(mirrorText.body, /无法启用|暂/);
+
   // JourneyCamera: 未传 minY 时维持原有 y >= -120 夹紧；传入 minY=-460 & lookUp=115 时可抬升同框
   const defaultCam = new JourneyCamera();
   const normalFrame = defaultCam.update(

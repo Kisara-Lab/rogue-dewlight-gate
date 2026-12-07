@@ -32,6 +32,9 @@ import * as abyssPrisms from "../src/game/abyss-prisms.ts";
 import * as morgaBoss from "../src/morga-boss.ts";
 import * as hazards from "../src/game/hazards.ts";
 import * as elvenGate from "../src/elven-gate.ts";
+import * as dialogue from "../src/dialogue.ts";
+import * as moonDeerCutscene from "../src/content/moon-deer-cutscene.ts";
+import * as moonDeerArt from "../src/moon-deer-art.ts";
 
 test("SKIN_PARTS 与 PART_PAINTERS 保持 1:1 完整覆盖且无遗漏或冗余", () => {
   const registryKeys = new Set<string>(SKIN_PARTS);
@@ -84,4 +87,7 @@ test("拆分后的 AI、动作片段与纯数据模块可在纯 Node 环境零 P
   assert.equal(typeof hazards.drawCombatHazards, "function");
   assert.equal(typeof elvenGate.drawElvenSkyGateBack, "function");
   assert.equal(typeof elvenGate.sampleElvenStarDraft, "function");
+  assert.equal(typeof dialogue.createDialogueState, "function");
+  assert.equal(typeof moonDeerCutscene.buildMoonDeerScript, "function");
+  assert.equal(typeof moonDeerArt.drawMoonDeerCutscene, "function");
 });

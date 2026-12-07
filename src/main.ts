@@ -255,6 +255,26 @@ import {
   sampleElvenStarDraft,
 } from "./elven-gate.ts";
 import type { HeroPose } from "./hero-aura.ts";
+import {
+  advanceDialogue,
+  createDialogueState,
+  currentDialogueNode,
+  isLineFullyRevealed,
+  selectDialogueChoice,
+  skipDialogue,
+  stepDialogueTyping,
+  type DialogueCue,
+  type DialogueState,
+} from "./dialogue.ts";
+import {
+  MOON_DEER_LOG_ENTRY,
+  buildMoonDeerScript,
+  shouldTriggerMoonDeerCutscene,
+} from "./content/moon-deer-cutscene.ts";
+import {
+  drawMoonDeerCutscene,
+  type MoonDeerStageState,
+} from "./moon-deer-art.ts";
 
 const allPlatforms: Platform[] = [
   ...platforms,
@@ -372,6 +392,159 @@ function choosePrincessOption(choice: "apologize" | "provoke") {
   if (!princessChoice) return;
   scene.resolvePrincessChoice(choice);
 }
+let moonDeerDialog: DialogueState | null = null;
+let moonDeerStage: MoonDeerStageState | null = null;
+let moonDeerMirrorBannerUntil = -999;
+let moonDeerBlipCounter = 0;
+function applyMoonDeerNodeCue(cue?: DialogueCue) {
+  if (!scene || !moonDeerStage || !cue) return;
+  moonDeerStage.cue = cue;
+  moonDeerStage.cueAt = scene.clock;
+  if (cue === "bestow-mirror") {
+    moonDeerStage.mirrorGivenAt = scene.clock;
+    save.moonMirror = true;
+    moonDeerMirrorBannerUntil = scene.clock + 4.5;
+    sfx.play("moonMirror");
+    scene.effects.burst(
+      moonDeerStage.heroX,
+      moonDeerStage.heroY - 34,
+      scene.clock,
+      "collect",
+      reduced,
+    );
+    persist();
+  } else if (cue === "mirror-scan") {
+    sfx.play("moonScan");
+    scene.effects.burst(
+      moonDeerStage.heroX,
+      moonDeerStage.heroY - 36,
+      scene.clock,
+      "collect",
+      reduced,
+    );
+  } else if (cue === "sister-warn") {
+    scene.elvenGatePulseAt = scene.clock;
+    sfx.play("morningStarWarn");
+    scene.effects.burst(
+      ELVEN_SKY_GATE.x,
+      ELVEN_SKY_GATE.gateBaseY - 70,
+      scene.clock,
+      "awaken",
+      reduced,
+    );
+  }
+}
+function startMoonDeerCutscene(targetScene: Journey) {
+  targetScene.x = ELVEN_SKY_GATE.x - 95;
+  targetScene.y = ELVEN_SKY_GATE.platformY;
+  targetScene.vx = 0;
+  targetScene.vy = 0;
+  targetScene.facing = 1;
+  targetScene.onGround = true;
+  targetScene.skills.cancel();
+  targetScene.clearInput();
+  targetScene.statusPreview = { kind: "snared", intensity: 1, struggle: 0.25 };
+  const script = buildMoonDeerScript(save);
+  moonDeerDialog = createDialogueState(script);
+  moonDeerBlipCounter = 0;
+  moonDeerMirrorBannerUntil = -999;
+  const firstNode = currentDialogueNode(moonDeerDialog);
+  moonDeerStage = {
+    active: true,
+    startedAt: targetScene.clock,
+    cue: firstNode?.cue ?? "bind",
+    mood: firstNode?.mood ?? "annoyed",
+    cueAt: targetScene.clock,
+    mirrorGivenAt: -999,
+    vanishAt: -999,
+    heroX: targetScene.x,
+    heroY: targetScene.y,
+  };
+  targetScene.elvenGatePulseAt = targetScene.clock;
+  sfx.play("moonBind");
+  targetScene.effects.burst(
+    targetScene.x,
+    targetScene.y - 30,
+    targetScene.clock,
+    "collect",
+    reduced,
+  );
+  syncBgm(0);
+  render();
+}
+function finishMoonDeerCutscene(wasSkipped = false) {
+  if (!scene) return;
+  save.moonDeerMet = true;
+  save.moonMirror = true;
+  if (!save.logs.includes(MOON_DEER_LOG_ENTRY)) {
+    save.logs.push(MOON_DEER_LOG_ENTRY);
+  }
+  moonDeerDialog = null;
+  moonDeerMirrorBannerUntil = -999;
+  scene.statusPreview = undefined;
+  scene.clearInput();
+  if (moonDeerStage) {
+    moonDeerStage.active = false;
+    moonDeerStage.vanishAt = scene.clock;
+    moonDeerStage.cue = "vanish";
+    moonDeerStage.cueAt = scene.clock;
+  }
+  sfx.play("moonVanish");
+  scene.effects.burst(
+    ELVEN_SKY_GATE.x + 120,
+    ELVEN_SKY_GATE.platformY - 52,
+    scene.clock,
+    "collect",
+    reduced,
+  );
+  persist();
+  syncBgm(0);
+  if (wasSkipped) {
+    toast("已获得关键信物「月之镜」（暂封）· 塞蕾娜已隐去身形");
+  } else {
+    render();
+  }
+}
+function syncMoonDeerNodeView() {
+  if (!moonDeerDialog || !moonDeerStage) return;
+  if (moonDeerDialog.finished) {
+    finishMoonDeerCutscene(moonDeerDialog.skipped);
+    return;
+  }
+  const node = currentDialogueNode(moonDeerDialog);
+  if (node) {
+    moonDeerStage.mood = node.mood;
+    if (node.cue !== moonDeerStage.cue) {
+      applyMoonDeerNodeCue(node.cue);
+    }
+  }
+  render();
+}
+function advanceMoonDeerCutscene() {
+  if (!moonDeerDialog) return;
+  const prevId = moonDeerDialog.currentId;
+  const wasRevealed = isLineFullyRevealed(moonDeerDialog);
+  moonDeerDialog = advanceDialogue(moonDeerDialog);
+  if (moonDeerDialog.finished) {
+    finishMoonDeerCutscene(false);
+    return;
+  }
+  if (!wasRevealed || moonDeerDialog.currentId !== prevId) {
+    syncMoonDeerNodeView();
+  }
+}
+function chooseMoonDeerOption(choiceId: string) {
+  if (!moonDeerDialog) return;
+  const next = selectDialogueChoice(moonDeerDialog, choiceId);
+  if (next === moonDeerDialog) return;
+  moonDeerDialog = next;
+  syncMoonDeerNodeView();
+}
+function skipMoonDeerCutscene() {
+  if (!moonDeerDialog) return;
+  moonDeerDialog = skipDialogue(moonDeerDialog);
+  finishMoonDeerCutscene(true);
+}
 let gradeBanner: {
   room: string;
   grade: EncounterGrade;
@@ -426,6 +599,7 @@ function currentBgmCue(): BgmCue {
           ? "phase2"
           : "combat"
         : undefined,
+    moonDeerCutscene: !!moonDeerDialog,
     previewTrack: mode === "codex" ? codexPreviewTrack : null,
   });
 }
@@ -541,7 +715,7 @@ function toast(t: string) {
   render();
 }
 function pause() {
-  if (mode === "play" && !boonChoices) {
+  if (mode === "play" && !boonChoices && !princessChoice && !moonDeerDialog) {
     mode = "pause";
     scene.clearInput();
     tab = "旅程";
@@ -560,6 +734,9 @@ function resume() {
 }
 function start(load: boolean) {
   boonChoices = null;
+  moonDeerDialog = null;
+  moonDeerStage = null;
+  moonDeerMirrorBannerUntil = -999;
   save = load && stored ? structuredClone(stored) : fresh();
   if (!load) {
     const difficulty =
@@ -628,7 +805,7 @@ function refreshCodexBody() {
   });
 }
 function openCodex(initialCategory?: CodexCategoryId, initialId?: string) {
-  if (boonChoices || princessChoice) return;
+  if (boonChoices || princessChoice || moonDeerDialog) return;
   if (mode !== "codex") codexReturnMode = mode;
   if (initialCategory) codexCategory = initialCategory;
   if (initialId) codexSelectedId = initialId;
@@ -669,6 +846,22 @@ function render() {
     hp = Math.min(maxHp, scene?.hp ?? maxHp);
   const activeArenaBoss = scene?.arenaBoss;
   const nowReal = performance.now();
+  const activeDialogNode =
+    mode === "play" && moonDeerDialog
+      ? currentDialogueNode(moonDeerDialog)
+      : null;
+  const cinematicDialog =
+    activeDialogNode && moonDeerDialog
+      ? {
+          speaker: activeDialogNode.speaker,
+          title: activeDialogNode.title,
+          mood: activeDialogNode.mood,
+          text: activeDialogNode.text.slice(0, moonDeerDialog.revealedChars),
+          fullyRevealed: isLineFullyRevealed(moonDeerDialog),
+          choices: activeDialogNode.choices,
+          showMirrorBanner: !!scene && scene.clock < moonDeerMirrorBannerUntil,
+        }
+      : null;
   const { panel, markup } = buildHudMarkup({
     mode,
     tab,
@@ -686,6 +879,7 @@ function render() {
     bgmCue: currentBgmCue(),
     boonChoices,
     princessChoice,
+    cinematicDialog,
     toastText,
     toastVisible: nowReal < toastUntil,
     gradeBanner,
@@ -768,6 +962,7 @@ function render() {
       : undefined,
   });
   ui.dataset.mode = mode;
+  ui.dataset.cutscene = cinematicDialog ? "1" : "0";
   ui.dataset.motion = reduced ? "reduced" : "full";
   ui.dataset.contrast = preferences.contrast ? "high" : "normal";
   ui.dataset.combat =
@@ -809,9 +1004,11 @@ function render() {
     return;
   if (
     !panel &&
+    !cinematicDialog &&
     mode === "play" &&
     ui.querySelector(".topbar") &&
-    !ui.querySelector(".overlay")
+    !ui.querySelector(".overlay") &&
+    !ui.querySelector(".cinema-overlay")
   ) {
     // Keep the focused pause button alive while updating resource counters.
     const template = document.createElement("template");
@@ -865,9 +1062,23 @@ function render() {
 }
 ui.addEventListener("click", (e) => {
   const el = (e.target as HTMLElement).closest<HTMLElement>(
-    "[data-action],[data-tab],[data-boon],[data-princess-choice],[data-warp],[data-rematch],[data-codex-cat],[data-codex-id],[data-codex-toggle],[data-codex-clear],[data-codex-bgm]",
+    "[data-dialog-skip],[data-dialog-choice],[data-dialog-advance],[data-action],[data-tab],[data-boon],[data-princess-choice],[data-warp],[data-rematch],[data-codex-cat],[data-codex-id],[data-codex-toggle],[data-codex-clear],[data-codex-bgm]",
   );
   if (!el) return;
+  if (el.dataset.dialogSkip) {
+    sfx.play("ui", 360);
+    skipMoonDeerCutscene();
+    return;
+  }
+  if (el.dataset.dialogChoice) {
+    sfx.play("ui", 480);
+    chooseMoonDeerOption(el.dataset.dialogChoice);
+    return;
+  }
+  if (el.dataset.dialogAdvance) {
+    advanceMoonDeerCutscene();
+    return;
+  }
   sfx.play("ui", 400);
   if (el.dataset.codexCat) {
     codexCategory = el.dataset.codexCat as CodexCategoryId;
@@ -1001,6 +1212,10 @@ ui.addEventListener("click", (e) => {
       break;
     case "title":
       boonChoices = null;
+      moonDeerDialog = null;
+      moonDeerStage = null;
+      moonDeerMirrorBannerUntil = -999;
+      if (scene?.started) scene.statusPreview = undefined;
       if (scene.started) persist();
       scene.clearInput();
       scene.effects.reset();
@@ -1080,7 +1295,34 @@ document.addEventListener("keydown", (e) => {
       return;
     }
   }
-  if (e.code === "KeyB" && !typing && !boonChoices && !princessChoice) {
+  if (mode === "play" && moonDeerDialog) {
+    const activeNode = currentDialogueNode(moonDeerDialog);
+    if (e.code === "Escape") {
+      e.preventDefault();
+      skipMoonDeerCutscene();
+      return;
+    }
+    if (
+      activeNode?.choices?.length &&
+      isLineFullyRevealed(moonDeerDialog) &&
+      (e.code === "Digit1" || e.code === "Digit2")
+    ) {
+      e.preventDefault();
+      const chosen = activeNode.choices[e.code === "Digit1" ? 0 : 1];
+      if (chosen) {
+        sfx.play("ui", 480);
+        chooseMoonDeerOption(chosen.id);
+      }
+      return;
+    }
+    if (e.code === "Space" || e.code === "Enter" || e.code === "KeyF") {
+      e.preventDefault();
+      advanceMoonDeerCutscene();
+      return;
+    }
+    return;
+  }
+  if (e.code === "KeyB" && !typing && !boonChoices && !princessChoice && !moonDeerDialog) {
     if (mode === "codex") closeCodex();
     else openCodex();
     return;
@@ -1101,10 +1343,17 @@ document.addEventListener("keydown", (e) => {
     mode === "play" &&
     !boonChoices &&
     !princessChoice &&
+    !moonDeerDialog &&
     scene.arena
   )
     scene.retryGuardian();
-  if (e.code === "KeyH" && mode === "play" && !boonChoices && !princessChoice) {
+  if (
+    e.code === "KeyH" &&
+    mode === "play" &&
+    !boonChoices &&
+    !princessChoice &&
+    !moonDeerDialog
+  ) {
     scene.guideEnabled = !scene.guideEnabled;
     storePreferences();
     render();
@@ -1112,7 +1361,8 @@ document.addEventListener("keydown", (e) => {
   if (
     (e.code === "Tab" || e.code === "Escape") &&
     !boonChoices &&
-    !princessChoice
+    !princessChoice &&
+    !moonDeerDialog
   ) {
     if (mode === "play") pause();
     else if (mode === "pause" && scene.started) resume();
@@ -1199,6 +1449,8 @@ class Journey extends Phaser.Scene {
   abyssPrisms: AbyssPrism[] = [];
   morga: MorgaBoss | null = null;
   private morgaArt?: MorgaArt;
+  private moonDeerG?: Phaser.GameObjects.Graphics;
+  private moonDeerAir?: Phaser.GameObjects.Graphics;
   private wasInOutland = false;
   private elevatorCooldownUntil = -999;
   private drops: CombatDrop[] = [];
@@ -2981,7 +3233,7 @@ class Journey extends Phaser.Scene {
   private streakToasted = 0;
   private blockedToastAt = -999;
   private gateToastAt = -999;
-  private elvenGatePulseAt = -999;
+  elvenGatePulseAt = -999;
   private elvenGazeUntil = -999;
   private encountered = new Set<string>();
   private secondWave = new Set<string>();
@@ -3494,8 +3746,9 @@ class Journey extends Phaser.Scene {
         !name ||
         mode !== "play" ||
         boonChoices ||
+        moonDeerDialog ||
         (event.target as Element | null)?.closest?.(
-          "button, a, select, input, label, [data-action], [data-boon], [data-warp]",
+          "button, a, select, input, label, [data-action], [data-boon], [data-warp], [data-dialog-advance], [data-dialog-choice], [data-dialog-skip]",
         )
       )
         return;
@@ -3773,6 +4026,44 @@ class Journey extends Phaser.Scene {
           );
           save.outlandSeal = true;
           this.elvenGatePulseAt = this.clock;
+        },
+        startMoonDeerPreview: (variant) => {
+          if (variant === "princess" || variant === "both") {
+            save.bestiary["boss:elf-princess"] = Math.max(
+              1,
+              save.bestiary["boss:elf-princess"] ?? 0,
+            );
+          }
+          if (variant === "morga" || variant === "both") {
+            save.outlandSeal = true;
+          }
+          if (variant === "outland-flee") {
+            save.outlandGateUnlocked = true;
+            save.outlandSeal = false;
+            save.beads = Array.from({ length: 52 }, (_, i) => `bead-prev-${i}`);
+            save.bestGrades = { r0: "B", r1: "B" };
+          } else if (variant === "elf-guards") {
+            save.bestiary["elite:elf-shield"] = 2;
+            save.bestiary["elite:elf-chanter"] = 1;
+            save.logs.push(
+              "拉法瑞尔山前残笺：铁门立于西维王国拉法瑞尔山前，六重庭园隐于山后。",
+            );
+            save.difficulty = "challenge";
+          } else if (variant === "witch") {
+            save.bestiary["elite:rift-witch"] = 1;
+            save.lenses = Array.from({ length: 14 }, (_, i) => `lens-${Math.floor(i / 4)}-${i % 4}`);
+            save.boons = ["wind-feather", "aerial-grace", "mirror-riposte", "flash-step"];
+          } else if (variant === "final") {
+            save.clearedBosses = ["dew-crown", "twin", "mirror", "final"];
+            save.stones = [0, 1, 2];
+            save.elapsed = 25 * 60_000;
+          } else if (variant === "speedrun") {
+            save.clearedBosses = ["dew-crown", "twin"];
+            save.elapsed = 4 * 60_000;
+          }
+          save.moonDeerMet = false;
+          save.moonMirror = false;
+          startMoonDeerCutscene(this);
         },
         suppressRoomBanner: () => {
           this.lastRoom = 4;
@@ -4062,12 +4353,72 @@ class Journey extends Phaser.Scene {
     uiClock += delta;
     if (uiClock > 150) {
       uiClock = 0;
-      if (mode === "play" && !boonChoices && !princessChoice) render();
+      if (mode === "play" && !boonChoices && !princessChoice && !moonDeerDialog)
+        render();
     }
   }
   step(dt: number) {
     const now = this.clock;
     if (this.freezePreviewAi && this.terrainPreviewMode) {
+      return;
+    }
+    if (moonDeerDialog && moonDeerStage) {
+      this.x = moonDeerStage.heroX;
+      this.y = moonDeerStage.heroY;
+      this.vx = 0;
+      this.vy = 0;
+      this.facing = 1;
+      this.onGround = true;
+      this.statusPreview = { kind: "snared", intensity: 1, struggle: 0.25 };
+      for (const k of [
+        "ATTACK",
+        "PARRY",
+        "T",
+        "F",
+        "SPACE",
+        "SHIFT",
+        "V",
+        "Q",
+        "E",
+        "R",
+      ]) {
+        this.pressed(k);
+      }
+      const wasRevealed = isLineFullyRevealed(moonDeerDialog);
+      const typed = stepDialogueTyping(moonDeerDialog, dt, 34);
+      moonDeerDialog = typed.state;
+      if (typed.newlyRevealedChars > 0) {
+        moonDeerBlipCounter += typed.newlyRevealedChars;
+        if (moonDeerBlipCounter >= 3) {
+          moonDeerBlipCounter = 0;
+          sfx.play("moonBlip", 860 + (moonDeerDialog.revealedChars % 4) * 60);
+        }
+        const activeNode = currentDialogueNode(moonDeerDialog);
+        const nowRevealed = isLineFullyRevealed(moonDeerDialog);
+        if (!wasRevealed && nowRevealed && activeNode?.choices?.length) {
+          render();
+        } else if (activeNode) {
+          const textEl = ui.querySelector<HTMLElement>(".cinema-text");
+          if (textEl) {
+            textEl.textContent = activeNode.text.slice(
+              0,
+              moonDeerDialog.revealedChars,
+            );
+          }
+          if (nowRevealed) {
+            const hintEl = ui.querySelector<HTMLElement>(".cinema-hint");
+            if (hintEl) hintEl.textContent = "Space / Enter / F / 点击继续 ▸";
+          }
+        }
+      }
+      if (
+        moonDeerMirrorBannerUntil >= 0 &&
+        now >= moonDeerMirrorBannerUntil &&
+        ui.querySelector(".relic-obtain-banner")
+      ) {
+        moonDeerMirrorBannerUntil = -999;
+        render();
+      }
       return;
     }
     const previousX = this.x;
@@ -6366,6 +6717,14 @@ class Journey extends Phaser.Scene {
         }
       }
     }
+    if (
+      !moonDeerDialog &&
+      !this.freezePreviewAi &&
+      !isInOutland(this.x) &&
+      shouldTriggerMoonDeerCutscene(save, this.x, this.y, this.onGround)
+    ) {
+      startMoonDeerCutscene(this);
+    }
   }
   returnToCheckpoint() {
     this.lockedEncounter = undefined;
@@ -7993,7 +8352,8 @@ class Journey extends Phaser.Scene {
         pulseAge: this.clock - this.elvenGatePulseAt,
         royalResonance:
           (save.bestiary["boss:elf-princess"] ?? 0) > 0 ||
-          save.outlandSeal === true,
+          save.outlandSeal === true ||
+          save.moonMirror === true,
       },
     );
     this.effects.draw(effectTime, this, reduced);
@@ -8176,6 +8536,25 @@ class Journey extends Phaser.Scene {
     });
     if (this.abyssPrisms.length > 0) {
       drawAbyssPrisms(cg, this.abyssPrisms, this.enemies, this.clock, reduced);
+    }
+    if (moonDeerStage && this.started && !inOutDraw) {
+      this.moonDeerG ??= this.add.graphics().setDepth(6);
+      this.moonDeerAir ??= this.add
+        .graphics()
+        .setDepth(6.4)
+        .setBlendMode(Phaser.BlendModes.ADD);
+      this.moonDeerG.setVisible(true);
+      this.moonDeerAir.setVisible(true);
+      drawMoonDeerCutscene(
+        this.moonDeerG,
+        this.moonDeerAir,
+        this.clock,
+        reduced,
+        moonDeerStage,
+      );
+    } else if (this.moonDeerG && this.moonDeerAir) {
+      this.moonDeerG.clear().setVisible(false);
+      this.moonDeerAir.clear().setVisible(false);
     }
     if (this.terrainPreviewMode) {
       const tg = (this.terrainG ??= this.add.graphics().setDepth(4));

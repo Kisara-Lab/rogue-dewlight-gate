@@ -2551,3 +2551,309 @@ input[type="checkbox"]:checked::after {
     bottom: 74px;
   }
 }
+
+/* ── Moon Mirror Relic Badge & Cinematic Dialogue Cutscene ───────────────── */
+.moon-mirror-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: linear-gradient(135deg, #133252dd, #0c2138e6);
+  border: 1px solid #9ad8ff88;
+  color: #e6f7ff;
+  font:
+    11.5px "Microsoft YaHei",
+    sans-serif;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: 0 0 12px #7cc8ff33;
+}
+.moon-mirror-badge svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+.moon-mirror-badge em {
+  font-style: normal;
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: #234d7a;
+  border: 1px solid #ffd88c88;
+  color: #ffe8ad;
+  white-space: nowrap;
+}
+#ui[data-cutscene="1"] .topbar,
+#ui[data-cutscene="1"] .location,
+#ui[data-cutscene="1"] .bottom,
+#ui[data-cutscene="1"] .skillbar,
+#ui[data-cutscene="1"] .progress-rail,
+#ui[data-cutscene="1"] .quest-banner,
+#ui[data-cutscene="1"] .room-banner,
+#ui[data-cutscene="1"] .grade-banner,
+#ui[data-cutscene="1"] .resource-status,
+#ui[data-cutscene="1"] .pickup-note,
+#ui[data-cutscene="1"] .boss-hud,
+#ui[data-cutscene="1"] .encounter-hud {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+.cinema-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 0 28px 26px;
+}
+.cinema-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  background: linear-gradient(180deg, #060e19f2, #081322e0);
+  pointer-events: none;
+  z-index: 0;
+}
+.cinema-bar.top {
+  top: 0;
+  height: 54px;
+  border-bottom: 1px solid #9ad8ff2e;
+}
+.cinema-bar.bottom {
+  bottom: 0;
+  height: 62px;
+  background: linear-gradient(0deg, #060e19f5, #081322cf);
+  border-top: 1px solid #9ad8ff26;
+}
+.cinema-skip-btn {
+  position: fixed;
+  top: 14px;
+  right: 24px;
+  z-index: 3;
+  padding: 6px 13px;
+  border-radius: 99px;
+  border: 1px solid #9ad8ff66;
+  background: #0d213acc;
+  color: #d8f1ff;
+  font:
+    12px "Microsoft YaHei",
+    sans-serif;
+  cursor: pointer;
+  transition:
+    background 0.14s ease,
+    border-color 0.14s ease,
+    transform 0.12s ease;
+}
+.cinema-skip-btn:hover {
+  background: #17365ce6;
+  border-color: #d6f2ff;
+  transform: translateY(-1px);
+}
+.relic-obtain-banner {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 12px 26px;
+  border-radius: 12px;
+  border: 1px solid #bfeaffaa;
+  background: linear-gradient(155deg, #102a49f2, #09192ef5);
+  box-shadow:
+    0 12px 32px #040b16cc,
+    0 0 26px #9ad8ff44;
+  animation: relic-banner-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
+  pointer-events: none;
+}
+@keyframes relic-banner-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+.relic-obtain-banner small {
+  font:
+    10.5px "Microsoft YaHei",
+    sans-serif;
+  letter-spacing: 2px;
+  color: #9ad8ff;
+}
+.relic-obtain-banner strong {
+  font:
+    18px Georgia,
+    "Microsoft YaHei",
+    serif;
+  color: #f4fbff;
+  font-weight: 400;
+}
+.relic-obtain-banner span {
+  font:
+    11.5px "Microsoft YaHei",
+    sans-serif;
+  color: #ffe3a8;
+}
+.cinema-dialog-box {
+  position: relative;
+  z-index: 2;
+  width: min(920px, 94vw);
+  min-height: 158px;
+  display: grid;
+  grid-template-columns: 124px minmax(0, 1fr);
+  gap: 18px;
+  padding: 16px 22px 15px;
+  border-radius: 14px;
+  border: 1px solid #9ad8ff78;
+  background: linear-gradient(160deg, #0d2038f2, #081425f7);
+  backdrop-filter: blur(12px);
+  box-shadow:
+    inset 0 1px 0 #e6f7ff26,
+    0 16px 42px #030913d9,
+    0 0 28px #7ec8ff22;
+  cursor: pointer;
+}
+.cinema-portrait {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.serena-portrait-svg {
+  width: 112px;
+  height: 112px;
+  display: block;
+}
+.cinema-mood-tag {
+  font:
+    10.5px "Microsoft YaHei",
+    sans-serif;
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: #133152;
+  border: 1px solid #9ad8ff55;
+  color: #cfeeff;
+  letter-spacing: 1px;
+}
+.cinema-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.cinema-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid #9ad8ff24;
+  padding-bottom: 6px;
+}
+.cinema-eyebrow {
+  font:
+    11px "Microsoft YaHei",
+    sans-serif;
+  color: #8cc6eb;
+  letter-spacing: 1.2px;
+  order: 2;
+}
+.cinema-head strong {
+  font:
+    18px Georgia,
+    "Microsoft YaHei",
+    serif;
+  font-weight: 400;
+  color: #f0f9ff;
+  order: 1;
+}
+.cinema-text {
+  margin: 0;
+  flex: 1;
+  font:
+    15px/1.78 "Microsoft YaHei",
+    sans-serif;
+  color: #e6f2fa;
+  min-height: 54px;
+}
+.cinema-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 4px;
+}
+.cinema-choice-btn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  padding: 9px 13px;
+  border-radius: 9px;
+  border: 1px solid #9ad8ff66;
+  background: linear-gradient(155deg, #132d4ce6, #0d213af0);
+  color: #eef8ff;
+  font:
+    12.5px "Microsoft YaHei",
+    sans-serif;
+  cursor: pointer;
+  transition:
+    transform 0.12s ease,
+    border-color 0.14s ease,
+    box-shadow 0.14s ease;
+}
+.cinema-choice-btn:hover,
+.cinema-choice-btn:focus-visible {
+  transform: translateY(-2px);
+  border-color: #ffe8a8;
+  box-shadow: 0 0 18px #9ad8ff33;
+}
+.cinema-choice-btn kbd {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: #1b416c;
+  border: 1px solid #b8e8ff66;
+  color: #fff3c8;
+  font:
+    11px monospace;
+}
+.cinema-choice-btn span {
+  flex: 1;
+}
+.cinema-choice-btn small {
+  color: #9ed4f5;
+  font-size: 10.5px;
+  flex-shrink: 0;
+}
+.cinema-hint {
+  align-self: flex-end;
+  font:
+    11px "Microsoft YaHei",
+    sans-serif;
+  color: #ffe5a6;
+  opacity: 0.9;
+  letter-spacing: 0.6px;
+}
+#ui[data-motion="reduced"] .relic-obtain-banner {
+  animation: none;
+}
+@media (max-width: 720px) {
+  .cinema-dialog-box {
+    grid-template-columns: 1fr;
+  }
+  .cinema-choices {
+    grid-template-columns: 1fr;
+  }
+}

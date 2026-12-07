@@ -39,6 +39,12 @@ export type SfxKind =
   | "princessIntro"
   | "princessChant"
   | "princessVerdict"
+  | "moonBind"
+  | "moonScan"
+  | "moonBlip"
+  | "moonMirror"
+  | "morningStarWarn"
+  | "moonVanish"
   | "ui"
   | "tone";
 
@@ -312,6 +318,34 @@ export class SfxEngine {
           this.tone(ctx, "sawtooth", 240, 56, 0.38, 0.3);
           this.tone(ctx, "sine", 1320, 320, 0.28, 0.2, 0.03);
           this.noise(ctx, "bandpass", 2200, 1.4, 0.24, 0.24);
+          break;
+        case "moonBind":
+          this.tone(ctx, "sine", 987.77, 1479.98, 0.24, 0.18, 0);
+          this.tone(ctx, "triangle", 329.63, 220, 0.36, 0.16, 0.03);
+          this.noise(ctx, "highpass", 2600, 1.8, 0.14, 0.11, 0.02);
+          break;
+        case "moonScan":
+          this.tone(ctx, "sine", 659.25, 1318.51, 0.32, 0.14, 0);
+          this.tone(ctx, "triangle", 987.77, 1975.53, 0.36, 0.11, 0.05);
+          this.noise(ctx, "highpass", 2900, 1.8, 0.18, 0.09, 0.03);
+          break;
+        case "moonBlip":
+          this.tone(ctx, "sine", freq, freq * 1.12, 0.055, 0.07);
+          break;
+        case "moonMirror":
+          [783.99, 987.77, 1174.66, 1567.98, 1975.53].forEach((n, i) =>
+            this.tone(ctx, "sine", n, n * 1.015, 0.34, 0.13, i * 0.05),
+          );
+          break;
+        case "morningStarWarn":
+          this.tone(ctx, "sine", 1318.51, 1318.51, 0.45, 0.18, 0);
+          this.tone(ctx, "triangle", 1975.53, 1760, 0.38, 0.14, 0.04);
+          this.tone(ctx, "sine", 880, 659.25, 0.42, 0.12, 0.08);
+          break;
+        case "moonVanish":
+          this.tone(ctx, "sine", 1480, 520, 0.3, 0.16, 0);
+          this.tone(ctx, "triangle", 1174.66, 392, 0.34, 0.12, 0.05);
+          this.noise(ctx, "highpass", 3200, 1.3, 0.2, 0.12, 0.02);
           break;
         case "ui":
           this.tone(ctx, "sine", freq, freq * 1.25, 0.12, 0.1);
