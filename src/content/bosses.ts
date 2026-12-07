@@ -76,3 +76,23 @@ export const BOSSES: Record<BossId, BossProfile> = {
 };
 
 export const BOSS_ORDER: BossId[] = ["dew-crown", "twin", "mirror", "final"];
+
+export function gateRequiredBoss(room: number): BossId {
+  // Every two gardens form one act; its guardian holds the far gate.
+  const required: BossId[] = [
+    "dew-crown",
+    "dew-crown",
+    "twin",
+    "twin",
+    "mirror",
+    "mirror",
+  ];
+  return required[Math.max(0, Math.min(5, room))];
+}
+
+export function gateOpenForSave(
+  save: { clearedBosses: readonly BossId[] },
+  room: number,
+) {
+  return save.clearedBosses.includes(gateRequiredBoss(room));
+}

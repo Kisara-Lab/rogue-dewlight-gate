@@ -933,6 +933,10 @@ ui.addEventListener("click", (e) => {
       toast("战斗封锁中，暂不可快速传送。");
       return;
     }
+    if (idx > 0 && !gateOpenForSave(save, idx - 1)) {
+      toast("该花园尚未解锁，请先击败前置守关者。");
+      return;
+    }
     scene.warpToRoom(idx);
     if (mode === "codex") closeCodex(true);
     else resume();
@@ -1317,7 +1321,8 @@ class Journey extends Phaser.Scene {
     this.lastRoom = roomIndex;
     this.roomBannerIndex = roomIndex;
     this.roomBannerAt = this.clock;
-    this.hp = Math.min(this.maxHp, Math.max(this.hp, this.maxHp));
+    // Out-of-combat fast travel acts as a full rest, matching monument recovery.
+    this.hp = this.maxHp;
     this.energy = 100;
     this.clearInput();
     this.effects.reset();
@@ -1325,7 +1330,7 @@ class Journey extends Phaser.Scene {
     this.framing.reset();
     persist();
     sfx.play("boon");
-    toast(`已传送至 · ${r.name}`);
+    toast(`已传送至 · ${r.name}（生命与光能已整备）`);
   }
   rematchPrincess() {
     const a =
@@ -3826,6 +3831,7 @@ class Journey extends Phaser.Scene {
       2,
       Math.floor(this.x / (ROOM_WIDTH * ROOMS_PER_REGION)),
     );
+    this.regionSeen.add(this.region);
     const startRoom = Math.min(
       rooms.length - 1,
       Math.max(0, Math.floor(this.x / ROOM_WIDTH)),
@@ -6179,7 +6185,10 @@ class Journey extends Phaser.Scene {
             y: stones[interact].y,
           };
           this.safe = { x: this.x, y: this.y };
-          this.hurtAt = now;
+          this.chilledUntil = -999;
+          this.snaredUntil = -999;
+          this.frozenUntil = -999;
+          this.freezeStruggleCount = 0;
           this.effects.burst(this.x, this.y - 32, now, "collect", reduced);
           persist();
           sfx.play("heal");
@@ -6231,10 +6240,12 @@ class Journey extends Phaser.Scene {
         this.region = region;
         if (!this.regionSeen.has(region)) {
           this.regionSeen.add(region);
-          const t =
-            region === 1
-              ? "玻璃阶地：左键攻击，Shift 冲刺；留意敌人的金红色预警。"
-              : "藤冠高台：用T 键束缚影子，也能固定带叶片的平台。";
+          const REGION_TIPS = [
+            "晨露庭院：踏着微光与露珠，重返最初的门廊。",
+            "玻璃阶地：左键攻击，Shift 冲刺；留意敌人的金红色预警。",
+            "藤冠高台：用T 键束缚影子，也能固定带叶片的平台。",
+          ] as const;
+          const t = REGION_TIPS[region] ?? REGION_TIPS[0];
           if (!save.logs.includes(t)) save.logs.push(t);
           toast(t);
         }
@@ -6413,6 +6424,7 @@ class Journey extends Phaser.Scene {
             Math.abs(this.x - ev.x) <= reach &&
             Math.abs(this.y - ev.y) <= 105
           ) {
+            const prevHurtAt = this.hurtAt;
             const parried = this.damage(
               false,
               ev.dir,
@@ -6442,7 +6454,12 @@ class Journey extends Phaser.Scene {
                 sfx.play("parry");
                 toast("完美弹反王女！2.2 秒硬直破绽！");
               }
-            } else if (!parried && ev.kind === "melee" && ev.enchanted.frost) {
+            } else if (
+              !parried &&
+              ev.kind === "melee" &&
+              ev.enchanted.frost &&
+              this.hurtAt !== prevHurtAt
+            ) {
               this.chilledUntil = Math.max(this.chilledUntil, now + 2.0);
               this.spawnFloatText("❄ 霜寒", this.x, this.y - 76, "#80e8ff");
             }
@@ -7630,7 +7647,7 @@ class Journey extends Phaser.Scene {
       return;
     if (!fall && this.dewShield > 0) {
       this.dewShield = 0;
-      this.hurtAt = this.clock - 0.6;
+      this.invulnUntil = Math.max(this.invulnUntil, this.clock + 0.9);
       this.effects.burst(this.x, this.y - 30, this.clock, "collect", reduced);
       this.spawnFloatText("◈ 晨露护盾抵挡!", this.x, this.y - 76, "#a8f7dc");
       sfx.play("shieldBreak");

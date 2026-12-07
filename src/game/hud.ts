@@ -11,7 +11,13 @@ import { PRINCESS_ELEMENTS, type ElvenPrincess } from "../princess.ts";
 import { princessPortraitSvg } from "../princess-portrait.ts";
 import type { CodexCategoryId, CodexEntry } from "../codex-data.ts";
 import { renderCodexShell } from "../codex-ui.ts";
-import { BOSSES, BOSS_ORDER, type BossId } from "../content/bosses.ts";
+import {
+  BOSSES,
+  BOSS_ORDER,
+  gateOpenForSave,
+  gateRequiredBoss,
+  type BossId,
+} from "../content/bosses.ts";
 import { CREATURES, CREATURE_KINDS } from "../content/creatures.ts";
 import { ELITES, ELITE_KINDS } from "../content/elites.ts";
 import { SKILLS, type SkillId } from "../content/skills.ts";
@@ -45,25 +51,7 @@ export const escapeHtml = (s: string) =>
       ]!,
   );
 
-export function gateRequiredBoss(room: number): BossId {
-  // Every two gardens form one act; its guardian holds the far gate.
-  const required: BossId[] = [
-    "dew-crown",
-    "dew-crown",
-    "twin",
-    "twin",
-    "mirror",
-    "mirror",
-  ];
-  return required[Math.max(0, Math.min(5, room))];
-}
-
-export function gateOpenForSave(
-  save: Pick<Save, "clearedBosses">,
-  room: number,
-) {
-  return save.clearedBosses.includes(gateRequiredBoss(room));
-}
+export { gateOpenForSave, gateRequiredBoss };
 
 export function mapIllustration(index: number) {
   const region = Math.floor(index / 2);

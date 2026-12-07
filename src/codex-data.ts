@@ -7,7 +7,12 @@ import {
   type BoonId,
 } from "./boons.ts";
 import { BGM_TRACKS, type BgmTrackId } from "./bgm.ts";
-import { BOSSES, BOSS_ORDER, type BossId } from "./content/bosses.ts";
+import {
+  BOSSES,
+  BOSS_ORDER,
+  gateOpenForSave,
+  type BossId,
+} from "./content/bosses.ts";
 import {
   BOON_DEEP_LORE,
   BOSS_DEEP_LORE,
@@ -1420,14 +1425,7 @@ export function buildCodexEntries(
         .filter(Boolean)
         .join(" / ") || "未评级";
     const roomBoss = BOSS_ORDER.find((id) => BOSSES[id].room === i);
-    const canWarp =
-      started &&
-      (i === 0 ||
-        save.lenses.some((id) => id.startsWith(`lens-${i}-`)) ||
-        save.lenses.some((id) => id.startsWith(`lens-${i - 1}-`)) ||
-        (i <= 1 && save.clearedBosses.includes("dew-crown")) ||
-        (i <= 3 && save.clearedBosses.includes("twin")) ||
-        save.clearedBosses.includes("mirror"));
+    const canWarp = started && (i === 0 || gateOpenForSave(save, i - 1));
     const typesHere = [
       ...new Set([
         ...wildSpawns.filter((w) => w.room === i).map((w) => w.type),
