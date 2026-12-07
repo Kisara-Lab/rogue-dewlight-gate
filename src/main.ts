@@ -3713,17 +3713,57 @@ class Journey extends Phaser.Scene {
           this.roomBannerAt = this.clock;
           this.applyOutlandBounds(true);
         },
-        spawnMorgaPreview: (phase2) => {
+        spawnMorgaPreview: (phase2, pose) => {
           this.morgaArt ??= new MorgaArt(this);
+          const enableP2 = Boolean(phase2 || pose === "phase2" || pose === "awaken");
           this.morga = createMorgaBoss({
             difficulty: save.difficulty ?? selectedDifficulty,
             clock: this.clock,
-            phase2: Boolean(phase2),
+            phase2: enableP2,
           });
           if (this.morga) {
-            this.morga.phase = phase2 ? "stalk" : "intro";
-            this.morga.phaseAt = this.clock;
-            this.morga.until = this.clock + 0.8;
+            const b = this.morga;
+            b.facing = 1;
+            if (pose === "sleep") {
+              b.phase = "sleep";
+            } else if (pose === "hammer-warn") {
+              b.phase = "hammer-warn";
+              b.phaseAt = this.clock - 0.55;
+            } else if (pose === "hammer-slam") {
+              b.phase = "hammer-slam";
+              b.phaseAt = this.clock - 0.14;
+            } else if (pose === "sweep") {
+              b.phase = "sweep-warn";
+              b.parryOpen = true;
+              b.phaseAt = this.clock - 0.48;
+            } else if (pose === "pillars") {
+              b.phase = "furnace-pillars";
+              b.pillarTargets = [b.x + 150, b.x + 290];
+              b.phaseAt = this.clock - 0.18;
+            } else if (pose === "meteor") {
+              b.phase = "meteor-cleave";
+              b.y = b.arena.floor - 130;
+              b.phaseAt = this.clock - 0.22;
+            } else if (pose === "beam") {
+              b.phase = "rift-beam";
+              b.beamDir = 1;
+              b.phaseAt = this.clock - 0.35;
+            } else if (pose === "awaken") {
+              b.phase = "awaken";
+              b.phaseAt = this.clock - 0.45;
+            } else if (pose === "broken") {
+              b.phase = "chain-broken";
+              b.phaseAt = this.clock - 0.4;
+              b.until = this.clock + 12;
+            } else if (pose === "bound") {
+              b.phase = "bound";
+              b.phaseAt = this.clock - 0.4;
+              b.until = this.clock + 12;
+            } else {
+              b.phase = enableP2 ? "stalk" : "intro";
+              b.phaseAt = this.clock;
+              b.until = this.clock + 0.8;
+            }
           }
         },
         setElvenGateRoyalState: () => {
@@ -7993,6 +8033,7 @@ class Journey extends Phaser.Scene {
         this.y >= 1300 && Math.abs(this.x - this.morga.x) < 1800,
         reduced,
         viewW,
+        { id: "hero", x: this.x, y: this.y, threat: true },
       );
     } else {
       this.morgaArt?.hide();

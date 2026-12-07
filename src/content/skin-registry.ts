@@ -18,7 +18,8 @@ export type ActorKind =
   | "witch"
   | "frost"
   | "chime"
-  | "prism";
+  | "prism"
+  | "morga";
 export type SkinVariant =
   | "moss"
   | "moth"
@@ -49,7 +50,8 @@ export type SkinVariant =
   | "abyss-imp"
   | "abyss-arbalest"
   | "abyss-brute"
-  | "abyss-forgemaster";
+  | "abyss-forgemaster"
+  | "morga";
 
 export interface SkinOverride {
   texture: string;
@@ -271,6 +273,15 @@ export const SKIN_PARTS = [
   "forgemasterCrown",
   "forgemasterCape",
   "forgemasterRod",
+  "morgaShell",
+  "morgaHead",
+  "morgaCrown",
+  "morgaCape",
+  "morgaHammer",
+  "morgaArm",
+  "morgaGlove",
+  "morgaLeg",
+  "morgaBoot",
 ] as const;
 
 export const SKIN_VARIANTS: Record<
@@ -468,6 +479,10 @@ export const SKIN_VARIANTS: Record<
     armBack: { texture: "abyssArm", width: 10, height: 21 },
     fore: { texture: "abyssGlove", width: 11, height: 19 },
     foreBack: { texture: "abyssGlove", width: 10, height: 19 },
+    shoulderBack: { texture: "abyssArm", width: 7, height: 7 },
+    elbowBack: { texture: "abyssArm", width: 7, height: 7 },
+    shoulderFront: { texture: "abyssArm", width: 7, height: 7 },
+    elbowFront: { texture: "abyssArm", width: 7, height: 7 },
   },
   "abyss-imp": {
     torso: { texture: "impShell", width: 28, height: 38 },
@@ -478,6 +493,10 @@ export const SKIN_VARIANTS: Record<
     armBack: { texture: "abyssArm", width: 8.5, height: 17 },
     fore: { texture: "abyssGlove", width: 9, height: 16 },
     foreBack: { texture: "abyssGlove", width: 8.5, height: 16 },
+    shoulderBack: { texture: "abyssArm", width: 6, height: 6 },
+    elbowBack: { texture: "abyssArm", width: 6, height: 6 },
+    shoulderFront: { texture: "abyssArm", width: 6, height: 6 },
+    elbowFront: { texture: "abyssArm", width: 6, height: 6 },
   },
   "abyss-arbalest": {
     torso: { texture: "arbalestShell", width: 34, height: 42 },
@@ -488,6 +507,10 @@ export const SKIN_VARIANTS: Record<
     armBack: { texture: "abyssArm", width: 9, height: 19 },
     fore: { texture: "abyssGlove", width: 9.5, height: 17 },
     foreBack: { texture: "abyssGlove", width: 9, height: 17 },
+    shoulderBack: { texture: "abyssArm", width: 6.5, height: 6.5 },
+    elbowBack: { texture: "abyssArm", width: 6.5, height: 6.5 },
+    shoulderFront: { texture: "abyssArm", width: 6.5, height: 6.5 },
+    elbowFront: { texture: "abyssArm", width: 6.5, height: 6.5 },
   },
   "abyss-brute": {
     torso: { texture: "bruteShell", width: 52, height: 52 },
@@ -498,6 +521,10 @@ export const SKIN_VARIANTS: Record<
     armBack: { texture: "abyssArm", width: 13, height: 24 },
     fore: { texture: "abyssGlove", width: 14, height: 22 },
     foreBack: { texture: "abyssGlove", width: 13, height: 22 },
+    shoulderBack: { texture: "abyssArm", width: 9, height: 9 },
+    elbowBack: { texture: "abyssArm", width: 9, height: 9 },
+    shoulderFront: { texture: "abyssArm", width: 9, height: 9 },
+    elbowFront: { texture: "abyssArm", width: 9, height: 9 },
   },
   "abyss-forgemaster": {
     torso: { texture: "forgemasterShell", width: 38, height: 46 },
@@ -508,6 +535,24 @@ export const SKIN_VARIANTS: Record<
     armBack: { texture: "abyssArm", width: 9.5, height: 19 },
     fore: { texture: "abyssGlove", width: 10, height: 17 },
     foreBack: { texture: "abyssGlove", width: 9.5, height: 17 },
+    shoulderBack: { texture: "abyssArm", width: 7, height: 7 },
+    elbowBack: { texture: "abyssArm", width: 7, height: 7 },
+    shoulderFront: { texture: "abyssArm", width: 7, height: 7 },
+    elbowFront: { texture: "abyssArm", width: 7, height: 7 },
+  },
+  morga: {
+    torso: { texture: "morgaShell", width: 92, height: 86 },
+    head: { texture: "morgaHead", width: 52, height: 48 },
+    crown: { texture: "morgaCrown", width: 108, height: 58 },
+    cape: { texture: "morgaCape", width: 84, height: 96 },
+    arm: { texture: "morgaArm", width: 22, height: 32 },
+    armBack: { texture: "morgaArm", width: 20, height: 32 },
+    fore: { texture: "morgaGlove", width: 22, height: 30 },
+    foreBack: { texture: "morgaGlove", width: 20, height: 30 },
+    shoulderBack: { texture: "morgaArm", width: 14, height: 14 },
+    elbowBack: { texture: "morgaArm", width: 14, height: 14 },
+    shoulderFront: { texture: "morgaArm", width: 14, height: 14 },
+    elbowFront: { texture: "morgaArm", width: 14, height: 14 },
   },
 };
 
@@ -993,6 +1038,7 @@ export const SKIN_VARIANT_LEGS: Partial<
     footHeight: 11,
     legFrame: "abyssLeg",
     shinFrame: "abyssLeg",
+    jointFrame: "abyssLeg",
     bootFrame: "abyssBoot",
   },
   "abyss-imp": {
@@ -1004,6 +1050,7 @@ export const SKIN_VARIANT_LEGS: Partial<
     footHeight: 8.5,
     legFrame: "abyssLeg",
     shinFrame: "abyssLeg",
+    jointFrame: "abyssLeg",
     bootFrame: "abyssBoot",
   },
   "abyss-arbalest": {
@@ -1015,6 +1062,7 @@ export const SKIN_VARIANT_LEGS: Partial<
     footHeight: 9.5,
     legFrame: "abyssLeg",
     shinFrame: "abyssLeg",
+    jointFrame: "abyssLeg",
     bootFrame: "abyssBoot",
   },
   "abyss-brute": {
@@ -1026,6 +1074,7 @@ export const SKIN_VARIANT_LEGS: Partial<
     footHeight: 13,
     legFrame: "abyssLeg",
     shinFrame: "abyssLeg",
+    jointFrame: "abyssLeg",
     bootFrame: "abyssBoot",
   },
   "abyss-forgemaster": {
@@ -1037,7 +1086,20 @@ export const SKIN_VARIANT_LEGS: Partial<
     footHeight: 9,
     legFrame: "abyssLeg",
     shinFrame: "abyssLeg",
+    jointFrame: "abyssLeg",
     bootFrame: "abyssBoot",
+  },
+  morga: {
+    width: 17,
+    shin: 14,
+    knee: 14,
+    ankle: 12,
+    footWidth: 34,
+    footHeight: 19,
+    legFrame: "morgaLeg",
+    shinFrame: "morgaLeg",
+    jointFrame: "morgaLeg",
+    bootFrame: "morgaBoot",
   },
 };
 
@@ -1061,6 +1123,10 @@ export function applySkinVariant(rig: RigData, variant?: SkinVariant): RigData {
         }
       : entry;
   });
+  const extraBones = extras.length ? new Set(extras.map((e) => e.bone)) : null;
+  const mergedSkin = extraBones
+    ? [...baseSkin.filter((s) => !extraBones.has(s.bone)), ...extras]
+    : baseSkin;
   return {
     ...rig,
     bladeLength:
@@ -1072,6 +1138,6 @@ export function applySkinVariant(rig: RigData, variant?: SkinVariant): RigData {
             ? 48
             : rig.bladeLength,
     legSkin: legOv ? { ...rig.legSkin, ...legOv } : rig.legSkin,
-    skin: extras.length ? [...baseSkin, ...extras] : baseSkin,
+    skin: mergedSkin,
   };
 }

@@ -102,7 +102,7 @@ export const CODEX_CATEGORIES: readonly CodexCategoryMeta[] = [
     id: "music",
     numeral: "卷六",
     title: "庭院原声鉴赏",
-    subtitle: "15 首原创与占位配乐 · 支持卷内即时试听",
+    subtitle: "15 首原创配乐 · 支持卷内即时试听",
   },
   {
     id: "chronicles",
@@ -544,21 +544,24 @@ const TRACK_DETAILS: Record<
   },
   d1: {
     bpm: 112,
-    cue: "外域 B1 · 渊铁前哨探索（占位）",
-    palette: "预留给重铁打击乐、低沉弦乐与窃光嗡鸣的专属地下前哨音轨。",
-    lore: "目前由合法静默音频安全占位，放入同名 MP3 文件即可直接生效。",
+    cue: "外域 B1 · 渊铁前哨探索",
+    palette:
+      "冷硬重铁打击乐、低音提琴阴沉长音、黑曜钟鸣与窃光共鸣交织出压抑的地下哨戒感。",
+    lore: "穿过风铃深谷井底之后响起的前哨战备旋律，沉重铁链与幽紫余烬在黑暗中低鸣回荡。",
   },
   d2: {
     bpm: 120,
-    cue: "外域 B2 · 极渊铸心殿（占位）",
-    palette: "预留给深层熔炉工业轰鸣与铜管暗涌的专属音轨。",
-    lore: "沿渊铁深井垂直下潜至地下二层时自动接管播放。",
+    cue: "外域 B2 · 极渊铸心殿",
+    palette:
+      "深层熔炉工业律动、沉厚铜管暗涌、铁砧重敲与滚烫低频熔岩固定音型。",
+    lore: "沿渊铁深井垂直下潜至地下二层铸心殿时自动接管播放，步步逼近灼热铸炉核心。",
   },
   db1: {
     bpm: 146,
-    cue: "外域 Boss · 烬渊铸主莫尔加（占位）",
-    palette: "预留给沉重链锤交响与裂隙熔核暴走二阶段的专属 Boss 战曲。",
-    lore: "放入 db1-forge-lord-morga.mp3 即可立即唤醒完整战歌。",
+    cue: "外域 Boss · 烬渊铸主莫尔加",
+    palette:
+      "巨型链锤战鼓、锋锐交响铜管、暗渊圣咏与弦乐齐奏，并在二阶段「裂隙熔核暴走」推升爆发。",
+    lore: "为镇守极渊的铸主莫尔加谱写的泰坦决战曲，呼应沉重锁链重劈与熔核射线轰鸣。",
   },
 };
 
@@ -1687,11 +1690,15 @@ export function buildCodexEntries(
           tag: `TRACK ${(idx + 1).toString().padStart(2, "0")}`,
           accent: trackId.startsWith("p")
             ? "#f4a4d6"
-            : trackId.startsWith("b")
-              ? "#ffba94"
-              : trackId === "s4"
-                ? "#ffd89a"
-                : "#b5f0d8",
+            : trackId === "db1"
+              ? "#ff7a54"
+              : trackId.startsWith("d")
+                ? "#c882ff"
+                : trackId.startsWith("b")
+                  ? "#ffba94"
+                  : trackId === "s4"
+                    ? "#ffd89a"
+                    : "#b5f0d8",
           unlocked: true,
           owned: isPlayingThis,
           summary: det.palette,

@@ -76,7 +76,7 @@ export interface PreviewSceneOps {
   unlockStoneZero: () => void;
   unlockOutlandGate?: () => void;
   enterOutland?: (x: number, y: number) => void;
-  spawnMorgaPreview?: (phase2?: boolean) => void;
+  spawnMorgaPreview?: (phase2?: boolean, pose?: string | null) => void;
   setElvenGateRoyalState?: () => void;
   suppressRoomBanner?: () => void;
   resetFraming: () => void;
@@ -1926,7 +1926,8 @@ export function applyPreviewScene(
     preview === "outland-b1" ||
     preview === "outland-shaft" ||
     preview === "outland-b2" ||
-    preview === "outland-boss"
+    preview === "outland-boss" ||
+    preview === "outland-showcase"
   ) {
     ops.startFresh();
     target.training = false;
@@ -1939,14 +1940,17 @@ export function applyPreviewScene(
         : null;
     const spot = qs?.get("spot");
     const phase2 = qs?.get("phase") === "2";
+    const pose = qs?.get("pose");
     const px =
       preview === "outland-shaft"
         ? OUTLAND_SHAFT.left - 80
         : preview === "outland-b2"
           ? 43320
           : preview === "outland-boss"
-            ? OUTLAND_BOSS_ARENA.right - 220
-            : spot === "forge"
+            ? pose === "sleep"
+              ? OUTLAND_BOSS_ARENA.bossX + 260
+              : OUTLAND_BOSS_ARENA.right - 220
+            : spot === "forge" || preview === "outland-showcase"
               ? 42280
               : 40420;
     const py =
@@ -1954,11 +1958,89 @@ export function applyPreviewScene(
         ? OUTLAND_B2_Y
         : OUTLAND_B1_Y;
     ops.enterOutland?.(px, py);
-    target.facing = preview === "outland-shaft" || preview === "outland-b1" ? 1 : -1;
+    target.facing =
+      preview === "outland-shaft" ||
+      preview === "outland-b1" ||
+      preview === "outland-showcase"
+        ? 1
+        : -1;
     target.bosses = [];
-    if (preview === "outland-boss") {
+    if (preview === "outland-showcase") {
+      target.freezePreviewAi = true;
+      const specs: Array<{
+        elite:
+          | "abyss-halberdier"
+          | "abyss-imp"
+          | "abyss-arbalest"
+          | "abyss-brute"
+          | "abyss-forgemaster";
+        type: number;
+        dx: number;
+        dy: number;
+        skill: "thrust" | "firebolt" | "snipe" | "slam" | "prism";
+      }> = [
+        { elite: "abyss-halberdier", type: 4, dx: 110, dy: 0, skill: "thrust" },
+        { elite: "abyss-imp", type: 1, dx: 205, dy: -74, skill: "firebolt" },
+        { elite: "abyss-arbalest", type: 2, dx: 300, dy: 0, skill: "snipe" },
+        { elite: "abyss-brute", type: 3, dx: 405, dy: 0, skill: "slam" },
+        { elite: "abyss-forgemaster", type: 4, dx: 510, dy: -62, skill: "prism" },
+      ];
+      const phaseMode =
+        pose === "windup" || pose === "strike" ? pose : "patrol";
+      const ageShift = pose === "windup" ? 0.5 : pose === "strike" ? 0.14 : 0;
+      target.enemies = specs.map((s, idx) => {
+        const ex = px + s.dx;
+        const ey = OUTLAND_B1_Y + s.dy;
+        return {
+          id: `outland-showcase-${idx}`,
+          x: ex,
+          y: ey,
+          home: ex,
+          floor: OUTLAND_B1_Y,
+          type: s.type,
+          hp: computeEliteMaxHp(
+            creatureTuning({ type: s.type }).baseHp,
+            s.elite,
+            ops.difficulty,
+            6,
+          ),
+          maxHp: computeEliteMaxHp(
+            creatureTuning({ type: s.type }).baseHp,
+            s.elite,
+            ops.difficulty,
+            6,
+          ),
+          dir: -1,
+          bound: 0,
+          warn: pose === "windup" ? 0.25 : 0,
+          cool: 999,
+          phase: phaseMode,
+          phaseAt: target.clock - ageShift,
+          hurtAt: -999,
+          diedAt: -999,
+          attackDir: -1,
+          attackHit: false,
+          gait: 0,
+          minX: ex - 30,
+          maxX: ex + 30,
+          edgeMin: px + 40,
+          edgeMax: px + 580,
+          elite: s.elite,
+          eliteName: ELITES[s.elite].name,
+          outlandSkill:
+            phaseMode === "windup" || phaseMode === "strike"
+              ? s.skill
+              : undefined,
+          outlandLastSkill: phaseMode === "strike" ? s.skill : undefined,
+          outlandStaggerUntil: pose === "stagger" ? target.clock + 12 : undefined,
+          outlandAimX: px,
+          outlandAimY: OUTLAND_B1_Y - 36,
+        };
+      });
+    } else if (preview === "outland-boss") {
+      if (pose) target.freezePreviewAi = true;
       target.enemies = [];
-      ops.spawnMorgaPreview?.(phase2);
+      ops.spawnMorgaPreview?.(phase2, pose);
       if (target.abyssPrisms) {
         spawnAbyssPrism(target.abyssPrisms, {
           x: OUTLAND_BOSS_ARENA.bossX + 220,

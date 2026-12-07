@@ -520,4 +520,302 @@ export const OUTLAND_PAINTERS: Record<string, PartPainter> = {
       1.5,
     );
   },
+
+  // 6. B2 Boss：烬渊铸主 · 莫尔加（泰坦黑曜熔炉部件）
+  morgaShell(c) {
+    shape(
+      c,
+      [
+        [-50, -38],
+        [-24, -48],
+        [24, -48],
+        [50, -38],
+        [44, 18],
+        [22, 46],
+        [-22, 46],
+        [-44, 18],
+      ],
+      grad(c, 0, -48, 0, 46, [
+        [0, "#5c2b48"],
+        [0.45, "#2b122a"],
+        [1, "#120715"],
+      ]),
+      OBS_INK,
+      2.2,
+    );
+    for (const side of [-1, 1]) {
+      shape(
+        c,
+        [
+          [side * 24, -44],
+          [side * 52, -36],
+          [side * 46, -12],
+          [side * 22, -20],
+        ],
+        grad(c, side * 24, -44, side * 52, -12, [
+          [0, "#6d4882"],
+          [1, "#22102c"],
+        ]),
+        OBS_INK,
+        1.7,
+      );
+      c.strokeStyle = "#9d76b8";
+      c.lineWidth = 2.4;
+      c.beginPath();
+      c.arc(side * 38, -28, 6.5, 0, Math.PI * 2);
+      c.stroke();
+    }
+    c.strokeStyle = "#ff7847";
+    c.lineWidth = 2.4;
+    c.beginPath();
+    c.moveTo(-24, -14);
+    c.lineTo(-10, -2);
+    c.lineTo(0, 14);
+    c.lineTo(10, -2);
+    c.lineTo(24, -14);
+    c.stroke();
+    oval(c, 0, -4, 14, 13, "rgba(255, 92, 54, 0.55)");
+    oval(c, 0, -4, 9, 8.5, "#ff7644");
+    oval(c, 0, -4, 4.5, 4.5, "#ffe8b8");
+  },
+  morgaHead(c) {
+    shape(
+      c,
+      [
+        [-26, -24],
+        [0, -30],
+        [26, -24],
+        [28, 6],
+        [14, 28],
+        [-14, 28],
+        [-28, 6],
+      ],
+      grad(c, 0, -30, 0, 28, [
+        [0, "#5c3663"],
+        [0.55, "#281330"],
+        [1, "#120718"],
+      ]),
+      OBS_INK,
+      2,
+    );
+    c.fillStyle = "#ff854f";
+    c.fillRect(-16, -6, 32, 5);
+    c.fillStyle = "#fff1c7";
+    c.fillRect(-9, -5, 18, 3);
+    c.strokeStyle = "#7a5390";
+    c.lineWidth = 2;
+    for (const gx of [-10, -3, 4, 11]) {
+      c.beginPath();
+      c.moveTo(gx, 9);
+      c.lineTo(gx, 22);
+      c.stroke();
+    }
+  },
+  morgaCrown(c) {
+    for (const side of [-1, 1]) {
+      shape(
+        c,
+        [
+          [side * 10, 18],
+          [side * 34, 4],
+          [side * 56, -22],
+          [side * 46, -40],
+          [side * 32, -16],
+          [side * 14, 4],
+        ],
+        grad(c, side * 10, 18, side * 56, -38, [
+          [0, "#3a1e46"],
+          [0.55, "#6b2b58"],
+          [1, "#ff7847"],
+        ]),
+        OBS_INK,
+        1.9,
+      );
+      c.strokeStyle = "#ffb980";
+      c.lineWidth = 2.2;
+      c.beginPath();
+      c.arc(side * 28, -4, 5.5, 0, Math.PI * 2);
+      c.stroke();
+    }
+    oval(c, 0, 8, 7, 8, "#ff6f48");
+    oval(c, 0, 8, 3.5, 4, "#ffe9ba");
+  },
+  morgaCape(c) {
+    shape(
+      c,
+      [
+        [-30, -52],
+        [30, -50],
+        [44, 6],
+        [48, 44],
+        [24, 56],
+        [6, 42],
+        [-14, 58],
+        [-42, 46],
+        [-38, 4],
+      ],
+      grad(c, -26, -52, 34, 56, [
+        [0, "#381534"],
+        [0.65, "#19091b"],
+        [1, "#0d0410"],
+      ]),
+      OBS_INK,
+      1.8,
+    );
+    c.strokeStyle = "rgba(255, 114, 66, 0.72)";
+    c.lineWidth = 2.2;
+    c.beginPath();
+    c.moveTo(-36, 20);
+    c.lineTo(-14, 56);
+    c.moveTo(22, 24);
+    c.lineTo(24, 54);
+    c.stroke();
+  },
+  morgaHammer(c) {
+    c.strokeStyle = OBS_INK;
+    c.lineWidth = 9;
+    c.beginPath();
+    c.moveTo(0, 56);
+    c.lineTo(0, -14);
+    c.stroke();
+    c.strokeStyle = "#6c5182";
+    c.lineWidth = 5;
+    c.beginPath();
+    c.moveTo(0, 54);
+    c.lineTo(0, -14);
+    c.stroke();
+    c.strokeStyle = "#ff9966";
+    c.lineWidth = 1.8;
+    for (const cy of [12, 26, 40]) {
+      c.beginPath();
+      c.ellipse(0, cy, 6, 3.5, 0.2, 0, Math.PI * 2);
+      c.stroke();
+    }
+    shape(
+      c,
+      [
+        [-7, 48],
+        [7, 48],
+        [0, 58],
+      ],
+      "#8c6aa8",
+      OBS_INK,
+      1.4,
+    );
+    shape(
+      c,
+      [
+        [-24, -54],
+        [0, -58],
+        [24, -54],
+        [28, -32],
+        [20, -12],
+        [-20, -12],
+        [-28, -32],
+      ],
+      grad(c, -26, -56, 26, -12, [
+        [0, "#ff9057"],
+        [0.45, "#4c223e"],
+        [1, "#160818"],
+      ]),
+      OBS_INK,
+      2.1,
+    );
+    c.strokeStyle = "#ffb870";
+    c.lineWidth = 2.2;
+    c.beginPath();
+    c.moveTo(-18, -44);
+    c.lineTo(0, -34);
+    c.lineTo(18, -44);
+    c.moveTo(0, -54);
+    c.lineTo(0, -18);
+    c.stroke();
+    oval(c, 0, -34, 9, 8, "#ff683c");
+    oval(c, 0, -34, 4.5, 4.5, "#fff0c4");
+  },
+  morgaArm(c) {
+    shape(
+      c,
+      [
+        [-14, -38],
+        [14, -38],
+        [16, 32],
+        [-14, 34],
+      ],
+      grad(c, -14, -38, 16, 34, [
+        [0, "#5e3b76"],
+        [0.6, "#2c173c"],
+        [1, "#14091e"],
+      ]),
+      OBS_INK,
+      1.6,
+    );
+    oval(c, 0, -12, 7, 5, "#ff7847");
+  },
+  morgaGlove(c) {
+    shape(
+      c,
+      [
+        [-15, -32],
+        [15, -32],
+        [17, 16],
+        [0, 34],
+        [-17, 16],
+      ],
+      grad(c, -16, -32, 16, 34, [
+        [0, "#4c285e"],
+        [1, "#180a22"],
+      ]),
+      OBS_INK,
+      1.6,
+    );
+    c.strokeStyle = "#ff9d6e";
+    c.lineWidth = 2.4;
+    c.beginPath();
+    c.moveTo(-12, 4);
+    c.lineTo(12, 4);
+    c.stroke();
+  },
+  morgaLeg(c) {
+    shape(
+      c,
+      [
+        [-15, -42],
+        [15, -42],
+        [13, 42],
+        [-13, 42],
+      ],
+      grad(c, -14, -42, 14, 42, [
+        [0, "#46285a"],
+        [1, "#13081c"],
+      ]),
+      OBS_INK,
+      1.5,
+    );
+    c.strokeStyle = "#ff7c52";
+    c.lineWidth = 1.8;
+    c.beginPath();
+    c.moveTo(0, -24);
+    c.lineTo(0, 22);
+    c.stroke();
+  },
+  morgaBoot(c) {
+    shape(
+      c,
+      [
+        [-22, -16],
+        [18, -16],
+        [30, 8],
+        [24, 18],
+        [-24, 18],
+      ],
+      grad(c, -22, -16, 28, 18, [
+        [0, "#57326c"],
+        [1, "#160a1f"],
+      ]),
+      OBS_INK,
+      1.6,
+    );
+    oval(c, 6, 2, 5, 4, "#ff8b5c");
+  },
 };

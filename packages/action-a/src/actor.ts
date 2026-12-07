@@ -233,6 +233,25 @@ export class ActionActor<V extends ActorView = ActorView> {
     }
     return input;
   }
+  /** World-space solved position of a named bone from the last frame, or null. */
+  worldBone(name: string): { x: number; y: number } | null {
+    const bone = this.state.world[name];
+    const last = this.state.last;
+    if (!bone || !last) return null;
+    return {
+      x: last.x + bone.x * last.facing * (last.scaleX ?? 1),
+      y: last.y + bone.y * (last.scaleY ?? 1),
+    };
+  }
+  /** World-space position of the solved weapon tip from the last frame. */
+  weaponTip(): { x: number; y: number } {
+    const last = this.state.last;
+    if (!last) return { x: this.blade.tip.x, y: this.blade.tip.y };
+    return {
+      x: last.x + (this.blade.tip.x - last.x) * (last.scaleX ?? 1),
+      y: last.y + (this.blade.tip.y - last.y) * (last.scaleY ?? 1),
+    };
+  }
   /** Read-only diagnostics for the preview tool. */
   snapshot() {
     const state = this.state,

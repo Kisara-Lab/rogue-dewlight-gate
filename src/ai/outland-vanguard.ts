@@ -42,6 +42,7 @@ export function outlandWindupDuration(e: Enemy): number | undefined {
 
 export function resetOutlandState(e: Enemy) {
   e.outlandSkill = undefined;
+  e.outlandLastSkill = undefined;
   e.windupDur = undefined;
 }
 
@@ -114,6 +115,7 @@ export function emitOutlandWindupEvents(
 ): boolean {
   if (!isOutlandVanguard(e) || !e.outlandSkill) return false;
   const skill = e.outlandSkill;
+  e.outlandLastSkill = skill;
   e.windupDur = undefined;
 
   if (skill === "firebolt" || skill === "snipe") {
