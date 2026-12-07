@@ -186,7 +186,7 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackMeta> = {
   },
   d1: {
     id: "d1",
-    title: "渊铁前哨（待谱曲占位）",
+    title: "Obsidian Bastion · 渊铁前哨",
     src: "./audio/bgm/d1-abyssal-outpost.mp3",
     baseGain: 0.76,
     fadeIn: 0.9,
@@ -195,7 +195,7 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackMeta> = {
   },
   d2: {
     id: "d2",
-    title: "极渊铸心殿（待谱曲占位）",
+    title: "Magma Foundry · 极渊铸心殿",
     src: "./audio/bgm/d2-abyssal-foundry.mp3",
     baseGain: 0.78,
     fadeIn: 0.9,
@@ -204,7 +204,7 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackMeta> = {
   },
   db1: {
     id: "db1",
-    title: "烬渊铸主 · 莫尔加（待谱曲占位）",
+    title: "Chained Forge Titan · 烬渊铸主莫尔加",
     src: "./audio/bgm/db1-forge-lord-morga.mp3",
     baseGain: 0.88,
     enragedGain: 0.98,

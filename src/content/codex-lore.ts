@@ -2004,33 +2004,33 @@ export const TRACK_DEEP_LORE: Record<BgmTrackId, LoreSupplement> = {
   d1: {
     faction: "外域原声 · 地下一层渊铁前哨",
     chronicle: [
-      "为《极渊外域 · 渊铁前哨》预留的独立专属音轨槽位。正式谱曲音频尚未放入前采用静默安全占位，确保不混入表层轻柔花庭曲风。",
+      "《Obsidian Bastion · 渊铁前哨》以冷硬铁砧鼓点、低沉弦乐铺底与黑曜钟鸣，刻画潜藏在晨露庭院地底外域的戒备哨卡，与表层轻柔花庭形成鲜明温差。",
     ],
     quote: {
-      text: "深锁门后的铁链声，先在无声的黑暗里回响。",
-      source: "《外域音律预留手记》",
+      text: "穿过风铃井口的一刻，风声骤止，只余黑曜铁链在深暗处低鸣。",
+      source: "《庭院留声机 · 极渊残响》",
     },
     extraRelated: ["outland:b1", "chronicle:abyssal-vanguard"],
   },
   d2: {
     faction: "外域原声 · 地下二层极渊铸心殿",
     chronicle: [
-      "为《极渊外域 · 极渊铸心殿》预留的独立专属音轨槽位。沿渊铁深井坠入千尺熔炉后自动切换至此轨，静待日后重低音工业交响谱曲入库。",
+      "《Magma Foundry · 极渊铸心殿》沿渊铁深井下潜后无缝接管，用翻涌铜管、重铁工业节奏与熔岩低频，烘托魔军锻炉全速运转的炽烈威压。",
     ],
     quote: {
-      text: "炉心沸腾前的寂静，同样能压得人喘不过气。",
-      source: "《外域音律预留手记》",
+      text: "千尺井下炉火不熄，每一次锤音都像叩在整座山脉的心室上。",
+      source: "《庭院留声机 · 极渊残响》",
     },
     extraRelated: ["outland:b2", "chronicle:abyssal-vanguard"],
   },
   db1: {
     faction: "外域原声 · 烬渊铸主决战",
     chronicle: [
-      "为地下二层镇殿 Boss《烬渊铸主 · 莫尔加》预留的独立决斗战曲轨位，二阶段「裂隙熔核暴走」亦会推升强度增益，放入同名 MP3 后零代码生效。",
+      "《Chained Forge Titan · 烬渊铸主莫尔加》以泰坦链锤战鼓、史诗铜管与暗渊圣咏直面莫尔加的双阶段决斗；二阶段「裂隙熔核暴走」震断肩链时，音压亦同步跃升至顶峰。",
     ],
     quote: {
-      text: "千锤百炼之声，只待真正的锻炉战歌奏响。",
-      source: "《外域音律预留手记》",
+      text: "肩链崩断的那瞬，锻炉火海与战歌一并沸腾。",
+      source: "《庭院留声机 · 极渊残响》",
     },
     extraRelated: ["boss:morga", "outland:b2"],
   },

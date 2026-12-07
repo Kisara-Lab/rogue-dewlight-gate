@@ -1,6 +1,8 @@
 import type { HeroPose } from "./art.ts";
 import { creatureTuning, type Enemy } from "./creature.ts";
 import type { DewGuardian } from "./boss.ts";
+import { isOutlandVanguard } from "./ai/outland-vanguard.ts";
+import type { MorgaBoss } from "./morga-boss.ts";
 import {
   hasPrincessEnchant,
   PRINCESS_ELEMENTS,
@@ -1186,6 +1188,203 @@ function prismWeaverAction(
   };
 }
 
+function outlandVanguardAction(
+  e: Enemy,
+  clock: number,
+  reduced = false,
+  target?: import("@dewlight/action-a").IntentTarget,
+): ActorInput {
+  const left = e.edgeMin ?? e.minX,
+    right = e.edgeMax ?? e.maxX;
+  const vx = e.vx ?? 0;
+  const vy = e.vy ?? 0;
+  const hurtElapsed = clock - e.hurtAt;
+  const hitFlash =
+    hurtElapsed >= 0 && hurtElapsed < 0.14
+      ? Math.max(0, 1 - hurtElapsed / 0.14)
+      : 0;
+  const staggered = clock < (e.outlandStaggerUntil ?? -999) && e.hp > 0;
+  const activeSkill = e.outlandSkill ?? e.outlandLastSkill;
+  const moving = Math.abs(vx) > 20;
+  const flying =
+    e.elite === "abyss-imp" || e.elite === "abyss-forgemaster";
+  const idleAction =
+    e.elite === "abyss-imp"
+      ? "abyss-imp-hover"
+      : e.elite === "abyss-forgemaster"
+        ? "abyss-forge-hover"
+        : e.elite === "abyss-arbalest"
+          ? "abyss-arbalest-idle"
+          : e.elite === "abyss-brute"
+            ? moving
+              ? "abyss-brute-march"
+              : "abyss-brute-idle"
+            : moving
+              ? "walk"
+              : "abyss-halberd-idle";
+  const warnAction =
+    e.elite === "abyss-imp"
+      ? "abyss-imp-bolt-warn"
+      : e.elite === "abyss-arbalest"
+        ? "abyss-arbalest-snipe-warn"
+        : e.elite === "abyss-brute"
+          ? "abyss-brute-slam-warn"
+          : e.elite === "abyss-forgemaster"
+            ? "abyss-forge-prism-warn"
+            : "abyss-halberd-thrust-warn";
+  const strikeAction =
+    e.elite === "abyss-imp"
+      ? "abyss-imp-bolt"
+      : e.elite === "abyss-arbalest"
+        ? "abyss-arbalest-snipe"
+        : e.elite === "abyss-brute"
+          ? "abyss-brute-slam"
+          : e.elite === "abyss-forgemaster"
+            ? "abyss-forge-prism"
+            : activeSkill === "prism"
+              ? "abyss-forge-prism"
+              : "abyss-halberd-thrust";
+  const recoverAction =
+    e.elite === "abyss-brute"
+      ? "abyss-brute-recover"
+      : e.elite === "abyss-halberdier"
+        ? "abyss-halberd-recover"
+        : idleAction;
+  const moveAction =
+    e.elite === "abyss-arbalest" && moving ? "walk" : idleAction;
+  const action: string =
+    e.hp <= 0
+      ? "defeat"
+      : e.bound > clock
+        ? "abyss-bound"
+        : staggered && hurtElapsed >= 0.14
+          ? "abyss-stagger"
+          : hurtElapsed < TIMING.hurt
+            ? "hurt"
+            : e.phase === "windup"
+              ? warnAction
+              : e.phase === "strike"
+                ? strikeAction
+                : e.phase === "recover"
+                  ? recoverAction
+                  : moveAction;
+  const at =
+    action === "defeat"
+      ? e.diedAt
+      : action === "hurt"
+        ? e.hurtAt
+        : action === "abyss-stagger"
+          ? Math.min(clock, (e.outlandStaggerUntil ?? clock) - 1.5)
+          : e.phaseAt;
+  const age = Math.max(0, clock - at);
+
+  const isArbalest = e.elite === "abyss-arbalest";
+  const aimX = e.outlandAimX ?? target?.x ?? e.x + e.dir * 300;
+  const aimY = e.outlandAimY ?? (target ? target.y - 34 : e.y - 36);
+  const aimActive =
+    isArbalest && (e.phase === "windup" || e.phase === "strike");
+  const aimPitch = aimActive
+    ? clamp(
+        Math.atan2(aimY - (e.y - 38), Math.max(85, Math.abs(aimX - e.x))),
+        -0.46,
+        0.28,
+      )
+    : undefined;
+  const bowDraw =
+    action === "abyss-arbalest-snipe-warn"
+      ? clamp(age / 0.72, 0.1, 1)
+      : 0;
+  const bowTwang =
+    action === "abyss-arbalest-snipe"
+      ? clamp(1 - age / 0.2, 0, 1)
+      : 0;
+
+  const isHeavyTwoHand =
+    e.elite === "abyss-halberdier" || e.elite === "abyss-brute";
+  const scale =
+    e.elite === "abyss-brute"
+      ? { x: 1.12, y: 1.1 }
+      : e.elite === "abyss-forgemaster"
+        ? { x: 1.04, y: 1.04 }
+        : e.elite === "abyss-halberdier"
+          ? { x: 1.02, y: 1.02 }
+          : e.elite === "abyss-arbalest"
+            ? { x: 0.98, y: 0.98 }
+            : { x: 0.96, y: 0.96 };
+  const trailColor =
+    e.elite === "abyss-brute"
+      ? 0xff6e38
+      : e.elite === "abyss-imp"
+        ? 0xff7054
+        : e.elite === "abyss-arbalest"
+          ? 0xf28aff
+          : e.elite === "abyss-forgemaster"
+            ? 0xc978ff
+            : 0xe94fa8;
+  const castCharge =
+    action === "abyss-forge-prism-warn" || action === "abyss-imp-bolt-warn"
+      ? clamp(0.4 + age / 0.62, 0.4, 1)
+      : action === "abyss-forge-prism" || action === "abyss-imp-bolt"
+        ? clamp(1 - age / 0.24, 0, 1) * 0.85
+        : undefined;
+  const castColor =
+    e.elite === "abyss-forgemaster"
+      ? 0xd984ff
+      : e.elite === "abyss-imp"
+        ? 0xff6844
+        : undefined;
+  const idleLoop =
+    action === "abyss-halberd-idle" ||
+    action === "abyss-imp-hover" ||
+    action === "abyss-arbalest-idle" ||
+    action === "abyss-brute-idle" ||
+    action === "abyss-brute-march" ||
+    action === "abyss-forge-hover" ||
+    action === "walk";
+
+  return {
+    skillPose: action.startsWith("abyss-")
+      ? { instance: Math.floor(at * 100), id: action, phase: e.phase, age }
+      : undefined,
+    intentTarget:
+      e.phase !== "patrol" && e.phase !== "return" && e.hp > 0
+        ? target
+        : undefined,
+    lockedDirection:
+      e.phase === "windup" || e.phase === "strike" ? e.attackDir : undefined,
+    x: e.x,
+    y: e.y,
+    instance: idleLoop ? undefined : `${e.id}:${action}:${at}`,
+    clock,
+    facing: e.dir,
+    action,
+    age,
+    vx,
+    vy,
+    grounded: !flying && e.y >= e.floor - 2,
+    support: flying ? undefined : { id: e.id, x: left, y: e.floor, left, right },
+    hitDirection: e.hitDirection,
+    reduced,
+    alpha: e.mirageOf ? 0.68 : 1,
+    scaleX: scale.x,
+    scaleY: scale.y,
+    tint: undefined,
+    hitFlash,
+    echo: e.phase === "strike" && !staggered,
+    echoColor: trailColor,
+    trailColor,
+    trailEdgeColor: 0xffffff,
+    weaponGlow: staggered ? 0.08 : e.phase === "windup" ? 0.82 : 0.42,
+    twoHandBlend: isHeavyTwoHand ? (staggered ? 0.15 : 1) : undefined,
+    aimPitch,
+    bowDraw,
+    bowTwang,
+    castCharge,
+    castColor,
+    status: enemyStatus(e, clock),
+  };
+}
+
 const CREATURE_VISUALS: Record<
   CreatureKind,
   { scaleX: number; scaleY: number; tint?: number; echoColor?: number }
@@ -1257,6 +1456,19 @@ export function creatureAction(
     scaleX = 1.02;
     scaleY = 1.02;
     tint = undefined;
+  } else if (isOutlandVanguard(e)) {
+    scaleX =
+      e.elite === "abyss-brute"
+        ? 1.12
+        : e.elite === "abyss-forgemaster"
+          ? 1.04
+          : e.elite === "abyss-halberdier"
+            ? 1.02
+            : e.elite === "abyss-arbalest"
+              ? 0.98
+              : 0.96;
+    scaleY = e.elite === "abyss-brute" ? 1.1 : scaleX;
+    tint = undefined;
   }
   if (e.mirageOf) tint = 0x7be0ff;
 
@@ -1313,6 +1525,9 @@ export function creatureAction(
   }
   if (e.elite === "prism-weaver") {
     return prismWeaverAction(e, clock, reduced, target);
+  }
+  if (isOutlandVanguard(e)) {
+    return outlandVanguardAction(e, clock, reduced, target);
   }
   const tune = creatureTuning(e);
   // Pacing, chasing and backing off are all locomotion; the gait follows
@@ -1863,6 +2078,153 @@ export function princessAction(
     offhandCast,
     dualCast,
     bladeEnchants: bladeEnchants.length ? bladeEnchants : undefined,
+    status,
+  };
+}
+
+export function morgaAction(
+  b: MorgaBoss,
+  clock: number,
+  reduced = false,
+  visible = true,
+  target?: import("@dewlight/action-a").IntentTarget,
+): ActorInput {
+  const action: string =
+    b.hp <= 0 || b.phase === "defeated"
+      ? "defeat"
+      : b.phase === "sleep"
+        ? "morga-sleep"
+        : b.phase === "intro"
+          ? "morga-intro"
+          : b.phase === "stalk"
+            ? Math.abs(b.vx) > 20
+              ? "morga-march"
+              : "morga-idle"
+            : b.phase === "hammer-warn"
+              ? "morga-hammer-warn"
+              : b.phase === "hammer-slam"
+                ? "morga-hammer-slam"
+                : b.phase === "sweep-warn"
+                  ? "morga-sweep-warn"
+                  : b.phase === "chain-sweep"
+                    ? "morga-chain-sweep"
+                    : b.phase === "pillars-warn"
+                      ? "morga-pillars-warn"
+                      : b.phase === "furnace-pillars"
+                        ? "morga-pillars-cast"
+                        : b.phase === "meteor-warn"
+                          ? "morga-meteor-warn"
+                          : b.phase === "meteor-cleave"
+                            ? "morga-meteor-cleave"
+                            : b.phase === "beam-warn"
+                              ? "morga-beam-warn"
+                              : b.phase === "rift-beam"
+                                ? "morga-rift-beam"
+                                : b.phase === "awaken"
+                                  ? "morga-awaken"
+                                  : b.phase === "chain-broken"
+                                    ? "morga-chain-broken"
+                                    : b.phase === "bound"
+                                      ? "morga-bound"
+                                      : "morga-recover";
+  const age = Math.max(0, clock - b.phaseAt);
+  const hitFlash =
+    clock < b.hurtUntil
+      ? Math.min(1, Math.max(0, (b.hurtUntil - clock) / 0.16))
+      : 0;
+  const broken = b.phase === "chain-broken" || b.phase === "bound";
+  const beamPhase = b.phase === "beam-warn" || b.phase === "rift-beam";
+  const pillarsPhase =
+    b.phase === "pillars-warn" ||
+    b.phase === "furnace-pillars" ||
+    b.phase === "awaken";
+  const strikePhase =
+    b.phase === "hammer-slam" ||
+    b.phase === "chain-sweep" ||
+    b.phase === "furnace-pillars" ||
+    b.phase === "meteor-cleave" ||
+    b.phase === "rift-beam" ||
+    b.phase === "awaken";
+  const warnPhase =
+    b.phase === "hammer-warn" ||
+    b.phase === "sweep-warn" ||
+    b.phase === "pillars-warn" ||
+    b.phase === "meteor-warn" ||
+    b.phase === "beam-warn";
+  const scale = b.phase2 ? 1.22 : 1.16;
+  const trailColor = beamPhase
+    ? 0xd66eff
+    : b.phase === "chain-sweep" || b.phase === "sweep-warn"
+      ? 0xff5a6a
+      : 0xff7842;
+  const castCharge = beamPhase
+    ? clamp(0.4 + age / 0.9, 0.4, 1)
+    : pillarsPhase
+      ? clamp(0.35 + age / 0.85, 0.35, 1)
+      : undefined;
+  const castColor = beamPhase ? 0xd06aff : pillarsPhase ? 0xff6a32 : undefined;
+
+  let status: StatusInput | undefined;
+  if (b.phase === "bound") {
+    status = {
+      kind: "snared",
+      intensity: 1,
+      struggle: Math.abs(Math.sin(clock * 8.2)) > 0.72 ? 0.6 : 0,
+    };
+  } else if (b.phase === "chain-broken") {
+    status = { kind: "stunned", intensity: 1 };
+  }
+
+  return {
+    skillPose: action.startsWith("morga-")
+      ? { instance: Math.floor(b.phaseAt * 100), id: action, phase: b.phase, age }
+      : undefined,
+    intentTarget:
+      !["sleep", "defeated", "chain-broken", "bound"].includes(b.phase) &&
+      b.hp > 0
+        ? target
+        : undefined,
+    lockedDirection:
+      warnPhase || strikePhase ? b.facing : undefined,
+    x: b.x,
+    y: b.y,
+    instance:
+      action === "morga-sleep" ||
+      action === "morga-idle" ||
+      action === "morga-march"
+        ? undefined
+        : `${b.id}:${b.phase}:${b.phaseAt}`,
+    clock,
+    facing: b.facing,
+    action,
+    age,
+    vx: b.vx,
+    vy: b.vy,
+    grounded: b.y >= b.arena.floor - 2,
+    support: {
+      id: b.id,
+      x: b.arena.left,
+      y: b.arena.floor,
+      left: b.arena.left,
+      right: b.arena.right,
+    },
+    reduced,
+    visible,
+    scaleX: scale,
+    scaleY: scale,
+    hitFlash,
+    twoHandBlend: b.phase === "sleep" || broken ? 0.45 : 1,
+    castCharge,
+    castColor,
+    echo:
+      b.phase === "hammer-slam" ||
+      b.phase === "chain-sweep" ||
+      b.phase === "meteor-cleave" ||
+      b.phase === "awaken",
+    echoColor: b.phase2 ? 0xff7048 : 0xd66bff,
+    trailColor,
+    trailEdgeColor: 0xfff0cc,
+    weaponGlow: broken ? 0.08 : b.parryOpen ? 1 : warnPhase ? 0.85 : 0.46,
     status,
   };
 }

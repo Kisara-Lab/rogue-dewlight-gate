@@ -139,7 +139,7 @@ export class CreatureDirector {
           ? e.elite
           : kind;
       const actorKind: ActorKind =
-        e.elite === "elf-chanter" || e.elite === "abyss-forgemaster"
+        e.elite === "elf-chanter"
           ? "elf-float"
           : e.elite === "lotus" || e.elite === "abyss-arbalest"
             ? "lotus"
@@ -153,7 +153,7 @@ export class CreatureDirector {
                     ? "frost"
                     : isChimeSylph(e) || e.elite === "abyss-imp"
                       ? "chime"
-                      : isPrismWeaver(e)
+                      : isPrismWeaver(e) || e.elite === "abyss-forgemaster"
                         ? "prism"
                         : isRiftScout(e)
                           ? "rift-scout"
@@ -201,7 +201,38 @@ export class CreatureDirector {
       }
       if (dead) return;
       // Subtle ambient details integrated with bespoke Canvas 2D skins.
-      if (
+      if (isOutlandVanguard(e)) {
+        if (!reduced) {
+          if (e.elite === "abyss-forgemaster") {
+            const sigilR = 24 + Math.sin(time * 2.8 + e.home) * 2;
+            g.lineStyle(1.4, 0xd984ff, 0.42);
+            g.strokeEllipse(e.x, e.y - 6, sigilR * 1.4, 9);
+            g.fillStyle(0xf2b5ff, 0.55);
+            g.fillCircle(
+              e.x + Math.cos(time * 2.4) * 18,
+              e.y - 42 + Math.sin(time * 3.1) * 5,
+              1.6,
+            );
+          } else if (e.elite === "abyss-brute") {
+            for (let n = 0; n < 2; n++) {
+              const rise = ((time * 22 + n * 16 + e.home) % 32) / 32;
+              g.fillStyle(0xff8c52, (1 - rise) * 0.55);
+              g.fillCircle(
+                e.x + (n === 0 ? -12 : 11) + Math.sin(time * 3 + n) * 4,
+                e.y - 22 - rise * 36,
+                1.6,
+              );
+            }
+          } else if (e.elite === "abyss-imp") {
+            g.fillStyle(0xff7c54, 0.65);
+            g.fillCircle(
+              e.x - e.dir * 14 + Math.sin(time * 7) * 3,
+              e.y - 34 + Math.cos(time * 6) * 3,
+              1.6,
+            );
+          }
+        }
+      } else if (
         kind === "spitter" &&
         e.elite !== "lotus" &&
         e.elite !== "elf-archer"
@@ -257,9 +288,10 @@ export class CreatureDirector {
       }
 
       if (e.wardShield && !isElfLegion(e)) {
-        g.lineStyle(2, 0xb9f4df, 0.75);
+        const outlandWard = isOutlandVanguard(e);
+        g.lineStyle(2, outlandWard ? 0xc06cff : 0xb9f4df, 0.78);
         g.strokeCircle(e.x, e.y - 34, 32);
-        g.lineStyle(1, 0xe8fff5, 0.45);
+        g.lineStyle(1, outlandWard ? 0xf2c4ff : 0xe8fff5, 0.48);
         g.strokeCircle(e.x, e.y - 34, 36);
       }
       if (e.mirageOf) {
@@ -1036,7 +1068,11 @@ export class CreatureDirector {
           g.lineStyle(1.1, borderColor, 0.62);
           g.strokeRoundedRect(startX - 2, barY - 2, barW + 4, barH + 4, 2.5);
           if ((e.wardShield ?? 0) > 0) {
-            g.lineStyle(1.8, 0x8cf7dc, 0.9);
+            g.lineStyle(
+              1.8,
+              isOutlandVanguard(e) ? 0xd984ff : 0x8cf7dc,
+              0.9,
+            );
             g.strokeRoundedRect(
               startX - 3.5,
               barY - 3.5,

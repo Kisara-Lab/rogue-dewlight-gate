@@ -60,6 +60,18 @@ import {
   prismCombatMotion,
 } from "./prism-motion.ts";
 import {
+  outlandBody,
+  outlandCombatMask,
+  outlandCombatMotion,
+  outlandFootOffset,
+} from "./outland-motion.ts";
+import {
+  morgaBody,
+  morgaCombatMask,
+  morgaCombatMotion,
+  morgaFootOffset,
+} from "./morga-motion.ts";
+import {
   applySkinVariant,
   createRig,
   getClip,
@@ -130,87 +142,100 @@ export function actorDefinition(
   let definition = definitions.get(key);
   if (!definition) {
     const rig = applySkinVariant(createRig(kind), variant);
+    const isAbyss = Boolean(variant?.startsWith("abyss-"));
+    const isMorga = rig.kind === "morga";
     definition = {
       ...rig,
       actions: ACTION_TRAITS,
       clip: (action) => exaggerate(rig, action, variant),
-      combat:
-        rig.kind === "elf-princess"
-          ? { motion: princessCombatMotion, mask: princessCombatMask }
-          : rig.kind === "lotus"
-            ? { motion: lotusCombatMotion, mask: lotusCombatMask }
-            : rig.kind === "elf-float"
-              ? { motion: chanterCombatMotion, mask: chanterCombatMask }
-              : rig.kind === "knight"
-                ? { motion: knightCombatMotion, mask: knightCombatMask }
-                : rig.kind === "elf-shield"
-                  ? { motion: shieldCombatMotion, mask: shieldCombatMask }
-                  : rig.kind === "rift-scout"
-                    ? {
-                        motion: riftScoutCombatMotion,
-                        mask: riftScoutCombatMask,
-                      }
-                    : rig.kind === "witch"
-                      ? { motion: witchCombatMotion, mask: witchCombatMask }
-                      : rig.kind === "frost"
-                        ? { motion: frostCombatMotion, mask: frostCombatMask }
-                        : rig.kind === "chime"
-                          ? { motion: chimeCombatMotion, mask: chimeCombatMask }
-                          : rig.kind === "prism"
-                            ? {
-                                motion: prismCombatMotion,
-                                mask: prismCombatMask,
-                              }
-                            : rig.armed
-                              ? { motion: combatMotion, mask: combatMask }
-                              : undefined,
-      bodyMotion:
-        rig.kind === "elf-princess"
-          ? princessBody
-          : rig.kind === "lotus"
-            ? lotusBody
-            : rig.kind === "elf-float"
-              ? chanterBody
-              : rig.kind === "knight"
-                ? knightBody
-                : rig.kind === "elf-shield"
-                  ? shieldBody
-                  : rig.kind === "rift-scout"
-                    ? elfWarriorBody
-                    : rig.kind === "witch"
-                      ? witchBody
-                      : rig.kind === "frost"
-                        ? frostBody
-                        : rig.kind === "chime"
-                          ? chimeBody
-                          : rig.kind === "prism"
-                            ? prismBody
-                            : rig.armed
-                              ? swordBody
-                              : rig.kind === "elf"
-                                ? elfWarriorBody
-                                : rig.flying
-                                  ? wingBody
-                                  : walkerBody,
-      footOffset:
-        rig.kind === "elf-princess"
+      combat: isMorga
+        ? { motion: morgaCombatMotion, mask: morgaCombatMask }
+        : isAbyss
+          ? { motion: outlandCombatMotion, mask: outlandCombatMask }
+          : rig.kind === "elf-princess"
+            ? { motion: princessCombatMotion, mask: princessCombatMask }
+            : rig.kind === "lotus"
+              ? { motion: lotusCombatMotion, mask: lotusCombatMask }
+              : rig.kind === "elf-float"
+                ? { motion: chanterCombatMotion, mask: chanterCombatMask }
+                : rig.kind === "knight"
+                  ? { motion: knightCombatMotion, mask: knightCombatMask }
+                  : rig.kind === "elf-shield"
+                    ? { motion: shieldCombatMotion, mask: shieldCombatMask }
+                    : rig.kind === "rift-scout"
+                      ? {
+                          motion: riftScoutCombatMotion,
+                          mask: riftScoutCombatMask,
+                        }
+                      : rig.kind === "witch"
+                        ? { motion: witchCombatMotion, mask: witchCombatMask }
+                        : rig.kind === "frost"
+                          ? { motion: frostCombatMotion, mask: frostCombatMask }
+                          : rig.kind === "chime"
+                            ? { motion: chimeCombatMotion, mask: chimeCombatMask }
+                            : rig.kind === "prism"
+                              ? {
+                                  motion: prismCombatMotion,
+                                  mask: prismCombatMask,
+                                }
+                              : rig.armed
+                                ? { motion: combatMotion, mask: combatMask }
+                                : undefined,
+      bodyMotion: isMorga
+        ? morgaBody
+        : isAbyss
+          ? outlandBody
+          : rig.kind === "elf-princess"
+            ? princessBody
+            : rig.kind === "lotus"
+              ? lotusBody
+              : rig.kind === "elf-float"
+                ? chanterBody
+                : rig.kind === "knight"
+                  ? knightBody
+                  : rig.kind === "elf-shield"
+                    ? shieldBody
+                    : rig.kind === "rift-scout"
+                      ? elfWarriorBody
+                      : rig.kind === "witch"
+                        ? witchBody
+                        : rig.kind === "frost"
+                          ? frostBody
+                          : rig.kind === "chime"
+                            ? chimeBody
+                            : rig.kind === "prism"
+                              ? prismBody
+                              : rig.armed
+                                ? swordBody
+                                : rig.kind === "elf"
+                                  ? elfWarriorBody
+                                  : rig.flying
+                                    ? wingBody
+                                    : walkerBody,
+      footOffset: isMorga
+        ? (move, side, weight, out) =>
+            morgaFootOffset(move, side, weight, out)
+        : isAbyss
           ? (move, side, weight, out) =>
-              princessFootOffset(move, side, weight, out)
-          : rig.kind === "lotus"
+              outlandFootOffset(move, side, weight, out)
+          : rig.kind === "elf-princess"
             ? (move, side, weight, out) =>
-                lotusFootOffset(move, side, weight, out)
-            : rig.kind === "knight" ||
-                rig.kind === "elf-shield" ||
-                rig.kind === "frost"
+                princessFootOffset(move, side, weight, out)
+            : rig.kind === "lotus"
               ? (move, side, weight, out) =>
-                  archetypeFootOffset(move, side, weight, out)
-              : rig.kind === "rift-scout"
+                  lotusFootOffset(move, side, weight, out)
+              : rig.kind === "knight" ||
+                  rig.kind === "elf-shield" ||
+                  rig.kind === "frost"
                 ? (move, side, weight, out) =>
-                    riftScoutFootOffset(move, side, weight, out)
-                : rig.armed
+                    archetypeFootOffset(move, side, weight, out)
+                : rig.kind === "rift-scout"
                   ? (move, side, weight, out) =>
-                      skillFootOffset(move as SkillPose, side, weight, out)
-                  : undefined,
+                      riftScoutFootOffset(move, side, weight, out)
+                  : rig.armed
+                    ? (move, side, weight, out) =>
+                        skillFootOffset(move as SkillPose, side, weight, out)
+                    : undefined,
     };
     definitions.set(key, definition);
   }

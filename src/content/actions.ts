@@ -158,6 +158,44 @@ export const ACTIONS = [
   "prism-blink",
   "prism-stagger",
   "prism-bound",
+  "abyss-halberd-idle",
+  "abyss-halberd-thrust-warn",
+  "abyss-halberd-thrust",
+  "abyss-halberd-recover",
+  "abyss-imp-hover",
+  "abyss-imp-bolt-warn",
+  "abyss-imp-bolt",
+  "abyss-arbalest-idle",
+  "abyss-arbalest-snipe-warn",
+  "abyss-arbalest-snipe",
+  "abyss-brute-idle",
+  "abyss-brute-march",
+  "abyss-brute-slam-warn",
+  "abyss-brute-slam",
+  "abyss-brute-recover",
+  "abyss-forge-hover",
+  "abyss-forge-prism-warn",
+  "abyss-forge-prism",
+  "abyss-stagger",
+  "abyss-bound",
+  "morga-sleep",
+  "morga-intro",
+  "morga-idle",
+  "morga-march",
+  "morga-hammer-warn",
+  "morga-hammer-slam",
+  "morga-sweep-warn",
+  "morga-chain-sweep",
+  "morga-pillars-warn",
+  "morga-pillars-cast",
+  "morga-meteor-warn",
+  "morga-meteor-cleave",
+  "morga-beam-warn",
+  "morga-rift-beam",
+  "morga-awaken",
+  "morga-chain-broken",
+  "morga-bound",
+  "morga-recover",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -309,6 +347,44 @@ export const COMBAT_ACTIONS = group(
   "prism-blink",
   "prism-stagger",
   "prism-bound",
+  "abyss-halberd-idle",
+  "abyss-halberd-thrust-warn",
+  "abyss-halberd-thrust",
+  "abyss-halberd-recover",
+  "abyss-imp-hover",
+  "abyss-imp-bolt-warn",
+  "abyss-imp-bolt",
+  "abyss-arbalest-idle",
+  "abyss-arbalest-snipe-warn",
+  "abyss-arbalest-snipe",
+  "abyss-brute-idle",
+  "abyss-brute-march",
+  "abyss-brute-slam-warn",
+  "abyss-brute-slam",
+  "abyss-brute-recover",
+  "abyss-forge-hover",
+  "abyss-forge-prism-warn",
+  "abyss-forge-prism",
+  "abyss-stagger",
+  "abyss-bound",
+  "morga-sleep",
+  "morga-intro",
+  "morga-idle",
+  "morga-march",
+  "morga-hammer-warn",
+  "morga-hammer-slam",
+  "morga-sweep-warn",
+  "morga-chain-sweep",
+  "morga-pillars-warn",
+  "morga-pillars-cast",
+  "morga-meteor-warn",
+  "morga-meteor-cleave",
+  "morga-beam-warn",
+  "morga-rift-beam",
+  "morga-awaken",
+  "morga-chain-broken",
+  "morga-bound",
+  "morga-recover",
 );
 /** Played on the reaction layer. */
 export const REACTIONS = group("hurt", "defeat", "bound", "chanter-hurt");
@@ -362,6 +438,19 @@ export const LOOPING = group(
   "prism-glide",
   "prism-stagger",
   "prism-bound",
+  "abyss-halberd-idle",
+  "abyss-imp-hover",
+  "abyss-arbalest-idle",
+  "abyss-brute-idle",
+  "abyss-brute-march",
+  "abyss-forge-hover",
+  "abyss-stagger",
+  "abyss-bound",
+  "morga-sleep",
+  "morga-idle",
+  "morga-march",
+  "morga-chain-broken",
+  "morga-bound",
 );
 /** Grounded, moving attacks that keep the locomotion lower body. */
 export const UPPER_BODY_COMBAT = group(
@@ -408,6 +497,11 @@ export const STEP_BLOCKED = group(
   "lotus-hop",
   "lotus-pass",
   "deflected",
+  "abyss-stagger",
+  "abyss-bound",
+  "morga-sleep",
+  "morga-chain-broken",
+  "morga-bound",
 );
 /** Each new instance fires one body impulse. */
 export const IMPULSIVE = group(
@@ -467,6 +561,16 @@ export const IMPULSIVE = group(
   "prism-deploy",
   "prism-beam",
   "prism-blink",
+  "abyss-halberd-thrust",
+  "abyss-imp-bolt",
+  "abyss-arbalest-snipe",
+  "abyss-brute-slam",
+  "abyss-forge-prism",
+  "morga-hammer-slam",
+  "morga-chain-sweep",
+  "morga-pillars-cast",
+  "morga-meteor-cleave",
+  "morga-awaken",
 );
 /** Player actions that cut the post-hit recovery fade short. */
 export const RECOVERY_CANCEL = group(
@@ -515,6 +619,16 @@ const ANTICIPATIONS = group(
   "chime-chord-warn",
   "prism-deploy-warn",
   "prism-beam-warn",
+  "abyss-halberd-thrust-warn",
+  "abyss-imp-bolt-warn",
+  "abyss-arbalest-snipe-warn",
+  "abyss-brute-slam-warn",
+  "abyss-forge-prism-warn",
+  "morga-hammer-warn",
+  "morga-sweep-warn",
+  "morga-pillars-warn",
+  "morga-meteor-warn",
+  "morga-beam-warn",
 );
 const RELEASES = group(
   "strike",
@@ -555,6 +669,17 @@ const RELEASES = group(
   "prism-deploy",
   "prism-beam",
   "prism-blink",
+  "abyss-halberd-thrust",
+  "abyss-imp-bolt",
+  "abyss-arbalest-snipe",
+  "abyss-brute-slam",
+  "abyss-forge-prism",
+  "morga-hammer-slam",
+  "morga-chain-sweep",
+  "morga-pillars-cast",
+  "morga-meteor-cleave",
+  "morga-rift-beam",
+  "morga-awaken",
 );
 
 /** Seconds. Clip lengths and the driver windows that select those clips. */
@@ -634,7 +759,8 @@ export const ACTION_TRAITS: Record<string, ActionTraits> = Object.fromEntries(
                 action === "princess-verdict2" ||
                 action === "lotus-volley" ||
                 action === "lotus-snipe" ||
-                action === "lotus-hop"
+                action === "lotus-hop" ||
+                action === "abyss-arbalest-snipe"
               ? -1
               : 1,
         recoveryCancel: RECOVERY_CANCEL.has(action),
@@ -663,7 +789,14 @@ export const ACTION_TRAITS: Record<string, ActionTraits> = Object.fromEntries(
           action === "deflected" ||
           action === "witch-fireball-cast" ||
           action === "witch-bind-cast" ||
-          action === "witch-explosion-cast",
+          action === "witch-explosion-cast" ||
+          action === "abyss-halberd-thrust" ||
+          action === "abyss-arbalest-snipe" ||
+          action === "abyss-brute-slam" ||
+          action === "morga-hammer-slam" ||
+          action === "morga-chain-sweep" ||
+          action === "morga-meteor-cleave" ||
+          action === "morga-awaken",
         phases: attack
           ? [TIMING.attackRelease, TIMING.attackRecovery]
           : undefined,

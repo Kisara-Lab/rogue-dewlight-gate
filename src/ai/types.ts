@@ -268,6 +268,7 @@ export interface Enemy {
   prismBlinkAt?: number;
   /** Outland Demon Vanguard combat telemetry. */
   outlandSkill?: OutlandVanguardSkill;
+  outlandLastSkill?: OutlandVanguardSkill;
   outlandPrismCooldown?: number;
   outlandStaggerUntil?: number;
   outlandAimX?: number;

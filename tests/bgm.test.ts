@@ -1,5 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { statSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   BGM_TRACKS,
   CODEX_BGM_DUCK_GAIN,
@@ -9,7 +12,9 @@ import {
 } from "../src/bgm.ts";
 import { defaultPreferences, parsePreferences } from "../src/preferences.ts";
 
-test("BGM 清单包含全部 12 首曲目且路径与增益合法", () => {
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+test("BGM 清单包含全部 15 首曲目且路径、实体音频与增益合法", () => {
   const expected: BgmTrackId[] = [
     "theme",
     "s1",
@@ -32,7 +37,16 @@ test("BGM 清单包含全部 12 首曲目且路径与增益合法", () => {
     const meta = BGM_TRACKS[id];
     assert.equal(meta.id, id);
     assert.ok(meta.title.length > 0);
+    assert.ok(
+      !meta.title.includes("占位"),
+      `${id} title should not contain placeholder marker`,
+    );
     assert.match(meta.src, /^\.\/audio\/bgm\/[a-z0-9-]+\.mp3$/);
+    const filePath = resolve(ROOT, "public", meta.src.replace(/^\.\//, ""));
+    assert.ok(
+      statSync(filePath).size > 100_000,
+      `${id} mp3 file should be non-placeholder audio`,
+    );
     assert.ok(meta.baseGain > 0 && meta.baseGain <= 1);
     if (meta.enragedGain !== undefined) {
       assert.ok(meta.enragedGain >= meta.baseGain && meta.enragedGain <= 1);

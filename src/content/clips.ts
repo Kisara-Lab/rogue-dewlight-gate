@@ -10,6 +10,8 @@ import { witchClip } from "./witch-motion.ts";
 import { frostClip } from "./frost-motion.ts";
 import { chimeClip } from "./chime-motion.ts";
 import { prismClip } from "./prism-motion.ts";
+import { outlandClip } from "./outland-motion.ts";
+import { morgaClip } from "./morga-motion.ts";
 import { SWORD_ATTACKS } from "./skills.ts";
 import type { Rig, SkinVariant } from "./skin-registry.ts";
 
@@ -109,6 +111,20 @@ export function getClip(rig: Rig, action: string, variant?: SkinVariant): Clip {
     if (authoredPrism) {
       cache.set(key, authoredPrism);
       return authoredPrism;
+    }
+  }
+  if (action.startsWith("abyss-") && variant?.startsWith("abyss-")) {
+    const authoredOutland = outlandClip(action, rig.bones[1].rest.y!);
+    if (authoredOutland) {
+      cache.set(key, authoredOutland);
+      return authoredOutland;
+    }
+  }
+  if (action.startsWith("morga-") && rig.kind === "morga") {
+    const authoredMorga = morgaClip(action, rig.bones[1].rest.y!);
+    if (authoredMorga) {
+      cache.set(key, authoredMorga);
+      return authoredMorga;
     }
   }
   const hero = rig.kind === "hero",
