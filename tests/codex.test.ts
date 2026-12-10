@@ -10,14 +10,15 @@ import {
 import { renderCodexBody } from "../src/codex-ui.ts";
 import { BOSS_ORDER, gateOpenForSave } from "../src/content/bosses.ts";
 import { fresh } from "../src/state.ts";
+import { TOWN_DISCOVERY_KEYS } from "../src/town/level.ts";
 
-test("晨露博物志生成 7 大卷宗共 113 篇独立词条且关联索引零断链", () => {
+test("晨露博物志生成 7 大卷宗共 123 篇独立词条且关联索引零断链", () => {
   assert.equal(CODEX_CATEGORIES.length, 7);
   const entries = buildCodexEntries(fresh(), { started: true });
-  assert.equal(entries.length, 113);
+  assert.equal(entries.length, 123);
 
   const ids = new Set(entries.map((e) => e.id));
-  assert.equal(ids.size, 113);
+  assert.equal(ids.size, 123);
 
   const counts = Object.fromEntries(
     CODEX_CATEGORIES.map((c) => [
@@ -30,10 +31,21 @@ test("晨露博物志生成 7 大卷宗共 113 篇独立词条且关联索引零
     bosses: 29,
     boons: 18,
     skills: 10,
-    world: 12,
-    music: 15,
-    chronicles: 23,
+    world: 15,
+    music: 20,
+    chronicles: 25,
   });
+
+  for (const bgmId of ["bgm:t1", "bgm:t2", "bgm:t3", "bgm:t4", "bgm:m1"]) {
+    assert.ok(ids.has(bgmId), `missing ${bgmId}`);
+    assert.equal(entries.find((e) => e.id === bgmId)?.action?.kind, "preview-bgm");
+  }
+
+  assert.ok(ids.has("landmark:morning-mist-town"));
+  assert.ok(ids.has("landmark:sivi-star-signet"));
+  assert.ok(ids.has("landmark:sivi-vanguard-duel"));
+  assert.ok(ids.has("chronicle:sivi-frontier-town"));
+  assert.ok(ids.has("chronicle:sivi-wanted-chaos"));
 
   const p1 = entries.find((e) => e.id === "bgm:p1");
   const p2 = entries.find((e) => e.id === "bgm:p2");
@@ -361,4 +373,53 @@ test("博物志花园传送门槛与路线图 gateOpenForSave 完全一致，不
       }
     }
   }
+});
+
+test("M2 回归：chronicle:abyssal-vanguard 使用专属熔炉 SVG 且 morning-mist-town 仅统计 6 个街区探明键", () => {
+  const s = fresh();
+  s.town!.gateOpened = true;
+  // 混入暗格/杂项键，不应虚增 X/6 进度
+  s.town!.discoveredSpots = [
+    "gate-road",
+    "sewer",
+    "tavern-inn-stash",
+    "sewer-stash",
+  ];
+
+  const entries = buildCodexEntries(s, { started: true });
+  const vanguard = entries.find((e) => e.id === "chronicle:abyssal-vanguard");
+  assert.equal(vanguard?.artKey, "abyssal-forge");
+
+  const renderedForge = renderCodexBody(
+    entries,
+    {
+      category: "chronicles",
+      selectedId: "chronicle:abyssal-vanguard",
+      query: "",
+      unlockedOnly: false,
+      previewTrack: null,
+      started: true,
+    },
+    (id) => id,
+  );
+  // 专属熔炉 SVG（铁砧/晶核），绝非默认时钟表盘
+  assert.ok(renderedForge.detailHtml.includes("#220e34"));
+  assert.ok(renderedForge.detailHtml.includes("#f092ff"));
+  assert.ok(!renderedForge.detailHtml.includes("M110 36V74L134 90"));
+
+  const townEntry = entries.find((e) => e.id === "landmark:morning-mist-town");
+  assert.ok(townEntry);
+  assert.equal(
+    townEntry.stats.find((st) => st.label === "踏遍进度")?.value,
+    `已探明 2/${TOWN_DISCOVERY_KEYS.length}`,
+  );
+
+  // 集齐 6 处探索键与完结标记后显示全探明
+  s.town!.discoveredSpots = [...TOWN_DISCOVERY_KEYS, "town-explorer-done"];
+  const doneEntries = buildCodexEntries(s, { started: true });
+  const doneTown = doneEntries.find((e) => e.id === "landmark:morning-mist-town");
+  assert.equal(
+    doneTown?.stats.find((st) => st.label === "踏遍进度")?.value,
+    "✦ 六处街区与暗渠全探明",
+  );
 });

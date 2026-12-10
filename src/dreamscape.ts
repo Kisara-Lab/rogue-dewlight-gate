@@ -487,10 +487,10 @@ export class Dreamscape {
     region: number,
     reduced: boolean,
     rich: boolean,
+    visible = true,
   ) {
     const w = cam.width / cam.zoom,
-      h = cam.height / cam.zoom,
-      visible = true;
+      h = cam.height / cam.zoom;
     this.silk.clear();
     const t = reduced ? 0 : time;
     this.mist.forEach((image, n) => {

@@ -1021,6 +1021,7 @@ export class ArtDirector {
     windDir = 1,
     outlandState?: { elevatorActive: boolean; bossPhase2: boolean },
     elvenGateState?: { pulseAge: number; royalResonance: boolean },
+    townButterfly?: { intelStance?: string },
   ) {
     const inOutland = !title && isInOutland(pose.x);
     const theme: VisualTheme = title
@@ -1028,11 +1029,12 @@ export class ArtDirector {
       : inOutland
         ? outlandVisualTheme(pose.x, pose.y)
         : (visualTheme ?? worldXVisualTheme(pose.x));
-    this.dream.draw(cam, pose.clock, theme, reduced, rich);
-    this.falls.draw(cam, pose.clock, theme, reduced, title);
-    this.architecture.draw(cam, title);
+    const inTown = !title && pose.x < 0;
+    this.dream.draw(cam, pose.clock, theme, reduced, rich, !inTown);
+    this.falls.draw(cam, pose.clock, theme, reduced, title || inTown);
+    this.architecture.draw(cam, title || inTown);
     this.actionLight.draw(pose, title, reduced);
-    this.vistas.draw(cam, !title, theme, rich, pose, inCombat);
+    this.vistas.draw(cam, !title && !inTown, theme, rich, pose, inCombat);
     this.sanctuaries.forEach((image) =>
       image.setVisible(
         !title &&
@@ -1098,9 +1100,13 @@ export class ArtDirector {
       });
     } else this.fallen.setVisible(false);
     const platform =
-      pose.onGround && pose.groundIndex !== undefined && pose.groundIndex >= 0
+      pose.x >= 0 &&
+      pose.onGround &&
+      pose.groundIndex !== undefined &&
+      pose.groundIndex >= 0
         ? this.platforms[pose.groundIndex]
         : undefined;
+    this.actor.setWeaponVisible(!pose.townSheathed);
     this.actor.draw(
       heroAction(
         {
@@ -1154,10 +1160,18 @@ export class ArtDirector {
             ? 0xffa66b
             : pose.riposteActive
               ? 0xffe48f
-              : 0xffffff,
+              : pose.bladeDye === "amber-flame"
+                ? 0xff9f45
+                : pose.bladeDye === "frost-azure"
+                  ? 0x6cd4ff
+                  : pose.cloakDye === "crimson"
+                    ? 0xf4705e
+                    : pose.cloakDye === "sivi-blue"
+                      ? 0x7ab4ff
+                      : 0xffffff,
       )
       .setScale(
-        0.5 +
+        (pose.townSheathed ? 0.36 : 0.5) +
           (reduced ? 0 : Math.sin(pose.clock * 3) * 0.025) +
           healFlash * 0.24 +
           lowHpPulse * 0.09,
@@ -1189,6 +1203,40 @@ export class ArtDirector {
 
     const air = this.air;
     air.clear();
+    if (!title && !inOutland && townButterfly?.intelStance === "honest") {
+      // Room 0 cross-gate Sivi royal survey pennant at x = 500, y = 1100
+      const px = 500;
+      const py = 1100;
+      const prop = this.contact;
+      prop.fillStyle(0x4f3522, 0.96);
+      prop.fillRect(px - 10, py - 18, 20, 18);
+      prop.lineStyle(1.5, 0xc8aa6e, 0.9);
+      prop.strokeRect(px - 10, py - 18, 20, 18);
+      prop.lineStyle(3.2, 0xe8f2ff, 0.98);
+      prop.lineBetween(px, py - 16, px, py - 92);
+      prop.fillStyle(0xf6df92, 1);
+      prop.fillCircle(px, py - 94, 4);
+      prop.fillStyle(0x285ea8, 0.96);
+      prop.fillTriangle(px + 2, py - 88, px + 52, py - 71, px + 2, py - 54);
+      prop.lineStyle(1.6, 0xbfd8ff, 0.9);
+      prop.strokeTriangle(px + 2, py - 88, px + 52, py - 71, px + 2, py - 54);
+      prop.fillStyle(0xffe69c, 0.98);
+      prop.fillCircle(px + 18, py - 71, 4.5);
+    }
+    if (!title && inOutland && townButterfly?.intelStance === "misdirect") {
+      // Outland B1 cross-gate frightened Sivi scout warning signpost & supply orb at x = 40380
+      const sx = 40380;
+      const sy = 1100;
+      const prop = this.contact;
+      prop.fillStyle(0x4b3326, 0.96);
+      prop.fillRect(sx - 4, sy - 62, 8, 62);
+      prop.fillStyle(0xd8b272, 0.98);
+      prop.fillRect(sx - 26, sy - 70, 52, 24);
+      prop.fillStyle(0xff785a, 0.98);
+      prop.fillCircle(sx, sy - 58, 5.5);
+      prop.fillStyle(0x88e8ff, 0.52);
+      prop.fillCircle(sx + 28, sy - 24, 11 + Math.sin(pose.clock * 3) * 2);
+    }
     if (!title && !inOutland && theme === 3) {
       drawElvenSkyGateBack(
         this.elvenGateBack,

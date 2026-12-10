@@ -39,6 +39,9 @@ export const ACTIONS = [
   "bind",
   "hurt",
   "defeat",
+  "attack",
+  "stagger",
+  "defeated",
   "windup",
   "strike",
   "recover",
@@ -230,6 +233,7 @@ export const COMBAT_ACTIONS = group(
   "finisher",
   "bind",
   "dash",
+  "attack",
   "windup",
   "strike",
   "recover",
@@ -387,7 +391,7 @@ export const COMBAT_ACTIONS = group(
   "morga-recover",
 );
 /** Played on the reaction layer. */
-export const REACTIONS = group("hurt", "defeat", "bound", "chanter-hurt");
+export const REACTIONS = group("hurt", "defeat", "bound", "chanter-hurt", "stagger", "defeated");
 /** Short locomotion clips chosen by the driver rather than derived from velocity. */
 export const TRANSITIONS = group("launch", "land", "turn", "brake", "start");
 export const LOOPING = group(
@@ -467,6 +471,7 @@ export const UNPLANTED = group(
   "skill-branch",
   "skill-branch2",
   "defeat",
+  "defeated",
   "hop",
   "wall-slide",
   "lotus-hop",
@@ -478,7 +483,9 @@ export const GAIT_FROZEN = group(
   "skill-branch",
   "skill-branch2",
   "defeat",
+  "defeated",
   "hurt",
+  "stagger",
   "hop",
   "wall-slide",
   "lotus-hop",
@@ -490,7 +497,9 @@ export const STEP_BLOCKED = group(
   "skill-branch",
   "skill-branch2",
   "defeat",
+  "defeated",
   "hurt",
+  "stagger",
   "bound",
   "hop",
   "wall-slide",

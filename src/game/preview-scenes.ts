@@ -76,6 +76,21 @@ export interface PreviewSceneOps {
   unlockStoneZero: () => void;
   unlockOutlandGate?: () => void;
   enterOutland?: (x: number, y: number) => void;
+  enterTownPreview?: (
+    spot: string | null,
+    opts?: {
+      ui?: string | null;
+      mirror?: boolean;
+      coins?: number | null;
+      rep?: number | null;
+      wanted?: number | null;
+      vanguard?: string | null;
+      dye?: string | null;
+      sheathed?: boolean;
+      stance?: string | null;
+    },
+  ) => { x: number; y: number; facing: 1 | -1 } | null;
+  setupRoom0ButterflyPreview?: (stance: string) => void;
   spawnMorgaPreview?: (phase2?: boolean, pose?: string | null) => void;
   setElvenGateRoyalState?: () => void;
   startMoonDeerPreview?: (variant?: string | null) => void;
@@ -2207,6 +2222,87 @@ export function applyPreviewScene(
     ops.suppressRoomBanner?.();
     ops.resetFraming();
     ops.startMoonDeerPreview?.(variant);
+    ops.renderHud();
+    return true;
+  }
+  if (preview === "town") {
+    ops.startFresh();
+    target.freezePreviewAi = true;
+    target.training = false;
+    target.guideEnabled = false;
+    ops.clearToast();
+    const qs =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search)
+        : null;
+    const spot = qs?.get("spot") ?? null;
+    const uiMode = qs?.get("ui") ?? null;
+    const mirror = qs?.get("mirror") === "1";
+    const coinsRaw = qs?.get("coins");
+    const coins = coinsRaw && /^\d+$/.test(coinsRaw) ? Number(coinsRaw) : null;
+    const repRaw = qs?.get("rep");
+    const rep = repRaw && /^-?\d+$/.test(repRaw) ? Number(repRaw) : null;
+    const wantedRaw = qs?.get("wanted");
+    const wanted = wantedRaw && /^[123]$/.test(wantedRaw) ? Number(wantedRaw) : null;
+    const vanguard = qs?.get("vanguard") ?? null;
+    const dye = qs?.get("dye") ?? null;
+    const sheathed = qs?.get("sheathed") === "1";
+    const stance = qs?.get("stance") ?? null;
+    target.freezePreviewAi = !(wanted !== null || uiMode === "duel" || uiMode === "stealth");
+    const placed = ops.enterTownPreview?.(spot, {
+      ui: uiMode,
+      mirror,
+      coins,
+      rep,
+      wanted,
+      vanguard,
+      dye,
+      sheathed,
+      stance,
+    });
+    if (placed) {
+      target.x = placed.x;
+      target.y = placed.y;
+      target.facing = placed.facing;
+    }
+    target.onGround = true;
+    target.vx = 0;
+    target.vy = 0;
+    target.region = 0;
+    target.safe = { x: target.x, y: target.y };
+    target.enemies = [];
+    target.bosses = [];
+    ops.syncGuardianArts(0);
+    ops.suppressRoomBanner?.();
+    ops.resetFraming();
+    ops.renderHud();
+    return true;
+  }
+  if (preview === "room0-butterfly") {
+    ops.startFresh();
+    target.freezePreviewAi = true;
+    target.training = false;
+    target.guideEnabled = false;
+    ops.clearToast();
+    const qs =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search)
+        : null;
+    const stance = qs?.get("stance") ?? "honest";
+    ops.setupRoom0ButterflyPreview?.(stance);
+    target.x = stance === "misdirect" ? 40320 : 410;
+    target.y = GROUND_Y;
+    target.facing = 1;
+    target.onGround = true;
+    target.vx = 0;
+    target.vy = 0;
+    target.region = 0;
+    target.safe = { x: target.x, y: target.y };
+    target.enemies = [];
+    target.bosses = [];
+    ops.syncGuardianArts(0);
+    ops.suppressRoomBanner?.();
+    ops.resetFraming();
     ops.renderHud();
     return true;
   }

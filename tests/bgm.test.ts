@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import {
   BGM_TRACKS,
   CODEX_BGM_DUCK_GAIN,
+  MOON_DEER_BGM_DUCK_GAIN,
   PAUSE_BGM_DUCK_GAIN,
   resolveBgmCue,
   type BgmTrackId,
@@ -14,7 +15,7 @@ import { defaultPreferences, parsePreferences } from "../src/preferences.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-test("BGM 清单包含全部 15 首曲目且路径、实体音频与增益合法", () => {
+test("BGM 清单包含全部 20 首曲目且路径、实体音频与增益合法", () => {
   const expected: BgmTrackId[] = [
     "theme",
     "s1",
@@ -31,6 +32,11 @@ test("BGM 清单包含全部 15 首曲目且路径、实体音频与增益合法
     "d1",
     "d2",
     "db1",
+    "t1",
+    "t2",
+    "t3",
+    "t4",
+    "m1",
   ];
   assert.deepEqual(Object.keys(BGM_TRACKS).sort(), [...expected].sort());
   for (const id of expected) {
@@ -54,6 +60,7 @@ test("BGM 清单包含全部 15 首曲目且路径、实体音频与增益合法
     assert.ok(meta.fadeIn > 0 && meta.fadeOut > 0);
     assert.equal(meta.loop, true);
   }
+  assert.ok(BGM_TRACKS.m1.baseGain <= 0.45, "月之鹿专属过场曲 m1 基础增益应保持轻柔免喧宾夺主");
 });
 
 test("标题页、探索分幕与遭遇战曲目裁决正确", () => {
@@ -359,6 +366,56 @@ test("极渊外域三首专属音轨（d1 / d2 / db1）按区域与 Boss 正确�
       inEncounter: false,
       moonDeerCutscene: true,
     }),
-    { track: "s3", intensity: "normal", ducked: false },
+    { track: "m1", intensity: "normal", ducked: true, duckGain: MOON_DEER_BGM_DUCK_GAIN },
+  );
+  assert.deepEqual(
+    resolveBgmCue({
+      mode: "pause",
+      started: true,
+      region: 2,
+      inEncounter: false,
+      moonDeerCutscene: true,
+    }),
+    { track: "m1", intensity: "normal", ducked: true, duckGain: PAUSE_BGM_DUCK_GAIN },
+  );
+  assert.deepEqual(
+    resolveBgmCue({
+      mode: "play",
+      started: true,
+      region: 0,
+      inEncounter: false,
+      townZone: "peaceful",
+    }),
+    { track: "t1", intensity: "normal", ducked: false },
+  );
+  assert.deepEqual(
+    resolveBgmCue({
+      mode: "play",
+      started: true,
+      region: 0,
+      inEncounter: false,
+      townZone: "tavern",
+    }),
+    { track: "t2", intensity: "normal", ducked: false },
+  );
+  assert.deepEqual(
+    resolveBgmCue({
+      mode: "play",
+      started: true,
+      region: 0,
+      inEncounter: false,
+      townZone: "stealth",
+    }),
+    { track: "t3", intensity: "normal", ducked: false },
+  );
+  assert.deepEqual(
+    resolveBgmCue({
+      mode: "play",
+      started: true,
+      region: 0,
+      inEncounter: false,
+      townZone: "wanted",
+    }),
+    { track: "t4", intensity: "normal", ducked: false },
   );
 });

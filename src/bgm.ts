@@ -16,7 +16,12 @@ export type BgmTrackId =
   | "e00"
   | "d1"
   | "d2"
-  | "db1";
+  | "db1"
+  | "t1"
+  | "t2"
+  | "t3"
+  | "t4"
+  | "m1";
 
 export type BgmIntensity = "normal" | "enraged";
 
@@ -42,6 +47,7 @@ export interface BgmContext {
   bossEnraged?: boolean;
   princessMode?: "dialog" | "combat" | "phase2";
   moonDeerCutscene?: boolean;
+  townZone?: "peaceful" | "tavern" | "stealth" | "wanted";
   previewTrack?: BgmTrackId | null;
 }
 
@@ -55,6 +61,7 @@ export interface BgmCue {
 
 export const PAUSE_BGM_DUCK_GAIN = 0.38;
 export const CODEX_BGM_DUCK_GAIN = PAUSE_BGM_DUCK_GAIN;
+export const MOON_DEER_BGM_DUCK_GAIN = 0.52;
 
 export interface BgmMix {
   muted: boolean;
@@ -213,6 +220,52 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackMeta> = {
     fadeOut: 1.0,
     loop: true,
   },
+  t1: {
+    id: "t1",
+    title: "Northern Frontier Autumn · 晨雾驿镇",
+    src: "./audio/bgm/t1-morning-mist-town.mp3",
+    baseGain: 0.72,
+    fadeIn: 1.1,
+    fadeOut: 1.0,
+    loop: true,
+  },
+  t2: {
+    id: "t2",
+    title: "The Vanguard's Hearth · 晨雾酒馆",
+    src: "./audio/bgm/t2-hearth-and-ale-tavern.mp3",
+    baseGain: 0.7,
+    fadeIn: 0.9,
+    fadeOut: 0.9,
+    loop: true,
+  },
+  t3: {
+    id: "t3",
+    title: "Shadow Market · 府邸暗影与黑市",
+    src: "./audio/bgm/t3-velvet-shadows-and-sewer.mp3",
+    baseGain: 0.68,
+    fadeIn: 0.9,
+    fadeOut: 0.9,
+    loop: true,
+  },
+  t4: {
+    id: "t4",
+    title: "Belltower Chase · 戒严钟鸣与重剑对决",
+    src: "./audio/bgm/t4-sivi-martial-duel.mp3",
+    baseGain: 0.84,
+    enragedGain: 0.95,
+    fadeIn: 0.35,
+    fadeOut: 0.95,
+    loop: true,
+  },
+  m1: {
+    id: "m1",
+    title: "Moonlit Mirror Waltz · 月之鹿塞蕾娜",
+    src: "./audio/bgm/m1-moon-deer-serena.mp3",
+    baseGain: 0.42,
+    fadeIn: 1.1,
+    fadeOut: 1.0,
+    loop: true,
+  },
 };
 
 const BOSS_TRACK_MAP: Record<BossId, BgmTrackId> = {
@@ -263,8 +316,24 @@ export function resolveBgmCue(ctx: BgmContext): BgmCue {
     };
   }
   if (ctx.moonDeerCutscene) {
-    // Reserved dedicated hook for Moon Princess Serena's cutscene (reuses Canopy s3 for now).
-    return { track: "s3", intensity: "normal", ducked };
+    return {
+      track: "m1",
+      intensity: "normal",
+      ducked: true,
+      duckGain: ducked ? PAUSE_BGM_DUCK_GAIN : MOON_DEER_BGM_DUCK_GAIN,
+    };
+  }
+  if (ctx.townZone === "wanted") {
+    return { track: "t4", intensity: "normal", ducked };
+  }
+  if (ctx.townZone === "tavern") {
+    return { track: "t2", intensity: "normal", ducked };
+  }
+  if (ctx.townZone === "stealth") {
+    return { track: "t3", intensity: "normal", ducked };
+  }
+  if (ctx.townZone === "peaceful") {
+    return { track: "t1", intensity: "normal", ducked };
   }
   if (ctx.outlandZone === "boss") {
     return {

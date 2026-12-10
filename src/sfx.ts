@@ -45,6 +45,10 @@ export type SfxKind =
   | "moonMirror"
   | "morningStarWarn"
   | "moonVanish"
+  | "gateCreak"
+  | "doorOpen"
+  | "canopyBounce"
+  | "bellToll"
   | "ui"
   | "tone";
 
@@ -346,6 +350,24 @@ export class SfxEngine {
           this.tone(ctx, "sine", 1480, 520, 0.3, 0.16, 0);
           this.tone(ctx, "triangle", 1174.66, 392, 0.34, 0.12, 0.05);
           this.noise(ctx, "highpass", 3200, 1.3, 0.2, 0.12, 0.02);
+          break;
+        case "gateCreak":
+          this.tone(ctx, "sawtooth", 140, 86, 0.42, 0.16, 0);
+          this.tone(ctx, "triangle", 220, 165, 0.36, 0.12, 0.06);
+          this.noise(ctx, "bandpass", 720, 1.6, 0.34, 0.16, 0.02);
+          break;
+        case "doorOpen":
+          this.tone(ctx, "triangle", 320, 210, 0.14, 0.14, 0);
+          this.noise(ctx, "lowpass", 920, 1.1, 0.12, 0.12, 0.01);
+          break;
+        case "canopyBounce":
+          this.tone(ctx, "sine", 260, 490, 0.16, 0.14, 0);
+          this.noise(ctx, "bandpass", 1200, 1.4, 0.1, 0.09, 0.01);
+          break;
+        case "bellToll":
+          [293.66, 440, 587.33, 880].forEach((n, i) =>
+            this.tone(ctx, "sine", n, n * 0.992, 1.35, 0.18 / (1 + i * 0.35), i * 0.01),
+          );
           break;
         case "ui":
           this.tone(ctx, "sine", freq, freq * 1.25, 0.12, 0.1);

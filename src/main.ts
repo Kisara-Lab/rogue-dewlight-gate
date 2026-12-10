@@ -41,6 +41,7 @@ import {
 import { renderCodexBody } from "./codex-ui";
 import {
   BOONS,
+  SYNERGIES,
   activeSynergies,
   computeBoonStats,
   pickBoonChoices,
@@ -275,6 +276,64 @@ import {
   drawMoonDeerCutscene,
   type MoonDeerStageState,
 } from "./moon-deer-art.ts";
+import { TownController } from "./town/controller.ts";
+import { TownArt } from "./town/art.ts";
+import {
+  acceptBounty,
+  claimBounty,
+  ensureTownState,
+  fenceStolenLoot,
+  getFenceableLoot,
+  getShopItems,
+  getUnsoldIntel,
+  grantStolenLoot,
+  grantTownIntel,
+  hasTownItem,
+  isBountyReady,
+  purchaseTownItem,
+  sellTownIntel,
+  TOWN_BOUNTIES,
+  townCoins,
+  type TownShopId,
+} from "./town/economy.ts";
+import { sheathSword } from "./town/etiquette.ts";
+import type { CellarEvent } from "./town/cellar.ts";
+import type { StealthEvent } from "./town/stealth.ts";
+import type { AssistEvent } from "./town/vanguard-schedule.ts";
+import {
+  effectiveIntelPayout,
+  effectiveShopPrice,
+  grantSiviStarSignetIfEligible,
+  hasSiviStarSignet,
+  townReputationMeta,
+} from "./town/reputation.ts";
+import {
+  buildMoonMirrorScryDialogue,
+  buildTownNpcDialogue,
+  pickTownRumor,
+} from "./town/dialogue.ts";
+import type { TownCombatEvent, TownWantedLevel } from "./town/wanted.ts";
+import {
+  townNpcPortraitSvg,
+  type TownPortraitKind,
+} from "./town/portraits.ts";
+import {
+  findNearbyScrySpot,
+  isInTown,
+  isValidTownPosition,
+  TOWN_CLOCK_BELFRY_Y,
+  TOWN_FLOOR_LIMIT_Y,
+  TOWN_MANOR_BASEMENT_Y,
+  TOWN_MIN_X,
+  TOWN_PLATFORMS,
+  TOWN_SCRY_SPOTS,
+  TOWN_SECOND_Y,
+  TOWN_SEWER_Y,
+  TOWN_STREET_Y,
+  type TownPlane,
+  type TownPlatform,
+  type TownScrySpot,
+} from "./town/level.ts";
 
 const allPlatforms: Platform[] = [
   ...platforms,
@@ -287,6 +346,8 @@ import {
   fresh,
   parseSave,
   collect,
+  defaultTownSave,
+  spendBeadCoins,
   recordBestiary,
   recordGrade,
   KEY,
@@ -545,6 +606,306 @@ function skipMoonDeerCutscene() {
   moonDeerDialog = skipDialogue(moonDeerDialog);
   finishMoonDeerCutscene(true);
 }
+let townDialog: {
+  state: DialogueState;
+  portrait: TownPortraitKind;
+  scryIntelId?: string;
+} | null = null;
+let townPanel: {
+  kind: "shop" | "bounties" | "intel" | "fence";
+  shopId?: TownShopId;
+  buyer?: "blackmarket" | "manor" | "mage";
+} | null = null;
+function openTownNpcDialog(npcId: string) {
+  const bundle = buildTownNpcDialogue(npcId, save);
+  townPanel = null;
+  townDialog = {
+    state: createDialogueState(bundle.nodes),
+    portrait: bundle.portrait,
+  };
+  scene?.clearInput();
+  render();
+}
+function openTownScryDialog(spot: TownScrySpot, intelAdded: boolean) {
+  const bundle = buildMoonMirrorScryDialogue(spot.id, save);
+  townPanel = null;
+  townDialog = {
+    state: createDialogueState(bundle.nodes),
+    portrait: "serena-mirror",
+    scryIntelId: intelAdded ? bundle.intelId : undefined,
+  };
+  sfx.play("moonScan");
+  scene?.clearInput();
+  render();
+}
+function closeTownDialog() {
+  if (!townDialog) return;
+  const gainedIntel = townDialog.scryIntelId;
+  townDialog = null;
+  scene?.clearInput();
+  if (gainedIntel) {
+    toast("月之镜隔空刺探完毕 · 新密报已收入行囊，可前往暗渠黑市或府邸出售。");
+    persist();
+  }
+  render();
+}
+function advanceTownDialog() {
+  if (!townDialog) return;
+  const prevId = townDialog.state.currentId;
+  const wasRevealed = isLineFullyRevealed(townDialog.state);
+  const next = advanceDialogue(townDialog.state);
+  if (next.finished) {
+    closeTownDialog();
+    return;
+  }
+  townDialog = { ...townDialog, state: next };
+  if (!wasRevealed || next.currentId !== prevId) {
+    render();
+  }
+}
+function openTownShop(shopId: TownShopId) {
+  townDialog = null;
+  townPanel = { kind: "shop", shopId };
+  scene?.clearInput();
+  render();
+}
+function openTownBounties() {
+  townDialog = null;
+  townPanel = { kind: "bounties" };
+  scene?.clearInput();
+  render();
+}
+function openTownIntel(buyer: "blackmarket" | "manor" | "mage") {
+  townDialog = null;
+  townPanel = { kind: "intel", buyer };
+  scene?.clearInput();
+  render();
+}
+function openTownFence() {
+  townDialog = null;
+  townPanel = { kind: "fence" };
+  scene?.clearInput();
+  render();
+}
+function handlePayTownFine(res: { ok: boolean; paid: number; reason?: string }) {
+  if (res.ok) {
+    sfx.play("bead");
+    toast(
+      res.paid === 0
+        ? "凭借「西维北境星徽」豁免罚金，★1 哨所戒备已解除！"
+        : `已向卫兵交涉赔款 ${res.paid} 珠币，★1 哨所戒备已解除！`,
+    );
+    persist();
+    syncBgm(0);
+  } else {
+    sfx.play("ui", 260);
+    toast(res.reason ?? "当前无法交涉赔款");
+  }
+  render();
+}
+function chooseTownOption(choiceId: string) {
+  if (!townDialog) return;
+  if (choiceId.startsWith("action:open-shop:")) {
+    openTownShop(choiceId.slice("action:open-shop:".length) as TownShopId);
+    return;
+  }
+  if (choiceId.startsWith("action:open-intel:")) {
+    openTownIntel(
+      choiceId.slice("action:open-intel:".length) as "blackmarket" | "manor" | "mage",
+    );
+    return;
+  }
+  if (choiceId === "action:open-fence") {
+    openTownFence();
+    return;
+  }
+  if (choiceId === "action:bribe-scout-beer") {
+    if (!spendBeadCoins(save, 4)) {
+      sfx.play("ui", 260);
+      toast(`请托比喝晨雾黑啤需要 4 枚珠币（当前 ${townCoins(save)} 枚）`);
+      return;
+    }
+    ensureTownState(save).tobyDrunk = true;
+    grantTownIntel(save, "vanguard-route-memo");
+    sfx.play("bead");
+    toast("请托比连饮两杯晨雾黑啤！醉醺醺的斥候供出了先遣密令与府邸换岗空当。");
+    persist();
+  }
+  if (choiceId === "action:grant-bell-pass") {
+    ensureTownState(save).bellRepairPass = true;
+    sfx.play("boon");
+    toast("执政官瓦伦丁授予「修钟通行牌」：府邸二楼与钟楼区域对你免疑敞开！");
+    persist();
+  }
+  if (choiceId === "action:inn-rest" && scene) {
+    scene.hp = scene.maxHp;
+    scene.energy = 100;
+    sfx.play("heal");
+  }
+  if (choiceId === "action:start-duel" && scene) {
+    closeTownDialog();
+    const spawn = scene.town.startDuel(save);
+    save.town = { ...(save.town ?? defaultTownSave()), plane: scene.town.plane };
+    scene.x = spawn.x;
+    scene.y = spawn.y;
+    scene.facing = spawn.facing;
+    scene.vx = 0;
+    scene.vy = 0;
+    scene.onGround = true;
+    scene.safe = { x: spawn.x, y: spawn.y };
+    scene.framing.reset();
+    scene.applyOutlandBounds(true);
+    sfx.play("bossWarn");
+    toast("望风崖切磋开始！与西维重剑队长罗兰点到即止一决高下！");
+    syncBgm(0);
+    render();
+    return;
+  }
+  if (choiceId.startsWith("action:stance:")) {
+    const stance = choiceId.slice("action:stance:".length);
+    const town = (save.town ??= defaultTownSave());
+    if (stance === "honest" && town.intelStance !== "honest") {
+      town.intelStance = "honest";
+      town.reputation += 6;
+      const signetGranted = grantSiviStarSignetIfEligible(save);
+      if (signetGranted && scene) {
+        scene.hp = Math.min(scene.maxHp, scene.hp + 1);
+      }
+      sfx.play("boon");
+      toast(
+        signetGranted
+          ? "已如实呈报星穹实情（声望 +6），东坡立起西维勘探旗 · ✦ 获颁「西维北境星徽」！"
+          : "已如实呈报星穹实情（西维声望 +6），东坡立起西维蓝银勘探旗。",
+      );
+      persist();
+    } else if (stance === "conceal") {
+      town.intelStance = "conceal";
+      sfx.play("ui", 480);
+      toast("选择向山外隐瞒真相：先遣队只得暂留观望，门内暗涌不致外泄。");
+      persist();
+    } else if (stance === "misdirect") {
+      town.intelStance = "misdirect";
+      town.reputation -= 4;
+      sfx.play("ui", 320);
+      toast("祸水东引宣称门内皆是极渊魔族（声望 -4）：西维哨所转入戒备封山。");
+      persist();
+    }
+  }
+  const next = selectDialogueChoice(townDialog.state, choiceId);
+  if (next.finished) {
+    closeTownDialog();
+    return;
+  }
+  townDialog = { ...townDialog, state: next };
+  render();
+}
+function buildCurrentTownPanel(): import("./game/hud.ts").TownPanelView | null {
+  if (!townPanel) return null;
+  const coins = townCoins(save);
+  const reputation = save.town?.reputation ?? 0;
+  const repMeta = townReputationMeta(reputation);
+  if (townPanel.kind === "shop" && townPanel.shopId) {
+    const shopId = townPanel.shopId;
+    const titles: Record<TownShopId, [string, string]> = {
+      blacksmith: ["山麓铁匠铺 · 乌尔夫", "锻钢军备、撬门工具与护剑配重"],
+      tavern: ["晨雾酒馆 · 布伦", "热汤麦酒补给、便携酒壶与二楼客房铜钥"],
+      mage: ["宫廷星象行囊 · 维娜", "星光酊剂、镜片抛光与珍稀密档收购"],
+      blackmarket: ["酒窖暗渠黑市 · 灰鼠", "走私晶瓶、万能细丝匙与暗印"],
+    };
+    const [title, subtitle] = titles[shopId];
+    return {
+      kind: "shop",
+      shopId,
+      title,
+      subtitle,
+      coins,
+      reputation,
+      reputationTierLabel: repMeta.label,
+      reputationTone: repMeta.tone,
+      items: getShopItems(shopId).map((item) => {
+        const eff = effectiveShopPrice(item, save);
+        return {
+          ...item,
+          owned:
+            item.kind === "permanent" &&
+            !!save.town?.purchasedItems.includes(item.id),
+          affordable: coins >= eff.price,
+          effectivePrice: eff.price,
+          priceNote: eff.note,
+        };
+      }),
+    };
+  }
+  if (townPanel.kind === "bounties") {
+    return {
+      kind: "bounties",
+      title: "晨雾驿镇 · 悬赏告示板",
+      subtitle: "接取王庭招贤、执政官巡检与角落那张银蓝火漆私活",
+      coins,
+      reputation,
+      reputationTierLabel: repMeta.label,
+      reputationTone: repMeta.tone,
+      bounties: TOWN_BOUNTIES.map((b) => ({
+        ...b,
+        active: !!save.town?.activeBounties.includes(b.id),
+        completed: !!save.town?.completedBounties.includes(b.id),
+        ready: isBountyReady(save, b.id),
+      })),
+    };
+  }
+  if (townPanel.kind === "intel") {
+    const buyer = townPanel.buyer ?? "blackmarket";
+    return {
+      kind: "intel",
+      buyer,
+      title:
+        buyer === "manor"
+          ? "执政官府邸 · 官府密档呈报"
+          : buyer === "mage"
+            ? "宫廷星象 · 维娜密档收购"
+            : "暗渠黑市 · 匿名密报收购",
+      subtitle:
+        buyer === "manor"
+          ? "向书记官奥尔登交还密档：稳步提升西维声望，换取正规薄酬"
+          : buyer === "mage"
+            ? "向宫廷法师维娜提供密档：高额赏金且兼顾轻微正派声望"
+            : "向黑市掮客灰鼠脱手情报：回报丰厚，但会引来执政官猜忌",
+      coins,
+      reputation,
+      reputationTierLabel: repMeta.label,
+      reputationTone: repMeta.tone,
+      intel: getUnsoldIntel(save).map((entry) => ({
+        ...entry,
+        payout: effectiveIntelPayout(entry, buyer, save),
+        repDelta:
+          buyer === "blackmarket"
+            ? entry.blackmarketRep
+            : buyer === "mage"
+              ? 2
+              : entry.manorRep,
+      })),
+    };
+  }
+  if (townPanel.kind === "fence") {
+    const hasPass = !!save.town?.purchasedItems.includes("smuggler-pass");
+    return {
+      kind: "fence",
+      title: "暗渠黑市 · 赃物销赃",
+      subtitle: "将顺手牵羊得来的王室银器转手给灰鼠换取珠币",
+      coins,
+      reputation,
+      reputationTierLabel: repMeta.label,
+      reputationTone: repMeta.tone,
+      loot: getFenceableLoot(save).map((item) => ({
+        ...item,
+        effectiveCoins: hasPass
+          ? Math.ceil(item.fenceCoins * 1.25)
+          : item.fenceCoins,
+      })),
+    };
+  }
+  return null;
+}
 let gradeBanner: {
   room: string;
   grade: EncounterGrade;
@@ -582,12 +943,23 @@ function currentBgmCue(): BgmCue {
           ? "b2"
           : "b1"
       : undefined;
+  const townZone =
+    scene?.started && isInTown(scene.x)
+      ? (scene.town?.wantedLevel ?? 0) >= 2 || scene.town?.duelActive
+        ? "wanted"
+        : scene.town?.plane === "tavern"
+          ? "tavern"
+          : scene.town?.plane === "manor" || scene.town?.plane === "sewer"
+            ? "stealth"
+            : "peaceful"
+      : undefined;
   return resolveBgmCue({
     mode: mode === "codex" ? "codex" : boonChoices ? "pause" : mode,
     started: scene?.started ?? false,
     region: scene?.region ?? 0,
     inEncounter: scene?.inEncounter ?? false,
     outlandZone,
+    townZone,
     bossId: awakeBoss?.bossId,
     bossPhase: awakeBoss?.phase,
     bossEnraged:
@@ -630,7 +1002,12 @@ function gateOpen(room: number) {
 }
 
 function persist() {
-  if (scene?.started) save.position = { ...scene.safe };
+  if (scene?.started) {
+    save.position = { ...scene.safe };
+    if (scene.town) {
+      save.town = { ...(save.town ?? defaultTownSave()), plane: scene.town.plane };
+    }
+  }
   try {
     localStorage.setItem(KEY, JSON.stringify(save));
     stored = structuredClone(save);
@@ -650,6 +1027,23 @@ function offerBoon(seedOffset = 0) {
       seedOffset,
     3,
   );
+  if (save.town?.boonFuse && choices.length > 0) {
+    save.town.boonFuse = false;
+    const owned = new Set(save.boons);
+    const synergyCandidate = Object.values(SYNERGIES)
+      .flatMap((syn) => {
+        const [a, b] = syn.requires;
+        if (owned.has(a) && !owned.has(b)) return [b];
+        if (owned.has(b) && !owned.has(a)) return [a];
+        return [];
+      })
+      .find((id) => !choices.some((c) => c.id === id));
+    if (synergyCandidate) {
+      choices[0] = BOONS[synergyCandidate];
+    }
+    toast("✦ 露灵祝福引信燃起共鸣，已引出更高羁绊倾向的祝福！");
+    persist();
+  }
   if (!choices.length) {
     if (scene) {
       scene.hp = scene.maxHp;
@@ -734,6 +1128,9 @@ function resume() {
 }
 function start(load: boolean) {
   boonChoices = null;
+  princessChoice = null;
+  townDialog = null;
+  townPanel = null;
   moonDeerDialog = null;
   moonDeerStage = null;
   moonDeerMirrorBannerUntil = -999;
@@ -849,7 +1246,9 @@ function render() {
   const activeDialogNode =
     mode === "play" && moonDeerDialog
       ? currentDialogueNode(moonDeerDialog)
-      : null;
+      : mode === "play" && townDialog
+        ? currentDialogueNode(townDialog.state)
+        : null;
   const cinematicDialog =
     activeDialogNode && moonDeerDialog
       ? {
@@ -861,7 +1260,22 @@ function render() {
           choices: activeDialogNode.choices,
           showMirrorBanner: !!scene && scene.clock < moonDeerMirrorBannerUntil,
         }
-      : null;
+      : activeDialogNode && townDialog
+        ? {
+            speaker: activeDialogNode.speaker,
+            title: activeDialogNode.title,
+            mood: activeDialogNode.mood,
+            text: activeDialogNode.text.slice(0, townDialog.state.revealedChars),
+            fullyRevealed: isLineFullyRevealed(townDialog.state),
+            choices: activeDialogNode.choices,
+            showMirrorBanner: false,
+            portraitSvg: townNpcPortraitSvg(
+              townDialog.portrait,
+              activeDialogNode.mood,
+            ),
+            skipLabel: "结束对话 (Esc) ✕",
+          }
+        : null;
   const { panel, markup } = buildHudMarkup({
     mode,
     tab,
@@ -880,6 +1294,7 @@ function render() {
     boonChoices,
     princessChoice,
     cinematicDialog,
+    townPanel: buildCurrentTownPanel(),
     toastText,
     toastVisible: nowReal < toastUntil,
     gradeBanner,
@@ -898,6 +1313,23 @@ function render() {
           x: scene.x,
           y: scene.y,
           region: scene.region,
+          townDistrict:
+            scene.started && isInTown(scene.x)
+              ? scene.town?.getDistrict(scene.x).name
+              : undefined,
+          townPlane:
+            scene.started && isInTown(scene.x) ? scene.town?.plane : undefined,
+          townWanted:
+            scene.started && isInTown(scene.x)
+              ? scene.town?.getWantedHud(save)
+              : null,
+          townDuel:
+            scene.started && isInTown(scene.x) ? scene.town?.getDuelHud() : null,
+          townStealth:
+            scene.started && isInTown(scene.x)
+              ? scene.town?.getStealthHud()
+              : null,
+          townEtiquette: scene.started ? scene.town?.getEtiquetteHud(save) : null,
           hp: scene.hp,
           maxHp: scene.maxHp,
           energy: scene.energy,
@@ -1005,10 +1437,12 @@ function render() {
   if (
     !panel &&
     !cinematicDialog &&
+    !townPanel &&
     mode === "play" &&
     ui.querySelector(".topbar") &&
     !ui.querySelector(".overlay") &&
-    !ui.querySelector(".cinema-overlay")
+    !ui.querySelector(".cinema-overlay") &&
+    !ui.querySelector(".town-modal-overlay")
   ) {
     // Keep the focused pause button alive while updating resource counters.
     const template = document.createElement("template");
@@ -1035,6 +1469,10 @@ function render() {
     for (const selector of [
       ".skillbar",
       ".boss-hud",
+      ".town-wanted-hud",
+      ".town-duel-hud",
+      ".town-suspicion-hud",
+      ".town-scry-bar",
       ".encounter-hud",
       ".room-banner",
       ".grade-banner",
@@ -1062,21 +1500,151 @@ function render() {
 }
 ui.addEventListener("click", (e) => {
   const el = (e.target as HTMLElement).closest<HTMLElement>(
-    "[data-dialog-skip],[data-dialog-choice],[data-dialog-advance],[data-action],[data-tab],[data-boon],[data-princess-choice],[data-warp],[data-rematch],[data-codex-cat],[data-codex-id],[data-codex-toggle],[data-codex-clear],[data-codex-bgm]",
+    "[data-town-close],[data-town-pay-fine],[data-town-buy],[data-town-sell],[data-town-fence],[data-bounty-accept],[data-bounty-claim],[data-dialog-skip],[data-dialog-choice],[data-dialog-advance],[data-action],[data-tab],[data-boon],[data-princess-choice],[data-warp],[data-rematch],[data-codex-cat],[data-codex-id],[data-codex-toggle],[data-codex-clear],[data-codex-bgm]",
   );
   if (!el) return;
+  if (el.dataset.townPayFine && scene) {
+    handlePayTownFine(scene.town.payFine(save, scene.x, scene.y));
+    return;
+  }
+  if (el.dataset.townClose) {
+    sfx.play("ui", 360);
+    townPanel = null;
+    scene?.clearInput();
+    render();
+    return;
+  }
+  if (el.dataset.townBuy) {
+    const res = purchaseTownItem(save, el.dataset.townBuy);
+    if (res.ok && res.item) {
+      let customToast: string | null = null;
+      if (res.item.id === "whetstone-oil" && scene) {
+        scene.hp = scene.maxHp;
+        scene.energy = 100;
+        scene.dewShield = Math.max(scene.dewShield, 1);
+      } else if (res.item.id === "mist-ale") {
+        if (scene) {
+          scene.hp = scene.maxHp;
+          scene.energy = 100;
+        }
+        const rumor = pickTownRumor(save);
+        if (!save.logs.includes(rumor)) save.logs.push(rumor);
+        customToast = `饮下「${res.item.name}」· ${rumor}`;
+      } else if (res.item.id === "black-stout") {
+        if (scene) {
+          scene.hp = scene.maxHp;
+          scene.energy = 100;
+          scene.dewShield = Math.max(scene.dewShield, 1);
+        }
+        const rumor = pickTownRumor(save);
+        if (!save.logs.includes(rumor)) save.logs.push(rumor);
+        customToast = `痛饮「${res.item.name}」· ${rumor}`;
+      } else if (res.item.id === "star-tincture" && scene) {
+        scene.hp = scene.maxHp;
+        scene.energy = 100;
+        scene.dewShield = Math.max(scene.dewShield, 1);
+      } else if (res.item.id === "traveler-stew" && scene) {
+        scene.hp = scene.maxHp;
+        scene.energy = 100;
+        scene.dewShield = Math.max(scene.dewShield, 1);
+      } else if (res.item.id === "smuggled-crystal" && scene) {
+        scene.energy = 100;
+        scene.dewShield = Math.max(scene.dewShield, 1);
+      }
+      sfx.play("bead");
+      toast(
+        customToast ?? `已购置「${res.item.name}」：${res.item.effectSummary}`,
+      );
+      persist();
+    } else {
+      sfx.play("ui", 260);
+      toast(res.reason ?? "购买失败");
+    }
+    render();
+    return;
+  }
+  if (el.dataset.bountyAccept) {
+    if (acceptBounty(save, el.dataset.bountyAccept)) {
+      sfx.play("ui", 560);
+      toast("已揭下悬赏委托。");
+      persist();
+    }
+    render();
+    return;
+  }
+  if (el.dataset.bountyClaim) {
+    const res = claimBounty(save, el.dataset.bountyClaim);
+    if (res.ok && res.bounty) {
+      sfx.play("boon");
+      if (res.signetGranted && scene) {
+        scene.hp = Math.min(scene.maxHp, scene.hp + 1);
+      }
+      toast(
+        res.signetGranted
+          ? `完成「${res.bounty.title}」(+${res.rewardCoins} 珠币) · ✦ 获颁「西维北境星徽」：最大生命 +1！`
+          : `完成「${res.bounty.title}」：获赏 ${res.rewardCoins} 珠币！`,
+      );
+      persist();
+    } else {
+      toast(res.reason ?? "暂未满足领取条件");
+    }
+    render();
+    return;
+  }
+  if (el.dataset.townFence) {
+    const res = fenceStolenLoot(save, el.dataset.townFence);
+    if (res.ok && res.loot) {
+      sfx.play("bead");
+      toast(
+        `已在暗渠黑市销赃「${res.loot.title}」：+${res.payout} 珠币（西维声望 ${res.repDelta}）`,
+      );
+      persist();
+    } else {
+      sfx.play("ui", 260);
+      toast(res.reason ?? "销赃失败");
+    }
+    render();
+    return;
+  }
+  if (el.dataset.townSell && townPanel?.kind === "intel") {
+    const buyer = townPanel.buyer ?? "blackmarket";
+    const res = sellTownIntel(save, el.dataset.townSell, buyer);
+    if (res.ok && res.intel) {
+      sfx.play("bead");
+      if (res.signetGranted && scene) {
+        scene.hp = Math.min(scene.maxHp, scene.hp + 1);
+      }
+      const buyerLabel =
+        buyer === "manor"
+          ? "执政官府邸"
+          : buyer === "mage"
+            ? "宫廷法师维娜"
+            : "暗渠黑市";
+      toast(
+        res.signetGranted
+          ? `已向${buyerLabel}交割${res.intel.title}(+${res.payout} 珠币) · ✦ 获颁「西维北境星徽」：最大生命 +1！`
+          : `已向${buyerLabel}交割${res.intel.title}：+${res.payout} 珠币！`,
+      );
+      persist();
+    }
+    render();
+    return;
+  }
   if (el.dataset.dialogSkip) {
     sfx.play("ui", 360);
-    skipMoonDeerCutscene();
+    if (moonDeerDialog) skipMoonDeerCutscene();
+    else closeTownDialog();
     return;
   }
   if (el.dataset.dialogChoice) {
     sfx.play("ui", 480);
-    chooseMoonDeerOption(el.dataset.dialogChoice);
+    if (moonDeerDialog) chooseMoonDeerOption(el.dataset.dialogChoice);
+    else chooseTownOption(el.dataset.dialogChoice);
     return;
   }
   if (el.dataset.dialogAdvance) {
-    advanceMoonDeerCutscene();
+    if (moonDeerDialog) advanceMoonDeerCutscene();
+    else advanceTownDialog();
     return;
   }
   sfx.play("ui", 400);
@@ -1212,6 +1780,9 @@ ui.addEventListener("click", (e) => {
       break;
     case "title":
       boonChoices = null;
+      princessChoice = null;
+      townDialog = null;
+      townPanel = null;
       moonDeerDialog = null;
       moonDeerStage = null;
       moonDeerMirrorBannerUntil = -999;
@@ -1322,7 +1893,53 @@ document.addEventListener("keydown", (e) => {
     }
     return;
   }
-  if (e.code === "KeyB" && !typing && !boonChoices && !princessChoice && !moonDeerDialog) {
+  if (mode === "play" && townDialog) {
+    const activeNode = currentDialogueNode(townDialog.state);
+    if (e.code === "Escape") {
+      e.preventDefault();
+      closeTownDialog();
+      return;
+    }
+    if (
+      activeNode?.choices?.length &&
+      isLineFullyRevealed(townDialog.state) &&
+      (e.code === "Digit1" || e.code === "Digit2" || e.code === "Digit3")
+    ) {
+      e.preventDefault();
+      const idx = e.code === "Digit1" ? 0 : e.code === "Digit2" ? 1 : 2;
+      const chosen = activeNode.choices[idx];
+      if (chosen) {
+        sfx.play("ui", 480);
+        chooseTownOption(chosen.id);
+      }
+      return;
+    }
+    if (e.code === "Space" || e.code === "Enter" || e.code === "KeyF") {
+      e.preventDefault();
+      advanceTownDialog();
+      return;
+    }
+    return;
+  }
+  if (mode === "play" && townPanel) {
+    if (e.code === "Escape") {
+      e.preventDefault();
+      townPanel = null;
+      scene?.clearInput();
+      render();
+      return;
+    }
+    return;
+  }
+  if (
+    e.code === "KeyB" &&
+    !typing &&
+    !boonChoices &&
+    !princessChoice &&
+    !moonDeerDialog &&
+    !townDialog &&
+    !townPanel
+  ) {
     if (mode === "codex") closeCodex();
     else openCodex();
     return;
@@ -1367,6 +1984,9 @@ document.addEventListener("keydown", (e) => {
     if (mode === "play") pause();
     else if (mode === "pause" && scene.started) resume();
     else if (mode === "pause") {
+      townDialog = null;
+      townPanel = null;
+      princessChoice = null;
       scene.clearInput();
       scene.effects.reset();
       scene.label.setVisible(false);
@@ -1436,6 +2056,15 @@ class Journey extends Phaser.Scene {
   freezeBreakAt = -999;
   freezeStruggleCount = 0;
   statusPreview?: HeroPose["statusPreview"];
+  get cloakDye(): HeroPose["cloakDye"] {
+    return save.town?.cloakDye ?? "default";
+  }
+  get bladeDye(): HeroPose["bladeDye"] {
+    return save.town?.bladeDye ?? "default";
+  }
+  get townSheathed(): boolean {
+    return isInTown(this.x) && !this.town?.etiquette.swordDrawn;
+  }
   private lotusMines: LotusMine[] = [];
   private knightSnares: KnightSnare[] = [];
   private elfHazards: ElfHazard[] = [];
@@ -1452,6 +2081,8 @@ class Journey extends Phaser.Scene {
   private moonDeerG?: Phaser.GameObjects.Graphics;
   private moonDeerAir?: Phaser.GameObjects.Graphics;
   private wasInOutland = false;
+  private lastCameraRegion = "";
+  town!: TownController;
   private elevatorCooldownUntil = -999;
   private drops: CombatDrop[] = [];
   private brokenProps = new Set<string>();
@@ -1537,7 +2168,11 @@ class Journey extends Phaser.Scene {
     });
   }
   get maxHp() {
-    return this.stats.maxHp + (save.outlandSeal ? 1 : 0);
+    return (
+      this.stats.maxHp +
+      (save.outlandSeal ? 1 : 0) +
+      (hasSiviStarSignet(save) ? 1 : 0)
+    );
   }
   get encounterStatus() {
     const a = this.lockedEncounter;
@@ -1703,6 +2338,7 @@ class Journey extends Phaser.Scene {
   resolvePrincessChoice(choice: "apologize" | "provoke") {
     const p = this.princess;
     princessChoice = null;
+    this.clearInput();
     if (choice === "apologize") {
       this.princess = null;
       this.princessArt?.hide();
@@ -1884,7 +2520,8 @@ class Journey extends Phaser.Scene {
     const stats = this.stats;
     return (
       stats.skillCostScale *
-      (stats.synergyBlinkWaltz && now < this.postDashUntil ? 0.5 : 1)
+      (stats.synergyBlinkWaltz && now < this.postDashUntil ? 0.5 : 1) *
+      (hasTownItem(save, "sivi-pommel") ? 0.9 : 1)
     );
   }
   skillInput() {
@@ -2524,6 +3161,25 @@ class Journey extends Phaser.Scene {
 
   private pulseWaveDamage(x: number, y: number, radius: number, now: number) {
     this.skillArt.wave(x, y - 20, now, 1, false);
+    if (
+      isInTown(this.x) &&
+      this.town?.plane === "exterior" &&
+      Math.hypot(x - -4230, y - TOWN_CLOCK_BELFRY_Y) <= Math.max(135, radius + 45)
+    ) {
+      const dist = Math.hypot(x - -4230, y - TOWN_CLOCK_BELFRY_Y);
+      if (
+        this.town.tryStrikeBell(
+          dist <= 135 ? x : -4230,
+          dist <= 135 ? y : TOWN_CLOCK_BELFRY_Y,
+          save,
+        )
+      ) {
+        sfx.play("bellToll");
+        this.effects.burst(-4230, 505, now, "awaken", reduced);
+        toast("「咚——！」望风钟楼大铜钟鸣响，音波震荡全镇。");
+        persist();
+      }
+    }
     for (const e of this.enemies) {
       if (
         e.dormant ||
@@ -2587,6 +3243,7 @@ class Journey extends Phaser.Scene {
         : undefined;
     const riposteReady =
       now < this.riposteUntil || now - this.riposteSwingAt < 0.25;
+    const temperBonus = !isInTown(this.x) && save.town?.pendingTemper ? 1 : 0;
     const heavyBonus =
       hit.skill === "slash3" || hit.skill === "rise2"
         ? stats.heavyBonusDamage
@@ -2650,6 +3307,7 @@ class Journey extends Phaser.Scene {
             );
           }
           if (heavyBonus > 0) extra += heavyBonus;
+          if (temperBonus > 0) extra += temperBonus;
           if (extra > 0 && b.hp > 0) {
             b.hp = Math.max(0, b.hp - extra);
             b.lastDamage += extra;
@@ -2700,6 +3358,7 @@ class Journey extends Phaser.Scene {
         (isHeavyMove ? 2 : 1) +
         (pr.phase === "bound" || pr.phase === "recover" ? 1 : 0) +
         heavyBonus +
+        temperBonus +
         aerialBonus;
       if (
         riposteReady &&
@@ -2743,6 +3402,7 @@ class Journey extends Phaser.Scene {
       let dmg =
         (isHeavyMove ? 2 : 1) +
         heavyBonus +
+        temperBonus +
         aerialBonus +
         (save.outlandSeal && !attack ? 1 : 0);
       if (
@@ -2878,6 +3538,9 @@ class Journey extends Phaser.Scene {
       }
       if (heavyBonus > 0 && e.hp > 0) {
         hurtCreature(e, now, hit.facing, 12, true);
+      }
+      if (temperBonus > 0 && e.hp > 0) {
+        hurtCreature(e, now, hit.facing, 10, true);
       }
       if (save.outlandSeal && !attack && e.hp > 0) {
         hurtCreature(e, now, hit.facing, 10, true);
@@ -3017,6 +3680,37 @@ class Journey extends Phaser.Scene {
       top: this.y - hit.height - 32,
       bottom: this.y + 32,
     };
+    const townArmorBreak = isArmorBreakingMove(
+      move.kind,
+      hit.skill,
+      streakBreak,
+      riposteReady,
+    );
+    const townStrike = isInTown(this.x)
+      ? this.town?.applyHeroAttackHit(
+          prismHitBox,
+          hit.skill.startsWith("branch") ||
+            hit.skill === "rise" ||
+            hit.skill === "bloom" ||
+            hit.skill === "slash3"
+            ? 2
+            : 1,
+          hit.facing >= 0 ? 1 : -1,
+          save,
+          townArmorBreak,
+        )
+      : null;
+    if (townStrike && townStrike.hits > 0) {
+      landed += townStrike.hits;
+      spark(this.x + hit.facing * 42, this.y - 30);
+      this.applyTownCombatEvents(townStrike.events);
+    }
+    if (townStrike && townStrike.cellarEvents.length > 0) {
+      this.applyTownCellarEvents(townStrike.cellarEvents);
+    }
+    if (townStrike && townStrike.assistEvents.length > 0) {
+      this.applyTownAssistEvents(townStrike.assistEvents);
+    }
     const abyssDetonations = slashAbyssPrisms(this.abyssPrisms, prismHitBox);
     for (const det of abyssDetonations) {
       landed++;
@@ -3310,9 +4004,11 @@ class Journey extends Phaser.Scene {
   get dollFloor() {
     if (!this.doll.state.active) return undefined;
     let floor = Infinity;
-    for (const p of allPlatforms)
-      if (this.x + 13 > p.x && this.x - 13 < p.x + p.w && p.y >= this.y - 9)
-        floor = Math.min(floor, p.y - this.y);
+    for (const p of this.activePlatforms()) {
+      const py = p.slope || p.steps ? samplePlatformHeight(p, this.x) : p.y;
+      if (this.x + 13 > p.x && this.x - 13 < p.x + p.w && py >= this.y - 9)
+        floor = Math.min(floor, py - this.y);
+    }
     return floor;
   }
   safe = { x: 130, y: GROUND_Y };
@@ -3368,6 +4064,9 @@ class Journey extends Phaser.Scene {
         floor: this.princess.floorY,
       };
     }
+    if (this.town?.duelActive) {
+      return { left: -4920, right: -4440, floor: TOWN_STREET_Y };
+    }
     return undefined;
   }
   spawnMorga(phase2 = false) {
@@ -3411,9 +4110,26 @@ class Journey extends Phaser.Scene {
     );
     render();
   }
+  activePlatforms(): Platform[] {
+    if (this.town && (isInTown(this.x) || this.town.plane !== "exterior")) {
+      return [...this.town.getPlatforms(save), platforms[0]];
+    }
+    return allPlatforms;
+  }
   applyOutlandBounds(force = false) {
     const inOut = isInOutland(this.x);
-    if (!force && inOut === this.wasInOutland) return;
+    const inTownOrOpen =
+      !!this.town &&
+      (isInTown(this.x) ||
+        this.town.plane !== "exterior" ||
+        (!!save.town?.gateOpened && this.x < 720));
+    const regionKey = inOut
+      ? "outland"
+      : inTownOrOpen
+        ? `town-${this.town.plane}-${save.town?.gateOpened ? 1 : 0}`
+        : "sanctuary";
+    if (!force && regionKey === this.lastCameraRegion) return;
+    this.lastCameraRegion = regionKey;
     this.wasInOutland = inOut;
     if (inOut) {
       this.cameras.main.setBounds(
@@ -3421,6 +4137,14 @@ class Journey extends Phaser.Scene {
         -300,
         OUTLAND_WIDTH + 800,
         OUTLAND_B2_Y + 900,
+      );
+    } else if (inTownOrOpen) {
+      const lim = this.town.getCameraLimits(!!save.town?.gateOpened);
+      this.cameras.main.setBounds(
+        lim.boundsX,
+        lim.boundsY,
+        lim.boundsW,
+        lim.boundsH,
       );
     } else {
       this.cameras.main.setBounds(0, -640, WORLD_WIDTH, GROUND_Y + 970);
@@ -3524,6 +4248,7 @@ class Journey extends Phaser.Scene {
     return this.collectedIds;
   }
   recordTrial(room: number, step: "rise" | "turn") {
+    if (room < 0 || room >= rooms.length) return;
     const before = save.trials.length;
     if (recordWindTrial(save.trials, room, step)) {
       const entry = `风之邀约 · ${rooms[room].name}：已学会乘风与转向，获得一枚风语玻璃签。`;
@@ -3535,7 +4260,21 @@ class Journey extends Phaser.Scene {
     if (before !== save.trials.length) persist();
   }
   get guideObjective(): GuideObjective {
-    const room = Math.min(rooms.length - 1, Math.floor(this.x / ROOM_WIDTH));
+    if (isInTown(this.x)) {
+      return {
+        id: "town-free",
+        x: this.x,
+        y: this.y,
+        room: 0,
+        order: 0,
+        title: "晨雾驿镇 · 自由漫步",
+        detail: "自由逛街、探访酒馆与府邸、或推门重返露水门廊",
+      };
+    }
+    const room = Math.min(
+      rooms.length - 1,
+      Math.max(0, Math.floor(this.x / ROOM_WIDTH)),
+    );
     const here = BOSS_ORDER.find(
       (id) => BOSSES[id].room === room && !bossCleared(id),
     );
@@ -3746,9 +4485,12 @@ class Journey extends Phaser.Scene {
         !name ||
         mode !== "play" ||
         boonChoices ||
+        princessChoice ||
         moonDeerDialog ||
+        townDialog ||
+        townPanel ||
         (event.target as Element | null)?.closest?.(
-          "button, a, select, input, label, [data-action], [data-boon], [data-warp], [data-dialog-advance], [data-dialog-choice], [data-dialog-skip]",
+          "button, a, select, input, label, [data-action], [data-boon], [data-warp], [data-dialog-advance], [data-dialog-choice], [data-dialog-skip], .town-modal-overlay, .cinema-overlay",
         )
       )
         return;
@@ -3784,6 +4526,7 @@ class Journey extends Phaser.Scene {
     this.cameras.main.setBounds(0, -640, WORLD_WIDTH, GROUND_Y + 970);
     this.cameras.main.setOrigin(0, 0);
     this.art = new ArtDirector(this, allPlatforms);
+    this.town = new TownController(new TownArt(this));
     this.creatures = new CreatureDirector(this);
     this.effects = new Effects(this);
     this.guardianArts = [new GuardianArt(this)];
@@ -3966,6 +4709,148 @@ class Journey extends Phaser.Scene {
           this.roomBannerAt = this.clock;
           this.applyOutlandBounds(true);
         },
+        enterTownPreview: (spot, opts) => {
+          this.lockedEncounter = undefined;
+          this.clearTransientCombat();
+          save.town = { ...(save.town ?? defaultTownSave()), gateOpened: true };
+          if (opts?.mirror) save.moonMirror = true;
+          if (typeof opts?.coins === "number") save.beadCoins = opts.coins;
+          if (typeof opts?.rep === "number") {
+            save.town.reputation = opts.rep;
+            grantSiviStarSignetIfEligible(save);
+          }
+          if (opts?.dye === "crimson") {
+            save.town.cloakDye = "crimson";
+            save.town.bladeDye = "amber-flame";
+          } else if (opts?.dye === "sivi-blue" || opts?.dye === "sivi") {
+            save.town.cloakDye = "sivi-blue";
+            save.town.bladeDye = "frost-azure";
+          }
+          if (
+            opts?.stance === "honest" ||
+            opts?.stance === "conceal" ||
+            opts?.stance === "misdirect"
+          ) {
+            save.town.intelStance = opts.stance;
+          }
+          if (opts?.vanguard === "waystone") {
+            if (!save.clearedBosses.includes("dew-crown")) {
+              save.clearedBosses.push("dew-crown");
+            }
+          } else if (opts?.vanguard === "assist") {
+            save.outlandGateUnlocked = true;
+            save.town.eastSlopeDefended = false;
+          }
+          const resolved =
+            opts?.ui === "duel"
+              ? { ...this.town.startDuel(save), plane: "exterior" as const }
+              : opts?.vanguard === "assist" && (spot === "gate" || !spot)
+                ? { x: -680, y: 1190, plane: "exterior" as const, facing: 1 as const }
+                : this.town.resolvePreviewSpot(spot);
+          if (opts?.ui !== "duel") {
+            this.town.reset(resolved.plane, true, save);
+          }
+          if (opts?.sheathed) {
+            sheathSword(this.town.etiquette);
+            this.town.etiquette.sheathNoticeShown = true;
+          }
+          save.town.plane = resolved.plane;
+          this.x = resolved.x;
+          this.y = resolved.y;
+          this.facing = resolved.facing;
+          this.vx = 0;
+          this.vy = 0;
+          this.onGround = true;
+          this.hp = this.maxHp;
+          this.safe = { x: resolved.x, y: resolved.y };
+          this.lastRoom = 0;
+          this.applyOutlandBounds(true);
+          if (
+            typeof opts?.wanted === "number" &&
+            [1, 2, 3].includes(opts.wanted)
+          ) {
+            this.town.setWantedPreview(
+              opts.wanted as TownWantedLevel,
+              this.x,
+              save,
+            );
+            if (opts.wanted === 3) {
+              this.town.wanted.ballista.phase = "aim";
+              this.town.wanted.ballista.phaseAt = this.clock - 0.85;
+              this.town.wanted.ballista.targetX = this.x;
+              this.town.wanted.ballista.targetY = this.y - 30;
+            }
+          }
+          townDialog = null;
+          townPanel = null;
+          if (opts?.ui === "shop" || opts?.ui === "mage") {
+            openTownShop(
+              opts?.ui === "mage"
+                ? "mage"
+                : resolved.plane === "tavern"
+                  ? "tavern"
+                  : resolved.plane === "sewer"
+                    ? "blackmarket"
+                    : "blacksmith",
+            );
+          } else if (opts?.ui === "bounty") {
+            openTownBounties();
+          } else if (opts?.ui === "fence") {
+            grantStolenLoot(save, "royal-silverware");
+            openTownFence();
+          } else if (opts?.ui === "stealth") {
+            this.town.stealth.suspicion = 58;
+            this.town.stealth.clerkState = "dozing";
+          } else if (opts?.ui === "intel") {
+            grantTownIntel(save, "manor-tariff-ledger");
+            openTownIntel(resolved.plane === "manor" ? "manor" : "blackmarket");
+          } else if (opts?.ui === "npc") {
+            openTownNpcDialog(
+              resolved.plane === "tavern"
+                ? "hero-captain"
+                : resolved.plane === "sewer"
+                  ? "sewer-broker"
+                  : resolved.plane === "manor"
+                    ? "manor-clerk"
+                    : "blacksmith-ulf",
+            );
+          } else if (opts?.ui === "scry") {
+            save.moonMirror = true;
+            const scrySpot =
+              findNearbyScrySpot(resolved.x, resolved.y, resolved.plane) ??
+              TOWN_SCRY_SPOTS.find((s) => s.plane === resolved.plane) ??
+              TOWN_SCRY_SPOTS[1];
+            this.town.triggerScryFx(
+              resolved.x,
+              resolved.y,
+              scrySpot.targetX,
+              scrySpot.targetY,
+            );
+            const added = grantTownIntel(save, scrySpot.intelId);
+            openTownScryDialog(scrySpot, added);
+          } else if (spot === "belfry-scry" && opts?.mirror) {
+            save.moonMirror = true;
+            this.town.stealth.scrySpotId = "clocktower-overlook";
+            this.town.stealth.scryBeamActive = true;
+            this.town.stealth.scryProgress = 0.65;
+            this.town.stealth.scryTargetX = -2860;
+            this.town.stealth.scryTargetY = 1040;
+          }
+          syncBgm(0);
+          return resolved;
+        },
+        setupRoom0ButterflyPreview: (stance) => {
+          save.town = {
+            ...(save.town ?? defaultTownSave()),
+            gateOpened: true,
+            intelStance:
+              stance === "misdirect"
+                ? "misdirect"
+                : stance === "conceal"
+                  ? "conceal"
+                  : "honest",
+          };
+        },
         spawnMorgaPreview: (phase2, pose) => {
           this.morgaArt ??= new MorgaArt(this);
           const enableP2 = Boolean(phase2 || pose === "phase2" || pose === "awaken");
@@ -4060,6 +4945,22 @@ class Journey extends Phaser.Scene {
           } else if (variant === "speedrun") {
             save.clearedBosses = ["dew-crown", "twin"];
             save.elapsed = 4 * 60_000;
+          } else if (variant === "town") {
+            save.town = {
+              ...(save.town ?? defaultTownSave()),
+              gateOpened: true,
+              bellRung: true,
+              talkedNpcs: ["guard-east-1", "bartender-bren"],
+            };
+          } else if (variant === "town-chaos") {
+            save.town = {
+              ...(save.town ?? defaultTownSave()),
+              gateOpened: true,
+              wantedPeak: 3,
+              captainRepelled: true,
+              rolandDuelWon: true,
+              gateSlams: 1,
+            };
           }
           save.moonDeerMet = false;
           save.moonMirror = false;
@@ -4119,6 +5020,7 @@ class Journey extends Phaser.Scene {
     this.lastGround = -999;
     this.elvenGatePulseAt = -999;
     this.elvenGazeUntil = -999;
+    this.lastCameraRegion = "";
     this.saveClock = 0;
     this.label?.setVisible(false);
     this.started = true;
@@ -4171,18 +5073,38 @@ class Journey extends Phaser.Scene {
     const cp =
       save.checkpointAt ??
       (save.checkpoint ? stones[save.checkpoint - 1] : { x: 130, y: GROUND_Y });
-    const position = save.position;
+    const savedPlane: TownPlane = save.town?.plane ?? "exterior";
+    const rawPosition = save.position;
+    const position =
+      rawPosition &&
+      !save.town?.gateOpened &&
+      rawPosition.x >= 0 &&
+      rawPosition.x < 108
+        ? { x: 108, y: rawPosition.y }
+        : rawPosition;
     const safePosition =
       position &&
-      [...platforms, ...elvenGatePlatforms].some(
-        (p) =>
-          !p.moving &&
-          Math.abs((p.baseY ?? p.y) - position.y) < 1 &&
-          position.x > p.x + 15 &&
-          position.x < p.x + p.w - 15,
-      )
+      (isInTown(position.x)
+        ? isValidTownPosition(position.x, position.y, savedPlane)
+        : [...platforms, ...elvenGatePlatforms].some((p) => {
+            if (p.moving) return false;
+            if (position.x <= p.x + 15 || position.x >= p.x + p.w - 15)
+              return false;
+            const baseP = { ...p, y: p.baseY ?? p.y };
+            const py =
+              baseP.slope || baseP.steps
+                ? samplePlatformHeight(baseP, position.x)
+                : baseP.y;
+            return Math.abs(py - position.y) < 6;
+          }))
         ? position
         : null;
+    const resolvedPlane: TownPlane =
+      safePosition && isInTown(safePosition.x) ? savedPlane : "exterior";
+    this.town?.reset(resolvedPlane, !!save.town?.gateOpened, save);
+    if (save.town && save.town.plane !== resolvedPlane) {
+      save.town.plane = resolvedPlane;
+    }
     this.x =
       safePosition?.x ??
       cp.x - (save.checkpointAt ? 0 : save.checkpoint ? 65 : 0);
@@ -4190,7 +5112,7 @@ class Journey extends Phaser.Scene {
     this.safe = { x: this.x, y: this.y };
     this.region = Math.min(
       2,
-      Math.floor(this.x / (ROOM_WIDTH * ROOMS_PER_REGION)),
+      Math.max(0, Math.floor(this.x / (ROOM_WIDTH * ROOMS_PER_REGION))),
     );
     this.regionSeen.add(this.region);
     const startRoom = Math.min(
@@ -4323,6 +5245,37 @@ class Journey extends Phaser.Scene {
   }
   update(_t: number, delta: number) {
     syncBgm(Math.min(delta, 100) / 1000);
+    if (mode === "play" && townDialog) {
+      const dtSec = Math.min(delta, 100) / 1000;
+      const wasRevealed = isLineFullyRevealed(townDialog.state);
+      const typed = stepDialogueTyping(townDialog.state, dtSec, 38);
+      if (typed.state !== townDialog.state) {
+        townDialog = { ...townDialog, state: typed.state };
+        const activeNode = currentDialogueNode(townDialog.state);
+        const nowRevealed = isLineFullyRevealed(townDialog.state);
+        if (!wasRevealed && nowRevealed && activeNode?.choices?.length) {
+          render();
+        } else if (activeNode) {
+          const textEl = ui.querySelector<HTMLElement>(".cinema-text");
+          if (textEl) {
+            textEl.textContent = activeNode.text.slice(
+              0,
+              townDialog.state.revealedChars,
+            );
+          }
+          if (nowRevealed) {
+            const hintEl = ui.querySelector<HTMLElement>(".cinema-hint");
+            if (hintEl) hintEl.textContent = "Space / Enter / F / 点击继续 ▸";
+          }
+        }
+      }
+      this.draw(0);
+      return;
+    }
+    if (mode === "play" && townPanel) {
+      this.draw(0);
+      return;
+    }
     if (mode === "play" && !boonChoices && !princessChoice) {
       const frameTime = Math.min(delta, 250) / 1000;
       const held = Math.min(frameTime, this.hitPause);
@@ -4349,11 +5302,22 @@ class Journey extends Phaser.Scene {
         this.saveClock = 0;
       }
     }
-    this.draw();
+    const activeFrameDt =
+      mode === "play" && !boonChoices && !princessChoice
+        ? Math.min(0.05, delta / 1000)
+        : 0;
+    this.draw(activeFrameDt);
     uiClock += delta;
     if (uiClock > 150) {
       uiClock = 0;
-      if (mode === "play" && !boonChoices && !princessChoice && !moonDeerDialog)
+      if (
+        mode === "play" &&
+        !boonChoices &&
+        !princessChoice &&
+        !moonDeerDialog &&
+        !townDialog &&
+        !townPanel
+      )
         render();
     }
   }
@@ -4528,13 +5492,29 @@ class Journey extends Phaser.Scene {
       if (a && MOVES[a.skill].kind === "attack") this.skills.cancel();
       this.skills.request("parry", this.skillInput());
     }
+    const attackPressedNow =
+      !locked && !stunned && !frozen && !deflected && this.pressed("ATTACK");
+    const allowTownAttack = (() => {
+      if (!attackPressedNow || !isInTown(this.x) || !this.town) return true;
+      const eq = this.town.handleLeftClickDown();
+      if (eq.justDrew && eq.nudgeToast) {
+        sfx.play("ui", 620);
+        toast(eq.nudgeToast);
+      } else if (!eq.allowAttack && eq.nudgeToast) {
+        toast(eq.nudgeToast);
+      }
+      return eq.allowAttack;
+    })();
     if (
       !locked &&
       !stunned &&
       !frozen &&
       !deflected &&
-      (this.pressed("ATTACK") ||
-        (this.arena && this.down("ATTACK") && !this.skills.pending))
+      ((attackPressedNow && allowTownAttack) ||
+        (this.arena &&
+          this.down("ATTACK") &&
+          !this.skills.pending &&
+          (!isInTown(this.x) || this.town?.etiquette.swordDrawn)))
     )
       this.skills.request(
         nextAttack(
@@ -4569,48 +5549,70 @@ class Journey extends Phaser.Scene {
         this.lastMove = event.skill;
         this.lastMoveAt = now;
         if (move.kind === "guard") sfx.play("ui", 760);
-        else if (move.kind === "attack") {
-          this.attackAt = now;
-          this.attackStyle = event.skill === "slash2" ? 1 : 0;
-          if (event.skill === "pogo")
-            this.skillArt.pogo(this.x, this.y, now, this.facing);
-          if (now - this.dashAt >= 0.08 && now - this.dashAt < 0.42) {
-            this.dashLungeAt = now;
-            this.vx = this.facing * Math.max(Math.abs(this.vx), 370);
-            this.effects.burst(this.x, this.y - 26, now, "dash", reduced);
+        else if (move.kind === "attack" || isSkill(event.skill)) {
+          if (isInTown(this.x) && this.town?.tryStrikeBell(this.x, this.y, save)) {
+            sfx.play("bellToll");
+            this.effects.burst(-4230, 505, now, "awaken", reduced);
+            if (!reduced && preferences.shake) this.cameras.main.shake(140, 0.005);
+            toast("「咚——！」望风钟楼大铜钟鸣响，音波震荡全镇。");
+            persist();
           }
-          if (now < this.riposteUntil) {
-            const waveId = `riposte-${++this.projSerial}`;
-            this.riposteSwingAt = now;
-            this.riposteSwingId = waveId;
-            this.riposteUntil = -999;
-            this.projectiles.push({
-              id: waveId,
-              x: this.x + this.facing * 26,
-              y: this.y - 30,
-              vx: this.facing * 720,
-              vy: 0,
-              radius: 26,
-              born: now,
-              life: 0.36,
-              reflected: true,
-              crescent: true,
-              pierce: true,
-              armorBreak: true,
-              facing: this.facing,
-              damage: 1 + this.stats.riposteBonus,
-              color: 0xffe48a,
-              hitIds: [],
-            });
-            this.skillArt.wave(
-              this.x + this.facing * 38,
-              this.y - 30,
-              now,
-              0.85,
-              false,
-            );
+          if (isInTown(this.x) && this.town?.trySmashManhole(this.x, this.y, save)) {
+            sfx.play("gateCreak");
+            this.effects.burst(-3350, TOWN_STREET_Y - 12, now, "hit", reduced);
+            if (!reduced && preferences.shake) this.cameras.main.shake(130, 0.006);
+            toast("一剑劈开巷口铸铁井盖！按 F 或跨入井口可直接跃入地下暗渠。");
+            persist();
           }
-          sfx.play(event.skill === "slash3" ? "heavySlash" : "slash");
+          if (isInTown(this.x) && this.town) {
+            const aggEvents = this.town.registerAttackSwing(this.x, this.y, save);
+            if (aggEvents.length > 0) this.applyTownCombatEvents(aggEvents);
+          }
+          if (move.kind === "attack") {
+            this.attackAt = now;
+            this.attackStyle = event.skill === "slash2" ? 1 : 0;
+            if (event.skill === "pogo")
+              this.skillArt.pogo(this.x, this.y, now, this.facing);
+            if (now - this.dashAt >= 0.08 && now - this.dashAt < 0.42) {
+              this.dashLungeAt = now;
+              this.vx = this.facing * Math.max(Math.abs(this.vx), 370);
+              this.effects.burst(this.x, this.y - 26, now, "dash", reduced);
+            }
+            if (now < this.riposteUntil) {
+              const waveId = `riposte-${++this.projSerial}`;
+              this.riposteSwingAt = now;
+              this.riposteSwingId = waveId;
+              this.riposteUntil = -999;
+              this.projectiles.push({
+                id: waveId,
+                x: this.x + this.facing * 26,
+                y: this.y - 30,
+                vx: this.facing * 720,
+                vy: 0,
+                radius: 26,
+                born: now,
+                life: 0.36,
+                reflected: true,
+                crescent: true,
+                pierce: true,
+                armorBreak: true,
+                facing: this.facing,
+                damage: 1 + this.stats.riposteBonus,
+                color: 0xffe48a,
+                hitIds: [],
+              });
+              this.skillArt.wave(
+                this.x + this.facing * 38,
+                this.y - 30,
+                now,
+                0.85,
+                false,
+              );
+            }
+            sfx.play(event.skill === "slash3" ? "heavySlash" : "slash");
+          } else {
+            sfx.play("slash");
+          }
         } else {
           sfx.play("slash");
         }
@@ -4630,10 +5632,24 @@ class Journey extends Phaser.Scene {
       const fromX = this.x,
         fromY = this.y;
       const inOutB = isInOutland(this.x);
+      const townBoundsBlink =
+        this.town && (isInTown(this.x) || this.town.plane !== "exterior")
+          ? this.town.getBounds(!!save.town?.gateOpened)
+          : null;
       let x = Phaser.Math.Clamp(
         this.x + skillStep.blink.dx,
-        inOutB ? OUTLAND_ORIGIN_X + 36 : 35,
-        inOutB ? OUTLAND_MAX_X - 36 : WORLD_WIDTH - 40,
+        inOutB
+          ? OUTLAND_ORIGIN_X + 36
+          : townBoundsBlink
+            ? townBoundsBlink.minX
+            : save.town?.gateOpened
+              ? TOWN_MIN_X + 42
+              : 108,
+        inOutB
+          ? OUTLAND_MAX_X - 36
+          : townBoundsBlink
+            ? townBoundsBlink.maxX
+            : WORLD_WIDTH - 40,
       );
       const arena = this.arena;
       if (arena) x = Phaser.Math.Clamp(x, arena.left + 15, arena.right - 15);
@@ -4686,9 +5702,10 @@ class Journey extends Phaser.Scene {
             (p.amplitude ?? 20);
       }
     });
+    const stepPlatforms = this.activePlatforms();
     if (this.onGround && this.groundIndex >= 0) {
-      const p = allPlatforms[this.groundIndex];
-      this.y += p.y - (p.prevY ?? p.y);
+      const p = stepPlatforms[this.groundIndex];
+      if (p) this.y += p.y - (p.prevY ?? p.y);
     }
     const moving = this.skills.active
       ? MOVES[this.skills.active.skill]
@@ -4696,6 +5713,11 @@ class Journey extends Phaser.Scene {
     // A sword swing never stops a jump; a skill does until its hit lands.
     const canJump =
       !moving || moving.kind === "attack" || this.skills.allows("jump");
+    const inTownDrop = isInTown(this.x) || this.town?.plane !== "exterior";
+    const canDropThrough = inTownDrop
+      ? !!(stepPlatforms[this.groundIndex] as TownPlatform | undefined)?.oneWay
+      : this.y <
+        (isInOutland(this.x) ? outlandFloorAt(this.x, this.y) : GROUND_Y) - 10;
     if (
       !locked &&
       !snared &&
@@ -4708,7 +5730,7 @@ class Journey extends Phaser.Scene {
       if (
         (this.down("S") || this.down("DOWN")) &&
         this.onGround &&
-        this.y < (isInOutland(this.x) ? outlandFloorAt(this.x, this.y) : GROUND_Y) - 10
+        canDropThrough
       ) {
         this.dropIndex = this.groundIndex;
         this.dropUntil = now + 0.25;
@@ -4745,7 +5767,20 @@ class Journey extends Phaser.Scene {
       if (this.hp >= this.maxHp) {
         toast("生命已满");
       } else if (this.energy < 45) {
-        toast("凝露回春需要 45 光能");
+        if ((save.town?.portableAleFlask ?? 0) > 0 && !isInTown(this.x)) {
+          save.town!.portableAleFlask -= 1;
+          this.hp = Math.min(this.maxHp, this.hp + 1);
+          this.energy = 100;
+          this.healAt = now;
+          this.effects.burst(this.x, this.y - 32, now, "awaken", reduced);
+          this.spawnFloatText("+1 ♥ 麦酒壶!", this.x, this.y - 72, "#f3cf7a");
+          sfx.play("heal");
+          toast("饮下外带麦酒壶：恢复 1 点生命与 100 点光能！");
+          persist();
+          render();
+        } else {
+          toast("凝露回春需要 45 光能");
+        }
       } else {
         this.energy -= 45;
         this.hp = Math.min(this.maxHp, this.hp + 1);
@@ -4802,6 +5837,22 @@ class Journey extends Phaser.Scene {
       sfx.play("dash");
     }
     const dash = !locked && !snared && dashing;
+    if (dash && isInTown(this.x) && this.town) {
+      const winEv = this.town.tryDashWindowBreak(this.x, this.y, save);
+      if (winEv && winEv.type === "windowShatter") {
+        this.x = winEv.x;
+        this.y = winEv.y;
+        save.town = { ...(save.town ?? defaultTownSave()), plane: winEv.targetPlane };
+        this.safe = { x: winEv.x, y: winEv.y };
+        this.applyOutlandBounds(true);
+        this.effects.burst(-3665, TOWN_SECOND_Y - 36, now, "hit", reduced);
+        if (!reduced && preferences.shake) this.cameras.main.shake(160, 0.008);
+        sfx.play("shieldBreak");
+        toast("纵身冲破雕花彩窗！彩窗碎裂四溅，直入二楼密档间！");
+        persist();
+        render();
+      }
+    }
     if (this.wasDashing && !dash) {
       this.postDashUntil = now + 1.2;
       if (stats.dashBurst) this.pulseWaveDamage(this.x, this.y, 135, now);
@@ -4994,6 +6045,54 @@ class Journey extends Phaser.Scene {
         );
         if (br.defeated) this.onPrincessDefeated(pr, now);
       } else if (
+        this.energy >= stats.bindCost &&
+        isInTown(this.x) &&
+        this.town?.bindThroughWindow(this.x, this.y)
+      ) {
+        this.energy -= stats.bindCost;
+        this.bindAt = now;
+        this.bindTarget = { x: -3960, y: TOWN_SECOND_Y - 34 };
+        this.effects.burst(-3960, TOWN_SECOND_Y - 34, now, "bind", reduced);
+        sfx.play("bind");
+        toast("微光藤蔓穿过雕花彩窗，无伤束缚了打盹书记官奥尔登！");
+      } else if (
+        this.energy >= stats.bindCost &&
+        isInTown(this.x) &&
+        this.town?.tryYankSewerGrate(this.x, this.y, save)
+      ) {
+        this.energy -= stats.bindCost;
+        this.bindAt = now;
+        const grateY =
+          this.town.plane === "manor" ? TOWN_MANOR_BASEMENT_Y : TOWN_SEWER_Y;
+        this.bindTarget = { x: -3950, y: grateY };
+        this.effects.burst(-3950, grateY, now, "bind", reduced);
+        sfx.play("bind");
+        toast(
+          this.town.plane === "manor"
+            ? "微光藤蔓扯断府邸地底锈铁栅！按 F 可跃入排水暗渠。"
+            : "微光藤蔓硬生生扯断府邸地底锈铁栅！按 F 可潜入地下密档室。",
+        );
+        persist();
+      } else if (
+        this.energy >= stats.bindCost &&
+        isInTown(this.x) &&
+        this.town?.hasActiveCombat()
+      ) {
+        const boundWanted = this.town.bindWantedUnit(
+          this.x,
+          this.y,
+          this.facing >= 0 ? 1 : -1,
+        );
+        if (boundWanted) {
+          this.energy -= stats.bindCost;
+          this.bindAt = now;
+          this.bindTarget = { x: boundWanted.x, y: boundWanted.y };
+          this.effects.burst(boundWanted.x, boundWanted.y, now, "bind", reduced);
+          sfx.play("bind");
+          this.spawnFloatText("藤蔓破防!", boundWanted.x, boundWanted.y - 42, "#d0f0a8");
+          toast(`微光藤蔓缠住并瓦解了「${boundWanted.label}」的霸体架势！`);
+        }
+      } else if (
         this.morga &&
         this.morga.hp > 0 &&
         !["sleep", "defeated"].includes(this.morga.phase) &&
@@ -5181,10 +6280,25 @@ class Journey extends Phaser.Scene {
     // Consume even the last partial substep when .26 falls between 120 Hz ticks.
     const skillMoving = Math.abs(skillStep.dx) > 1e-9;
     const inOutNow = isInOutland(this.x);
+    const townActiveNow =
+      !!this.town && (isInTown(this.x) || this.town.plane !== "exterior");
+    const townBoundsNow = townActiveNow
+      ? this.town.getBounds(!!save.town?.gateOpened)
+      : null;
     this.x = Phaser.Math.Clamp(
       this.x + (skillMoving ? skillStep.dx : this.vx * dt),
-      inOutNow ? OUTLAND_ORIGIN_X + 36 : 35,
-      inOutNow ? OUTLAND_MAX_X - 36 : WORLD_WIDTH - 40,
+      inOutNow
+        ? OUTLAND_ORIGIN_X + 36
+        : townBoundsNow
+          ? townBoundsNow.minX
+          : save.town?.gateOpened
+            ? TOWN_MIN_X + 42
+            : 108,
+      inOutNow
+        ? OUTLAND_MAX_X - 36
+        : townBoundsNow
+          ? townBoundsNow.maxX
+          : WORLD_WIDTH - 40,
     );
     if (skillMoving)
       for (const boss of this.bosses)
@@ -5298,8 +6412,8 @@ class Journey extends Phaser.Scene {
     if (this.vy >= 0) {
       let landing = -1;
       let landingY = 0;
-      for (let i = 0; i < allPlatforms.length; i++) {
-        const p = allPlatforms[i];
+      for (let i = 0; i < stepPlatforms.length; i++) {
+        const p = stepPlatforms[i];
         if (i === this.dropIndex && now < this.dropUntil) continue;
         const py = p.slope || p.steps ? samplePlatformHeight(p, this.x) : p.y;
         const prevPy =
@@ -5318,25 +6432,75 @@ class Journey extends Phaser.Scene {
           }
         }
       }
+      if (landing < 0 && wasGrounded && !locked && !dash) {
+        const snapReach = Math.max(18, Math.abs(this.vx) * dt * 2.2 + 12);
+        for (let i = 0; i < stepPlatforms.length; i++) {
+          const p = stepPlatforms[i];
+          if (i === this.dropIndex && now < this.dropUntil) continue;
+          if (!p.slope && !p.steps) continue;
+          if (this.x + 13 <= p.x || this.x - 13 >= p.x + p.w) continue;
+          const py = samplePlatformHeight(p, this.x);
+          if (py >= oldY - 8 && py <= Math.max(oldY, this.y) + snapReach) {
+            if (landing < 0 || py < landingY) {
+              landing = i;
+              landingY = py;
+            }
+          }
+        }
+      }
       if (landing >= 0) {
-        const p = allPlatforms[landing];
-        if (this.vy > 180)
+        const p = stepPlatforms[landing];
+        if (!wasGrounded && this.vy > 180)
           this.effects.burst(this.x, landingY, now, "land", reduced);
         if (!wasGrounded) this.landingSpeed = this.vy;
         this.y = landingY;
-        this.vy = locked ? this.doll.land(this.vy) : 0;
-        this.onGround = this.vy >= 0;
-        this.groundIndex = this.onGround ? landing : -1;
-        this.lastGround = now;
-        if (this.onGround) this.airJumps = stats.maxAirJumps;
-        if (
-          !locked &&
-          !p.moving &&
-          this.x > p.x + 36 &&
-          this.x < p.x + p.w - 36
-        )
-          this.safe = { x: this.x, y: this.y };
+        const bounceVel = (p as TownPlatform).bounceVel;
+        if (!locked && bounceVel && !(this.down("S") || this.down("DOWN"))) {
+          this.vy = bounceVel;
+          this.onGround = false;
+          this.groundIndex = -1;
+          this.airJumps = stats.maxAirJumps;
+          this.lastGround = -999;
+          this.town?.noteCanopyBounce();
+          sfx.play("canopyBounce");
+        } else {
+          this.vy = locked ? this.doll.land(this.vy) : 0;
+          this.onGround = this.vy >= 0;
+          this.groundIndex = this.onGround ? landing : -1;
+          this.lastGround = now;
+          if (this.onGround) {
+            this.airJumps = stats.maxAirJumps;
+            if (isInTown(this.x) && this.town?.checkRoofChallenge(this.x, this.y, save)) {
+              sfx.play("boon");
+              toast("「高处风景确实不错吧？」屋檐跑酷私活条件已达成！");
+              persist();
+            }
+          }
+          if (
+            !locked &&
+            !p.moving &&
+            this.x > p.x + 36 &&
+            this.x < p.x + p.w - 36
+          )
+            this.safe = { x: this.x, y: this.y };
+        }
       }
+    }
+    if (
+      isInTown(this.x) &&
+      this.town?.plane === "exterior" &&
+      save.town?.manholeOpened &&
+      this.x >= -3386 &&
+      this.x <= -3314 &&
+      this.y > TOWN_STREET_Y + 42
+    ) {
+      this.town.plane = "sewer";
+      save.town = { ...(save.town ?? defaultTownSave()), plane: "sewer" };
+      this.applyOutlandBounds(true);
+      sfx.play("gateCreak");
+      toast("纵身跃入开启的巷口井洞 · 落入排水暗渠！");
+      persist();
+      render();
     }
     if (inOutNow) {
       for (const slab of outlandDividerSlabs) {
@@ -5380,7 +6544,7 @@ class Journey extends Phaser.Scene {
     }
     if (!this.onGround && !locked && !snared && !dash) {
       if (!detectedWall) {
-        for (const p of allPlatforms) {
+        for (const p of this.activePlatforms()) {
           if (Math.abs(p.y - GROUND_Y) >= 4) continue;
           if (this.y <= p.y + 12 || this.y >= GROUND_Y + 260) continue;
           if (move > 0 && Math.abs(this.x - (p.x - 15)) <= 10) {
@@ -5446,7 +6610,11 @@ class Journey extends Phaser.Scene {
       this.punch(0.05);
     }
     for (const hit of skillStep.hits) this.resolveSkillHit(hit);
-    const fallFloor = isInOutland(this.x) ? OUTLAND_B2_Y + 190 : GROUND_Y + 190;
+    const fallFloor = isInOutland(this.x)
+      ? OUTLAND_B2_Y + 190
+      : isInTown(this.x) || this.town?.plane !== "exterior"
+        ? TOWN_FLOOR_LIMIT_Y
+        : GROUND_Y + 190;
     if (this.y > fallFloor) {
       if (this.clock < this.invulnUntil || this.clock - this.hurtAt < 1.5) {
         this.doll.reset();
@@ -5491,6 +6659,35 @@ class Journey extends Phaser.Scene {
     view.facing = this.facing;
     this.tickEncounters(now);
     this.tickRespawns(now);
+    if (this.town && (isInTown(this.x) || this.town.hasActiveCombat())) {
+      const townTick = this.town.stepAllSystems(
+        dt,
+        now,
+        this.x,
+        this.y,
+        this.down("ATTACK"),
+        this.attackAt,
+        this.down("C"),
+        this.down("S") || this.down("DOWN"),
+        save,
+        this.freezePreviewAi,
+      );
+      if (townTick.etiquetteToast) {
+        toast(townTick.etiquetteToast);
+      }
+      if (townTick.combatEvents.length > 0) {
+        this.applyTownCombatEvents(townTick.combatEvents);
+      }
+      if (townTick.cellarEvents.length > 0) {
+        this.applyTownCellarEvents(townTick.cellarEvents);
+      }
+      if (townTick.stealthEvents.length > 0) {
+        this.applyTownStealthEvents(townTick.stealthEvents);
+      }
+      if (townTick.assistEvents.length > 0) {
+        this.applyTownAssistEvents(townTick.assistEvents);
+      }
+    }
     this.applyEliteAuras(now);
     const events: CreatureEvent[] = [];
     if (!this.freezePreviewAi) {
@@ -6501,8 +7698,129 @@ class Journey extends Phaser.Scene {
         .setPosition(ELVEN_SKY_GATE.waystoneX, ELVEN_SKY_GATE.groundY - 126)
         .setText("F · 仰望垂星界关");
     }
+    const nearRoom0Banner =
+      !inOutNow &&
+      !isInTown(this.x) &&
+      save.town?.intelStance === "honest" &&
+      Math.abs(this.x - 500) < 105 &&
+      Math.abs(this.y - GROUND_Y) < 90;
+    const nearOutlandScoutOrb =
+      inOutNow &&
+      save.town?.intelStance === "misdirect" &&
+      Math.abs(this.x - 40380) < 85 &&
+      Math.abs(this.y - OUTLAND_B1_Y) < 90;
+    if (!this.label.visible && nearRoom0Banner) {
+      this.label
+        .setVisible(true)
+        .setPosition(500, GROUND_Y - 122)
+        .setText("F · 查验西维北境勘探旗");
+    } else if (!this.label.visible && nearOutlandScoutOrb) {
+      this.label
+        .setVisible(true)
+        .setPosition(40380, OUTLAND_B1_Y - 122)
+        .setText("F · 查验极渊暗斥警戒法球");
+    }
+    const discovery = isInTown(this.x) ? this.town?.trackDiscovery(this.x, save) : null;
+    if (discovery?.completedAll) {
+      sfx.play("boon");
+      if (discovery.signetGranted) {
+        this.hp = Math.min(this.maxHp, this.hp + 1);
+      }
+      toast(
+        discovery.signetGranted
+          ? "✦ 晨雾驿镇全境踏破(6/6)！获赏 5 珠币 · 西维声望 +5 · 获颁「西维北境星徽」！"
+          : "✦ 晨雾驿镇全境踏破(6/6)！获赏 5 珠币 · 西维声望 +5",
+      );
+      persist();
+    }
+    const townPrompt = this.town
+      ? this.town.getInteractPrompt(this.x, this.y, save)
+      : null;
+    const gatePriority = !save.town?.gateOpened && this.x < 145 && !!townPrompt;
+    if (townPrompt && (gatePriority || !this.label.visible)) {
+      this.label
+        .setVisible(true)
+        .setPosition(gatePriority ? 100 : this.x, gatePriority ? 985 : this.y - 112)
+        .setText(townPrompt);
+    }
     if (!locked && !this.skillPose && this.pressed("F")) {
-      if (nearSurfaceRiftGate) {
+      const townInteract = this.town?.tryInteract(this.x, this.y, save);
+      if (townInteract) {
+        if (townInteract.type === "open-gate") {
+          save.town = { ...(save.town ?? defaultTownSave()), gateOpened: true };
+          sfx.play(townInteract.sfx);
+          this.applyOutlandBounds(true);
+          toast(townInteract.message);
+          persist();
+          render();
+          return;
+        }
+        if (townInteract.type === "npc") {
+          sfx.play("ui", 480);
+          openTownNpcDialog(townInteract.npcId);
+          persist();
+          return;
+        }
+        if (townInteract.type === "scry") {
+          this.effects.burst(
+            townInteract.spot.targetX,
+            townInteract.spot.targetY,
+            now,
+            "collect",
+            reduced,
+          );
+          openTownScryDialog(townInteract.spot, townInteract.intelAdded);
+          persist();
+          return;
+        }
+        if (townInteract.type === "open-bounties") {
+          sfx.play("ui", 520);
+          openTownBounties();
+          return;
+        }
+        if (townInteract.type === "portal") {
+          this.lockedEncounter = undefined;
+          this.clearTransientCombat();
+          this.x = townInteract.x;
+          this.y = townInteract.y;
+          this.vx = 0;
+          this.vy = 0;
+          this.onGround = true;
+          this.groundIndex = -1;
+          this.safe = { x: townInteract.x, y: townInteract.y };
+          save.town = {
+            ...(save.town ?? defaultTownSave()),
+            plane: townInteract.plane,
+          };
+          this.applyOutlandBounds(true);
+          this.resetAnimations();
+          this.framing.reset();
+          if (!reduced) this.cameras.main.fadeIn(220, 12, 22, 26);
+          sfx.play(townInteract.sfx);
+          toast(`进入 · ${townInteract.message}`);
+          persist();
+          render();
+          return;
+        }
+        if (townInteract.type === "wanted-fine") {
+          handlePayTownFine(townInteract);
+          return;
+        }
+        if (townInteract.type === "landmark") {
+          if (townInteract.healHero) {
+            this.hp = this.maxHp;
+            this.energy = 100;
+          }
+          if (townInteract.sfx) {
+            sfx.play(townInteract.sfx);
+            this.effects.burst(this.x, this.y - 48, now, "awaken", reduced);
+          }
+          toast(`${townInteract.title}：${townInteract.message}`);
+          persist();
+          render();
+          return;
+        }
+      } else if (nearSurfaceRiftGate) {
         this.lockedEncounter = undefined;
         this.clearTransientCombat();
         this.x = OUTLAND_ENTRY.x;
@@ -6668,9 +7986,17 @@ class Journey extends Phaser.Scene {
           save.logs.push(ELVEN_GROUND_GAZE_TEXT.log);
         toast(ELVEN_GROUND_GAZE_TEXT.toast);
         persist();
+      } else if (nearRoom0Banner) {
+        sfx.play("boon");
+        this.effects.burst(500, GROUND_Y - 64, now, "collect", reduced);
+        toast("西维北境蓝银勘探旗：执政官已按你的如实密报记录星穹实情，暂缓盲目发兵。");
+      } else if (nearOutlandScoutOrb) {
+        sfx.play("moonScan");
+        this.effects.burst(40380, OUTLAND_B1_Y - 64, now, "collect", reduced);
+        toast("极渊暗斥警戒法球：因你此前祸水东引，外域通道入口增布了双倍预警结界。");
       }
     }
-    if (!isInOutland(this.x)) {
+    if (!isInOutland(this.x) && !isInTown(this.x)) {
       const roomIndex = Math.min(
         rooms.length - 1,
         Math.max(0, Math.floor(this.x / ROOM_WIDTH)),
@@ -6680,7 +8006,7 @@ class Journey extends Phaser.Scene {
         this.roomBannerIndex = roomIndex;
         this.roomBannerAt = now;
       }
-    } else {
+    } else if (isInOutland(this.x)) {
       const outRoom = this.y >= 1520 ? 7 : 6;
       if (outRoom !== this.lastRoom) {
         this.lastRoom = outRoom;
@@ -6697,10 +8023,10 @@ class Journey extends Phaser.Scene {
         cur > target ? Math.max(target, cur - dt * 28) : target,
       );
     }
-    if (!isInOutland(this.x)) {
+    if (!isInOutland(this.x) && !isInTown(this.x)) {
       const region = Math.min(
         2,
-        Math.floor(this.x / (ROOM_WIDTH * ROOMS_PER_REGION)),
+        Math.max(0, Math.floor(this.x / (ROOM_WIDTH * ROOMS_PER_REGION))),
       );
       if (region !== this.region) {
         this.region = region;
@@ -7426,11 +8752,20 @@ class Journey extends Phaser.Scene {
   private stepCombatSystems(now: number, dt: number) {
     const stats = this.stats;
     const seal = this.encounterSeal();
-    const bounds =
-      seal ??
-      (isInOutland(this.x)
-        ? { left: OUTLAND_ORIGIN_X + 20, right: OUTLAND_MAX_X - 20 }
-        : { left: 20, right: WORLD_WIDTH - 20 });
+    let bounds: { left: number; right: number };
+    if (seal) {
+      bounds = seal;
+    } else if (isInOutland(this.x)) {
+      bounds = { left: OUTLAND_ORIGIN_X + 20, right: OUTLAND_MAX_X - 20 };
+    } else if (
+      this.town &&
+      (isInTown(this.x) || this.town.plane !== "exterior")
+    ) {
+      const tb = this.town.getBounds(!!save.town?.gateOpened);
+      bounds = { left: tb.minX, right: WORLD_WIDTH - 20 };
+    } else {
+      bounds = { left: 20, right: WORLD_WIDTH - 20 };
+    }
     const targets = this.enemies.filter((e) => !e.dormant && e.hp > 0);
     stepProjectiles(this.projectiles, dt, now, bounds, targets, {
       x: this.x,
@@ -7608,6 +8943,19 @@ class Journey extends Phaser.Scene {
           );
           if (res.defeated) this.onPrincessDefeated(pr, now);
           if (!p.pierce) hitSomething = true;
+        }
+        if (
+          p.id.startsWith("riposte-") &&
+          isInTown(p.x) &&
+          this.town?.plane === "exterior" &&
+          !p.hitIds?.includes("town-bell") &&
+          this.town.tryStrikeBell(p.x, p.y, save)
+        ) {
+          (p.hitIds ??= []).push("town-bell");
+          sfx.play("bellToll");
+          this.effects.burst(-4230, 505, now, "awaken", reduced);
+          toast("「咚——！」剑气遥击望风钟楼大铜钟，音波震荡全镇。");
+          persist();
         }
         if (hitSomething) {
           this.projectiles.splice(i, 1);
@@ -8071,6 +9419,162 @@ class Journey extends Phaser.Scene {
     }
   }
 
+  private applyTownCombatEvents(events: TownCombatEvent[]) {
+    let dirty = false;
+    for (const ev of events) {
+      if (ev.type === "sfx") {
+        sfx.play(ev.sfx);
+      } else if (ev.type === "toast") {
+        toast(ev.message);
+      } else if (ev.type === "heroHit") {
+        const parried = this.damage(
+          false,
+          ev.direction,
+          {
+            kind: "ground",
+            sourceX: ev.x,
+            sourceY: ev.y,
+            direction: ev.direction,
+            instance: ev.instance,
+          },
+          true,
+          ev.damage,
+        );
+        if (parried && ev.projId) {
+          this.town.reflectProjectile(ev.projId);
+          if (ev.projId.startsWith("tballista-")) {
+            this.spawnFloatText("✦ 弹反巨弩巨矢!", this.x, this.y - 84, "#ffe89c");
+          }
+        } else if (parried && ev.instance) {
+          const parryRes = this.town.parryUnit(ev.instance);
+          if (parryRes) {
+            this.effects.burst(parryRes.x, parryRes.y - 36, this.clock, "awaken", reduced);
+            sfx.play("shieldBreak");
+            this.spawnFloatText("招架破招!", parryRes.x, parryRes.y - 86, "#ffe494");
+            if (!reduced && preferences.shake) this.cameras.main.shake(145, 0.0075);
+          }
+        }
+      } else if (ev.type === "ballistaDestroyed") {
+        this.effects.burst(ev.x, ev.y, this.clock, "awaken", reduced);
+        this.effects.burst(ev.x, ev.y, this.clock, "hit", reduced);
+        if (!reduced && preferences.shake) this.cameras.main.shake(210, 0.01);
+        this.spawnFloatText("✦ 摧毁巨弩!", ev.x, ev.y - 42, "#ffd98a");
+        dirty = true;
+      } else if (ev.type === "gateSlam") {
+        save.town = { ...(save.town ?? defaultTownSave()), gateOpened: false };
+        if (this.x < 108) {
+          this.x = 108;
+          if (this.safe.x < 108) this.safe = { x: 108, y: GROUND_Y };
+          this.vx = Math.max(0, this.vx);
+        }
+        this.applyOutlandBounds(true);
+        syncBgm(0);
+        if (!reduced && preferences.shake) this.cameras.main.shake(170, 0.007);
+        dirty = true;
+      } else if (
+        ev.type === "wantedEscalated" ||
+        ev.type === "wantedCleared" ||
+        ev.type === "captainRepelled"
+      ) {
+        dirty = true;
+      } else if (ev.type === "duelWon") {
+        if (ev.signetGranted) {
+          this.hp = Math.min(this.maxHp, this.hp + 1);
+        }
+        dirty = true;
+      }
+    }
+    if (dirty) {
+      persist();
+      syncBgm(0);
+      render();
+    }
+  }
+
+  private applyTownCellarEvents(events: CellarEvent[]) {
+    let dirty = false;
+    for (const ev of events) {
+      if (ev.type === "sfx") {
+        sfx.play(ev.sfx);
+      } else if (ev.type === "toast") {
+        toast(ev.message);
+      } else if (ev.type === "heroHit") {
+        this.damage(
+          false,
+          ev.direction,
+          {
+            kind: "ground",
+            sourceX: ev.x,
+            sourceY: ev.y,
+            direction: ev.direction,
+            instance: ev.instance,
+          },
+          true,
+          ev.damage,
+        );
+      } else if (ev.type === "cleared") {
+        sfx.play("boon");
+        toast("地下酒窖蚀苔鼠群清剿完毕！布伦悬赏条件已达成！");
+        dirty = true;
+      }
+    }
+    if (dirty) {
+      persist();
+      render();
+    }
+  }
+
+  private applyTownStealthEvents(events: StealthEvent[]) {
+    let dirty = false;
+    for (const ev of events) {
+      if (ev.type === "sfx") {
+        sfx.play(ev.sfx);
+      } else if (ev.type === "toast") {
+        toast(ev.message);
+      } else if (ev.type === "suspicionAlarm") {
+        sfx.play("bossWarn");
+        dirty = true;
+      } else if (ev.type === "scryComplete") {
+        this.effects.burst(
+          ev.spot.targetX,
+          ev.spot.targetY,
+          this.clock,
+          "collect",
+          reduced,
+        );
+        openTownScryDialog(ev.spot, ev.intelAdded);
+        dirty = true;
+      } else if (ev.type === "missingMirrorHint") {
+        toast("钟楼栏杆处可借『月之镜』远眺偷听酒馆庭院动静……（需先取得月之镜）");
+      }
+    }
+    if (dirty) {
+      persist();
+      syncBgm(0);
+      render();
+    }
+  }
+
+  private applyTownAssistEvents(events: AssistEvent[]) {
+    let dirty = false;
+    for (const ev of events) {
+      if (ev.type === "sfx") {
+        sfx.play(ev.sfx);
+      } else if (ev.type === "toast") {
+        toast(ev.message);
+      } else if (ev.type === "eastAssistWon") {
+        sfx.play("boon");
+        this.hp = Math.min(this.maxHp, this.hp + 1);
+        toast(`东坡外溢裂隙虫肃清！先遣队致谢并赠予 ${ev.coins} 珠币 · 西维声望 +${ev.rep}`);
+        dirty = true;
+      }
+    }
+    if (dirty) {
+      persist();
+      render();
+    }
+  }
+
   private tickRespawns(now: number) {
     let nearby = this.enemies.filter(
       (e) => e.wild && e.hp > 0 && !e.dormant && Math.abs(e.x - this.x) < 1200,
@@ -8152,7 +9656,40 @@ class Journey extends Phaser.Scene {
       this.doll.reset();
       this.art.defeat(this.x, this.y, this.clock, this.facing);
       this.art.actor.reset();
+      if (isInTown(this.x) && this.town) {
+        const townDefeat = this.town.handleDefeat(save);
+        save.town = {
+          ...(save.town ?? defaultTownSave()),
+          plane: this.town.plane,
+        };
+        this.x = townDefeat.x;
+        this.y = townDefeat.y;
+        this.applyOutlandBounds(true);
+        this.hp = this.maxHp;
+        this.energy = 100;
+        this.safe = { x: this.x, y: this.y };
+        this.vx = 0;
+        this.vy = 0;
+        this.onGround = true;
+        this.groundIndex = -1;
+        this.chilledUntil = -999;
+        this.snaredUntil = -999;
+        this.frozenUntil = -999;
+        persist();
+        syncBgm(0);
+        toast(
+          townDefeat.kind === "duel-loss"
+            ? "望风崖切磋点到为止！罗兰收剑扶你起身并回复了状态。"
+            : townDefeat.bailPaid > 0
+              ? `不敌西维守军，被押出铁门并缴付保释金 ${townDefeat.bailPaid} 珠币（保留全部旅途进度）。`
+              : "在镇口卫兵戒备下被礼送出生锈铁门，未受额外财物损失。",
+        );
+        return;
+      }
       const wasInOutlandDeath = isInOutland(this.x);
+      if (save.town?.pendingTemper) {
+        save.town.pendingTemper = false;
+      }
       const fightingMorga =
         this.morga &&
         this.morga.hp > 0 &&
@@ -8237,8 +9774,12 @@ class Journey extends Phaser.Scene {
     this.lastGround = -999;
     persist();
   }
-  draw() {
+  draw(frameDt = 0) {
     const inOutDraw = isInOutland(this.x);
+    const inTownDraw =
+      !!this.town && (isInTown(this.x) || this.town.plane !== "exterior");
+    const townCameraOpen =
+      inTownDraw || (!!save.town?.gateOpened && this.x < 720);
     this.applyOutlandBounds();
     const cam = this.cameras.main;
     const vw = this.scale.width,
@@ -8250,16 +9791,23 @@ class Journey extends Phaser.Scene {
     const inCombat = !!(this.arena || this.lockedEncounter);
     const lookDown =
       this.onGround &&
-      this.y < (inOutDraw ? outlandFloorAt(this.x, this.y) : GROUND_Y) - 40 &&
+      this.y <
+        (inOutDraw
+          ? outlandFloorAt(this.x, this.y)
+          : inTownDraw
+            ? TOWN_STREET_Y
+            : GROUND_Y) -
+          40 &&
       Math.abs(this.vx) < 25 &&
       this.downHoldAt >= 0 &&
       this.clock - this.downHoldAt > 0.22;
     const gazingElven =
       !inOutDraw &&
+      !inTownDraw &&
       this.clock < this.elvenGazeUntil &&
       Math.abs(this.x - ELVEN_SKY_GATE.x) < 620;
     const inElvenSummit =
-      !inOutDraw && isInElvenGateSummitZone(this.x, this.y);
+      !inOutDraw && !inTownDraw && isInElvenGateSummitZone(this.x, this.y);
     const encounter = this.lockedEncounter
       ? {
           ...encounterBounds(this.lockedEncounter),
@@ -8268,11 +9816,14 @@ class Journey extends Phaser.Scene {
       : undefined;
     const groundPlatform =
       this.onGround && this.groundIndex >= 0
-        ? allPlatforms[this.groundIndex]
+        ? this.activePlatforms()[this.groundIndex]
         : undefined;
     const groundY = groundPlatform
       ? (groundPlatform.baseY ?? groundPlatform.y)
       : undefined;
+    const townLimits = townCameraOpen
+      ? this.town.getCameraLimits(!!save.town?.gateOpened)
+      : null;
     const frame = this.framing.update(
       mode === "end"
         ? {
@@ -8300,15 +9851,28 @@ class Journey extends Phaser.Scene {
             encounter,
             lookDown,
             lookUp: gazingElven ? 780 : inElvenSummit ? 78 : 0,
-            minY: gazingElven || inElvenSummit ? -440 : -120,
+            minY:
+              gazingElven || inElvenSummit
+                ? -440
+                : townCameraOpen
+                  ? -220
+                  : -120,
           },
       vw,
       vh,
       pixelRatio() * Math.max(0.65, Math.min(1.35, vh / pixelRatio() / 740)),
-      inOutDraw ? OUTLAND_MAX_X : WORLD_WIDTH,
-      inOutDraw ? OUTLAND_B2_Y : GROUND_Y,
+      inOutDraw
+        ? OUTLAND_MAX_X
+        : townLimits
+          ? townLimits.worldWidth
+          : WORLD_WIDTH,
+      inOutDraw
+        ? OUTLAND_B2_Y
+        : townLimits
+          ? townLimits.floorY
+          : GROUND_Y,
       reduced,
-      inOutDraw ? OUTLAND_ORIGIN_X : 0,
+      inOutDraw ? OUTLAND_ORIGIN_X : townLimits ? townLimits.minX : 0,
     );
     const jolt = (this.clock - this.punchAt) / 0.24;
     const zoom =
@@ -8332,6 +9896,22 @@ class Journey extends Phaser.Scene {
       : worldXVisualTheme(this.x);
     const canopyWindDir =
       (this.windTurns["wind-glide-4"] ?? -1) > this.clock ? -1 : 1;
+    if (!this.terrainPreviewMode) {
+      this.support = groundPlatform
+        ? {
+            id: `${isInTown(this.x) ? (this.town?.plane ?? "town") : "world"}-${this.groundIndex}`,
+            x: groundPlatform.x,
+            y: groundPlatform.y,
+            left: groundPlatform.x,
+            right: groundPlatform.x + groundPlatform.w,
+            slope: groundPlatform.slope,
+            heightAt:
+              groundPlatform.slope || groundPlatform.steps
+                ? (wx: number) => samplePlatformHeight(groundPlatform, wx)
+                : undefined,
+          }
+        : undefined;
+    }
     this.art.draw(
       this,
       cam,
@@ -8340,7 +9920,7 @@ class Journey extends Phaser.Scene {
       vh,
       reduced,
       mode === "title" || !this.started,
-      quality !== "soft",
+      !inTownDraw && quality !== "soft",
       inCombat,
       visualTheme,
       canopyWindDir,
@@ -8355,7 +9935,25 @@ class Journey extends Phaser.Scene {
           save.outlandSeal === true ||
           save.moonMirror === true,
       },
+      {
+        intelStance: save.town?.intelStance,
+      },
     );
+    if (!this.started || mode === "title") {
+      this.town?.setVisible(false);
+    } else {
+      this.town?.setVisible(true);
+      this.town?.step(
+        Math.min(0.05, Math.max(0, frameDt)),
+        effectTime,
+        this.x,
+        this.y,
+        cam,
+        vw,
+        vh,
+        save,
+      );
+    }
     this.effects.draw(effectTime, this, reduced);
     this.skillArt.draw(
       this.clock,

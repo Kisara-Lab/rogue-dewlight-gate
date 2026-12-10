@@ -1,7 +1,81 @@
 import type { BossId } from "./content/bosses.ts";
 import { BOON_IDS, type BoonId } from "./boons.ts";
+import type { TownPlane } from "./town/level.ts";
 
 export type EncounterGrade = "S" | "A" | "B";
+
+export type TownIntelStance = "none" | "honest" | "conceal" | "misdirect";
+
+export type TownCloakDye = "default" | "crimson" | "sivi-blue" | "gold-dawn";
+export type TownBladeDye = "default" | "frost-azure" | "amber-flame" | "moon-silver";
+
+export interface TownSaveState {
+  gateOpened: boolean;
+  plane?: TownPlane;
+  reputation: number;
+  manholeOpened: boolean;
+  sewerGrateOpened: boolean;
+  discoveredSpots: string[];
+  purchasedItems: string[];
+  activeBounties: string[];
+  completedBounties: string[];
+  intelItems: string[];
+  soldIntel: string[];
+  talkedNpcs: string[];
+  bellRung: boolean;
+  roofChallengeDone: boolean;
+  wantedPeak: number;
+  rolandDuelWon: boolean;
+  captainRepelled: boolean;
+  bailoutCount: number;
+  gateSlams: number;
+  intelStance: TownIntelStance;
+  cloakDye: TownCloakDye;
+  bladeDye: TownBladeDye;
+  pendingTemper: boolean;
+  boonFuse: boolean;
+  portableAleFlask: number;
+  stolenLoot: string[];
+  bellRepairPass: boolean;
+  tobyDrunk: boolean;
+  cellarCleared: boolean;
+  windowBroken: boolean;
+  eastSlopeDefended: boolean;
+}
+
+export const defaultTownSave = (): TownSaveState => ({
+  gateOpened: false,
+  plane: "exterior",
+  reputation: 0,
+  manholeOpened: false,
+  sewerGrateOpened: false,
+  discoveredSpots: [],
+  purchasedItems: [],
+  activeBounties: [],
+  completedBounties: [],
+  intelItems: [],
+  soldIntel: [],
+  talkedNpcs: [],
+  bellRung: false,
+  roofChallengeDone: false,
+  wantedPeak: 0,
+  rolandDuelWon: false,
+  captainRepelled: false,
+  bailoutCount: 0,
+  gateSlams: 0,
+  intelStance: "none",
+  cloakDye: "default",
+  bladeDye: "default",
+  pendingTemper: false,
+  boonFuse: false,
+  portableAleFlask: 0,
+  stolenLoot: [],
+  bellRepairPass: false,
+  tobyDrunk: false,
+  cellarCleared: false,
+  windowBroken: false,
+  eastSlopeDefended: false,
+});
 
 export interface Save {
   difficulty?: "normal" | "challenge";
@@ -34,6 +108,10 @@ export interface Save {
   moonDeerMet?: boolean;
   /** Locked key relic bestowed by Serena: Moon Mirror shard for future Elven Sky-Gate ascent. */
   moonMirror?: boolean;
+  /** Spendable bead coin balance (migrates from beads.length on legacy saves; spending does not mutate beads[]). */
+  beadCoins?: number;
+  /** Persistent state for the Sivi North Frontier town west of the Gate (x < 0). */
+  town?: TownSaveState;
 }
 export const fresh = (): Save => ({
   version: 2,
@@ -57,6 +135,8 @@ export const fresh = (): Save => ({
   outlandSeal: false,
   moonDeerMet: false,
   moonMirror: false,
+  beadCoins: 0,
+  town: defaultTownSave(),
 });
 export const KEY = "dewlight.save.v2";
 const GRADE_ORDER: Record<EncounterGrade, number> = { S: 3, A: 2, B: 1 };
@@ -130,12 +210,91 @@ export function parseSave(raw: string | null): Save | null {
       legacyBosses.push("dew-crown");
     if (s.stones.includes(1)) legacyBosses.push("twin");
     if (s.stones.includes(2)) legacyBosses.push("mirror");
+    const uniqueBeads = [...new Set<string>(s.beads)];
+    const rawTown =
+      s.town && typeof s.town === "object" && !Array.isArray(s.town)
+        ? (s.town as Record<string, unknown>)
+        : null;
+    const strList = (val: unknown): string[] =>
+      Array.isArray(val)
+        ? [...new Set<string>(val.filter((v): v is string => typeof v === "string"))]
+        : [];
+    const town: TownSaveState = {
+      gateOpened: rawTown?.gateOpened === true,
+      plane:
+        rawTown?.plane === "exterior" ||
+        rawTown?.plane === "tavern" ||
+        rawTown?.plane === "manor" ||
+        rawTown?.plane === "sewer"
+          ? rawTown.plane
+          : "exterior",
+      reputation:
+        typeof rawTown?.reputation === "number" && Number.isFinite(rawTown.reputation)
+          ? Math.round(rawTown.reputation)
+          : 0,
+      manholeOpened: rawTown?.manholeOpened === true,
+      sewerGrateOpened: rawTown?.sewerGrateOpened === true,
+      discoveredSpots: strList(rawTown?.discoveredSpots),
+      purchasedItems: strList(rawTown?.purchasedItems),
+      activeBounties: strList(rawTown?.activeBounties),
+      completedBounties: strList(rawTown?.completedBounties),
+      intelItems: strList(rawTown?.intelItems),
+      soldIntel: strList(rawTown?.soldIntel),
+      talkedNpcs: strList(rawTown?.talkedNpcs),
+      bellRung: rawTown?.bellRung === true,
+      roofChallengeDone: rawTown?.roofChallengeDone === true,
+      wantedPeak:
+        typeof rawTown?.wantedPeak === "number" && Number.isFinite(rawTown.wantedPeak)
+          ? Math.max(0, Math.min(3, Math.floor(rawTown.wantedPeak)))
+          : 0,
+      rolandDuelWon: rawTown?.rolandDuelWon === true,
+      captainRepelled: rawTown?.captainRepelled === true,
+      bailoutCount:
+        typeof rawTown?.bailoutCount === "number" && Number.isFinite(rawTown.bailoutCount)
+          ? Math.max(0, Math.floor(rawTown.bailoutCount))
+          : 0,
+      gateSlams:
+        typeof rawTown?.gateSlams === "number" && Number.isFinite(rawTown.gateSlams)
+          ? Math.max(0, Math.floor(rawTown.gateSlams))
+          : 0,
+      intelStance:
+        rawTown?.intelStance === "honest" ||
+        rawTown?.intelStance === "conceal" ||
+        rawTown?.intelStance === "misdirect"
+          ? rawTown.intelStance
+          : "none",
+      cloakDye:
+        rawTown?.cloakDye === "crimson" ||
+        rawTown?.cloakDye === "sivi-blue" ||
+        rawTown?.cloakDye === "gold-dawn"
+          ? rawTown.cloakDye
+          : "default",
+      bladeDye:
+        rawTown?.bladeDye === "frost-azure" ||
+        rawTown?.bladeDye === "amber-flame" ||
+        rawTown?.bladeDye === "moon-silver"
+          ? rawTown.bladeDye
+          : "default",
+      pendingTemper: rawTown?.pendingTemper === true,
+      boonFuse: rawTown?.boonFuse === true,
+      portableAleFlask:
+        typeof rawTown?.portableAleFlask === "number" &&
+        Number.isFinite(rawTown.portableAleFlask)
+          ? Math.max(0, Math.min(2, Math.floor(rawTown.portableAleFlask)))
+          : 0,
+      stolenLoot: strList(rawTown?.stolenLoot),
+      bellRepairPass: rawTown?.bellRepairPass === true,
+      tobyDrunk: rawTown?.tobyDrunk === true,
+      cellarCleared: rawTown?.cellarCleared === true,
+      windowBroken: rawTown?.windowBroken === true,
+      eastSlopeDefended: rawTown?.eastSlopeDefended === true,
+    };
     return {
       ...s,
       difficulty: s.difficulty === "challenge" ? "challenge" : "normal",
       skillTutorial: s.skillTutorial === true,
       stones: [...new Set<number>(s.stones)],
-      beads: [...new Set<string>(s.beads)],
+      beads: uniqueBeads,
       lenses: [...new Set<string>(s.lenses ?? [])],
       trials: [...new Set<string>(s.trials ?? [])],
       clearedBosses: [
@@ -203,6 +362,13 @@ export function parseSave(raw: string | null): Save | null {
       outlandSeal: s.outlandSeal === true,
       moonDeerMet: s.moonDeerMet === true,
       moonMirror: s.moonMirror === true,
+      beadCoins:
+        typeof s.beadCoins === "number" &&
+        Number.isFinite(s.beadCoins) &&
+        s.beadCoins >= 0
+          ? Math.floor(s.beadCoins)
+          : uniqueBeads.length,
+      town,
     };
   } catch {
     return null;
@@ -210,8 +376,33 @@ export function parseSave(raw: string | null): Save | null {
 }
 export function collect(s: Save, id: string): boolean {
   if (s.beads.includes(id)) return false;
+  const baseCoins =
+    typeof s.beadCoins === "number" && Number.isFinite(s.beadCoins)
+      ? s.beadCoins
+      : s.beads.length;
   s.beads.push(id);
+  s.beadCoins = Math.max(0, Math.floor(baseCoins) + 1);
   return true;
+}
+export function spendBeadCoins(s: Save, cost: number): boolean {
+  if (!Number.isFinite(cost) || cost < 0) return false;
+  const current =
+    typeof s.beadCoins === "number" && Number.isFinite(s.beadCoins)
+      ? Math.floor(s.beadCoins)
+      : s.beads.length;
+  const price = Math.floor(cost);
+  if (current < price) return false;
+  s.beadCoins = current - price;
+  return true;
+}
+export function grantBeadCoins(s: Save, amount: number): number {
+  const delta = Number.isFinite(amount) ? Math.max(0, Math.floor(amount)) : 0;
+  const current =
+    typeof s.beadCoins === "number" && Number.isFinite(s.beadCoins)
+      ? Math.floor(s.beadCoins)
+      : s.beads.length;
+  s.beadCoins = current + delta;
+  return s.beadCoins;
 }
 export function recordBestiary(s: Save, key: string): number {
   const next = (s.bestiary[key] ?? 0) + 1;
