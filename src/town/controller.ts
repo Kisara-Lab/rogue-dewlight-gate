@@ -80,6 +80,16 @@ import {
   type EastSlopeAssistState,
 } from "./vanguard-schedule.ts";
 import {
+  createWestAssassinState,
+  isWestAssassinActive,
+  recordWestAssassinSlashResult,
+  resetWestAssassin,
+  resolveWestAssassinHeroSlain,
+  stepWestAssassin,
+  type WestAssassinEvent,
+  type WestAssassinState,
+} from "./west-assassin.ts";
+import {
   applyHeroStrikeToTown,
   bindTownCombatant,
   createTownWantedState,
@@ -118,6 +128,7 @@ export interface TownArtUpdateParams {
   stealth?: TownStealthState;
   cellar?: TownCellarState;
   eastAssist?: EastSlopeAssistState;
+  westAssassin?: WestAssassinState;
 }
 
 export interface TownArtLike {
@@ -164,6 +175,7 @@ export class TownController {
   public readonly stealth = createTownStealthState();
   public cellar = createTownCellarState(false);
   public eastAssist = createEastSlopeAssistState(fresh());
+  public readonly westAssassin = createWestAssassinState();
   private clockSec = 0;
   private bellRingAt = -999;
   private gateOpenRatio = 0;
@@ -187,6 +199,7 @@ export class TownController {
     this.etiquette.sheathNoticeShown = false;
     this.cellar = createTownCellarState(!!save?.town?.cellarCleared);
     this.eastAssist = createEastSlopeAssistState(save ?? fresh());
+    resetWestAssassin(this.westAssassin, this.clockSec, 0);
     if (save) {
       setWantedLevel(this.wanted, 0, -1400, this.clockSec, save);
     } else {
@@ -206,7 +219,11 @@ export class TownController {
   }
 
   hasActiveCombat(): boolean {
-    return this.wanted.level > 0 || this.wanted.duelActive;
+    return (
+      this.wanted.level > 0 ||
+      this.wanted.duelActive ||
+      isWestAssassinActive(this.westAssassin)
+    );
   }
 
   setVisible(visible: boolean): void {
@@ -463,9 +480,23 @@ export class TownController {
     cellarEvents: CellarEvent[];
     stealthEvents: StealthEvent[];
     assistEvents: AssistEvent[];
+    westAssassinEvents: WestAssassinEvent[];
     etiquetteToast?: string;
   } {
     this.clockSec = now;
+    const westAssassinEvents = stepWestAssassin(
+      this.westAssassin,
+      dt,
+      now,
+      heroX,
+      heroY,
+      this.plane,
+      save,
+      freezeAi,
+    );
+    if (isWestAssassinActive(this.westAssassin)) {
+      forceDrawSword(this.etiquette, now);
+    }
     const cellarAlive = this.cellar.mobs.some(
       (m) => m.hp > 0 && m.phase !== "defeated",
     );
@@ -558,6 +589,7 @@ export class TownController {
       cellarEvents,
       stealthEvents,
       assistEvents,
+      westAssassinEvents,
       etiquetteToast,
     };
   }
@@ -1152,7 +1184,45 @@ export class TownController {
       stealth: this.stealth,
       cellar: this.cellar,
       eastAssist: this.eastAssist,
+      westAssassin: this.westAssassin,
     });
+  }
+
+  isWestAssassinActive(): boolean {
+    return isWestAssassinActive(this.westAssassin);
+  }
+
+  recordWestAssassinSlash(parried: boolean, save: Save): WestAssassinEvent | null {
+    return recordWestAssassinSlashResult(
+      this.westAssassin,
+      parried,
+      this.clockSec,
+      save,
+    );
+  }
+
+  handleWestAssassinDefeat(save: Save) {
+    this.plane = "exterior";
+    return resolveWestAssassinHeroSlain(this.westAssassin, this.clockSec, save);
+  }
+
+  getWestAssassinHud(): {
+    active: boolean;
+    phase: WestAssassinState["phase"];
+    slashIndex: number;
+    total: number;
+    parries: number;
+    retreatLine: string;
+  } | null {
+    if (this.westAssassin.phase === "idle") return null;
+    return {
+      active: isWestAssassinActive(this.westAssassin),
+      phase: this.westAssassin.phase,
+      slashIndex: this.westAssassin.slashIndex,
+      total: 20,
+      parries: this.westAssassin.parryCount,
+      retreatLine: this.westAssassin.retreatLine,
+    };
   }
 
   resolvePreviewSpot(spot: string | null): {
@@ -1162,6 +1232,10 @@ export class TownController {
     facing: 1 | -1;
   } {
     switch (spot) {
+      case "west-assassin":
+        return { x: -6260, y: 1220, plane: "exterior", facing: -1 };
+      case "west-road":
+        return { x: -5920, y: 1220, plane: "exterior", facing: -1 };
       case "market":
       case "outpost":
         return { x: -1650, y: TOWN_STREET_Y, plane: "exterior", facing: 1 };

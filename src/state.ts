@@ -41,6 +41,10 @@ export interface TownSaveState {
   cellarCleared: boolean;
   windowBroken: boolean;
   eastSlopeDefended: boolean;
+  westAssassinEncounters: number;
+  westAssassinDefeated: boolean;
+  westAssassinBestParries: number;
+  assassinContractShard: boolean;
 }
 
 export const defaultTownSave = (): TownSaveState => ({
@@ -75,6 +79,10 @@ export const defaultTownSave = (): TownSaveState => ({
   cellarCleared: false,
   windowBroken: false,
   eastSlopeDefended: false,
+  westAssassinEncounters: 0,
+  westAssassinDefeated: false,
+  westAssassinBestParries: 0,
+  assassinContractShard: false,
 });
 
 export interface Save {
@@ -288,6 +296,18 @@ export function parseSave(raw: string | null): Save | null {
       cellarCleared: rawTown?.cellarCleared === true,
       windowBroken: rawTown?.windowBroken === true,
       eastSlopeDefended: rawTown?.eastSlopeDefended === true,
+      westAssassinEncounters:
+        typeof rawTown?.westAssassinEncounters === "number" &&
+        Number.isFinite(rawTown.westAssassinEncounters)
+          ? Math.max(0, Math.floor(rawTown.westAssassinEncounters))
+          : 0,
+      westAssassinDefeated: rawTown?.westAssassinDefeated === true,
+      westAssassinBestParries:
+        typeof rawTown?.westAssassinBestParries === "number" &&
+        Number.isFinite(rawTown.westAssassinBestParries)
+          ? Math.max(0, Math.min(20, Math.floor(rawTown.westAssassinBestParries)))
+          : 0,
+      assassinContractShard: rawTown?.assassinContractShard === true,
     };
     return {
       ...s,

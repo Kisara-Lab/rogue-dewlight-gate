@@ -80,7 +80,7 @@ export const CODEX_CATEGORIES: readonly CodexCategoryMeta[] = [
     id: "bosses",
     numeral: "卷二",
     title: "精英与守关者",
-    subtitle: "23 种精英与六位首领对策",
+    subtitle: "23 种精英与七位首领对策",
   },
   {
     id: "boons",
@@ -1001,6 +1001,77 @@ export function buildCodexEntries(
         ]),
       },
       BOSS_DEEP_LORE.morga,
+    ),
+  );
+
+  const assassinEncountered =
+    (save.town?.westAssassinEncounters ?? 0) > 0 ||
+    save.town?.westAssassinDefeated === true ||
+    (save.bestiary["boss:west-assassin"] ?? 0) > 0;
+  const assassinDefeated =
+    save.town?.westAssassinDefeated === true ||
+    (save.bestiary["boss:west-assassin"] ?? 0) > 0;
+  entries.push(
+    enrichEntry(
+      {
+        id: "boss:west-assassin",
+        category: "bosses",
+        kind: "boss",
+        artKey: "west-assassin",
+        title: "？？？ · 雾隙无影客",
+        subtitle: "NAMELESS BOUNDARY BLADE · 雇主不明的西道伏击者",
+        tag: "MYSTERY ???",
+        accent: "#ff5c7a",
+        unlocked: assassinEncountered,
+        owned: assassinDefeated,
+        count: save.town?.westAssassinBestParries ?? 0,
+        summary: assassinEncountered
+          ? "潜伏于「西维古驿断道」西侧浓雾中的无面高速刺客。大概……是被本源大陆某位不知姓名的大人物雇来拦截西行者的境界清道夫，出招极快且专克贪刀与逃避。"
+          : "越过晨雾驿镇望风崖西侧那块「断截旧界碑」继续往深雾试探……传闻那儿禁止任何外客再向西多走半步。",
+        tactics: assassinDefeated
+          ? "【只狼式 · 二十连变速穿身斩】分五段交替极速疾斩（0.24s）与欺骗顿拍（0.50~0.70s），期间封锁回血与传统无敌帧。成功右键招架任意一刀即刻重置格挡准备、逐级升调鸣响并累计连弹；撑过或弹完 20 刀即逼退刺客并入手「无名暗契残片」+ 20 珠币。"
+          : "突袭开始前有 0.6 秒杀意提示，每刀前均有猩红交叉刀闪。紧盯闪光与顿拍节奏以右键连续迎刃格挡，切忌盲目连按或妄图翻滚硬吃。",
+        lore: "大概……是本源大陆哪位讳莫如深的雇主签下的暗契吧——总之，连名字与委托人一并隐在了无解的灰雾里。",
+        stats: [
+          {
+            label: "斩击数 / 节奏",
+            value: "20 连 · 变速交替拍",
+            pct: 100,
+            tone: "ember",
+          },
+          {
+            label: "雇主署名",
+            value: "？？？ · 大概来自大陆腹地",
+            pct: 12,
+            tone: "violet",
+          },
+          {
+            label: "最高连弹记录",
+            value: assassinDefeated
+              ? `${save.town?.westAssassinBestParries ?? 0} / 20 弹反`
+              : assassinEncountered
+                ? "曾遭斩醒于望风崖"
+                : "尚未踏足断道雾线",
+            pct: assassinDefeated
+              ? Math.max(15, Math.round(((save.town?.westAssassinBestParries ?? 0) / 20) * 100))
+              : 10,
+            tone: "gold",
+          },
+        ],
+        relatedIds: [
+          "skill:parry",
+          "landmark:morning-mist-town",
+          "chronicle:sivi-frontier-town",
+          "chronicle:moon-princess-serena",
+        ],
+        searchText: buildSearchText([
+          "无名刺客 雾隙无影客 雇主不明 大概 二十连穿身斩 无名暗契残片 西维古驿断道 ???",
+          "west-assassin",
+          "暗契",
+          "断截旧界碑",
+        ]),
+      },
+      BOSS_DEEP_LORE["west-assassin"],
     ),
   );
 

@@ -40,6 +40,7 @@ import type { TownCellarState } from "./cellar.ts";
 import { getNpcEtiquetteReaction, type TownEtiquetteState } from "./etiquette.ts";
 import type { TownStealthState } from "./stealth.ts";
 import { getDynamicNpcOverride, type EastSlopeAssistState } from "./vanguard-schedule.ts";
+import type { WestAssassinState } from "./west-assassin.ts";
 
 type ActorHandle = ReturnType<typeof createCivicActor>;
 
@@ -337,7 +338,7 @@ export class TownArt {
 
     // 1. Thick earthen bedrock separating ground street (y=1260) from sewer (y=1640)
     g.fillStyle(0x16141a, 1);
-    g.fillRect(TOWN_MIN_X - 200, TOWN_STREET_Y, 5800, 820);
+    g.fillRect(TOWN_MIN_X - 200, TOWN_STREET_Y, 7000, 820);
     // Warm top grass / soil trim at cliff & gate downhill slope
     g.fillStyle(0x1b2320, 1);
     g.beginPath();
@@ -587,6 +588,49 @@ export class TownArt {
     for (let px = -5560; px <= -5350; px += 35) {
       fg.fillRect(px, TOWN_CLIFF_Y - 30, 10, 30);
     }
+
+    // 7b. District 6: West Broken Post Road (-5600 .. -6700)
+    g.fillStyle(0x1d1a24, 0.92);
+    g.fillRect(-6700, TOWN_CLIFF_Y - 2, 1100, 18);
+    // Sparse weathered autumn maples along western mist road
+    this.paintMapleTree(g, -5740, TOWN_CLIFF_Y, 0.88);
+    this.paintMapleTree(g, -6040, TOWN_CLIFF_Y, 0.94);
+    this.paintMapleTree(g, -6380, TOWN_CLIFF_Y, 1.02);
+    // Sheared Ancient Milestone (-5860): sliced cleanly at a diagonal razor angle
+    fg.fillStyle(0x525764, 1);
+    fg.fillRect(-5878, TOWN_CLIFF_Y - 34, 36, 34);
+    fg.beginPath();
+    fg.moveTo(-5878, TOWN_CLIFF_Y - 34);
+    fg.lineTo(-5842, TOWN_CLIFF_Y - 58);
+    fg.lineTo(-5842, TOWN_CLIFF_Y - 34);
+    fg.closePath();
+    fg.fillPath();
+    fg.lineStyle(2.2, 0xd8dee9, 0.92);
+    fg.lineBetween(-5879, TOWN_CLIFF_Y - 33, -5841, TOWN_CLIFF_Y - 59);
+    // Overturned rusted carriage wheel & splintered timber (-6010)
+    fg.fillStyle(0x473328, 1);
+    fg.fillRect(-6036, TOWN_CLIFF_Y - 12, 54, 12);
+    fg.lineStyle(4, 0x5c3e2b, 0.95);
+    fg.strokeCircle(-6010, TOWN_CLIFF_Y - 22, 20);
+    fg.lineStyle(2, 0x6f4d36, 0.9);
+    for (let s = 0; s < 4; s++) {
+      const a = (Math.PI / 4) * s;
+      fg.lineBetween(
+        -6010 - Math.cos(a) * 19,
+        TOWN_CLIFF_Y - 22 - Math.sin(a) * 19,
+        -6010 + Math.cos(a) * 19,
+        TOWN_CLIFF_Y - 22 + Math.sin(a) * 19,
+      );
+    }
+    // Western broken cliff barricade & swirling fog banks (-6620..-6700)
+    fg.fillStyle(0x3a2e2a, 1);
+    fg.fillRect(-6645, TOWN_CLIFF_Y - 52, 8, 52);
+    fg.fillRect(-6675, TOWN_CLIFF_Y - 40, 8, 40);
+    fg.fillRect(-6685, TOWN_CLIFF_Y - 38, 46, 7);
+    fg.fillStyle(0x282136, 0.6);
+    fg.fillEllipse(-6650, TOWN_CLIFF_Y - 70, 260, 150);
+    fg.fillStyle(0x1f192d, 0.72);
+    fg.fillEllipse(-6710, TOWN_CLIFF_Y - 30, 300, 190);
 
     // 8. Sewer Interior Props on sewerG (depth -3, strictly in front of sewerBg at -10.5)
     // 4 sewer vertical ladders
@@ -940,6 +984,7 @@ export class TownArt {
     stealth?: TownStealthState;
     cellar?: TownCellarState;
     eastAssist?: EastSlopeAssistState;
+    westAssassin?: WestAssassinState;
   }): void {
     const {
       dt,
@@ -1749,6 +1794,100 @@ export class TownArt {
     for (const id of this.combatDolls.keys()) {
       if (!activeDollIds.has(id)) {
         this.combatDolls.delete(id);
+      }
+    }
+
+    // 11. West Broken Post Road Fog & Faceless Assassin (x < -5800)
+    const westAssn = params.westAssassin;
+    if (plane === "exterior" && (heroX < -5800 || (westAssn && westAssn.phase !== "idle"))) {
+      const fogStrength =
+        westAssn && (westAssn.phase === "intro" || westAssn.phase === "active")
+          ? 0.56
+          : Math.max(0, Math.min(0.42, (-5800 - heroX) / 900));
+      if (fogStrength > 0.02) {
+        air.fillStyle(0x130c1c, fogStrength * 0.62);
+        air.fillRect(cam.scrollX - 40, cam.scrollY - 40, vw + 80, vh + 80);
+        for (let i = 0; i < 4; i++) {
+          const drift = Math.sin(timeSec * 0.9 + i * 1.7) * 40;
+          air.fillStyle(0x2d2342, fogStrength * 0.35);
+          air.fillEllipse(-6280 + i * 165 + drift, TOWN_CLIFF_Y - 26 - (i % 2) * 32, 320, 74);
+        }
+      }
+    }
+    if (plane === "exterior" && westAssn) {
+      // Through-slash crimson / gold trails
+      for (const tr of westAssn.trails) {
+        const age = Math.max(0, timeSec - tr.born);
+        const alpha = Math.max(0, 1 - age / 0.42);
+        const slashY = tr.y - 34;
+        const glowColor = tr.parried ? 0xffe48c : 0xff2a55;
+        const coreColor = tr.parried ? 0xffffff : 0xffb3c1;
+        air.lineStyle(tr.isFinal ? 10 : 7, glowColor, 0.55 * alpha);
+        air.lineBetween(tr.fromX, slashY + 8, tr.toX, slashY - 12);
+        air.lineStyle(tr.isFinal ? 3.5 : 2.2, coreColor, 0.96 * alpha);
+        air.lineBetween(tr.fromX, slashY + 6, tr.toX, slashY - 10);
+      }
+      if (westAssn.phase !== "idle") {
+        const ax = westAssn.x;
+        const ay = westAssn.y;
+        const alpha =
+          westAssn.phase === "retreat"
+            ? Math.max(0, 1 - (timeSec - westAssn.phaseAt) / 2.0)
+            : 1;
+        const dir = westAssn.anchorX >= ax ? 1 : -1;
+        // Shadowy afterimage cloak & stark silver faceless mask
+        air.fillStyle(0x0c0a12, 0.92 * alpha);
+        air.fillTriangle(ax - dir * 18, ay - 62, ax + dir * 16, ay - 56, ax - dir * 28, ay);
+        air.fillRoundedRect(ax - 12, ay - 56, 24, 48, 6);
+        // Fluttering cloak tail
+        air.fillStyle(0x1b1526, 0.85 * alpha);
+        air.fillTriangle(
+          ax - dir * 10,
+          ay - 50,
+          ax - dir * 42,
+          ay - 20 + Math.sin(timeSec * 16) * 4,
+          ax - dir * 22,
+          ay - 4,
+        );
+        // Stark silver-white faceless mask + glowing crimson eye slit
+        air.fillStyle(0xdde2ec, 0.96 * alpha);
+        air.fillEllipse(ax, ay - 66, 15, 19);
+        air.fillStyle(0xff2e58, 0.98 * alpha);
+        air.fillRect(ax + dir * 1 - 4, ay - 67, 8, 2.6);
+        // Crimson katana held low behind cloak
+        air.lineStyle(2.6, 0xff4668, 0.94 * alpha);
+        air.lineBetween(ax + dir * 8, ay - 30, ax - dir * 32, ay - 46);
+      }
+      if (westAssn.phase === "active" && westAssn.telegraphRatio > 0) {
+        const tg = westAssn.telegraphRatio;
+        const sy = westAssn.anchorY - 34;
+        const sx = westAssn.x;
+        // Razor telegraph glint + strike horizon so variable tempo can be read cleanly
+        air.lineStyle(1.8 + tg * 2.2, 0xff3b5c, 0.45 + tg * 0.55);
+        air.lineBetween(
+          westAssn.anchorX - 155,
+          sy,
+          westAssn.anchorX + 155,
+          sy,
+        );
+        const r = 10 + (1 - tg) * 18;
+        air.lineStyle(2.4, 0xffffff, 0.95);
+        air.lineBetween(sx - r, sy, sx + r, sy);
+        air.lineBetween(sx, sy - r, sx, sy + r);
+        air.fillStyle(0xff4264, 0.88);
+        air.fillCircle(sx, sy, 4 + tg * 4);
+      }
+      if (timeSec < westAssn.slainFlashUntil) {
+        const fa = Math.max(0, (westAssn.slainFlashUntil - timeSec) / 0.55);
+        air.fillStyle(0xffffff, 0.65 * fa);
+        air.fillRect(cam.scrollX - 40, cam.scrollY - 40, vw + 80, vh + 80);
+        air.lineStyle(8, 0xff284e, 0.95 * fa);
+        air.lineBetween(
+          westAssn.anchorX - 240,
+          westAssn.anchorY + 90,
+          westAssn.anchorX + 240,
+          westAssn.anchorY - 160,
+        );
       }
     }
   }

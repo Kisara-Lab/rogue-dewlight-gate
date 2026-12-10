@@ -179,14 +179,16 @@ export function analyzePlayerDeeds(save: Partial<Save>): PlayerDeedInsight {
   let habitText: string;
 
   const highTownActivity =
-    !!save.town?.gateOpened &&
-    ((save.town?.wantedPeak ?? 0) >= 2 ||
-      save.town?.rolandDuelWon ||
-      save.town?.captainRepelled ||
-      save.town?.eastSlopeDefended ||
-      save.town?.tobyDrunk ||
-      (save.town?.stolenLoot?.length ?? 0) > 0 ||
-      (save.town?.intelStance !== undefined && save.town.intelStance !== "none"));
+    save.town?.westAssassinDefeated === true ||
+    (save.town?.westAssassinEncounters ?? 0) > 0 ||
+    (!!save.town?.gateOpened &&
+      ((save.town?.wantedPeak ?? 0) >= 2 ||
+        save.town?.rolandDuelWon ||
+        save.town?.captainRepelled ||
+        save.town?.eastSlopeDefended ||
+        save.town?.tobyDrunk ||
+        (save.town?.stolenLoot?.length ?? 0) > 0 ||
+        (save.town?.intelStance !== undefined && save.town.intelStance !== "none")));
 
   if (highTownActivity) {
     habitId = "town-wanderer";
@@ -194,9 +196,21 @@ export function analyzePlayerDeeds(save: Partial<Save>): PlayerDeedInsight {
       (save.town?.wantedPeak ?? 0) >= 3 ||
       save.town?.captainRepelled === true ||
       save.town?.rolandDuelWon === true;
-    habitMood = chaos ? "smug" : "mocking";
+    habitMood = save.town?.westAssassinDefeated
+      ? "tsundere"
+      : (save.town?.westAssassinEncounters ?? 0) > 0
+        ? "mocking"
+        : chaos
+          ? "smug"
+          : "mocking";
     const slammedGate = (save.town?.gateSlams ?? 0) > 0;
-    if (chaos && slammedGate) {
+    if (save.town?.westAssassinDefeated) {
+      habitText =
+        "……等等？！我这面王室月镜往拉法瑞尔山西边古道一照，怎么全是乱码似的灰雾啊？！（大概……？）咳，大概是本源大陆哪个藏头露尾的大人物花大价钱买断的遮蔽暗契吧——或者说不定是哪位嫌往西边继续修路太麻烦的家伙顺手雇了个疯子堵路？……可你居然真把那疯子的二十连穿身斩都接下来了？！";
+    } else if ((save.town?.westAssassinEncounters ?? 0) > 0) {
+      habitText =
+        "噗嗤——我这面王室月镜往西边古道一照全是遮蔽因果的灰雾（大概……？），唯独清清楚楚照出你被一团黑影刷刷二十连斩送回了望风崖！大概是本源大陆哪路大人物雇来堵路的清道夫吧——谁叫你非要往雾尽头钻呢！";
+    } else if (chaos && slammedGate) {
       habitText =
         "……等等！你居然在山脚西维驿镇闹到满城戒严，还拔剑跟那个背阔剑的勇者小队长干了一架、最后把生锈铁门咣当一关溜回来啦？！太、太有意思了，真不愧是我看上的闯关笨蛋！";
     } else if (save.town?.eastSlopeDefended) {

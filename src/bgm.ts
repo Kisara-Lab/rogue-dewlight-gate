@@ -48,6 +48,7 @@ export interface BgmContext {
   princessMode?: "dialog" | "combat" | "phase2";
   moonDeerCutscene?: boolean;
   townZone?: "peaceful" | "tavern" | "stealth" | "wanted";
+  townAssassin?: boolean;
   previewTrack?: BgmTrackId | null;
 }
 
@@ -321,6 +322,14 @@ export function resolveBgmCue(ctx: BgmContext): BgmCue {
       intensity: "normal",
       ducked: true,
       duckGain: ducked ? PAUSE_BGM_DUCK_GAIN : MOON_DEER_BGM_DUCK_GAIN,
+    };
+  }
+  if (ctx.townAssassin) {
+    return {
+      track: "t4",
+      intensity: "normal",
+      ducked: true,
+      duckGain: 0.08,
     };
   }
   if (ctx.townZone === "wanted") {
