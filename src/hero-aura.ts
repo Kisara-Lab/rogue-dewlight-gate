@@ -66,6 +66,9 @@ export interface HeroPose {
   stunned?: boolean;
   stunRemaining?: number;
   statusPreview?: import("@dewlight/action-a").StatusInput;
+  cloakDye?: "default" | "crimson" | "sivi-blue" | "gold-dawn";
+  bladeDye?: "default" | "frost-azure" | "amber-flame" | "moon-silver";
+  townSheathed?: boolean;
 }
 
 /** Diegetic hero body auras: parry shield arc, dew shield drops, riposte motes, heal petals, jump/dash rings, and snare chains. */
@@ -79,6 +82,46 @@ export function drawHeroAura(
   if (title) return;
   const { x, y, facing, clock } = pose;
   const cy = y - 28;
+
+  // 0. Town cloak/blade dye aura & sheath ring
+  if (pose.cloakDye && pose.cloakDye !== "default") {
+    const cloakColor =
+      pose.cloakDye === "crimson"
+        ? 0xe85a48
+        : pose.cloakDye === "sivi-blue"
+          ? 0x5292e6
+          : 0xf4cf72;
+    g.lineStyle(2.4, cloakColor, 0.42);
+    g.strokeEllipse(x - facing * 4, cy + 4, 34, 46);
+  }
+  if (pose.townSheathed) {
+    const pommelColor =
+      pose.bladeDye === "amber-flame"
+        ? 0xffb24a
+        : pose.bladeDye === "frost-azure"
+          ? 0x6cd4ff
+          : 0x9ef5d8;
+    // Diagonal slung scabbard across hip/back when walking peacefully in town
+    const sx = x - facing * 8;
+    const sy = cy + 6;
+    g.lineStyle(5, 0x26353a, 0.92);
+    g.lineBetween(sx - facing * 14, sy + 14, sx + facing * 12, sy - 16);
+    g.lineStyle(2, 0xc8b27c, 0.9);
+    g.lineBetween(sx - facing * 14, sy + 14, sx - facing * 10, sy + 10);
+    g.lineBetween(sx + facing * 7, sy - 10, sx + facing * 13, sy - 17);
+    g.fillStyle(pommelColor, 0.92);
+    g.fillCircle(sx + facing * 14, sy - 18, 2.5);
+  }
+  if (pose.bladeDye && pose.bladeDye !== "default" && !pose.townSheathed) {
+    const bladeColor =
+      pose.bladeDye === "amber-flame"
+        ? 0xffb24a
+        : pose.bladeDye === "frost-azure"
+          ? 0x72d8ff
+          : 0xe6f6ff;
+    g.fillStyle(bladeColor, 0.28);
+    g.fillCircle(x + facing * 14, cy + 2, 10);
+  }
 
   // 1. Active parry window guard shield arc in front of the hero
   if (

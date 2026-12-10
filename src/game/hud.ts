@@ -31,6 +31,20 @@ import {
   outlandEncounters,
 } from "../outland-level.ts";
 import {
+  TOWN_DISTRICTS,
+  TOWN_MIN_X,
+  isInTown,
+  townDistrictAt,
+} from "../town/level.ts";
+import { hasSiviStarSignet, townReputationMeta } from "../town/reputation.ts";
+import type {
+  TownBountyDef,
+  TownIntelDef,
+  TownLootDef,
+  TownShopId,
+  TownShopItemDef,
+} from "../town/economy.ts";
+import {
   formatTime,
   names,
   stories,
@@ -71,7 +85,10 @@ export function journeyMapHtml(
   currentX: number,
   canWarp: boolean,
 ) {
-  const current = Math.min(rooms.length - 1, Math.floor(currentX / ROOM_WIDTH));
+  const current = Math.min(
+    rooms.length - 1,
+    Math.max(0, Math.floor(currentX / ROOM_WIDTH)),
+  );
   const open = (room: number) => gateOpenForSave(save, room);
   return (
     '<div class="journey-map" aria-label="六座花园路线">' +
@@ -123,6 +140,33 @@ export interface HudSceneSnapshot {
   x: number;
   y?: number;
   region: number;
+  townDistrict?: string;
+  townPlane?: string;
+  townWanted?: {
+    level: 0 | 1 | 2 | 3;
+    fineCost: number;
+    sewerEscapePct: number;
+    shopClosed: boolean;
+  } | null;
+  townDuel?: {
+    name: string;
+    hp: number;
+    maxHp: number;
+    stake: number;
+  } | null;
+  townStealth?: {
+    suspicion: number;
+    clerkState: string;
+    scryProgress: number;
+    scryBeamActive: boolean;
+  } | null;
+  townEtiquette?: {
+    swordDrawn: boolean;
+    portableAleFlask: number;
+    pendingTemper: boolean;
+    boonFuse: boolean;
+    bellRepairPass: boolean;
+  } | null;
   hp: number;
   maxHp: number;
   energy: number;
@@ -176,6 +220,33 @@ export interface CinematicDialogView {
   fullyRevealed: boolean;
   choices?: readonly DialogueChoice[];
   showMirrorBanner: boolean;
+  portraitSvg?: string;
+  skipLabel?: string;
+}
+
+export interface TownPanelView {
+  kind: "shop" | "bounties" | "intel" | "fence";
+  title: string;
+  subtitle: string;
+  shopId?: TownShopId;
+  buyer?: "blackmarket" | "manor" | "mage";
+  coins: number;
+  reputation: number;
+  reputationTierLabel?: string;
+  reputationTone?: "shadow" | "neutral" | "trusted" | "honored";
+  items?: readonly (TownShopItemDef & {
+    owned: boolean;
+    affordable: boolean;
+    effectivePrice?: number;
+    priceNote?: string;
+  })[];
+  bounties?: readonly (TownBountyDef & {
+    active: boolean;
+    completed: boolean;
+    ready: boolean;
+  })[];
+  intel?: readonly (TownIntelDef & { payout: number; repDelta: number })[];
+  loot?: readonly (TownLootDef & { effectiveCoins: number })[];
 }
 
 export interface HudRenderInput {
@@ -201,6 +272,7 @@ export interface HudRenderInput {
     restored: boolean;
   } | null;
   cinematicDialog?: CinematicDialogView | null;
+  townPanel?: TownPanelView | null;
   toastText: string;
   toastVisible: boolean;
   gradeBanner: {
@@ -356,6 +428,16 @@ export function buildHudMarkup(input: HudRenderInput): {
         ? `<div class="room-banner" aria-live="polite"><small>${outlandBannerMeta.eyebrow}</small><strong>${outlandBannerMeta.name}</strong><span>${outlandBannerMeta.region}</span></div>`
         : `<div class="room-banner" aria-live="polite"><small>${["FIRST GARDEN", "SECOND GARDEN", "GLASS TERRACE", "CONSERVATORY", "BELL CANOPY", "FINAL BLOOM"][scene.roomBannerIndex] ?? "GARDEN"}</small><strong>${bannerRoom.name}</strong><span>${["晨露庭院", "玻璃阶地", "藤冠高台"][bannerRoom.region] ?? ""}</span></div>`
       : "";
+  const activeArenaBoss = scene?.arenaBoss;
+  const activePrincess =
+    scene?.princess && scene.princess.phase !== "dialog"
+      ? scene.princess
+      : null;
+  const isTownHere = !!scene?.started && isInTown(scene.x);
+  const tw = isTownHere && mode === "play" ? scene?.townWanted : null;
+  const td = isTownHere && mode === "play" ? scene?.townDuel : null;
+  const ts = isTownHere && mode === "play" ? scene?.townStealth : null;
+  const te = scene?.started && mode === "play" ? scene?.townEtiquette : null;
   const guide = scene?.guideObjective;
   const guidance =
     guide &&
@@ -367,14 +449,19 @@ export function buildHudMarkup(input: HudRenderInput): {
     scene.guideEnabled &&
     save.clearedBosses.length < 4 &&
     !scene.arena &&
-    !scene.inEncounter
+    !scene.inEncounter &&
+    !(isTownHere && ((tw && tw.level > 0) || !!td))
       ? `<aside class="quest-banner ${scene.clock - scene.guideChangedAt < 6 ? "unfurled" : "settled"}" aria-label="当前旅程目标"><div class="quest-wings" aria-hidden="true"><svg viewBox="0 0 300 36"><g fill="none" stroke="#dcd7ae" stroke-width=".8" opacity=".7"><path d="M20 26Q82 33 136 17M280 26Q218 33 164 17M40 27Q44 13 59 20Q49 29 40 27M70 26Q76 10 88 17Q82 27 70 26M101 22Q109 8 119 14Q114 22 101 22M260 27Q256 13 241 20Q251 29 260 27M230 26Q224 10 212 17Q218 27 230 26M199 22Q191 8 181 14Q186 22 199 22"/></g><path d="M150 4L159 16L150 29L141 16Z" fill="#bfe6d52e" stroke="#e8dfb6" stroke-width=".9"/><path d="M150 4V29M141 16H159" stroke="#d1ead4" stroke-width=".6" opacity=".7"/><circle cx="130" cy="19" r="1.5" fill="#ded9ab"/><circle cx="170" cy="19" r="1.5" fill="#ded9ab"/></svg></div><small>循光而行 · ${rooms[guide.room].name}</small><strong>${escapeHtml(guide.title)}</strong><div class="quest-detail">${escapeHtml(guide.detail)}</div><div class="quest-pips" aria-label="守关进度">${BOSS_ORDER.map((id) => `<i class="${bossCleared(id) ? "lit" : ""}"></i>`).join("")}<span>Tab 查看守关 · H 收起</span></div></aside>`
       : "";
-  const activeArenaBoss = scene?.arenaBoss;
-  const activePrincess =
-    scene?.princess && scene.princess.phase !== "dialog"
-      ? scene.princess
-      : null;
+  const townCombatHud = td
+    ? `<aside class="town-duel-hud" aria-label="望风崖切磋"><div class="town-duel-head"><strong>⚔ ${escapeHtml(td.name)}</strong><span>望风崖切磋赌斗 · 彩头 ${td.stake} 珠币 · ${td.hp}/${td.maxHp}</span></div><div class="boss-hp town-duel-hp"><i style="width:${Math.max(0, Math.min(100, (td.hp / Math.max(1, td.maxHp)) * 100))}%"></i></div></aside>`
+    : tw && tw.level > 0
+      ? `<aside class="town-wanted-hud level-${tw.level}" aria-label="晨雾驿镇通缉状态"><div class="town-wanted-stars">${"★".repeat(tw.level)}${"☆".repeat(3 - tw.level)}</div><div class="town-wanted-meta"><strong>${tw.level === 1 ? "哨所戒备 · 勿再挥剑" : tw.level === 2 ? "全镇封街 · 屋顶弓手出动" : "三星重缉 · 勇者队长率队迎击"}</strong><span>${tw.sewerEscapePct > 0 ? `暗渠潜遁消星中 ${Math.round(tw.sewerEscapePct)}%` : tw.level === 1 ? "向附近卫兵按 F 或右侧按钮交涉消星" : "退回 x=0 铁门 / 潜入暗渠 5 秒 / 击退罗兰"}</span></div>${tw.level === 1 ? `<button class="town-fine-btn" data-town-pay-fine="1" type="button">${tw.fineCost === 0 ? "星徽免罚消星" : `交涉赔款 · ${tw.fineCost} 珠币`}</button>` : ""}</aside>`
+      : ts?.scryBeamActive
+        ? `<aside class="town-scry-bar" aria-label="月镜扇形光束刺探"><strong>☽ 月镜扇形映照中</strong><div class="boss-hp"><i style="width:${ts.scryProgress}%"></i></div><span>${save.moonMirror ? `${ts.scryProgress}% · 持续按住 S/F 捕获秘报` : "未持月之镜 · 暂只可感知轮廓"}</span></aside>`
+        : ts && (scene?.townPlane === "manor" || ts.suspicion > 1)
+          ? `<aside class="town-suspicion-hud" aria-label="府邸金色疑心条"><div class="town-susp-head"><strong>◈ 府邸金色疑心值</strong><span>书记官：${ts.clerkState === "dozing" ? "打盹中 Zzz" : ts.clerkState === "bound" ? "已被藤蔓隔窗束缚" : ts.clerkState === "lured" ? "已引出观钟" : "清醒巡视中"} · ${ts.suspicion}%</span></div><div class="town-susp-fill"><i style="width:${ts.suspicion}%"></i></div></aside>`
+          : "";
   const bossHud =
     scene?.started && mode === "play" && activeArenaBoss
       ? (() => {
@@ -427,6 +514,17 @@ export function buildHudMarkup(input: HudRenderInput): {
           })()
         : "";
   const inOut = isInOutland(scene?.x ?? 0);
+  const inTown = isInTown(scene?.x ?? 0);
+  const townPlaneLabelMap: Record<string, string> = {
+    exterior: "外街与天际",
+    tavern: "晨雾酒馆内",
+    manor: "执政官府邸内",
+    sewer: "地下酒窖暗渠",
+  };
+  const townDistrictName =
+    scene?.townDistrict ?? (inTown ? townDistrictAt(scene?.x ?? 0).name : "");
+  const townPlaneLabel =
+    townPlaneLabelMap[scene?.townPlane ?? "exterior"] ?? "晨雾驿镇";
   const encInfo = scene?.encounterStatus;
   const encounterHud =
     scene?.started &&
@@ -438,11 +536,21 @@ export function buildHudMarkup(input: HudRenderInput): {
       : "";
   const curRoom = Math.min(
     rooms.length - 1,
-    Math.floor((scene?.x ?? 0) / ROOM_WIDTH),
+    Math.max(0, Math.floor((scene?.x ?? 0) / ROOM_WIDTH)),
   );
   const progressRail =
     scene?.started && mode === "play"
       ? (() => {
+          if (inTown) {
+            const townSpan = Math.abs(TOWN_MIN_X);
+            const townPct = (x: number) =>
+              Math.max(2, Math.min(98, ((x - TOWN_MIN_X) / townSpan) * 100));
+            const markers = TOWN_DISTRICTS.map(
+              (d) =>
+                `<i class="rail-enc done" style="left:${townPct((d.minX + d.maxX) * 0.5)}%" title="${d.name}"></i>`,
+            ).join("");
+            return `<div class="progress-rail" aria-hidden="true">${markers}<b class="rail-hero" style="left:${townPct(scene.x)}%"></b></div>`;
+          }
           if (inOut) {
             const outPct = (x: number) =>
               Math.max(
@@ -481,7 +589,15 @@ export function buildHudMarkup(input: HudRenderInput): {
       : "";
   const moonMirrorBadge =
     scene?.started && mode === "play" && save.moonMirror
-      ? `<span class="relic-badge moon-mirror-badge" title="月之镜（暂封）· 星穹王庭启关信物之一，当前暂不可用"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="11.5" rx="6.5" ry="8.5" fill="#17385a" stroke="#b6ebff" stroke-width="1.6"/><path d="M12 6A5 5 0 1 0 16 13.5A3.8 3.8 0 1 1 12 6Z" fill="#fff5ca"/></svg>月之镜<em>暂封</em></span>`
+      ? `<span class="relic-badge moon-mirror-badge" title="月之镜（启关暂封 · 余光可映）· 云上启关暂不可用，镇内可用于折射刺探"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="11.5" rx="6.5" ry="8.5" fill="#17385a" stroke="#b6ebff" stroke-width="1.6"/><path d="M12 6A5 5 0 1 0 16 13.5A3.8 3.8 0 1 1 12 6Z" fill="#fff5ca"/></svg>月之镜<em>启关暂封</em></span>`
+      : "";
+  const siviSignetBadge =
+    scene?.started && mode === "play" && hasSiviStarSignet(save)
+      ? `<span class="relic-badge sivi-signet-badge" title="西维北境星徽 · 西维驿镇崇敬信物，最大生命 +1">✦ 星徽<em>+1 心</em></span>`
+      : "";
+  const townGearBadges =
+    scene?.started && mode === "play" && te
+      ? `${te.portableAleFlask > 0 ? `<span class="relic-badge town-flask-badge" title="外带麦酒暖身皮壶 · 门内V键零消耗急救">⚱ 酒壶<em>×${te.portableAleFlask}</em></span>` : ""}${te.pendingTemper ? `<span class="relic-badge town-temper-badge" title="北境精钢淬火 · 门内攻击与技能伤害 +1">⚒ 淬剑<em>+1 伤</em></span>` : ""}${isTownHere ? `<span class="relic-badge town-stance-badge ${te.swordDrawn ? "drawn" : "sheathed"}" title="${te.swordDrawn ? "已拔剑出鞘 · 附近民众避让" : "收剑漫步态 · 双击或长按左键即可拔剑"}">${te.swordDrawn ? "⚔ 已拔剑" : "❖ 收剑步态"}</span>` : ""}`
       : "";
   const skillbar = scene?.started
     ? (() => {
@@ -563,7 +679,7 @@ export function buildHudMarkup(input: HudRenderInput): {
     ? `<div class="cinema-overlay" data-cutscene-dialog="1" role="dialog" aria-label="${escapeHtml(cinema.speaker)}">
         <div class="cinema-bar top" aria-hidden="true"></div>
         <div class="cinema-bar bottom" aria-hidden="true"></div>
-        <button class="cinema-skip-btn" data-dialog-skip="1" type="button">跳过演出 (Esc) ⏭</button>
+        <button class="cinema-skip-btn" data-dialog-skip="1" type="button">${escapeHtml(cinema.skipLabel ?? "跳过演出 (Esc) ⏭")}</button>
         ${
           cinema.showMirrorBanner
             ? `<div class="relic-obtain-banner" role="status"><small>KEY RELIC · 星穹信物入手</small><strong>✦ 获得关键信物 · 月之镜（暂封）</strong><span>尚缺其余启关信物与《封关律》解除 · 暂不可使用</span></div>`
@@ -571,7 +687,7 @@ export function buildHudMarkup(input: HudRenderInput): {
         }
         <section class="cinema-dialog-box" data-dialog-advance="1">
           <div class="cinema-portrait">
-            ${serenaPortraitSvg(cinema.mood)}
+            ${cinema.portraitSvg ?? serenaPortraitSvg(cinema.mood)}
             <span class="cinema-mood-tag">${moodLabelMap[cinema.mood] ?? "投影"}</span>
           </div>
           <div class="cinema-body">
@@ -595,7 +711,118 @@ export function buildHudMarkup(input: HudRenderInput): {
       </div>`
     : "";
 
-  const markup = `<div class="screen-aura" aria-hidden="true"></div>${skillbar}${bossHud}${encounterHud}${guidance}${roomBanner}${gradeMarkup}${progressRail}<header class="topbar"><div class="brand">晨露之门<small>ROGUE / DEWLIGHT / GATE</small></div><div class="hud"><span class="hearts" aria-label="生命 ${hp} / ${maxHp}">${Array.from({ length: maxHp }, (_, i) => `<svg class="heart ${i < hp ? "full" : "empty"}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C8 17 2 13 2 7.5C2 2 9 1 12 6C15 1 22 2 22 7.5C22 13 16 17 12 21Z"/></svg>`).join("")}</span>${shieldBadge}${snareBadge}${chillBadge}<span>光能 <strong>${Math.floor(energy)}</strong><span class="energy"><i style="width:${energy}%"></i></span></span><span>◈ <strong>${save.beads.length.toString().padStart(2, "0")}</strong></span><span>守关 <strong>${save.clearedBosses.length}/4</strong></span>${boonStrip}${moonMirrorBadge}${streakMarkup}<button class="iconbtn" data-action="pause" aria-label="暂停旅程">Ⅱ</button></div></header><div class="location"><span>${inOut ? "ABYSSAL OUTLAND" : "THE DEWBOUND JOURNEY"}</span><b>${inOut ? "极渊外域" : ["晨露庭院", "玻璃阶地", "藤冠高台"][scene?.region ?? 0]}</b><p>${inOut ? ((scene?.y ?? 1100) >= 1520 ? "极渊铸心殿 · 地下二层" : "渊铁前哨 · 地下一层") : save.clearedBosses.length >= 4 ? "晨光已经归来，继续寻找遗漏的微光。" : `${rooms[curRoom].name} · ${scene?.lensObjective ?? "前往下一幕"}`}</p></div><footer class="bottom"><div class="keys"><span><kbd>A D</kbd>移动 / C 慢行</span><span><kbd>SPACE</kbd>跳跃 / ${scene?.stats.maxAirJumps === 2 ? "三段跳" : "二段跳"}</span><span><kbd>左/右键</kbd>攻·招架</span><span><kbd class="dash-key" style="--ready:${dashReady * 100}%" title="${dashReady >= 1 ? "冲刺已就绪" : "冲刺恢复中"}">SHIFT</kbd>冲刺</span><span><kbd>T</kbd>束缚</span><span><kbd>F</kbd>交互</span><span><kbd>B / TAB</kbd>博物志·旅程</span></div><div class="chapter">${scene?.snared ? "⛓ 魔链禁锢 · 连按 空格 / Shift 挣脱，或右键绝境弹反破链" : scene?.dollActive ? (scene.dollRecoverReady ? "\u7a7a\u683c / Shift \u00b7 \u53d7\u8eab" : "\u5931\u8861\u4e2d \u00b7 \u7a0d\u540e\u53ef\u53d7\u8eab") : scene && scene.clock < scene.riposteUntil ? "✦ 反击势能就绪 · 下击强化" : "\u2727 \u8ba9\u5fae\u5c0f\u7684\u5149\uff0c\u5e26\u4f60\u5411\u524d"}</div></footer>${scene?.started && mode === "play" && (hp <= 2 || energy < 25) ? `<div class="resource-status" role="status">${hp <= 2 ? "生命偏低 · V 消耗 45 光能回血，或石碑休憩" : "光能恢复中 · 束缚需要光能"}</div>` : ""}${scene?.started && mode === "play" && scene.clock - scene.pickupAt < 1.2 ? `<div class="pickup-note" aria-label="收集反馈">✧ +${scene.pickupCount} 玻璃珠</div>` : ""}${input.toastVisible && !cinema ? `<div class="toast" role="status">${escapeHtml(input.toastText)}</div>` : ""}${cinemaMarkup || codexMarkup || (panel ? `<div class="overlay"><section class="panel">${panel}${boonChoices || princessChoice ? "" : `<div class="settings"><div class="settings-group"><small class="group-title">战斗与引导</small>${difficultySettings}<label><input id="guidance" type="checkbox" ${scene?.guideEnabled ? "checked" : ""}>寻路引导</label><label><input id="shake" type="checkbox" ${input.preferences.shake ? "checked" : ""}>镜头震动</label></div><div class="settings-group"><small class="group-title">声音与曲目</small><label><input id="mute" type="checkbox" ${input.muted ? "checked" : ""}>静音</label><label>音效音量 <input id="volume" type="range" min="0" max="1" step=".05" value="${input.volume}"></label><label>音乐音量 <input id="bgm-volume" type="range" min="0" max="1" step=".05" value="${input.bgmVolume}"></label></div><div class="settings-group"><small class="group-title">画面与舒适度</small><label>画质 <select id="quality" aria-label="画质" ${input.graphicsBusy ? "disabled" : ""}><option value="soft" ${input.quality === "soft" ? "selected" : ""}>轻盈 · 兼容</option><option value="dream" ${input.quality === "dream" ? "selected" : ""}>绮梦 · 推荐</option><option value="webgpu" ${input.quality === "webgpu" ? "selected" : ""}>绮梦 · WebGPU</option></select></label><label><input id="motion" type="checkbox" ${input.reduced ? "checked" : ""}>减少动态效果</label><label><input id="contrast" type="checkbox" ${input.preferences.contrast ? "checked" : ""}>清晰界面</label></div><div class="settings-foot"><small class="graphics-status" role="status">${input.graphicsBusy ? "正在准备 WebGPU 光影…" : input.quality === "webgpu" ? "WebGPU 光影已启用 · 多重光晕与细微折射" : input.quality === "soft" ? "减少飘花、悬露与雾层，保留场景完整美术" : "完整花园层次与光效 · WebGPU 档需浏览器支持"}</small><small class="bgm-status" role="status">${musicBarsMarkup()}当前曲目：${BGM_TRACKS[input.bgmCue.track].title}</small></div></div>${storageOK ? "" : '<div class="notice">浏览器无法保存进度，本次旅程仍可正常游玩。</div>'}`}</section></div>` : "")}`;
+  const tp = mode === "play" ? input.townPanel : null;
+  const townPanelMarkup = tp
+    ? `<div class="town-modal-overlay" role="dialog" aria-label="${escapeHtml(tp.title)}">
+        <section class="town-modal-card">
+          <header class="town-modal-head">
+            <div>
+              <small>MORNING MIST TOWN · 西维边镇</small>
+              <h2>${escapeHtml(tp.title)}</h2>
+              <p>${escapeHtml(tp.subtitle)}</p>
+            </div>
+            <div class="town-wallet-pills">
+              <span class="town-pill coins">◈ 珠币 <strong>${tp.coins}</strong></span>
+              <span class="town-pill rep tone-${escapeHtml(tp.reputationTone ?? "neutral")}">❖ ${escapeHtml(tp.reputationTierLabel ?? "西维声望")} <strong>${tp.reputation}</strong></span>
+              <button class="town-close-btn" data-town-close="1" type="button">关闭 (Esc)</button>
+            </div>
+          </header>
+          <div class="town-modal-body">
+            ${
+              tp.kind === "shop" && tp.items
+                ? tp.items
+                    .map((item) => {
+                      const shownPrice = item.effectivePrice ?? item.price;
+                      return `<div class="town-item-row ${item.owned ? "is-owned" : ""}">
+                        <div class="town-item-meta">
+                          <strong>${escapeHtml(item.name)} <em class="town-tag">${item.kind === "permanent" ? "永久" : "消耗"}</em>${item.priceNote ? `<em class="town-price-note">${escapeHtml(item.priceNote)}</em>` : ""}</strong>
+                          <p>${escapeHtml(item.desc)}</p>
+                          <small>${escapeHtml(item.effectSummary)}</small>
+                        </div>
+                        <div class="town-item-action">
+                          ${
+                            item.owned
+                              ? `<span class="town-owned-badge">已持有</span>`
+                              : `<button class="town-action-btn ${shownPrice === 0 ? "ready" : ""}" data-town-buy="${escapeHtml(item.id)}" type="button" ${item.affordable ? "" : "disabled"}>${shownPrice === 0 ? "贵宾免费" : `购置 · ${shownPrice} 珠币`}</button>`
+                          }
+                        </div>
+                      </div>`;
+                    })
+                    .join("")
+                : ""
+            }
+            ${
+              tp.kind === "bounties" && tp.bounties
+                ? tp.bounties
+                    .map(
+                      (b) => `<div class="town-item-row ${b.secretNote ? "is-secret" : ""} ${b.completed ? "is-owned" : ""}">
+                        <div class="town-item-meta">
+                          <strong>${escapeHtml(b.title)} <em class="town-tag">${escapeHtml(b.issuer)}</em></strong>
+                          <p>${escapeHtml(b.desc)}</p>
+                          <small>条件：${escapeHtml(b.objectiveHint)} · 悬赏 ◈ ${b.rewardCoins} 珠币</small>
+                        </div>
+                        <div class="town-item-action">
+                          ${
+                            b.completed
+                              ? `<span class="town-owned-badge">已结赏</span>`
+                              : b.active && b.ready
+                                ? `<button class="town-action-btn ready" data-bounty-claim="${escapeHtml(b.id)}" type="button">领取 ◈ ${b.rewardCoins} 珠币</button>`
+                                : b.active
+                                  ? `<span class="town-active-badge">进行中</span>`
+                                  : `<button class="town-action-btn" data-bounty-accept="${escapeHtml(b.id)}" type="button">揭榜接取</button>`
+                          }
+                        </div>
+                      </div>`,
+                    )
+                    .join("")
+                : ""
+            }
+            ${
+              tp.kind === "intel" && tp.intel
+                ? tp.intel.length > 0
+                  ? tp.intel
+                      .map(
+                        (intel) => `<div class="town-item-row">
+                          <div class="town-item-meta">
+                            <strong>${escapeHtml(intel.title)}</strong>
+                            <p>${escapeHtml(intel.summary)}</p>
+                            <small>声望变化：${intel.repDelta >= 0 ? `+${intel.repDelta}` : intel.repDelta}</small>
+                          </div>
+                          <div class="town-item-action">
+                            <button class="town-action-btn ready" data-town-sell="${escapeHtml(intel.id)}" type="button">出货 · +${intel.payout} 珠币</button>
+                          </div>
+                        </div>`,
+                      )
+                      .join("")
+                  : `<div class="town-empty-note">随身暂未持有未售出的密报。可凭月之镜在酒馆二楼、望风崖马车旁、府邸屋檐或钟楼俯瞰台刺探，或通过潜入/灌醉托比/通行牌取得。</div>`
+                : ""
+            }
+            ${
+              tp.kind === "fence" && tp.loot
+                ? tp.loot.length > 0
+                  ? tp.loot
+                      .map(
+                        (l) => `<div class="town-item-row is-secret">
+                          <div class="town-item-meta">
+                            <strong>${escapeHtml(l.title)} <em class="town-tag">失窃赃物</em></strong>
+                            <p>${escapeHtml(l.desc)}</p>
+                            <small>声望变化：${l.repDelta}</small>
+                          </div>
+                          <div class="town-item-action">
+                            <button class="town-action-btn ready" data-town-fence="${escapeHtml(l.id)}" type="button">销赃 · +${l.effectiveCoins} 珠币</button>
+                          </div>
+                        </div>`,
+                      )
+                      .join("")
+                  : `<div class="town-empty-note">随身暂未携带可销赃的王室器物。执政官府邸二楼陈列柜藏着上等银器。</div>`
+                : ""
+            }
+          </div>
+        </section>
+      </div>`
+    : "";
+
+  const markup = `<div class="screen-aura" aria-hidden="true"></div>${skillbar}${bossHud}${townCombatHud}${encounterHud}${guidance}${roomBanner}${gradeMarkup}${progressRail}<header class="topbar"><div class="brand">晨露之门<small>ROGUE / DEWLIGHT / GATE</small></div><div class="hud"><span class="hearts" aria-label="生命 ${hp} / ${maxHp}">${Array.from({ length: maxHp }, (_, i) => `<svg class="heart ${i < hp ? "full" : "empty"}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C8 17 2 13 2 7.5C2 2 9 1 12 6C15 1 22 2 22 7.5C22 13 16 17 12 21Z"/></svg>`).join("")}</span>${shieldBadge}${snareBadge}${chillBadge}<span>光能 <strong>${Math.floor(energy)}</strong><span class="energy"><i style="width:${energy}%"></i></span></span><span>◈ <strong>${(save.beadCoins ?? save.beads.length).toString().padStart(2, "0")}</strong></span><span>守关 <strong>${save.clearedBosses.length}/4</strong></span>${boonStrip}${moonMirrorBadge}${siviSignetBadge}${townGearBadges}${streakMarkup}<button class="iconbtn" data-action="pause" aria-label="暂停旅程">Ⅱ</button></div></header><div class="location"><span>${inTown ? "SIVI FRONTIER · MORNING MIST TOWN" : inOut ? "ABYSSAL OUTLAND" : "THE DEWBOUND JOURNEY"}</span><b>${inTown ? "晨雾驿镇" : inOut ? "极渊外域" : ["晨露庭院", "玻璃阶地", "藤冠高台"][scene?.region ?? 0]}</b><p>${inTown ? `${townDistrictName} · ${townPlaneLabel} · ${townReputationMeta(save.town?.reputation ?? 0).label}` : inOut ? ((scene?.y ?? 1100) >= 1520 ? "极渊铸心殿 · 地下二层" : "渊铁前哨 · 地下一层") : save.clearedBosses.length >= 4 ? "晨光已经归来，继续寻找遗漏的微光。" : `${rooms[curRoom].name} · ${scene?.lensObjective ?? "前往下一幕"}`}</p></div><footer class="bottom"><div class="keys"><span><kbd>A D</kbd>移动 / C 慢行</span><span><kbd>SPACE</kbd>跳跃 / ${scene?.stats.maxAirJumps === 2 ? "三段跳" : "二段跳"}</span><span><kbd>左/右键</kbd>攻·招架</span><span><kbd class="dash-key" style="--ready:${dashReady * 100}%" title="${dashReady >= 1 ? "冲刺已就绪" : "冲刺恢复中"}">SHIFT</kbd>冲刺</span><span><kbd>T</kbd>束缚</span><span><kbd>F</kbd>交互</span><span><kbd>B / TAB</kbd>博物志·旅程</span></div><div class="chapter">${scene?.snared ? "⛓ 魔链禁锢 · 连按 空格 / Shift 挣脱，或右键绝境弹反破链" : scene?.dollActive ? (scene.dollRecoverReady ? "\u7a7a\u683c / Shift \u00b7 \u53d7\u8eab" : "\u5931\u8861\u4e2d \u00b7 \u7a0d\u540e\u53ef\u53d7\u8eab") : scene && scene.clock < scene.riposteUntil ? "✦ 反击势能就绪 · 下击强化" : "\u2727 \u8ba9\u5fae\u5c0f\u7684\u5149\uff0c\u5e26\u4f60\u5411\u524d"}</div></footer>${scene?.started && mode === "play" && (hp <= 2 || energy < 25) ? `<div class="resource-status" role="status">${hp <= 2 ? "生命偏低 · V 消耗 45 光能回血，或石碑休憩" : "光能恢复中 · 束缚需要光能"}</div>` : ""}${scene?.started && mode === "play" && scene.clock - scene.pickupAt < 1.2 ? `<div class="pickup-note" aria-label="收集反馈">✧ +${scene.pickupCount} 玻璃珠</div>` : ""}${input.toastVisible && !cinema && !tp ? `<div class="toast" role="status">${escapeHtml(input.toastText)}</div>` : ""}${cinemaMarkup || townPanelMarkup || codexMarkup || (panel ? `<div class="overlay"><section class="panel">${panel}${boonChoices || princessChoice ? "" : `<div class="settings"><div class="settings-group"><small class="group-title">战斗与引导</small>${difficultySettings}<label><input id="guidance" type="checkbox" ${scene?.guideEnabled ? "checked" : ""}>寻路引导</label><label><input id="shake" type="checkbox" ${input.preferences.shake ? "checked" : ""}>镜头震动</label></div><div class="settings-group"><small class="group-title">声音与曲目</small><label><input id="mute" type="checkbox" ${input.muted ? "checked" : ""}>静音</label><label>音效音量 <input id="volume" type="range" min="0" max="1" step=".05" value="${input.volume}"></label><label>音乐音量 <input id="bgm-volume" type="range" min="0" max="1" step=".05" value="${input.bgmVolume}"></label></div><div class="settings-group"><small class="group-title">画面与舒适度</small><label>画质 <select id="quality" aria-label="画质" ${input.graphicsBusy ? "disabled" : ""}><option value="soft" ${input.quality === "soft" ? "selected" : ""}>轻盈 · 兼容</option><option value="dream" ${input.quality === "dream" ? "selected" : ""}>绮梦 · 推荐</option><option value="webgpu" ${input.quality === "webgpu" ? "selected" : ""}>绮梦 · WebGPU</option></select></label><label><input id="motion" type="checkbox" ${input.reduced ? "checked" : ""}>减少动态效果</label><label><input id="contrast" type="checkbox" ${input.preferences.contrast ? "checked" : ""}>清晰界面</label></div><div class="settings-foot"><small class="graphics-status" role="status">${input.graphicsBusy ? "正在准备 WebGPU 光影…" : input.quality === "webgpu" ? "WebGPU 光影已启用 · 多重光晕与细微折射" : input.quality === "soft" ? "减少飘花、悬露与雾层，保留场景完整美术" : "完整花园层次与光效 · WebGPU 档需浏览器支持"}</small><small class="bgm-status" role="status">${musicBarsMarkup()}当前曲目：${BGM_TRACKS[input.bgmCue.track].title}</small></div></div>${storageOK ? "" : '<div class="notice">浏览器无法保存进度，本次旅程仍可正常游玩。</div>'}`}</section></div>` : "")}`;
 
   return { panel, markup };
 }

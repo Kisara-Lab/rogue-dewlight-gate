@@ -600,7 +600,7 @@ export class GardenVistas {
       // Let the foreground frame the shot quietly, receding further in combat or corners.
       const nearCorner = py > 0.7 && (px < 0.25 || px > 0.75);
       image
-        .setVisible(n === region)
+        .setVisible(visible && n === region)
         .setAlpha(inCombat ? 0.14 : nearCorner ? 0.2 : rich ? 0.42 : 0.3)
         .setPosition(cam.scrollX, cam.scrollY)
         .setDisplaySize(w, h);

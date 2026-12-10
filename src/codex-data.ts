@@ -50,6 +50,8 @@ import {
   wildSpawns,
 } from "./level.ts";
 import { names, stories, type Save } from "./state.ts";
+import { TOWN_DISCOVERY_KEYS } from "./town/level.ts";
+import { hasSiviStarSignet } from "./town/reputation.ts";
 
 export type CodexCategoryId =
   | "creatures"
@@ -96,7 +98,7 @@ export const CODEX_CATEGORIES: readonly CodexCategoryMeta[] = [
     id: "world",
     numeral: "卷五",
     title: "六园风物志",
-    subtitle: "六座庭院、极渊双层外域与三座石碑",
+    subtitle: "六座庭院、极渊外域、晨雾驿镇与三座石碑",
   },
   {
     id: "music",
@@ -108,7 +110,7 @@ export const CODEX_CATEGORIES: readonly CodexCategoryMeta[] = [
     id: "chronicles",
     numeral: "卷七",
     title: "纪元与阵营志",
-    subtitle: "23 篇世界起源、阵营与外域考据",
+    subtitle: "25 篇世界起源、阵营与外域考据",
   },
 ];
 
@@ -562,6 +564,41 @@ const TRACK_DETAILS: Record<
     palette:
       "巨型链锤战鼓、锋锐交响铜管、暗渊圣咏与弦乐齐奏，并在二阶段「裂隙熔核暴走」推升爆发。",
     lore: "为镇守极渊的铸主莫尔加谱写的泰坦决战曲，呼应沉重锁链重劈与熔核射线轰鸣。",
+  },
+  t1: {
+    bpm: 96,
+    cue: "西维边镇 · 外街与望风崖和平探索",
+    palette:
+      "尼龙弦原声吉他、鲁特琴分解和弦、法式民谣手风琴、竹哨与轻柔大提琴拨弦织就秋日红枫暖调。",
+    lore: "推开生锈铁门步入拉法瑞尔山前晨雾驿镇时奏响，将西维古道的落叶与铁匠炉火收拢进舒缓乡愁。",
+  },
+  t2: {
+    bpm: 112,
+    cue: "晨雾酒馆 · 麦酒壁炉与先遣勇者组",
+    palette:
+      "欢快凯尔特小提琴主奏、暖炉吉他与曼陀林扫弦、俏皮手风琴与轻敲铃鼓共同烘托热汤麦酒氛围。",
+    lore: "推门踏进晨雾酒馆即刻流淌而出的暖黄小调，罗兰三人组正是在这片麦香笑语里等候大部队。",
+  },
+  t3: {
+    bpm: 104,
+    cue: "执政官府邸 · 暗渠黑市潜行刺探",
+    palette:
+      "踮脚式断奏提琴拨弦、低音单簧管与巴松管潜行主音、羽管键琴与木琴微响勾勒烛火暗影。",
+    lore: "潜入府邸二楼绕开打盹书记官、或掀开铸铁井盖钻进黑市暗渠时悄然接管的狡黠潜行室内乐。",
+  },
+  t4: {
+    bpm: 142,
+    cue: "西维通缉 ★2~★3 · 望风崖罗兰单挑",
+    palette:
+      "铜钟警报急起、疾走小提琴与军鼓滚奏、高亢骑士号角和铁甲兵刃节拍交锋出堂正战意。",
+    lore: "戒严钟敲响、屋顶长弓手与重剑领队罗兰迎击之际瞬间点燃的人类王国正统战歌。",
+  },
+  m1: {
+    bpm: 108,
+    cue: "第 5 关星盘 · 月之鹿塞蕾娜过场",
+    palette:
+      "轻量八音盒钢片琴与竖琴三拍子圆舞曲，佐以银笛清音与俏皮拨弦（过场自动柔声衬底以突出台词与镜音）。",
+    lore: "登顶垂星界关撞见银月灵鹿降临时轻盈荡漾的三拍子华尔兹，折射月之镜与毒舌王女的傲娇神采。",
   },
 };
 
@@ -1499,6 +1536,9 @@ export function buildCodexEntries(
     );
   });
 
+  const townDiscoveredCount = TOWN_DISCOVERY_KEYS.filter((k) =>
+    save.town?.discoveredSpots.includes(k),
+  ).length;
   entries.push(
     {
       id: "outland:b1",
@@ -1627,6 +1667,162 @@ export function buildCodexEntries(
         "星屑上升气流",
       ]),
     },
+    {
+      id: "landmark:morning-mist-town",
+      category: "world",
+      kind: "garden",
+      artKey: "morning-mist-town",
+      title: "边镇 · 晨雾驿镇与四处暗渠入口",
+      subtitle: "SIVI FRONTIER · 门外山麓红枫与五段三层立体边镇",
+      tag: "TOWN",
+      accent: "#f2a964",
+      unlocked: !!save.town?.gateOpened,
+      owned: !!save.town?.discoveredSpots.includes("town-explorer-done"),
+      summary:
+        "推开第 1 关生锈铁门踏入 x = 0 → -5,600 px 的西维北境边镇：上层飞檐钟楼、中层市集酒馆与执政官府邸纵剖面、下层酒窖排水暗渠共 4 处双向连通口交织而成。",
+      tactics:
+        "踩市集遮阳棚可跃上钟楼高台；街角铸铁井盖可劈砍砸开，暗渠西尽头锈铁栅可用藤蔓扯断潜入府邸地下密库。",
+      lore: "停滞百年的冷翠晨雾在门槛处止步，门外吹拂着西维秋晨红枫与炉火烟气。",
+      faction: "西维王国 · 北境边镇",
+      chronicle: [
+        "自露水门廊向外延续五段街区，既有正店与兵站哨所，也藏着不经官府抽税的水路暗网。",
+      ],
+      quote: {
+        text: "从古门里出来的持灯剑士，最好先把刃口擦亮再进镇逛市集。",
+        source: "山麓老铁匠 · 乌尔夫",
+      },
+      stats: [
+        { label: "空间层次", value: "三层立体 · 四处垂直暗口", pct: 100, tone: "gold" },
+        {
+          label: "踏遍进度",
+          value: save.town?.discoveredSpots.includes("town-explorer-done")
+            ? "✦ 六处街区与暗渠全探明"
+            : `已探明 ${townDiscoveredCount}/${TOWN_DISCOVERY_KEYS.length}`,
+          pct: Math.min(100, (townDiscoveredCount / TOWN_DISCOVERY_KEYS.length) * 100),
+          tone: "dew",
+        },
+      ],
+      relatedIds: [
+        "garden:0",
+        "chronicle:sivi-frontier-town",
+        "chronicle:origin-continent-sivi",
+        "chronicle:sivi-heroes-dispatch",
+      ],
+      searchText: buildSearchText([
+        "晨雾驿镇",
+        "西维北境",
+        "酒馆",
+        "钟楼",
+        "下水道",
+        "望风崖",
+      ]),
+    },
+    {
+      id: "landmark:sivi-star-signet",
+      category: "world",
+      kind: "garden",
+      artKey: "sivi-star-signet",
+      title: "信物 · 西维北境星徽与双面情报网",
+      subtitle: "STAR SIGNET · 声望蝴蝶效应、双面密报与最高礼遇",
+      tag: "RELIC",
+      accent: "#8ec6f8",
+      unlocked:
+        hasSiviStarSignet(save) ||
+        (save.town?.reputation ?? 0) >= 10 ||
+        (save.town?.intelItems.length ?? 0) + (save.town?.soldIntel.length ?? 0) >
+          0,
+      owned: hasSiviStarSignet(save),
+      summary:
+        "在晨雾驿镇收集密档或借《月之镜》刺探所得的双面情报，可卖往暗渠黑市谋取高额珠币与黑市折价，也可上交执政官累积北境声望；声望达至「北境星勋」时获授「西维北境星徽」(+1 生命上限)。",
+      tactics:
+        "累计声望 ≥ 25 即刻获授「西维北境星徽」，同时正店享 75 折且晨雾麦酒免费；若声望 ≤ -10 沦为「暗影恶名」，暗渠黑市全场 8 折且情报加价。",
+      lore: "一枚镌刻西维双星纹章的银质通行印信——它既能撬开官府档案抽屉，也能令哨兵立正敬礼。",
+      faction: "西维执政官府邸 · 荣耀礼遇",
+      chronicle: [
+        "只有极少数真正赢得边镇官民敬重的外来旅者，才会从奥尔登书记官手里接过这枚北境星徽。",
+      ],
+      quote: {
+        text: "珠币买得来货架上的锻钢，声望却决定整座驿镇为你敞开几扇门。",
+        source: "《西维边疆风物录》",
+      },
+      stats: [
+        { label: "携带加护", value: "生命上限永久 +1 · 哨所免查", pct: 100, tone: "gold" },
+        {
+          label: "当前印信",
+          value: hasSiviStarSignet(save) ? "✦ 已佩戴西维北境星徽" : "待声望达北境星勋",
+          pct: hasSiviStarSignet(save) ? 100 : 35,
+          tone: "violet",
+        },
+      ],
+      relatedIds: [
+        "landmark:morning-mist-town",
+        "chronicle:sivi-frontier-town",
+        "chronicle:moon-princess-serena",
+      ],
+      searchText: buildSearchText([
+        "西维北境星徽",
+        "北境星勋",
+        "暗影恶名",
+        "黑市",
+        "月之镜刺探",
+        "情报",
+      ]),
+    },
+    {
+      id: "landmark:sivi-vanguard-duel",
+      category: "world",
+      kind: "garden",
+      artKey: "sivi-vanguard-duel",
+      title: "战局 · 望风崖剑约与驿镇戒严律",
+      subtitle: "FRONTIER DUEL · 三星追逃、望风崖切磋与三向表态",
+      tag: "DUEL",
+      accent: "#7ec0ff",
+      unlocked:
+        !!save.town?.rolandDuelWon ||
+        !!save.town?.captainRepelled ||
+        (save.town?.wantedPeak ?? 0) > 0 ||
+        (save.town?.intelStance !== undefined && save.town.intelStance !== "none"),
+      owned: !!save.town?.rolandDuelWon,
+      summary:
+        "晨雾驿镇街面设有 ★1~★3 递进戒严与三向情报立场；玩家亦可于晨雾酒馆应邀重剑士罗兰，前往望风崖上演一场点到即止的公平单挑切磋。",
+      tactics:
+        "在 ★1 可向卫兵交涉赔款（北境星勋豁免）；遇险可退回 x=0 铁门触发物理落锁、跳入暗渠潜遁 5 秒，或正面压低罗兰血量至认输吹哨罢兵。",
+      lore: "风从西维大公路吹上望风崖时，两个原本分属门内与门外的剑客只在剑锋上互相试探斤两。",
+      faction: "西维先遣组 · 望风崖",
+      chronicle: [
+        "无论是街头误伤掀起的戒严追逃，还是望风崖畔坦荡的剑约切磋，罗兰那柄蓝银阔剑都从未把路人逼入死局。",
+      ],
+      quote: {
+        text: "想试试西维先遣队长的分量？望风崖见。",
+        source: "先遣重剑士 · 罗兰",
+      },
+      stats: [
+        {
+          label: "切磋战绩",
+          value: save.town?.rolandDuelWon ? "✦ 已在望风崖胜出" : "待应战",
+          pct: save.town?.rolandDuelWon ? 100 : 25,
+          tone: "gold",
+        },
+        {
+          label: "历史最高戒备",
+          value: `★${save.town?.wantedPeak ?? 0}`,
+          pct: Math.min(100, ((save.town?.wantedPeak ?? 0) / 3) * 100),
+          tone: "ember",
+        },
+      ],
+      relatedIds: [
+        "landmark:morning-mist-town",
+        "chronicle:sivi-wanted-chaos",
+        "chronicle:sivi-heroes-dispatch",
+      ],
+      searchText: buildSearchText([
+        "望风崖切磋",
+        "三星通缉",
+        "罗兰",
+        "落锁",
+        "先遣队",
+      ]),
+    },
   );
 
   names.forEach((name, idx) => {
@@ -1690,15 +1886,23 @@ export function buildCodexEntries(
           tag: `TRACK ${(idx + 1).toString().padStart(2, "0")}`,
           accent: trackId.startsWith("p")
             ? "#f4a4d6"
-            : trackId === "db1"
-              ? "#ff7a54"
-              : trackId.startsWith("d")
-                ? "#c882ff"
-                : trackId.startsWith("b")
-                  ? "#ffba94"
-                  : trackId === "s4"
-                    ? "#ffd89a"
-                    : "#b5f0d8",
+            : trackId === "m1"
+              ? "#9ee8ff"
+              : trackId === "t4"
+                ? "#ff8d70"
+                : trackId === "t3"
+                  ? "#b69cff"
+                  : trackId.startsWith("t")
+                    ? "#f0b678"
+                    : trackId === "db1"
+                      ? "#ff7a54"
+                      : trackId.startsWith("d")
+                        ? "#c882ff"
+                        : trackId.startsWith("b")
+                          ? "#ffba94"
+                          : trackId === "s4"
+                            ? "#ffd89a"
+                            : "#b5f0d8",
           unlocked: true,
           owned: isPlayingThis,
           summary: det.palette,
@@ -1750,7 +1954,17 @@ export function buildCodexEntries(
                                   ? ["outland:b2"]
                                   : trackId === "db1"
                                     ? ["boss:morga"]
-                                    : ["monument:0"],
+                                    : trackId === "t1"
+                                      ? ["landmark:morning-mist-town", "chronicle:sivi-frontier-town"]
+                                      : trackId === "t2"
+                                        ? ["landmark:morning-mist-town", "chronicle:sivi-heroes-dispatch"]
+                                        : trackId === "t3"
+                                          ? ["landmark:morning-mist-town", "chronicle:sivi-frontier-town"]
+                                          : trackId === "t4"
+                                            ? ["landmark:sivi-vanguard-duel", "chronicle:sivi-wanted-chaos"]
+                                            : trackId === "m1"
+                                              ? ["chronicle:moon-princess-serena", "landmark:elven-sky-gate"]
+                                              : ["monument:0"],
           action: isPlayingThis
             ? {
                 kind: "stop-bgm",

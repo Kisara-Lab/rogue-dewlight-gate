@@ -272,6 +272,41 @@ function chronicleSpecimenGraphic(artKey: string, accent: string): string {
         <path d="M152 75A6 6 0 1 0 157 85A4.5 4.5 0 1 1 152 75Z" fill="#fff5c8" stroke="none" />
         <rect x="147" y="95" width="10" height="8" rx="2" fill="#0d2238" stroke="#ffd88c" stroke-width="1.2" />
       </g>`;
+    case "morning-mist-town":
+      return `<g stroke="${accent}" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M36 116H184" stroke="#857874" stroke-width="2" />
+        <rect x="50" y="72" width="54" height="44" fill="#3a2b25" stroke="#d8b88c" />
+        <polygon points="44,74 77,50 110,74" fill="#7c3e32" stroke="#f2cf94" />
+        <rect x="118" y="42" width="38" height="74" fill="#283448" stroke="#b6d2ec" />
+        <polygon points="112,42 137,20 162,42" fill="#2c4b74" stroke="#e4eef8" />
+        <circle cx="137" cy="64" r="10" fill="#f7ead0" stroke="#d4ad5a" />
+        <circle cx="48" cy="52" r="7" fill="#d84e2e66" stroke="#f08c54" />
+        <circle cx="170" cy="62" r="8" fill="#cf522e66" stroke="#f09a5e" />
+      </g>`;
+    case "sivi-star-signet":
+      return `<g stroke="${accent}" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="110" cy="74" r="40" fill="#1b345c44" stroke="#9ac8f4" stroke-width="2" />
+        <circle cx="110" cy="74" r="28" stroke="#ffe49e" stroke-dasharray="4 3" />
+        <polygon points="110,38 119,65 146,74 119,83 110,110 101,83 74,74 101,65" fill="#d8ebff33" stroke="#fff4c4" stroke-width="2" />
+        <circle cx="110" cy="74" r="5.5" fill="#fff6d2" />
+      </g>`;
+    case "sivi-vanguard-duel":
+      return `<g stroke="${accent}" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="110" cy="74" r="38" fill="#1d2f4e44" stroke="#7fb8f0" stroke-dasharray="5 3" />
+        <line x1="78" y1="106" x2="142" y2="40" stroke="#e4f2ff" stroke-width="2.6" />
+        <line x1="142" y1="106" x2="78" y2="40" stroke="#ffe29a" stroke-width="2.4" />
+        <polygon points="110,24 116,38 110,46 104,38" fill="#ffd27d" stroke="#fff4d0" stroke-width="1.2" />
+      </g>`;
+    case "abyssal-forge":
+      return `<g stroke="${accent}" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="76" y1="22" x2="76" y2="62" stroke="#b98cf4" stroke-dasharray="4 3" />
+        <line x1="144" y1="22" x2="144" y2="62" stroke="#b98cf4" stroke-dasharray="4 3" />
+        <polygon points="110,24 126,50 110,76 94,50" fill="#220e34" stroke="#f092ff" />
+        <circle cx="110" cy="50" r="5" fill="#ff704d" stroke="#ffd8a8" />
+        <path d="M64 84H156L142 104H78Z" fill="#2b1224" stroke="${accent}" stroke-width="2" />
+        <rect x="92" y="104" width="36" height="16" rx="2" fill="#1e0c1b" stroke="#ff7a54" />
+        <circle cx="110" cy="94" r="7" fill="#ff6b4a44" stroke="#ffb078" />
+      </g>`;
     default:
       return `<g stroke="${accent}" fill="none" stroke-width="1.8">
         <circle cx="110" cy="74" r="38" fill="${accent}14" />
@@ -431,7 +466,13 @@ export function codexSpecimenSvg(entry: CodexEntry): string {
     body = `<path d="M90 116V48L110 28L130 48V116Z" fill="${accent}22" stroke="${accent}" stroke-width="2" />
       <circle cx="110" cy="64" r="9" fill="#fff4c4aa" />
       <path d="M74 116H146" stroke="${accent}" stroke-width="2" />`;
-  } else if (entry.kind === "chronicle" || entry.artKey === "elven-sky-gate") {
+  } else if (
+    entry.kind === "chronicle" ||
+    entry.artKey === "elven-sky-gate" ||
+    entry.artKey === "morning-mist-town" ||
+    entry.artKey === "sivi-star-signet" ||
+    entry.artKey === "sivi-vanguard-duel"
+  ) {
     body = chronicleSpecimenGraphic(entry.artKey, accent);
   } else {
     body = `<path d="M58 114V66Q58 32 110 32Q162 32 162 66V114" fill="${accent}14" stroke="${accent}" stroke-width="2" />

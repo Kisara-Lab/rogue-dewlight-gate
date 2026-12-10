@@ -38,6 +38,7 @@ export class ActionActor<V extends ActorView = ActorView> {
   private blade: WeaponTrail;
 
   private epoch = 0;
+  private weaponHidden = false;
   /** A combo keeps the swing it started with until its instance changes. */
   private attack: { id: string | number; action: string } | null = null;
   constructor(definition: RigDefinition, view: (state: ActorState) => V) {
@@ -80,6 +81,9 @@ export class ActionActor<V extends ActorView = ActorView> {
   }
   setVisible(value: boolean) {
     this.view.setVisible(value);
+  }
+  setWeaponVisible(value: boolean) {
+    this.weaponHidden = !value;
   }
   reset() {
     this.state.reset();
@@ -146,8 +150,13 @@ export class ActionActor<V extends ActorView = ActorView> {
       state.contact.endFrame(dt);
       this.follow.apply(pose, input, dt);
       state.floatingShield.update(input, dt);
+      if (this.weaponHidden) {
+        const w = state.world["weapon"];
+        if (w) w.alpha = 0;
+      }
       this.view.submit(input);
-      this.blade.update(input, previous, dt, this.composer.reacting);
+      if (this.weaponHidden) this.blade.clear();
+      else this.blade.update(input, previous, dt, this.composer.reacting);
       for (const event of this.composer.events)
         if (
           (event === "land" && input.clock - state.landAt > 0.05) ||
@@ -163,7 +172,11 @@ export class ActionActor<V extends ActorView = ActorView> {
         .filter((p) => input.clock - p.time < 0.35)
         .slice(-10);
     }
-    this.view.render(input, this.blade, this.grip);
+    this.view.render(
+      this.weaponHidden ? { ...input, weaponGlow: 0 } : input,
+      this.blade,
+      this.grip,
+    );
   }
   /** Frame bookkeeping before any pose work: air blend, stride distance,
    *  turn/start/landing timestamps. Returns the input the stages should see. */

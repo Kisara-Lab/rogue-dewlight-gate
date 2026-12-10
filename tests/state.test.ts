@@ -97,3 +97,14 @@ test("月之鹿相遇与月之镜字段持久化且兼容未含字段的旧存�
   assert.equal(loaded?.moonDeerMet, true);
   assert.equal(loaded?.moonMirror, true);
 });
+
+test("晨雾驿镇存档与珠币双账本兼容旧档迁移", () => {
+  const old: any = fresh();
+  old.beads = ["b-1", "b-2", "b-3"];
+  delete old.beadCoins;
+  delete old.town;
+  const migrated = parseSave(JSON.stringify(old));
+  assert.equal(migrated?.beadCoins, 3);
+  assert.equal(migrated?.town?.gateOpened, false);
+  assert.equal(migrated?.town?.reputation, 0);
+});

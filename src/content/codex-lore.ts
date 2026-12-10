@@ -975,6 +975,75 @@ export const CHRONICLE_SPECS: readonly ChronicleSpec[] = [
       "chronicle:sivi-heroes-dispatch",
     ],
   },
+  {
+    id: "chronicle:sivi-frontier-town",
+    artKey: "morning-mist-town",
+    title: "失龙三十五年 · 晨雾驿镇与先遣暗流",
+    subtitle: "SIVI FRONTIER · 拉法瑞尔山门外的人间驿站与地下密网",
+    tag: "LORE 24",
+    accent: "#f4b978",
+    faction: "西维王国 · 北境驿镇",
+    summary:
+      "推开露水门廊西侧生锈铁门，百年冷翠雾气顿时被拉法瑞尔山麓的红枫晨风吹散。五段相连的北境驿镇正汇集着守军哨兵、铁匠、晨雾酒馆里轻装先行的勇者先遣三人组、执政官府邸官僚以及望风崖上的贵族双马驿车。",
+    tactics:
+      "可在市集铁匠铺、酒馆与下水道黑市消费「玻璃珠币」购置减耗配重与潜入工具；借《月之镜》隔空刺探获取的密报既可低声望高价卖给灰鼠，亦可呈报执政官累积北境声望直至获授「西维北境星徽」(+1 生命上限)。",
+    lore: "门后藏着停滞的古老星露，门前则吹拂着三十五年失龙岁月中真实喧嚣的凡俗秋风。",
+    chronicle: [
+      "拉法瑞尔山前的「晨雾驿镇」名义上归西维王国执政官府邸管辖，平日仅驻守数名身披蓝银罩袍的哨兵与工匠。然而三十五年前护国魔法火龙骤逝、王庭秘密谋划向星穹精灵国借道寻卵之后，这座原本僻静的山脚边镇悄然暗流涌动。",
+      "奉王命先遣探路的勇者三人组轻装抵镇，包下晨雾酒馆一楼角落静候大公路上的王庭主车队；执政官则紧闭二楼红木密档柜，一面征收北境云晶关税，一面对地下排水暗渠的走私活动睁一只眼闭一只眼。",
+      "若门内走出的人恰巧怀揣塞蕾娜偷赠的那面《月之镜》，不妨试着登上市集雨棚、酒馆二楼与执政官屋檐——世人以为密不透风的丝绒帘幕与酒馆私语，在月影折光底下皆如白昼般纤毫毕现。",
+    ],
+    quote: {
+      text: "山门外的人都在盘算着如何借道云端，却不知自己早已落进了云端那位小王女的镜子里。",
+      source: "《拉法瑞尔驿路见闻录》",
+    },
+    stats: [
+      { label: "立体分层", value: "飞檐天际 · 街面剖面 · 酒窖暗渠", pct: 100, tone: "gold" },
+      { label: "经济货币", value: "玻璃珠币 · 双账本独立消费", pct: 95, tone: "dew" },
+      { label: "最高礼遇", value: "北境星勋 · +1 生命上限", pct: 100, tone: "violet" },
+    ],
+    relatedIds: [
+      "landmark:morning-mist-town",
+      "landmark:sivi-star-signet",
+      "landmark:sivi-vanguard-duel",
+      "chronicle:origin-continent-sivi",
+      "chronicle:sivi-heroes-dispatch",
+      "chronicle:moon-princess-serena",
+      "chronicle:sivi-wanted-chaos",
+    ],
+  },
+  {
+    id: "chronicle:sivi-wanted-chaos",
+    artKey: "sivi-vanguard-duel",
+    title: "北境戒严钟与望风崖决斗录",
+    subtitle: "FRONTIER LAW · ★1~★3 驿镇通缉律与勇者先遣剑约",
+    tag: "LORE 25",
+    accent: "#7ec0ff",
+    faction: "西维北境守卫队 · 勇者先遣组",
+    summary:
+      "西维边镇严禁在街面拔剑伤民：初犯惊动哨兵吹哨赔款，屡犯封街出动屋顶长弓手，闹至三星则会迫使酒馆里的勇者先遣队长罗兰携法师维娜亲自带队拦阻；唯退过 x=0 铁门落锁或躲进暗渠方能消星。",
+    tactics:
+      "在晨雾酒馆答应罗兰之邀前往望风崖单挑，胜出可得 12 珠币与 8 西维声望；向先遣组或执政官表态门内真伪，还将牵动东坡勘探旗与塞蕾娜的月镜评价。",
+    lore: "生锈铁门不只是划分生死结界的界桩，也是山外边民心里那道心照不宣的安全阀。",
+    chronicle: [
+      "老练的边疆旅人都知道，晨雾驿镇街头不是没有规矩的法外之地：第一声铜哨只是卫兵索要保释薄罚，可若剑锋指向守军，钟楼戒严钟与房檐箭矢会立刻教训越界者。",
+      "若在全镇最喧闹之际闹到三星重缉，原本在晨雾酒馆静候主车队的重剑士罗兰不得不亲自拔剑维持秩序；然而只要那扇老铁门轰然落锁、或是行者跃入地下排水暗渠，西维军律便不会踏过山门半步。",
+    ],
+    quote: {
+      text: "想在山外跟西维骑士堂堂正正较量一剑，就去望风崖吧——那儿的风声够大，听得清剑鸣。",
+      source: "先遣重剑士 · 罗兰",
+    },
+    stats: [
+      { label: "封街梯度", value: "★1 吹哨 · ★2 封街 · ★3 勇者拦阻", pct: 100, tone: "ember" },
+      { label: "望风剑约", value: "1v1 重剑切磋 · 点到即止", pct: 92, tone: "gold" },
+    ],
+    relatedIds: [
+      "landmark:morning-mist-town",
+      "landmark:sivi-vanguard-duel",
+      "chronicle:sivi-frontier-town",
+      "chronicle:sivi-heroes-dispatch",
+    ],
+  },
 ];
 
 /** 卷一 · 6 种基础敌影深度世界观 */
@@ -2070,5 +2139,60 @@ export const TRACK_DEEP_LORE: Record<BgmTrackId, LoreSupplement> = {
       source: "《庭院留声机 · 极渊残响》",
     },
     extraRelated: ["boss:morga", "outland:b2"],
+  },
+  t1: {
+    faction: "边镇原声 · 晨雾驿镇外街",
+    chronicle: [
+      "《Northern Frontier Autumn · 晨雾驿镇》以手风琴、鲁特琴与竹哨奏响西维北境红枫镇的寻常晨昏，恰到好处地将高墙门内的凄清寒雾隔在铁门那头。",
+    ],
+    quote: {
+      text: "铁门外头风暖木香，马夫和铁匠都不急着问你从哪座门走出来。",
+      source: "《庭院留声机 · 西维民谣集》",
+    },
+    extraRelated: ["landmark:morning-mist-town", "chronicle:sivi-frontier-town"],
+  },
+  t2: {
+    faction: "边镇原声 · 晨雾酒馆",
+    chronicle: [
+      "《The Vanguard's Hearth · 晨雾酒馆》用明快的凯尔特小提琴与扫弦吉他描绘暖炉旁的热汤、麦芽蜜酒和三名先遣勇者的闲谈笑语。",
+    ],
+    quote: {
+      text: "喝完这一碗炖肉浓汤，再决定要把真话说给谁听吧。",
+      source: "《庭院留声机 · 西维民谣集》",
+    },
+    extraRelated: ["landmark:morning-mist-town", "chronicle:sivi-heroes-dispatch"],
+  },
+  t3: {
+    faction: "边镇原声 · 府邸密道与黑市",
+    chronicle: [
+      "《Shadow Market · 府邸暗影与黑市》以蹑足拨弦与低音木管铺垫潜行呼吸：无论在打盹书记官眼前翻柜窃诏，还是钻入暗渠与走私贩讨价还价，都带着几分轻巧戏谑。",
+    ],
+    quote: {
+      text: "书案上红泥密诏还没凉透，下水道的紫光已经照亮另一份价目表。",
+      source: "《庭院留声机 · 西维民谣集》",
+    },
+    extraRelated: ["landmark:morning-mist-town", "chronicle:sivi-frontier-town"],
+  },
+  t4: {
+    faction: "边镇原声 · 戒严战歌与切磋",
+    chronicle: [
+      "《Belltower Chase · 戒严钟鸣与重剑对决》以鸣钟余韵、军鼓滚奏与骑士号角点燃街面追逃及望风崖单挑，衬托西维守军与重剑领队罗兰堂正凌厉的剑意。",
+    ],
+    quote: {
+      text: "钟声才刚响起，长弓已经上了高檐，阔剑也挑开了街风。",
+      source: "《庭院留声机 · 西维民谣集》",
+    },
+    extraRelated: ["landmark:sivi-vanguard-duel", "chronicle:sivi-wanted-chaos"],
+  },
+  m1: {
+    faction: "星穹原声 · 月之鹿塞蕾娜",
+    chronicle: [
+      "《Moonlit Mirror Waltz · 月之鹿塞蕾娜》是一段晶莹的三拍子钢片琴与竖琴圆舞曲；过场演出中会贴心调低为柔声衬底，让字句击键、月环禁锢与镜面扫描声保持清透可闻。",
+    ],
+    quote: {
+      text: "这支小调只许在本殿下的星盘镜影里悄悄响起——不许转头偷看！",
+      source: "《庭院留声机 · 星穹密录》",
+    },
+    extraRelated: ["chronicle:moon-princess-serena", "landmark:elven-sky-gate"],
   },
 };

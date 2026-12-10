@@ -53,6 +53,7 @@ export interface PlayerDeedInsight {
     | "bead-squirrel"
     | "prism-perfectionist"
     | "wind-poet"
+    | "town-wanderer"
     | "rafaerel-note"
     | "stone-keeper"
     | "prism-skipper";
@@ -177,7 +178,41 @@ export function analyzePlayerDeeds(save: Partial<Save>): PlayerDeedInsight {
   let habitMood: DialogueMood;
   let habitText: string;
 
-  if (beads.length >= 45) {
+  const highTownActivity =
+    !!save.town?.gateOpened &&
+    ((save.town?.wantedPeak ?? 0) >= 2 ||
+      save.town?.rolandDuelWon ||
+      save.town?.captainRepelled ||
+      save.town?.eastSlopeDefended ||
+      save.town?.tobyDrunk ||
+      (save.town?.stolenLoot?.length ?? 0) > 0 ||
+      (save.town?.intelStance !== undefined && save.town.intelStance !== "none"));
+
+  if (highTownActivity) {
+    habitId = "town-wanderer";
+    const chaos =
+      (save.town?.wantedPeak ?? 0) >= 3 ||
+      save.town?.captainRepelled === true ||
+      save.town?.rolandDuelWon === true;
+    habitMood = chaos ? "smug" : "mocking";
+    const slammedGate = (save.town?.gateSlams ?? 0) > 0;
+    if (chaos && slammedGate) {
+      habitText =
+        "……等等！你居然在山脚西维驿镇闹到满城戒严，还拔剑跟那个背阔剑的勇者小队长干了一架、最后把生锈铁门咣当一关溜回来啦？！太、太有意思了，真不愧是我看上的闯关笨蛋！";
+    } else if (save.town?.eastSlopeDefended) {
+      habitText =
+        "哇哦！你跑出山门非但没吃瘪，竟然还跟那三个西维先遣笨蛋一块儿把东坡外溢裂隙虫扫平了？连那张毒舌小嘴维娜都对你刮目相看了呢！";
+    } else if (save.town?.tobyDrunk || (save.town?.stolenLoot?.length ?? 0) > 0) {
+      habitText =
+        "啧啧啧，拿烈性黑啤灌醉人家小游侠套秘密、顺手还把执政官二楼王室镀银茶器摸进怀里——你比本王女还像个不守规矩的小坏蛋呢！";
+    } else if (chaos) {
+      habitText =
+        "……等等！你居然在山脚西维驿镇闹到满城戒严，还敢当街拔剑跟那个背阔剑的勇者小队长硬碰硬过招？！太、太有意思了，真不愧是我看上的闯关笨蛋！";
+    } else {
+      habitText =
+        "我可都从月镜里瞧见了！你在山脚边镇又是撞钟又是递交三向情报照会，把执政官跟先遣组牵着鼻子走——真不愧是我看上的小机灵鬼。";
+    }
+  } else if (beads.length >= 45) {
     habitId = "bead-squirrel";
     habitMood = "mocking";
     habitText =
@@ -192,6 +227,14 @@ export function analyzePlayerDeeds(save: Partial<Save>): PlayerDeedInsight {
     habitMood = "mocking";
     habitText =
       "怀里竟然还仔细收着好几枚「风语玻璃签」……风铃与玻璃风花倒是一个不落地耍了个遍，都火烧眉毛了还这般闲情逸致？";
+  } else if (
+    save.town?.gateOpened &&
+    (save.town?.bellRung || (save.town?.talkedNpcs?.length ?? 0) >= 2)
+  ) {
+    habitId = "town-wanderer";
+    habitMood = "mocking";
+    habitText =
+      "……慢着，你鞋底沾的红枫叶碎片是怎么回事？趁着门外没人注意，偷摸推开山脚那扇生锈铁门溜去西维边镇撞钟逛酒馆啦？倒挺会找乐子嘛！";
   } else if (logs.some((l) => l.includes("拉法瑞尔山前残笺"))) {
     habitId = "rafaerel-note";
     habitMood = "smug";
