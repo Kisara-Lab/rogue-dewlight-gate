@@ -278,7 +278,10 @@ import {
 } from "./moon-deer-art.ts";
 import { TownController } from "./town/controller.ts";
 import { TownArt } from "./town/art.ts";
-import type { WestAssassinEvent } from "./town/west-assassin.ts";
+import {
+  WEST_ASSASSIN_PARRY_WINDOW,
+  type WestAssassinEvent,
+} from "./town/west-assassin.ts";
 import {
   acceptBounty,
   claimBounty,
@@ -2535,8 +2538,8 @@ class Journey extends Phaser.Scene {
     sfx.play("parry");
     if (reduced) return;
     if (fastChain) {
-      this.hitPause = Math.max(this.hitPause, 0.042);
-      if (preferences.shake) this.cameras.main.shake(70, 0.0045);
+      this.hitPause = Math.max(this.hitPause, 0.024);
+      if (preferences.shake) this.cameras.main.shake(60, 0.004);
       return;
     }
     this.hitPause = Math.max(this.hitPause, PARRY.feel.hitstop);
@@ -6837,6 +6840,9 @@ class Journey extends Phaser.Scene {
     this.tickEncounters(now);
     this.tickRespawns(now);
     if (this.town && (isInTown(this.x) || this.town.hasActiveCombat())) {
+      const heroParryWhiffing =
+        this.skills.active?.skill === "parry" &&
+        this.skills.active.age >= WEST_ASSASSIN_PARRY_WINDOW;
       const townTick = this.town.stepAllSystems(
         dt,
         now,
@@ -6848,6 +6854,7 @@ class Journey extends Phaser.Scene {
         this.down("S") || this.down("DOWN"),
         save,
         this.freezePreviewAi,
+        heroParryWhiffing,
       );
       if (townTick.etiquetteToast) {
         toast(townTick.etiquetteToast);
@@ -9729,21 +9736,41 @@ class Journey extends Phaser.Scene {
         sfx.play("thunderCharge");
         syncBgm(0);
         this.spawnFloatText(
-          "✦ 雾中有杀意！准备右键连弹！",
+          "✦ 雾中有杀意！谨防快慢变拍！",
           this.x,
           this.y - 84,
           "#ff6e8a",
         );
-        toast("？？？ · 雾隙无影客现身！右键迎刃连弹二十连变速穿身斩！");
+        toast("？？？ · 雾隙无影客现身！见纯白真闪再弹反 · 红线与虚晃均为诱招！");
         dirty = true;
+      } else if (ev.type === "delayHold") {
+        sfx.play("lotusDraw");
+        if (ev.lethal) {
+          this.spawnFloatText(
+            "✦ 终末绝命慢刀…忍住！",
+            this.x,
+            this.y - 88,
+            "#ff486c",
+          );
+          needsRender = true;
+        }
+      } else if (ev.type === "feintFlash") {
+        sfx.play("tone", 640);
+        this.effects.burst(
+          ev.x - ev.fakeDir * 110,
+          ev.y - 34,
+          now,
+          "dash",
+          reduced,
+        );
       } else if (ev.type === "telegraph") {
-        sfx.play("tone", ev.isFeint ? 520 : 880);
+        sfx.play("tone", ev.lethal ? 1320 : 1140);
       } else if (ev.type === "strike") {
         const guard = this.skills.active;
         const parried =
           !this.doll.state.active &&
           guard?.skill === "parry" &&
-          guard.age < PARRY_WINDOW;
+          guard.age < WEST_ASSASSIN_PARRY_WINDOW;
         if (parried) {
           this.parried(true);
           sfx.play("tone", 680 + ev.slashNo * 42);
@@ -9768,20 +9795,27 @@ class Journey extends Phaser.Scene {
           if (now - this.assassinHurtAt >= 0.08) {
             this.skills.cancel();
             this.attackAt = -999;
-            this.hp = Math.max(0, this.hp - 1);
+            this.hp = Math.max(0, this.hp - ev.damage);
             this.assassinHurtAt = this.hurtAt = now;
             this.hitDirection = ev.dir;
             this.effects.burst(this.x, this.y - 30, now, "hurt", reduced);
             this.skillArt.impact(this.x, this.y - 32, now, ev.dir, 1);
             sfx.play("hurt");
             this.spawnFloatText(
-              `✖ 穿身斩 ${ev.slashNo}/${ev.total}`,
+              ev.lethal
+                ? "✖ 绝命断喉！"
+                : ev.baitedWhiff
+                  ? "✦ 看破空挥 -3！"
+                  : `✖ 穿身重斩 -${ev.damage} (${ev.slashNo}/${ev.total})`,
               this.x,
-              this.y - 78,
-              "#ff4a6a",
+              this.y - 80,
+              ev.baitedWhiff || ev.lethal ? "#ff264e" : "#ff4a6a",
             );
             if (!reduced && preferences.shake) {
-              this.cameras.main.shake(150, 0.008);
+              this.cameras.main.shake(
+                ev.baitedWhiff || ev.lethal ? 220 : 155,
+                ev.baitedWhiff || ev.lethal ? 0.012 : 0.0085,
+              );
             }
           }
           if (this.hp <= 0) {

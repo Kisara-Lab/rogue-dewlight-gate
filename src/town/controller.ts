@@ -475,6 +475,7 @@ export class TownController {
     channelingScry: boolean,
     save: Save,
     freezeAi = false,
+    heroParryWhiffing = false,
   ): {
     combatEvents: TownCombatEvent[];
     cellarEvents: CellarEvent[];
@@ -493,6 +494,7 @@ export class TownController {
       this.plane,
       save,
       freezeAi,
+      heroParryWhiffing,
     );
     if (isWestAssassinActive(this.westAssassin)) {
       forceDrawSword(this.etiquette, now);
@@ -1213,6 +1215,7 @@ export class TownController {
     total: number;
     parries: number;
     retreatLine: string;
+    isFinalIncoming: boolean;
   } | null {
     if (this.westAssassin.phase === "idle") return null;
     return {
@@ -1222,6 +1225,9 @@ export class TownController {
       total: 20,
       parries: this.westAssassin.parryCount,
       retreatLine: this.westAssassin.retreatLine,
+      isFinalIncoming:
+        this.westAssassin.phase === "active" &&
+        this.westAssassin.slashIndex === 19,
     };
   }
 

@@ -1854,28 +1854,57 @@ export class TownArt {
         air.fillEllipse(ax, ay - 66, 15, 19);
         air.fillStyle(0xff2e58, 0.98 * alpha);
         air.fillRect(ax + dir * 1 - 4, ay - 67, 8, 2.6);
-        // Crimson katana held low behind cloak
-        air.lineStyle(2.6, 0xff4668, 0.94 * alpha);
-        air.lineBetween(ax + dir * 8, ay - 30, ax - dir * 32, ay - 46);
+        if (westAssn.holdRatio > 0) {
+          // Deceptive slow-blade hold: crimson katana raised dramatically overhead with compressing red halo
+          const hr = westAssn.holdRatio;
+          const pulseR = 16 + (1 - hr) * 26;
+          air.lineStyle(2.2, 0xff2850, (0.35 + hr * 0.55) * alpha);
+          air.strokeCircle(ax + dir * 4, ay - 78, pulseR);
+          air.lineStyle(3.2, 0xff5a7a, 0.96 * alpha);
+          air.lineBetween(ax + dir * 6, ay - 52, ax - dir * 18, ay - 96);
+          const barHalf = 170 * (1 - hr * 0.55);
+          air.lineStyle(1.8 + hr * 1.4, 0xff264a, 0.35 + hr * 0.55);
+          air.lineBetween(
+            westAssn.anchorX - barHalf,
+            westAssn.anchorY - 34,
+            westAssn.anchorX + barHalf,
+            westAssn.anchorY - 34,
+          );
+        } else {
+          // Crimson katana held low behind cloak
+          air.lineStyle(2.6, 0xff4668, 0.94 * alpha);
+          air.lineBetween(ax + dir * 8, ay - 30, ax - dir * 32, ay - 46);
+        }
+      }
+      if (timeSec < westAssn.feintFlashUntil) {
+        // Fakeout crimson X afterimage on the side the assassin just abandoned
+        const fa = Math.max(0, (westAssn.feintFlashUntil - timeSec) / 0.18);
+        const fx = westAssn.feintFromX;
+        const fy = westAssn.anchorY - 36;
+        air.lineStyle(3, 0xff244c, 0.88 * fa);
+        air.lineBetween(fx - 22, fy - 18, fx + 22, fy + 18);
+        air.lineBetween(fx - 22, fy + 18, fx + 22, fy - 18);
+        air.fillStyle(0x160c18, 0.48 * fa);
+        air.fillEllipse(fx, fy - 10, 26, 48);
       }
       if (westAssn.phase === "active" && westAssn.telegraphRatio > 0) {
         const tg = westAssn.telegraphRatio;
         const sy = westAssn.anchorY - 34;
         const sx = westAssn.x;
-        // Razor telegraph glint + strike horizon so variable tempo can be read cleanly
-        air.lineStyle(1.8 + tg * 2.2, 0xff3b5c, 0.45 + tg * 0.55);
+        // Final 0.12s pure-white + gold star true flash (exact parry timing cue)
+        air.lineStyle(2.0 + tg * 2.4, 0xfff8e2, 0.72 + tg * 0.28);
         air.lineBetween(
           westAssn.anchorX - 155,
           sy,
           westAssn.anchorX + 155,
           sy,
         );
-        const r = 10 + (1 - tg) * 18;
-        air.lineStyle(2.4, 0xffffff, 0.95);
+        const r = 13 + (1 - tg) * 18;
+        air.lineStyle(3, 0xffffff, 0.98);
         air.lineBetween(sx - r, sy, sx + r, sy);
         air.lineBetween(sx, sy - r, sx, sy + r);
-        air.fillStyle(0xff4264, 0.88);
-        air.fillCircle(sx, sy, 4 + tg * 4);
+        air.fillStyle(0xffe694, 0.95);
+        air.fillCircle(sx, sy, 5 + tg * 4);
       }
       if (timeSec < westAssn.slainFlashUntil) {
         const fa = Math.max(0, (westAssn.slainFlashUntil - timeSec) / 0.55);

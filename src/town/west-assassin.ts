@@ -8,19 +8,100 @@ import {
 } from "./level.ts";
 
 export const WEST_ASSASSIN_TOTAL_SLASHES = 20;
-export const WEST_ASSASSIN_TELEGRAPH_LEAD = 0.16;
+export const WEST_ASSASSIN_PARRY_WINDOW = 0.14;
+export const WEST_ASSASSIN_TRUE_FLASH_LEAD = 0.12;
+export const WEST_ASSASSIN_TELEGRAPH_LEAD = WEST_ASSASSIN_TRUE_FLASH_LEAD;
 
-/**
- * 20-slash variable-tempo cadence (seconds before each strike lands).
- * Alternates rapid flurries (0.24s) with deceptive delayed beats (0.50-0.70s).
- */
-export const WEST_ASSASSIN_TEMPO: readonly number[] = [
-  0.38, 0.30, 0.28, 0.32, // Burst 1 (1-4): swift opening
-  0.64, 0.26, 0.58, 0.26, // Burst 2 (5-8): feint pauses
-  0.25, 0.24, 0.24, 0.26, 0.50, 0.25, // Burst 3 (9-14): shadow storm + sudden brake
-  0.54, 0.25, 0.56, 0.25, // Burst 4 (15-18): staggered doubles
-  0.70, 0.34, // Burst 5 (19-20): tense breath + final cross-heart cleave
+export type WestAssassinSlashKind = "snap" | "delay" | "feint";
+
+export interface WestAssassinSlashSpec {
+  kind: WestAssassinSlashKind;
+  interval: number;
+  holdLead?: number;
+  feintLead?: number;
+  lethal?: boolean;
+}
+
+const snap = (interval: number): WestAssassinSlashSpec => ({
+  kind: "snap",
+  interval,
+});
+
+const delay = (
+  interval: number,
+  holdLead: number,
+  lethal = false,
+): WestAssassinSlashSpec => ({
+  kind: "delay",
+  interval,
+  holdLead,
+  ...(lethal ? { lethal: true } : {}),
+});
+
+const feint = (
+  interval: number,
+  feintLead: number,
+): WestAssassinSlashSpec => ({
+  kind: "feint",
+  interval,
+  feintLead,
+});
+
+const STAGE_1_OPENING: readonly WestAssassinSlashSpec[] = [
+  snap(0.36),
+  snap(0.24),
+  snap(0.20),
+  snap(0.26),
 ];
+
+const STAGE_2_POOLS: readonly (readonly WestAssassinSlashSpec[])[] = [
+  [delay(0.76, 0.54), snap(0.22), feint(0.58, 0.30), snap(0.20)],
+  [feint(0.56, 0.29), snap(0.21), delay(0.82, 0.60), delay(0.72, 0.50)],
+  [delay(0.72, 0.50), delay(0.78, 0.56), snap(0.20), feint(0.58, 0.30)],
+];
+
+const STAGE_3_POOLS: readonly (readonly WestAssassinSlashSpec[])[] = [
+  [snap(0.24), snap(0.19), snap(0.19), delay(0.74, 0.52), snap(0.21), feint(0.56, 0.29)],
+  [snap(0.22), snap(0.19), feint(0.56, 0.29), snap(0.19), snap(0.19), delay(0.78, 0.56)],
+  [feint(0.54, 0.28), snap(0.20), snap(0.19), snap(0.19), delay(0.76, 0.54), snap(0.22)],
+];
+
+const STAGE_4_POOLS: readonly (readonly WestAssassinSlashSpec[])[] = [
+  [delay(0.80, 0.58), snap(0.20), feint(0.60, 0.31), delay(0.76, 0.54)],
+  [feint(0.58, 0.30), delay(0.78, 0.56), snap(0.19), feint(0.58, 0.30)],
+  [delay(0.74, 0.52), feint(0.56, 0.29), snap(0.19), snap(0.19)],
+];
+
+const STAGE_5_FINALE: readonly WestAssassinSlashSpec[] = [
+  snap(0.24),
+  delay(0.98, 0.78, true),
+];
+
+function pickPool(
+  pools: readonly (readonly WestAssassinSlashSpec[])[],
+  rng: () => number,
+): readonly WestAssassinSlashSpec[] {
+  const raw = rng();
+  const idx = Math.max(0, Math.min(pools.length - 1, Math.floor(raw * pools.length)));
+  return pools[idx]!;
+}
+
+/** Generate a 20-slash cadence combining rapid snaps, deceptive delay holds, and feint side-swaps. */
+export function generateWestAssassinScript(
+  rng: () => number = Math.random,
+): WestAssassinSlashSpec[] {
+  return [
+    ...STAGE_1_OPENING,
+    ...pickPool(STAGE_2_POOLS, rng),
+    ...pickPool(STAGE_3_POOLS, rng),
+    ...pickPool(STAGE_4_POOLS, rng),
+    ...STAGE_5_FINALE,
+  ];
+}
+
+export const WEST_ASSASSIN_TEMPO: readonly number[] = generateWestAssassinScript(
+  () => 0,
+).map((s) => s.interval);
 
 export interface WestAssassinTrail {
   fromX: number;
@@ -38,6 +119,8 @@ export interface WestAssassinState {
   phaseAt: number;
   cooldownUntil: number;
   slashIndex: number;
+  script: WestAssassinSlashSpec[];
+  currentSpec: WestAssassinSlashSpec;
   nextStrikeAt: number;
   currentInterval: number;
   slashDir: 1 | -1;
@@ -48,6 +131,12 @@ export interface WestAssassinState {
   parryCount: number;
   hitsLanded: number;
   trails: WestAssassinTrail[];
+  holdRatio: number;
+  holdEmittedFor: number;
+  feintFlashUntil: number;
+  feintFromX: number;
+  feintEmittedFor: number;
+  baitedWhiff: boolean;
   telegraphRatio: number;
   telegraphEmittedFor: number;
   slainFlashUntil: number;
@@ -57,22 +146,42 @@ export interface WestAssassinState {
 export type WestAssassinEvent =
   | { type: "ambushStart"; x: number; y: number }
   | {
-      type: "telegraph";
+      type: "delayHold";
       slashNo: number;
       dir: 1 | -1;
       x: number;
       y: number;
-      isFeint: boolean;
+      lethal: boolean;
+    }
+  | {
+      type: "feintFlash";
+      slashNo: number;
+      fakeDir: 1 | -1;
+      x: number;
+      y: number;
+    }
+  | {
+      type: "telegraph";
+      slashNo: number;
+      kind: WestAssassinSlashKind;
+      dir: 1 | -1;
+      x: number;
+      y: number;
+      lethal: boolean;
     }
   | {
       type: "strike";
       slashNo: number;
       total: number;
+      kind: WestAssassinSlashKind;
       dir: 1 | -1;
       fromX: number;
       toX: number;
       y: number;
+      damage: number;
+      baitedWhiff: boolean;
       isFinal: boolean;
+      lethal: boolean;
     }
   | {
       type: "retreat";
@@ -85,13 +194,16 @@ export type WestAssassinEvent =
     };
 
 export function createWestAssassinState(): WestAssassinState {
+  const initialScript = generateWestAssassinScript(() => 0);
   return {
     phase: "idle",
     phaseAt: 0,
     cooldownUntil: -999,
     slashIndex: 0,
+    script: initialScript,
+    currentSpec: initialScript[0]!,
     nextStrikeAt: Infinity,
-    currentInterval: 0.38,
+    currentInterval: initialScript[0]!.interval,
     slashDir: 1,
     x: TOWN_WEST_AMBUSH_TRIGGER_X - 180,
     y: TOWN_WEST_WAKEUP_POS.y,
@@ -100,6 +212,12 @@ export function createWestAssassinState(): WestAssassinState {
     parryCount: 0,
     hitsLanded: 0,
     trails: [],
+    holdRatio: 0,
+    holdEmittedFor: -1,
+    feintFlashUntil: -999,
+    feintFromX: TOWN_WEST_AMBUSH_TRIGGER_X - 145,
+    feintEmittedFor: -1,
+    baitedWhiff: false,
     telegraphRatio: 0,
     telegraphEmittedFor: -1,
     slainFlashUntil: -999,
@@ -121,8 +239,13 @@ export function resetWestAssassin(
   s.cooldownUntil = now + cooldownSec;
   s.slashIndex = 0;
   s.nextStrikeAt = Infinity;
-  s.currentInterval = WEST_ASSASSIN_TEMPO[0];
+  s.currentInterval = s.script[0]?.interval ?? 0.36;
   s.slashDir = 1;
+  s.holdRatio = 0;
+  s.holdEmittedFor = -1;
+  s.feintFlashUntil = -999;
+  s.feintEmittedFor = -1;
+  s.baitedWhiff = false;
   s.telegraphRatio = 0;
   s.telegraphEmittedFor = -1;
 }
@@ -136,6 +259,8 @@ export function stepWestAssassin(
   plane: TownPlane,
   save: Save,
   freezeAi = false,
+  heroParryWhiffing = false,
+  rng: () => number = Math.random,
 ): WestAssassinEvent[] {
   const events: WestAssassinEvent[] = [];
   s.trails = s.trails.filter((t) => now - t.born < 0.42);
@@ -149,11 +274,14 @@ export function stepWestAssassin(
 
   if (s.phase === "idle") {
     s.telegraphRatio = 0;
+    s.holdRatio = 0;
     if (
       !freezeAi &&
       now >= s.cooldownUntil &&
       heroX <= TOWN_WEST_AMBUSH_TRIGGER_X
     ) {
+      s.script = generateWestAssassinScript(rng);
+      s.currentSpec = s.script[0]!;
       s.phase = "intro";
       s.phaseAt = now;
       s.slashIndex = 0;
@@ -165,7 +293,12 @@ export function stepWestAssassin(
       s.x = Math.max(TOWN_WEST_CLIFF_STOP_X + 36, heroX - 180);
       s.y = heroY;
       s.nextStrikeAt = Infinity;
-      s.currentInterval = WEST_ASSASSIN_TEMPO[0];
+      s.currentInterval = s.currentSpec.interval;
+      s.holdRatio = 0;
+      s.holdEmittedFor = -1;
+      s.feintFlashUntil = -999;
+      s.feintEmittedFor = -1;
+      s.baitedWhiff = false;
       s.telegraphRatio = 0;
       s.telegraphEmittedFor = -1;
       s.retreatLine = "";
@@ -185,7 +318,8 @@ export function stepWestAssassin(
       s.phase = "active";
       s.phaseAt = now;
       s.slashIndex = 0;
-      s.currentInterval = WEST_ASSASSIN_TEMPO[0];
+      s.currentSpec = s.script[0]!;
+      s.currentInterval = s.currentSpec.interval;
       s.nextStrikeAt = now + s.currentInterval;
     }
     return events;
@@ -199,14 +333,74 @@ export function stepWestAssassin(
       !Number.isFinite(s.nextStrikeAt)
     ) {
       s.telegraphRatio = 0;
+      s.holdRatio = 0;
       return events;
     }
 
+    const spec = s.script[s.slashIndex] ?? snap(0.24);
+    s.currentSpec = spec;
     const timeLeft = s.nextStrikeAt - now;
-    if (timeLeft <= WEST_ASSASSIN_TELEGRAPH_LEAD) {
+
+    // 1. Deceptive raised-blade delay hold before pure-white true flash
+    if (spec.kind === "delay") {
+      const holdLead = spec.holdLead ?? 0.54;
+      if (timeLeft <= holdLead) {
+        s.holdRatio = Math.max(
+          0.05,
+          Math.min(1, 1 - Math.max(0, timeLeft) / holdLead),
+        );
+        if (s.holdEmittedFor !== s.slashIndex) {
+          s.holdEmittedFor = s.slashIndex;
+          events.push({
+            type: "delayHold",
+            slashNo: s.slashIndex + 1,
+            dir: s.slashDir,
+            x: heroX,
+            y: heroY,
+            lethal: !!spec.lethal,
+          });
+        }
+        if (heroParryWhiffing && timeLeft > WEST_ASSASSIN_TRUE_FLASH_LEAD) {
+          s.baitedWhiff = true;
+        }
+      } else {
+        s.holdRatio = 0;
+      }
+    } else {
+      s.holdRatio = 0;
+    }
+
+    // 2. Fake crimson flash + side-swap feint before real opposite-side strike
+    if (spec.kind === "feint") {
+      const feintLead = spec.feintLead ?? 0.30;
+      if (timeLeft <= feintLead && s.feintEmittedFor !== s.slashIndex) {
+        s.feintEmittedFor = s.slashIndex;
+        s.feintFromX = heroX - s.slashDir * 145;
+        s.feintFlashUntil = now + 0.18;
+        events.push({
+          type: "feintFlash",
+          slashNo: s.slashIndex + 1,
+          fakeDir: s.slashDir,
+          x: heroX,
+          y: heroY,
+        });
+        // Swap sides immediately after the fake crimson glint
+        s.slashDir = s.slashDir === 1 ? -1 : 1;
+      }
+      if (
+        s.feintEmittedFor === s.slashIndex &&
+        heroParryWhiffing &&
+        timeLeft > WEST_ASSASSIN_TRUE_FLASH_LEAD
+      ) {
+        s.baitedWhiff = true;
+      }
+    }
+
+    // 3. Final 0.12s pure-white true glint (strictly < 0.14s parry window)
+    if (timeLeft <= WEST_ASSASSIN_TRUE_FLASH_LEAD) {
       s.telegraphRatio = Math.max(
-        0.05,
-        Math.min(1, 1 - Math.max(0, timeLeft) / WEST_ASSASSIN_TELEGRAPH_LEAD),
+        0.08,
+        Math.min(1, 1 - Math.max(0, timeLeft) / WEST_ASSASSIN_TRUE_FLASH_LEAD),
       );
       s.x = heroX - s.slashDir * 145;
       s.y = heroY;
@@ -215,10 +409,11 @@ export function stepWestAssassin(
         events.push({
           type: "telegraph",
           slashNo: s.slashIndex + 1,
+          kind: spec.kind,
           dir: s.slashDir,
           x: heroX,
           y: heroY,
-          isFeint: s.currentInterval >= 0.45,
+          lethal: !!spec.lethal,
         });
       }
     } else {
@@ -227,6 +422,7 @@ export function stepWestAssassin(
       s.y = heroY;
     }
 
+    // 4. Execute through-slash impact
     if (now >= s.nextStrikeAt) {
       const dir = s.slashDir;
       const fromX = heroX - dir * 150;
@@ -235,6 +431,10 @@ export function stepWestAssassin(
       s.y = heroY;
       s.slashIndex++;
       const isFinal = s.slashIndex >= WEST_ASSASSIN_TOTAL_SLASHES;
+      const baitedWhiff =
+        s.baitedWhiff || (heroParryWhiffing && spec.kind !== "snap");
+      const damage = spec.lethal ? 99 : baitedWhiff ? 3 : 2;
+
       s.trails.push({
         fromX,
         toX,
@@ -247,18 +447,27 @@ export function stepWestAssassin(
         type: "strike",
         slashNo: s.slashIndex,
         total: WEST_ASSASSIN_TOTAL_SLASHES,
+        kind: spec.kind,
         dir,
         fromX,
         toX,
         y: heroY,
+        damage,
+        baitedWhiff,
         isFinal,
+        lethal: !!spec.lethal,
       });
+
       s.slashDir = dir === 1 ? -1 : 1;
       s.telegraphRatio = 0;
+      s.holdRatio = 0;
+      s.baitedWhiff = false;
+
       if (s.slashIndex < WEST_ASSASSIN_TOTAL_SLASHES) {
-        const interval = WEST_ASSASSIN_TEMPO[s.slashIndex] ?? 0.3;
-        s.currentInterval = interval;
-        s.nextStrikeAt = now + interval;
+        const nextSpec = s.script[s.slashIndex] ?? snap(0.24);
+        s.currentSpec = nextSpec;
+        s.currentInterval = nextSpec.interval;
+        s.nextStrikeAt = now + nextSpec.interval;
       } else {
         s.nextStrikeAt = Infinity;
       }
@@ -268,6 +477,7 @@ export function stepWestAssassin(
 
   if (s.phase === "retreat") {
     s.telegraphRatio = 0;
+    s.holdRatio = 0;
     s.x -= 2.8;
     if (now - s.phaseAt >= 2.0) {
       resetWestAssassin(s, now, 3.0);
@@ -298,6 +508,7 @@ export function recordWestAssassinSlashResult(
   s.cooldownUntil = now + 4.5;
   s.nextStrikeAt = Infinity;
   s.telegraphRatio = 0;
+  s.holdRatio = 0;
 
   const town = ensureTownState(save);
   const firstClear = !town.westAssassinDefeated;
