@@ -1435,9 +1435,9 @@ export const ELITE_DEEP_LORE: Record<EliteKind, LoreSupplement> = {
   },
 };
 
-/** 卷二 · 4 守关者 + 晨星王女深度人物志 */
+/** 卷二 · 4 守关者 + 晨星王女 + 莫尔加 + 雾隙无影客深度人物志 */
 export const BOSS_DEEP_LORE: Record<
-  BossId | "elf-princess" | "morga",
+  BossId | "elf-princess" | "morga" | "west-assassin",
   LoreSupplement
 > = {
   "dew-crown": {
@@ -1515,6 +1515,23 @@ export const BOSS_DEEP_LORE: Record<
       source: "烬渊铸主 · 莫尔加",
     },
     extraRelated: ["chronicle:abyssal-vanguard", "chronicle:demon-scouts", "outland:b2"],
+  },
+  "west-assassin": {
+    faction: "本源大陆 · 雇主不明（？？？）",
+    chronicle: [
+      "沿着望风崖西侧断碑踏入「西维古驿断道」浓雾尽头时，镇上暖橙的音乐与市声会陡然沉寂。没有战前宣告、也没有徽章或军旗，唯有寒冽白刃劈开秋雾——来者连姓名与来历都一片空白，只知道它绝不容许闯入者再向西迈出半步。",
+      "（大概……？）有人猜测这名疯魔般的二十连穿身斩刺客，是本源大陆哪座地下暗行会收了天价酬金派驻的清道夫；也有人怀疑是西维朝堂里某位绝不想让门内异客踏入腹地的大人物暗中签下的封口死契——甚至高庭的月镜照向那段断道时，都只能映出一片被因果抹除的乱码灰雾。",
+      "若能扛过那套刻意交替快慢节拍、毫无喘息间隙的二十连变速穿身斩，这名无名客倒也格外守信：他会愕然收刀留下几句耐人寻味的含糊密语、留下一枚可强化招架蓄能与影痕追击的「无名暗契残片」，随后便悄然消散在西侧迷雾之中——至于雇主到底是谁……大概连那纸契约自己都没写明白吧。",
+    ],
+    quote: {
+      text: "……雇主只付了拦路的价钱，没说目标能接下二十连影斩。到此为止吧。",
+      source: "？？？ · 雾隙无影客（收刃残语）",
+    },
+    extraRelated: [
+      "landmark:morning-mist-town",
+      "chronicle:sivi-frontier-town",
+      "chronicle:moon-princess-serena",
+    ],
   },
 };
 

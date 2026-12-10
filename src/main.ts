@@ -278,6 +278,7 @@ import {
 } from "./moon-deer-art.ts";
 import { TownController } from "./town/controller.ts";
 import { TownArt } from "./town/art.ts";
+import type { WestAssassinEvent } from "./town/west-assassin.ts";
 import {
   acceptBounty,
   claimBounty,
@@ -967,6 +968,7 @@ function currentBgmCue(): BgmCue {
     inEncounter: scene?.inEncounter ?? false,
     outlandZone,
     townZone,
+    townAssassin: !!(scene?.started && scene.town?.isWestAssassinActive()),
     bossId: awakeBoss?.bossId,
     bossPhase: awakeBoss?.phase,
     bossEnraged:
@@ -1343,6 +1345,10 @@ function render() {
               ? scene.town?.getStealthHud()
               : null,
           townEtiquette: scene.started ? scene.town?.getEtiquetteHud(save) : null,
+          westAssassin:
+            scene.started && isInTown(scene.x)
+              ? scene.town?.getWestAssassinHud()
+              : null,
           hp: scene.hp,
           maxHp: scene.maxHp,
           energy: scene.energy,
@@ -1353,7 +1359,8 @@ function render() {
             scene.doll.state.active ||
             scene.clock < scene.stunnedUntil ||
             scene.clock < scene.frozenUntil ||
-            !!scene.skillPose,
+            !!scene.skillPose ||
+            !!scene.town?.isWestAssassinActive(),
           riposteUntil: scene.riposteUntil,
           dewShield: scene.dewShield,
           snared: scene.snared,
@@ -1489,6 +1496,7 @@ function render() {
       ".boss-hud",
       ".town-wanted-hud",
       ".town-duel-hud",
+      ".town-assassin-hud",
       ".town-suspicion-hud",
       ".town-scry-bar",
       ".encounter-hud",
@@ -2128,6 +2136,8 @@ class Journey extends Phaser.Scene {
   private moonDeerAir?: Phaser.GameObjects.Graphics;
   private wasInOutland = false;
   private lastCameraRegion = "";
+  private assassinHurtAt = -999;
+  private assassinShadowStrikeUntil = -999;
   town!: TownController;
   private elevatorCooldownUntil = -999;
   private drops: CombatDrop[] = [];
@@ -2174,6 +2184,8 @@ class Journey extends Phaser.Scene {
     this.prismMirrors = [];
     this.prismBeams = [];
     this.abyssPrisms = [];
+    this.assassinHurtAt = -999;
+    this.assassinShadowStrikeUntil = -999;
     this.snaredUntil = -999;
     this.snareBreakUntil = -999;
     this.snareStruggleAt = -999;
@@ -2468,15 +2480,20 @@ class Journey extends Phaser.Scene {
   parryAt = -999;
   /** A blow landed inside the parry window: nothing is lost, and the hero
    *  is free to answer at once. */
-  private parried() {
+  private parried(fastChain = false) {
     const now = this.clock,
       x = this.x + this.facing * 26,
       y = this.y - 34;
     const stats = this.stats;
+    const hasContractShard = save.town?.assassinContractShard === true;
     this.skills.cancel();
-    this.parryAt = this.strikeAt = now;
+    this.parryAt = fastChain ? -999 : now;
+    this.strikeAt = now;
     this.airJumps = stats.maxAirJumps;
     this.riposteUntil = now + stats.riposteWindow;
+    if (hasContractShard) {
+      this.assassinShadowStrikeUntil = now + 5.0;
+    }
     if (this.encounterMetrics) this.encounterMetrics.parries++;
     if (stats.dashResetOnKillOrParry) {
       this.dashAt = -999;
@@ -2487,7 +2504,8 @@ class Journey extends Phaser.Scene {
       this.energy +
         PARRY_ENERGY +
         stats.riposteParryEnergy +
-        (stats.synergyMirrorVolley ? 15 : 0),
+        (stats.synergyMirrorVolley ? 15 : 0) +
+        (hasContractShard ? 6 : 0),
     );
     if (stats.synergyMirrorVolley) {
       for (const dir of [-1, 1]) {
@@ -2511,9 +2529,16 @@ class Journey extends Phaser.Scene {
     this.skillArt.impact(x, y, now, this.facing, 1);
     this.skillArt.parryBurst(x, y, now, this.facing);
     this.skillArt.wave(x, y, now, 1, false);
-    this.spawnFloatText("弹反!", x, y - 34, "#fff2b2");
+    if (!fastChain) {
+      this.spawnFloatText("弹反!", x, y - 34, "#fff2b2");
+    }
     sfx.play("parry");
     if (reduced) return;
+    if (fastChain) {
+      this.hitPause = Math.max(this.hitPause, 0.042);
+      if (preferences.shake) this.cameras.main.shake(70, 0.0045);
+      return;
+    }
     this.hitPause = Math.max(this.hitPause, PARRY.feel.hitstop);
     this.slowLeft = Math.max(this.slowLeft, 0.2);
     this.skillArt.flash(now, 1);
@@ -3301,6 +3326,7 @@ class Journey extends Phaser.Scene {
     const riposteReady =
       now < this.riposteUntil || now - this.riposteSwingAt < 0.25;
     const temperBonus = !isInTown(this.x) && save.town?.pendingTemper ? 1 : 0;
+    const shardBonus = now < this.assassinShadowStrikeUntil ? 1 : 0;
     const heavyBonus =
       hit.skill === "slash3" || hit.skill === "rise2"
         ? stats.heavyBonusDamage
@@ -3365,6 +3391,7 @@ class Journey extends Phaser.Scene {
           }
           if (heavyBonus > 0) extra += heavyBonus;
           if (temperBonus > 0) extra += temperBonus;
+          if (shardBonus > 0) extra += shardBonus;
           if (extra > 0 && b.hp > 0) {
             b.hp = Math.max(0, b.hp - extra);
             b.lastDamage += extra;
@@ -3416,6 +3443,7 @@ class Journey extends Phaser.Scene {
         (pr.phase === "bound" || pr.phase === "recover" ? 1 : 0) +
         heavyBonus +
         temperBonus +
+        shardBonus +
         aerialBonus;
       if (
         riposteReady &&
@@ -3460,6 +3488,7 @@ class Journey extends Phaser.Scene {
         (isHeavyMove ? 2 : 1) +
         heavyBonus +
         temperBonus +
+        shardBonus +
         aerialBonus +
         (save.outlandSeal && !attack ? 1 : 0);
       if (
@@ -3598,6 +3627,9 @@ class Journey extends Phaser.Scene {
       }
       if (temperBonus > 0 && e.hp > 0) {
         hurtCreature(e, now, hit.facing, 10, true);
+      }
+      if (shardBonus > 0 && e.hp > 0) {
+        hurtCreature(e, now, hit.facing, 12, true);
       }
       if (save.outlandSeal && !attack && e.hp > 0) {
         hurtCreature(e, now, hit.facing, 10, true);
@@ -3743,15 +3775,17 @@ class Journey extends Phaser.Scene {
       streakBreak,
       riposteReady,
     );
+    const townBaseDmg =
+      hit.skill.startsWith("branch") ||
+      hit.skill === "rise" ||
+      hit.skill === "bloom" ||
+      hit.skill === "slash3"
+        ? 2
+        : 1;
     const townStrike = isInTown(this.x)
       ? this.town?.applyHeroAttackHit(
           prismHitBox,
-          hit.skill.startsWith("branch") ||
-            hit.skill === "rise" ||
-            hit.skill === "bloom" ||
-            hit.skill === "slash3"
-            ? 2
-            : 1,
+          townBaseDmg + shardBonus,
           hit.facing >= 0 ? 1 : -1,
           save,
           townArmorBreak,
@@ -3761,6 +3795,15 @@ class Journey extends Phaser.Scene {
       landed += townStrike.hits;
       spark(this.x + hit.facing * 42, this.y - 30);
       this.applyTownCombatEvents(townStrike.events);
+    }
+    if (landed > 0 && shardBonus > 0) {
+      this.assassinShadowStrikeUntil = -999;
+      this.spawnFloatText(
+        "✦ 暗契影痕 +1!",
+        this.x + hit.facing * 42,
+        this.y - 76,
+        "#ff7692",
+      );
     }
     if (townStrike && townStrike.cellarEvents.length > 0) {
       this.applyTownCellarEvents(townStrike.cellarEvents);
@@ -5887,7 +5930,9 @@ class Journey extends Phaser.Scene {
       this.pressed("V") &&
       now - this.healAt > 0.7
     ) {
-      if (this.hp >= this.maxHp) {
+      if (this.town?.isWestAssassinActive()) {
+        toast("杀意锁喉，此刻无法凝露回春！");
+      } else if (this.hp >= this.maxHp) {
         toast("生命已满");
       } else if (this.energy < 45) {
         if ((save.town?.portableAleFlask ?? 0) > 0 && !isInTown(this.x)) {
@@ -6818,6 +6863,9 @@ class Journey extends Phaser.Scene {
       }
       if (townTick.assistEvents.length > 0) {
         this.applyTownAssistEvents(townTick.assistEvents);
+      }
+      if (townTick.westAssassinEvents.length > 0) {
+        this.applyWestAssassinEvents(townTick.westAssassinEvents, now);
       }
     }
     this.applyEliteAuras(now);
@@ -9669,6 +9717,112 @@ class Journey extends Phaser.Scene {
     if (dirty) {
       persist();
       syncBgm(0);
+      render();
+    }
+  }
+
+  private applyWestAssassinEvents(events: WestAssassinEvent[], now: number) {
+    let dirty = false;
+    let needsRender = false;
+    for (const ev of events) {
+      if (ev.type === "ambushStart") {
+        sfx.play("thunderCharge");
+        syncBgm(0);
+        this.spawnFloatText(
+          "✦ 雾中有杀意！准备右键连弹！",
+          this.x,
+          this.y - 84,
+          "#ff6e8a",
+        );
+        toast("？？？ · 雾隙无影客现身！右键迎刃连弹二十连变速穿身斩！");
+        dirty = true;
+      } else if (ev.type === "telegraph") {
+        sfx.play("tone", ev.isFeint ? 520 : 880);
+      } else if (ev.type === "strike") {
+        const guard = this.skills.active;
+        const parried =
+          !this.doll.state.active &&
+          guard?.skill === "parry" &&
+          guard.age < PARRY_WINDOW;
+        if (parried) {
+          this.parried(true);
+          sfx.play("tone", 680 + ev.slashNo * 42);
+          const parryNum = this.town.westAssassin.parryCount + 1;
+          this.spawnFloatText(
+            ev.slashNo === ev.total && parryNum === ev.total
+              ? "✦ 完美二十连弹！"
+              : `✦ 叮！连弹 ${parryNum}/${ev.total}`,
+            this.x,
+            this.y - 82,
+            "#ffe89c",
+          );
+          const retreatEv = this.town.recordWestAssassinSlash(true, save);
+          needsRender = true;
+          if (retreatEv && retreatEv.type === "retreat") {
+            sfx.play("victory");
+            this.effects.burst(this.x, this.y - 34, now, "awaken", reduced);
+            toast(retreatEv.message);
+            dirty = true;
+          }
+        } else {
+          if (now - this.assassinHurtAt >= 0.08) {
+            this.skills.cancel();
+            this.attackAt = -999;
+            this.hp = Math.max(0, this.hp - 1);
+            this.assassinHurtAt = this.hurtAt = now;
+            this.hitDirection = ev.dir;
+            this.effects.burst(this.x, this.y - 30, now, "hurt", reduced);
+            this.skillArt.impact(this.x, this.y - 32, now, ev.dir, 1);
+            sfx.play("hurt");
+            this.spawnFloatText(
+              `✖ 穿身斩 ${ev.slashNo}/${ev.total}`,
+              this.x,
+              this.y - 78,
+              "#ff4a6a",
+            );
+            if (!reduced && preferences.shake) {
+              this.cameras.main.shake(150, 0.008);
+            }
+          }
+          if (this.hp <= 0) {
+            const slain = this.town.handleWestAssassinDefeat(save);
+            this.x = slain.x;
+            this.y = slain.y;
+            this.facing = -1;
+            this.hp = this.maxHp;
+            this.energy = 100;
+            this.vx = 0;
+            this.vy = 0;
+            this.onGround = true;
+            this.groundIndex = -1;
+            this.safe = { x: slain.x, y: slain.y };
+            this.clearTransientCombat();
+            this.chilledUntil = -999;
+            this.snaredUntil = -999;
+            this.frozenUntil = -999;
+            this.applyOutlandBounds(true);
+            persist();
+            syncBgm(0);
+            toast(slain.message);
+            render();
+            return;
+          }
+          const retreatEv = this.town.recordWestAssassinSlash(false, save);
+          needsRender = true;
+          if (retreatEv && retreatEv.type === "retreat") {
+            sfx.play("victory");
+            this.effects.burst(this.x, this.y - 34, now, "awaken", reduced);
+            toast(retreatEv.message);
+            dirty = true;
+          }
+        }
+      }
+    }
+    if (dirty) {
+      persist();
+      syncBgm(0);
+      render();
+    } else if (needsRender) {
       render();
     }
   }

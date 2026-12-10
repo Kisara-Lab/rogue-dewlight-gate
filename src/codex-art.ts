@@ -454,6 +454,12 @@ export function codexSpecimenSvg(entry: CodexEntry): string {
         <circle cx="154" cy="68" r="4" fill="#ffe6f7" />
         <line x1="72" y1="36" x2="72" y2="118" stroke="#d8b4fe" stroke-width="2.2" stroke-linecap="round" />
         <polygon points="72,24 80,36 72,48 64,36" fill="${accent}66" stroke="#ffd8f5" />`;
+    } else if (entry.artKey === "west-assassin") {
+      body = `<path d="M88 112L104 42L124 46L138 112Z" fill="#0d0a14" stroke="${accent}" stroke-width="1.8" />
+        <ellipse cx="112" cy="36" rx="11" ry="14" fill="#dde2ec" stroke="${accent}" stroke-width="1.6" />
+        <rect x="106" y="34" width="12" height="3.2" rx="1" fill="#ff2e58" />
+        <path d="M48 92L172 44" stroke="#ff3b60" stroke-width="3.2" stroke-linecap="round" />
+        <path d="M56 102L164 58M62 72L146 38" stroke="#ffe49e" stroke-width="1.2" stroke-dasharray="5 4" />`;
     } else {
       body = `<circle cx="110" cy="74" r="38" fill="${accent}1c" stroke="${accent}" stroke-width="2" />
         <polygon points="110,28 124,62 158,74 124,86 110,120 96,86 62,74 96,62" fill="${accent}26" stroke="${accent}" stroke-width="1.4" />`;

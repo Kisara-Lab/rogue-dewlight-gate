@@ -12,13 +12,13 @@ import { BOSS_ORDER, gateOpenForSave } from "../src/content/bosses.ts";
 import { fresh } from "../src/state.ts";
 import { TOWN_DISCOVERY_KEYS } from "../src/town/level.ts";
 
-test("晨露博物志生成 7 大卷宗共 123 篇独立词条且关联索引零断链", () => {
+test("晨露博物志生成 7 大卷宗共 124 篇独立词条且关联索引零断链", () => {
   assert.equal(CODEX_CATEGORIES.length, 7);
   const entries = buildCodexEntries(fresh(), { started: true });
-  assert.equal(entries.length, 123);
+  assert.equal(entries.length, 124);
 
   const ids = new Set(entries.map((e) => e.id));
-  assert.equal(ids.size, 123);
+  assert.equal(ids.size, 124);
 
   const counts = Object.fromEntries(
     CODEX_CATEGORIES.map((c) => [
@@ -28,7 +28,7 @@ test("晨露博物志生成 7 大卷宗共 123 篇独立词条且关联索引零
   );
   assert.deepEqual(counts, {
     creatures: 6,
-    bosses: 29,
+    bosses: 30,
     boons: 18,
     skills: 10,
     world: 15,
@@ -55,6 +55,19 @@ test("晨露博物志生成 7 大卷宗共 123 篇独立词条且关联索引零
   const princessEntry = entries.find((e) => e.id === "boss:elf-princess");
   assert.ok(princessEntry);
   assert.equal(princessEntry.unlocked, false);
+
+  const assassinEntry = entries.find((e) => e.id === "boss:west-assassin");
+  assert.ok(assassinEntry);
+  assert.equal(assassinEntry.unlocked, false);
+
+  const assassinSave = fresh();
+  assassinSave.town!.westAssassinEncounters = 1;
+  assassinSave.town!.westAssassinDefeated = true;
+  const assassinUnlocked = buildCodexEntries(assassinSave, { started: true }).find(
+    (e) => e.id === "boss:west-assassin",
+  );
+  assert.equal(assassinUnlocked?.unlocked, true);
+  assert.equal(assassinUnlocked?.owned, true);
 
   const defeatedSave = fresh();
   defeatedSave.bestiary["boss:elf-princess"] = 1;
@@ -342,6 +355,11 @@ test("全书 87 篇词条具备独立世界观考据、阵营归属与典籍引�
   assert.ok(treasureHits.some((e) => e.id === "chronicle:elven-sovereign"));
   assert.ok(treasureHits.some((e) => e.id === "chronicle:morning-star-etiquette"));
   assert.ok(treasureHits.some((e) => e.id === "boss:elf-princess"));
+
+  const assassinHits = filterCodexEntries(entries, { query: "雾隙无影客" });
+  assert.ok(assassinHits.some((e) => e.id === "boss:west-assassin"));
+  const shardHits = filterCodexEntries(entries, { query: "暗契" });
+  assert.ok(shardHits.some((e) => e.id === "boss:west-assassin"));
 
   const gardenerHits = filterCodexEntries(entries, { query: "旧园丁" });
   assert.ok(gardenerHits.some((e) => e.id === "chronicle:old-gardener"));

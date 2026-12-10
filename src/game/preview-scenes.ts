@@ -2237,6 +2237,31 @@ export function applyPreviewScene(
     ops.renderHud();
     return true;
   }
+  if (preview === "town-west-assassin") {
+    ops.startFresh();
+    target.freezePreviewAi = false;
+    target.training = false;
+    target.guideEnabled = false;
+    ops.clearToast();
+    const placed = ops.enterTownPreview?.("west-assassin", {});
+    if (placed) {
+      target.x = placed.x;
+      target.y = placed.y;
+      target.facing = placed.facing;
+    }
+    target.onGround = true;
+    target.vx = 0;
+    target.vy = 0;
+    target.region = 0;
+    target.safe = { x: target.x, y: target.y };
+    target.enemies = [];
+    target.bosses = [];
+    ops.syncGuardianArts(0);
+    ops.suppressRoomBanner?.();
+    ops.resetFraming();
+    ops.renderHud();
+    return true;
+  }
   if (preview === "town") {
     ops.startFresh();
     target.freezePreviewAi = true;

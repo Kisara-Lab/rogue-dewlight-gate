@@ -1,7 +1,10 @@
 import type { CivicActorKind } from "../content/civic-registry.ts";
 import { type Platform, samplePlatformHeight } from "../level.ts";
 
-export const TOWN_MIN_X = -5600;
+export const TOWN_MIN_X = -6700;
+export const TOWN_WEST_AMBUSH_TRIGGER_X = -6150;
+export const TOWN_WEST_CLIFF_STOP_X = -6620;
+export const TOWN_WEST_WAKEUP_POS = { x: -5440, y: 1220 } as const;
 export const TOWN_MAX_X = 0;
 export const TOWN_BRIDGE_R = 200;
 
@@ -23,7 +26,8 @@ export type TownDistrictId =
   | "outpost-market"
   | "tavern-quarter"
   | "manor-plaza"
-  | "windwatch-cliff";
+  | "windwatch-cliff"
+  | "west-broken-road";
 
 export type TownPlatformKind =
   | "cobble"
@@ -120,13 +124,21 @@ export const TOWN_DISTRICTS: readonly TownDistrictInfo[] = [
     id: "windwatch-cliff",
     name: "望风崖 · 王室马车停靠区",
     subtitle: "远眺西维大公路与浮空群岛",
-    minX: TOWN_MIN_X,
+    minX: -5600,
     maxX: -4600,
+  },
+  {
+    id: "west-broken-road",
+    name: "西维古驿断道 · 雾线尽头",
+    subtitle: "断碑残车与不知来处的杀意",
+    minX: TOWN_MIN_X,
+    maxX: -5600,
   },
 ] as const;
 
 export const TOWN_PLATFORMS: readonly TownPlatform[] = [
-  // ---- Exterior ground spine (smooth endpoint elevation join: 1220 -> 1260 -> 1100) ----
+  // ---- Exterior ground spine (smooth endpoint elevation join: 1220 -> 1220 -> 1260 -> 1100) ----
+  { x: -6700, y: TOWN_CLIFF_Y, w: 1100, room: -1, plane: "exterior", kind: "cliff-grass" },
   { x: -5600, y: TOWN_CLIFF_Y, w: 350, room: -1, plane: "exterior", kind: "cliff-grass" },
   {
     x: -5250,
@@ -384,6 +396,15 @@ export const TOWN_LANDMARKS: readonly TownLandmark[] = [
     kind: "cliff",
   },
   {
+    id: "west-sheared-stele",
+    title: "断截旧界碑",
+    note: "半截青石界碑被人一刀斜削如镜，残刻隐约可辨：「前路非驿，雾深莫行——若见黑影掠枫，趁早回身。」",
+    x: -5860,
+    y: TOWN_CLIFF_Y,
+    plane: "exterior",
+    kind: "stele",
+  },
+  {
     id: "sewer-blackmarket",
     title: "酒窖暗渠黑市栈台",
     note: "黑袍掮客将走私酒桶码在潮湿木排上：「上面官兵盘查紧时，从东坡排洪口或这儿走水路最稳妥。」",
@@ -615,7 +636,7 @@ export function townBoundsForPlane(
     return { minX: -4096, maxX: -824, floorY: TOWN_FLOOR_LIMIT_Y };
   }
   return {
-    minX: TOWN_MIN_X + 42,
+    minX: TOWN_WEST_CLIFF_STOP_X,
     maxX: gateOpened ? 36000 - 40 : 190,
     floorY: TOWN_FLOOR_LIMIT_Y,
   };
