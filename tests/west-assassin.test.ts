@@ -15,9 +15,12 @@ import {
   townDistrictAt,
 } from "../src/town/level.ts";
 import {
+  WEST_ASSASSIN_PARRY_WINDOW,
   WEST_ASSASSIN_TEMPO,
   WEST_ASSASSIN_TOTAL_SLASHES,
+  WEST_ASSASSIN_TRUE_FLASH_LEAD,
   createWestAssassinState,
+  generateWestAssassinScript,
   isWestAssassinActive,
   recordWestAssassinSlashResult,
   resolveWestAssassinHeroSlain,
@@ -99,10 +102,7 @@ test("雾隙无影客二十连变速穿身斩完整跑通、全格挡获无名�
   }
 
   assert.equal(dirs.length, 20);
-  // Strictly alternating slash directions
-  for (let i = 1; i < dirs.length; i++) {
-    assert.equal(dirs[i], -dirs[i - 1]!);
-  }
+  assert.ok(dirs.includes(1) && dirs.includes(-1), "slashes strike from both flanks");
   assert.ok(retreatEv && retreatEv.type === "retreat");
   assert.equal(retreatEv.firstClear, true);
   assert.equal(retreatEv.perfect, true);
@@ -135,6 +135,102 @@ test("雾隙无影客二十连变速穿身斩完整跑通、全格挡获无名�
   assert.equal(secondRetreat.firstClear, false);
   assert.equal(secondRetreat.coinsGranted, 0);
   assert.equal(save.beadCoins, 30);
+});
+
+test("宫崎式快慢刀：动态变招池、延迟红线与虚晃假闪时序及看破空挥 -3 / 绝命 -99", () => {
+  assert.equal(WEST_ASSASSIN_PARRY_WINDOW, 0.14);
+  assert.ok(WEST_ASSASSIN_TRUE_FLASH_LEAD < WEST_ASSASSIN_PARRY_WINDOW);
+
+  const s0 = generateWestAssassinScript(() => 0.05);
+  const s1 = generateWestAssassinScript(() => 0.95);
+  assert.equal(s0.length, 20);
+  assert.equal(s1.length, 20);
+  assert.notDeepEqual(s0, s1);
+  for (const script of [s0, s1]) {
+    assert.ok(script.some((x) => x.kind === "snap" && x.interval <= 0.2));
+    assert.ok(script.some((x) => x.kind === "delay" && (x.holdLead ?? 0) >= 0.5));
+    assert.ok(script.some((x) => x.kind === "feint" && (x.feintLead ?? 0) >= 0.28));
+    const finalSpec = script[19]!;
+    assert.equal(finalSpec.kind, "delay");
+    assert.equal(finalSpec.lethal, true);
+    assert.ok((finalSpec.holdLead ?? 0) >= 0.75);
+  }
+
+  // Run fixed rng=0 script and simulate whiffing during every delay/feint hold
+  const save = fresh();
+  const s = createWestAssassinState();
+  stepWestAssassin(
+    s,
+    0.016,
+    1.0,
+    TOWN_WEST_AMBUSH_TRIGGER_X - 20,
+    TOWN_CLIFF_Y,
+    "exterior",
+    save,
+    false,
+    false,
+    () => 0,
+  );
+  let now = 1.65;
+  stepWestAssassin(s, 0.016, now, -6220, TOWN_CLIFF_Y, "exterior", save, false, false, () => 0);
+
+  let delayHoldSeen = false;
+  let feintSwapped = false;
+  let pendingFakeDir: 1 | -1 | null = null;
+  const strikes: { slashNo: number; kind: string; damage: number; baitedWhiff: boolean; lethal: boolean }[] = [];
+
+  while (s.slashIndex < WEST_ASSASSIN_TOTAL_SLASHES) {
+    now += 0.02;
+    // Whiff early while inside delay hold or right after feint fake flash (before 0.12s true flash)
+    const inTrap = s.holdRatio > 0.1 || s.feintEmittedFor === s.slashIndex;
+    const evs = stepWestAssassin(
+      s,
+      0.02,
+      now,
+      -6220,
+      TOWN_CLIFF_Y,
+      "exterior",
+      save,
+      false,
+      inTrap,
+      () => 0,
+    );
+    for (const ev of evs) {
+      if (ev.type === "delayHold") {
+        delayHoldSeen = true;
+      } else if (ev.type === "feintFlash") {
+        pendingFakeDir = ev.fakeDir;
+      } else if (ev.type === "telegraph" && pendingFakeDir !== null) {
+        assert.equal(ev.dir, -pendingFakeDir, "feint must swap sides before true flash");
+        feintSwapped = true;
+        pendingFakeDir = null;
+      } else if (ev.type === "strike") {
+        strikes.push({
+          slashNo: ev.slashNo,
+          kind: ev.kind,
+          damage: ev.damage,
+          baitedWhiff: ev.baitedWhiff,
+          lethal: ev.lethal,
+        });
+        recordWestAssassinSlashResult(s, false, now, save);
+      }
+    }
+  }
+
+  assert.equal(delayHoldSeen, true);
+  assert.equal(feintSwapped, true);
+  assert.equal(strikes.length, 20);
+  const firstSnap = strikes.find((x) => x.kind === "snap")!;
+  assert.equal(firstSnap.damage, 2);
+  const baitedDelay = strikes.find((x) => x.kind === "delay" && !x.lethal)!;
+  assert.equal(baitedDelay.baitedWhiff, true);
+  assert.equal(baitedDelay.damage, 3);
+  const baitedFeint = strikes.find((x) => x.kind === "feint")!;
+  assert.equal(baitedFeint.baitedWhiff, true);
+  assert.equal(baitedFeint.damage, 3);
+  const lastStrike = strikes[19]!;
+  assert.equal(lastStrike.lethal, true);
+  assert.equal(lastStrike.damage, 99);
 });
 
 test("被无名刺客斩杀在望风崖惊醒、零扣币不涨通缉，且存档序列化兼容", () => {
