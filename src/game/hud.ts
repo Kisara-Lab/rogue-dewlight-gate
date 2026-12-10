@@ -527,7 +527,17 @@ export function buildHudMarkup(input: HudRenderInput): {
                 return `<span class="princess-slot-pill${chanting}" style="--slot-accent:${elMeta.color}">${slotTitle} · ${tag}·${elMeta.name}</span>`;
               })
               .join("");
-            return `<aside class="boss-hud" aria-label="晨星王女状态"><div class="boss-bars"><div class="boss-bar princess ${p.phase2 ? "phase2" : ""} ${p.hp <= 0 ? "down" : ""}"><div class="boss-meta"><strong>${p.name}${p.phase2 ? '<em class="rage-tag princess-tag">晨星觉醒</em>' : ""}${p.phase === "chant" ? '<em class="chant-tag">双重咏唱 · 重击可断</em>' : ""}</strong>${shields}<span>${p.hp} / ${p.maxHp}</span></div><div class="boss-hp"><u class="boss-trail" style="width:${trailPct}%"></u><i style="width:${pct}%"></i><b class="boss-half" title="半血二阶段线"></b></div><div class="princess-slots">${slotHtml}</div></div></div></aside>`;
+            const challengeTag =
+              p.difficulty === "challenge"
+                ? '<em class="rage-tag" style="background:rgba(194,146,255,.28);border-color:#c292ff;color:#efd6ff">星冠战术</em>'
+                : "";
+            const chantTag =
+              p.phase === "chant"
+                ? p.difficulty === "challenge" && p.shieldLayers > 0
+                  ? '<em class="chant-tag">双重咏唱 · 盾护稳咏（破盾/T可断）</em>'
+                  : '<em class="chant-tag">双重咏唱 · 重击可断</em>'
+                : "";
+            return `<aside class="boss-hud" aria-label="晨星王女状态"><div class="boss-bars"><div class="boss-bar princess ${p.phase2 ? "phase2" : ""} ${p.hp <= 0 ? "down" : ""}"><div class="boss-meta"><strong>${p.name}${challengeTag}${p.phase2 ? '<em class="rage-tag princess-tag">晨星觉醒</em>' : ""}${chantTag}</strong>${shields}<span>${p.hp} / ${p.maxHp}</span></div><div class="boss-hp"><u class="boss-trail" style="width:${trailPct}%"></u><i style="width:${pct}%"></i><b class="boss-half" title="半血二阶段线"></b></div><div class="princess-slots">${slotHtml}</div></div></div></aside>`;
           })()
         : "";
   const inOut = isInOutland(scene?.x ?? 0);

@@ -72,6 +72,7 @@ export interface PreviewSceneOps {
   spawnPrincessPreview?: (
     mode: "dialog" | "combat",
     pose?: string | null,
+    difficulty?: Difficulty | null,
   ) => void;
   unlockStoneZero: () => void;
   unlockOutlandGate?: () => void;
@@ -1880,9 +1881,20 @@ export function applyPreviewScene(
       typeof window !== "undefined"
         ? new URLSearchParams(window.location.search).get("pose")
         : null;
+    const diffParam =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("difficulty")
+        : null;
+    const previewDifficulty: Difficulty | null =
+      diffParam === "challenge"
+        ? "challenge"
+        : diffParam === "normal"
+          ? "normal"
+          : null;
     ops.spawnPrincessPreview?.(
       preview === "elf-princess-dialog" ? "dialog" : "combat",
       pose,
+      previewDifficulty,
     );
     ops.resetFraming();
     ops.renderHud();
