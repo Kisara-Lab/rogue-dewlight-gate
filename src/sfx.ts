@@ -76,7 +76,7 @@ export class SfxEngine {
     if (typeof AudioContext === "undefined") return undefined;
     try {
       this.ctx ??= new AudioContext();
-      void this.ctx.resume();
+      void this.ctx.resume().catch(() => {});
       return this.ctx;
     } catch {
       return undefined;

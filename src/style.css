@@ -617,10 +617,12 @@ kbd {
   pointer-events: auto;
 }
 #ui[data-mode="pause"] .panel {
-  height: 84vh;
+  max-height: 84vh;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow-y: auto;
+  scrollbar-color: #92aa83 transparent;
+  scrollbar-width: thin;
 }
 #ui[data-mode="pause"] .panel > .eyebrow,
 #ui[data-mode="pause"] .panel > h2,
@@ -634,8 +636,9 @@ kbd {
 }
 #ui[data-mode="pause"] .page-content {
   overflow-y: auto;
-  min-height: 0;
-  flex: 1;
+  min-height: min(260px, 38vh);
+  max-height: 46vh;
+  flex: 1 0 auto;
   padding-right: 8px;
   scrollbar-color: #92aa83 transparent;
   scrollbar-width: thin;
