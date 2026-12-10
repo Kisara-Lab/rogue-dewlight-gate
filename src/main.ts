@@ -312,7 +312,11 @@ import {
   buildTownNpcDialogue,
   pickTownRumor,
 } from "./town/dialogue.ts";
-import type { TownCombatEvent, TownWantedLevel } from "./town/wanted.ts";
+import {
+  townGroundYAt,
+  type TownCombatEvent,
+  type TownWantedLevel,
+} from "./town/wanted.ts";
 import {
   townNpcPortraitSvg,
   type TownPortraitKind,
@@ -6594,21 +6598,30 @@ class Journey extends Phaser.Scene {
         }
       }
     }
-    if (
-      isInTown(this.x) &&
-      this.town?.plane === "exterior" &&
-      save.town?.manholeOpened &&
-      this.x >= -3386 &&
-      this.x <= -3314 &&
-      this.y > TOWN_STREET_Y + 42
-    ) {
-      this.town.plane = "sewer";
-      save.town = { ...(save.town ?? defaultTownSave()), plane: "sewer" };
-      this.applyOutlandBounds(true);
-      sfx.play("gateCreak");
-      toast("纵身跃入开启的巷口井洞 · 落入排水暗渠！");
-      persist();
-      render();
+    if (isInTown(this.x) && this.town?.plane === "exterior") {
+      const surfaceY = townGroundYAt(this.x);
+      if (this.y > surfaceY + 12) {
+        if (
+          save.town?.manholeOpened &&
+          this.x >= -3440 &&
+          this.x <= -3260
+        ) {
+          this.x = -3350;
+          this.vx *= 0.25;
+          this.y = Math.max(this.y, TOWN_STREET_Y + 18);
+          this.town.plane = "sewer";
+          save.town = { ...(save.town ?? defaultTownSave()), plane: "sewer" };
+          this.applyOutlandBounds(true);
+          sfx.play("gateCreak");
+          toast("纵身跃入开启的巷口井洞 · 落入排水暗渠！");
+          persist();
+          render();
+        } else {
+          this.y = surfaceY;
+          this.vy = 0;
+          this.onGround = true;
+        }
+      }
     }
     if (inOutNow) {
       for (const slab of outlandDividerSlabs) {

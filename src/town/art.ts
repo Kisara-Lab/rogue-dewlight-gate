@@ -1043,10 +1043,20 @@ export class TownArt {
       air.strokeCircle(100, 990, 26 + (4.5 - (wanted.gateSlammedUntil - timeSec)) * 18);
     }
     if (plane === "exterior" && manholeOpened) {
-      air.fillStyle(0x090d12, 0.92);
-      air.fillRect(-3378, TOWN_STREET_Y - 2, 56, 12);
+      // Masonry vertical shaft mouth with iron ladder rungs and kicked-aside cast cover
+      air.fillStyle(0x0b1016, 0.94);
+      air.fillRect(-3384, TOWN_STREET_Y - 2, 68, 76);
+      air.fillStyle(0x16202a, 0.92);
+      air.fillRect(-3388, TOWN_STREET_Y - 3, 6, 76);
+      air.fillRect(-3318, TOWN_STREET_Y - 3, 6, 76);
+      air.lineStyle(2, 0x8994a3, 0.8);
+      for (let rungY = TOWN_STREET_Y + 12; rungY <= TOWN_STREET_Y + 64; rungY += 16) {
+        air.lineBetween(-3372, rungY, -3328, rungY);
+      }
+      air.lineStyle(2, 0x9aa4b2, 0.9);
+      air.lineBetween(-3386, TOWN_STREET_Y, -3314, TOWN_STREET_Y);
       air.fillStyle(0x7c8694, 1);
-      air.fillRect(-3404, TOWN_STREET_Y - 8, 28, 6);
+      air.fillRect(-3418, TOWN_STREET_Y - 8, 30, 6);
     }
     if ((plane === "sewer" || plane === "manor") && sewerGrateOpened) {
       air.fillStyle(0x0c141c, 0.95);
