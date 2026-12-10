@@ -23,7 +23,7 @@ import {
 import { CREATURES, CREATURE_KINDS } from "../content/creatures.ts";
 import { ELITES, ELITE_KINDS } from "../content/elites.ts";
 import { SKILLS, type SkillId } from "../content/skills.ts";
-import { ROOM_WIDTH, encounters, rooms, stones } from "../level.ts";
+import { GROUND_Y, ROOM_WIDTH, encounters, rooms, stones } from "../level.ts";
 import {
   OUTLAND_ORIGIN_X,
   OUTLAND_WIDTH,
@@ -68,6 +68,21 @@ export const escapeHtml = (s: string) =>
   );
 
 export { gateOpenForSave, gateRequiredBoss };
+
+/** Resolve human-readable continue location label across town, sanctuary rooms, and abyssal outland. */
+export function continueLocationName(stored: Save): string {
+  const posX =
+    stored.position?.x ??
+    (stored.checkpoint ? stones[stored.checkpoint - 1].x : 130);
+  const posY = stored.position?.y ?? GROUND_Y;
+  if (isInTown(posX)) {
+    return `晨雾驿镇 · ${townDistrictAt(posX).name}`;
+  }
+  if (isInOutland(posX)) {
+    return `极渊外域 · ${posY >= 1520 ? "极渊铸心殿" : "渊铁前哨"}`;
+  }
+  return rooms[Math.max(0, Math.min(5, Math.floor(posX / ROOM_WIDTH)))].name;
+}
 
 export function mapIllustration(index: number) {
   const region = Math.floor(index / 2);
@@ -173,6 +188,7 @@ export interface HudSceneSnapshot {
   clock: number;
   dashAt: number;
   healAt: number;
+  healBlocked?: boolean;
   riposteUntil: number;
   dewShield: number;
   snared: boolean;
@@ -255,6 +271,7 @@ export interface HudRenderInput {
   save: Save;
   stored: Save | null;
   storageOK: boolean;
+  saveCorrupted?: boolean;
   selectedDifficulty: Difficulty;
   preferences: { shake: boolean; contrast: boolean };
   muted: boolean;
@@ -320,7 +337,7 @@ export function buildHudMarkup(input: HudRenderInput): {
 
   let panel = "";
   if (mode === "title") {
-    panel = `${titleCrestSvg()}<div class="eyebrow">A SMALL ADVENTURE · 01</div><h1>晨露之门</h1><p>在世界醒来之前，借一束光出发。<br>穿过四幕战斗庭院，击败守关者，让晨光重回门后。</p><div class="actions"><button class="btn primary" data-action="new">开启旅程 →</button>${stored ? '<button class="btn" data-action="continue">继续旅程</button>' : ""}<button class="btn" data-action="codex">晨露博物志</button><button class="btn" data-action="help">操作说明</button></div>${stored ? `<p class="continue-summary">继续位置：${rooms[Math.max(0, Math.min(5, Math.floor((stored.position?.x ?? (stored.checkpoint ? stones[stored.checkpoint - 1].x : 130)) / ROOM_WIDTH)))].name} · ${stored.clearedBosses?.length ?? 0}/4 守关者 · ${formatTime(stored.elapsed)}</p>` : ""}<div class="title-now-playing">${musicBarsMarkup()}<span>曲目 · ${BGM_TRACKS[input.bgmCue.track].title}</span></div><p class="smallwarn">请使用电脑键盘游玩，推荐窗口宽度 1024 像素以上。</p>`;
+    panel = `${titleCrestSvg()}<div class="eyebrow">A SMALL ADVENTURE · 01</div><h1>晨露之门</h1><p>在世界醒来之前，借一束光出发。<br>穿过四幕战斗庭院，击败守关者，让晨光重回门后。</p><div class="actions"><button class="btn primary" data-action="new">开启旅程 →</button>${stored ? '<button class="btn" data-action="continue">继续旅程</button>' : ""}<button class="btn" data-action="codex">晨露博物志</button><button class="btn" data-action="help">操作说明</button></div>${stored ? `<p class="continue-summary">继续位置：${continueLocationName(stored)} · ${stored.clearedBosses?.length ?? 0}/4 守关者 · ${formatTime(stored.elapsed)}</p>` : input.saveCorrupted ? `<p class="smallwarn">检测到损坏的本地存档，未能自动读取；开启新旅程将创建新的进度。</p>` : ""}<div class="title-now-playing">${musicBarsMarkup()}<span>曲目 · ${BGM_TRACKS[input.bgmCue.track].title}</span></div><p class="smallwarn">请使用电脑键盘游玩，推荐窗口宽度 1024 像素以上。</p>`;
   }
 
   if (mode === "pause" && scene) {
@@ -367,7 +384,7 @@ export function buildHudMarkup(input: HudRenderInput): {
     const canWarp = scene.started && !scene.arena && !scene.inEncounter;
     const content =
       tab === "旅程"
-        ? `<div class="current-quest"><small>当前目标</small><h3>${escapeHtml(scene.guideObjective.title)}</h3><p>${escapeHtml(scene.guideObjective.detail)} · ${escapeHtml(scene.nextGuideStep.action)}</p><small>光箭头指向下一处落脚点；H 可显示或收起。点击路线图中已解锁的花园可快速传送，或随时重战已击败的守关者。</small></div>${journeyMapHtml(save, scene.x, canWarp)}${trialCardHtml(roomIdx, save.trials)}<p>主线不再要求点灯或唤醒石碑：击败每一幕的守关者，下一道门才会打开。棱镜、石碑和风语玻璃签会直接强化你的光能与生命上限。</p><div class="cards">${BOSS_ORDER.map((id, i) => `<div class="card"><div class="eyebrow">ACT 0${i + 1} / ${bossCleared(id) ? "CLEARED" : "WAITING"}</div><h3>${BOSSES[id].name}</h3><p>${["露水门廊 · 第一幕", "碎镜长桥 · 第二幕", "风铃树冠 · 第三幕", "彼此生长的花庭 · 终幕"][i]}</p><strong>${bossCleared(id) ? "✧ 已击败" : "◇ 守关中"}</strong>${bossCleared(id) ? `<button class="btn rematch-btn" data-rematch="${id}">再次挑战</button>` : ""}</div>`).join("")}</div><p>旅程时间 ${formatTime(save.elapsed)} · 守关者 ${save.clearedBosses.length}/4 · 祝福 ${save.boons.length}/12 · 羁绊 ${unlockedSyn.length}/6</p>`
+        ? `<div class="current-quest"><small>当前目标</small><h3>${escapeHtml(scene.guideObjective.title)}</h3><p>${escapeHtml(scene.guideObjective.detail)} · ${escapeHtml(scene.nextGuideStep.action)}</p><small>光箭头指向下一处落脚点；H 可显示或收起。点击路线图中已解锁的花园可快速传送，或随时重战已击败的守关者。</small></div>${journeyMapHtml(save, scene.x, canWarp)}${trialCardHtml(roomIdx, save.trials)}<p>主线不再要求点灯或唤醒石碑：击败每一幕的守关者，下一道门才会打开。石碑负责存档与满状态休整，点亮棱镜可回血并永久加速光能恢复；集齐 3 枚风语玻璃签、选取「晨露生机」祝福，或取得「极渊锻印」「西维北境星徽」均可提升生命上限。</p><div class="cards">${BOSS_ORDER.map((id, i) => `<div class="card"><div class="eyebrow">ACT 0${i + 1} / ${bossCleared(id) ? "CLEARED" : "WAITING"}</div><h3>${BOSSES[id].name}</h3><p>${["露水门廊 · 第一幕", "碎镜长桥 · 第二幕", "风铃树冠 · 第三幕", "彼此生长的花庭 · 终幕"][i]}</p><strong>${bossCleared(id) ? "✧ 已击败" : "◇ 守关中"}</strong>${bossCleared(id) ? `<button class="btn rematch-btn" data-rematch="${id}">再次挑战</button>` : ""}</div>`).join("")}</div><p>旅程时间 ${formatTime(save.elapsed)} · 守关者 ${save.clearedBosses.length}/4 · 祝福 ${save.boons.length}/12 · 羁绊 ${unlockedSyn.length}/6</p>`
         : tab === "图鉴"
           ? bestiaryContent
           : tab === "日志"
@@ -560,7 +577,7 @@ export function buildHudMarkup(input: HudRenderInput): {
             const markers = outlandEncounters
               .map(
                 (e) =>
-                  `<i class="rail-enc ${scene.encounterCleared.has(e.id) ? "done" : ""}" style="left:${outPct(e.x)}%" title="极渊战场"></i>`,
+                  `<i class="rail-enc ${scene.encounterCleared.has(e.id) || Boolean(save.bestGrades[e.id]) ? "done" : ""}" style="left:${outPct(e.x)}%" title="极渊战场"></i>`,
               )
               .join("");
             return `<div class="progress-rail" aria-hidden="true">${markers}<b class="rail-hero" style="left:${outPct(scene.x)}%"></b></div>`;
@@ -573,7 +590,7 @@ export function buildHudMarkup(input: HudRenderInput): {
               .filter((e) => e.room === curRoom)
               .map(
                 (e) =>
-                  `<i class="rail-enc ${scene.encounterCleared.has(e.id) ? "done" : ""}" style="left:${pct(e.x)}%" title="战斗庭院"></i>`,
+                  `<i class="rail-enc ${scene.encounterCleared.has(e.id) || Boolean(save.bestGrades[e.id]) ? "done" : ""}" style="left:${pct(e.x)}%" title="战斗庭院"></i>`,
               ),
             ...BOSS_ORDER.filter((id) => BOSSES[id].room === curRoom).map(
               (id) =>
@@ -604,15 +621,24 @@ export function buildHudMarkup(input: HudRenderInput): {
         const healCd = 0.7;
         const healLeft = Math.max(0, healCd - (scene.clock - scene.healAt));
         const healFull = hp >= maxHp;
-        const healReady = !healFull && energy >= 45 && healLeft <= 0;
+        const hasFlask = !inTown && (te?.portableAleFlask ?? 0) > 0;
+        const healReady =
+          !healFull &&
+          !scene.healBlocked &&
+          healLeft <= 0 &&
+          (energy >= 45 || hasFlask);
         const healUrgent = healReady && hp <= 2;
         const healStatus = healFull
           ? "生命已满"
-          : healLeft > 0
-            ? `${healLeft.toFixed(1)} 秒`
-            : energy < 45
-              ? "45 光 · 不足"
-              : "45 光 · 回 1 心";
+          : scene.healBlocked
+            ? "受控中"
+            : healLeft > 0
+              ? `${healLeft.toFixed(1)} 秒`
+              : energy >= 45
+                ? "45 光 · 回 1 心"
+                : hasFlask
+                  ? "麦酒壶 · 回 1 心"
+                  : "45 光 · 不足";
         const healSlot = `<div class="skill-slot heal-slot ${healReady ? "ready" : "unavailable"} ${healUrgent ? "urgent" : ""}" data-skill="heal"><kbd>V</kbd><strong>凝露回春</strong><small>${healStatus}</small><i style="--cool:${(100 * healLeft) / Math.max(0.1, healCd)}%"></i></div>`;
         return `<aside class="skillbar" aria-label="剑舞技能">${scene.skillSlots
           .map(
@@ -627,8 +653,8 @@ export function buildHudMarkup(input: HudRenderInput): {
     panel += `<section class="skill-guide"><h3>剑舞连携 · Q → E → R · V 回血</h3><p>Q ${SKILLS.branch.name}：突进斩。E ${SKILLS.rise.name}：上挑升空，每次离地一次。R ${SKILLS.bloom.name}：仅空中三段剑舞。V 凝露回春：消耗 45 光能回复 1 点生命。按键会被记住并在可用时放出；命中后可立刻接下一招、冲刺或跳跃。</p><p>敌人不会因技能被自动锁定；每次施放保留当前朝向。庭院的训练光影可以反复练习，不提供资源奖励。</p><button class="btn" data-action="training">${scene?.training ? "跳过" : "重开"}训练光影</button></section>`;
   }
 
-  const difficultyLocked = !!scene?.arena;
-  const difficultySettings = `<label>守卫难度 <select id="difficulty" aria-label="守卫难度" ${difficultyLocked ? "disabled" : ""}><option value="normal" ${(scene?.started ? save.difficulty : input.selectedDifficulty) !== "challenge" ? "selected" : ""}>普通 · 标准</option><option value="challenge" ${(scene?.started ? save.difficulty : input.selectedDifficulty) === "challenge" ? "selected" : ""}>挑战 · 高压</option></select></label>${difficultyLocked ? "<small>战斗中不可切换。先回到检查点，再选择难度。</small>" : ""}`;
+  const difficultyLocked = !!(scene?.arena || scene?.inEncounter);
+  const difficultySettings = `<label>守卫难度 <select id="difficulty" aria-label="守卫难度" ${difficultyLocked ? "disabled" : ""}><option value="normal" ${(scene?.started ? save.difficulty : input.selectedDifficulty) !== "challenge" ? "selected" : ""}>普通 · 标准</option><option value="challenge" ${(scene?.started ? save.difficulty : input.selectedDifficulty) === "challenge" ? "selected" : ""}>挑战 · 高压</option></select></label>${difficultyLocked ? "<small>战斗中不可切换。先结束当前战斗或回到检查点，再选择难度。</small>" : ""}`;
   const streakMarkup =
     scene &&
     mode === "play" &&
@@ -695,7 +721,7 @@ export function buildHudMarkup(input: HudRenderInput): {
               <span class="cinema-eyebrow">${escapeHtml(cinema.title)}</span>
               <strong>${escapeHtml(cinema.speaker)}</strong>
             </div>
-            <p class="cinema-text">${escapeHtml(cinema.text)}</p>
+            <p class="cinema-text" role="status" aria-live="polite" aria-atomic="true">${escapeHtml(cinema.text)}</p>
             ${
               cinema.fullyRevealed && cinema.choices?.length
                 ? `<div class="cinema-choices">${cinema.choices

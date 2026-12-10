@@ -359,9 +359,12 @@ import {
 
 let save: Save = fresh(),
   stored: Save | null = null,
-  storageOK = true;
+  storageOK = true,
+  saveCorrupted = false;
 try {
-  stored = parseSave(localStorage.getItem(KEY));
+  const rawSave = localStorage.getItem(KEY);
+  stored = parseSave(rawSave);
+  if (rawSave !== null && !stored) saveCorrupted = true;
 } catch {
   storageOK = false;
 }
@@ -1011,6 +1014,8 @@ function persist() {
   try {
     localStorage.setItem(KEY, JSON.stringify(save));
     stored = structuredClone(save);
+    storageOK = true;
+    saveCorrupted = false;
   } catch {
     storageOK = false;
   }
@@ -1134,8 +1139,11 @@ function start(load: boolean) {
   moonDeerDialog = null;
   moonDeerStage = null;
   moonDeerMirrorBannerUntil = -999;
+  gradeBanner = null;
+  pendingPrincessBoonSeed = null;
   save = load && stored ? structuredClone(stored) : fresh();
   if (!load) {
+    boonOfferCount = 0;
     const difficulty =
       document.querySelector<HTMLSelectElement>("#difficulty")?.value;
     if (difficulty === "normal" || difficulty === "challenge")
@@ -1282,6 +1290,7 @@ function render() {
     save,
     stored,
     storageOK,
+    saveCorrupted,
     selectedDifficulty,
     preferences,
     muted,
@@ -1336,6 +1345,11 @@ function render() {
           clock: scene.clock,
           dashAt: scene.dashAt,
           healAt: scene.healAt,
+          healBlocked:
+            scene.doll.state.active ||
+            scene.clock < scene.stunnedUntil ||
+            scene.clock < scene.frozenUntil ||
+            !!scene.skillPose,
           riposteUntil: scene.riposteUntil,
           dewShield: scene.dewShield,
           snared: scene.snared,
@@ -1662,12 +1676,33 @@ ui.addEventListener("click", (e) => {
     return;
   }
   if (el.dataset.codexId) {
-    const target = currentCodexEntries().find(
-      (item) => item.id === el.dataset.codexId,
-    );
+    const entries = currentCodexEntries();
+    const target = entries.find((item) => item.id === el.dataset.codexId);
     if (target) {
       codexCategory = target.category;
       codexSelectedId = target.id;
+      const visibleInCategory = filterCodexEntries(entries, {
+        category: target.category,
+        query: codexQuery,
+        unlockedOnly: codexUnlockedOnly,
+      }).some((item) => item.id === target.id);
+      if (!visibleInCategory) {
+        if (codexQuery) {
+          codexQuery = "";
+          const searchEl = ui.querySelector<HTMLInputElement>("#codex-search");
+          if (searchEl) searchEl.value = "";
+        }
+        if (
+          codexUnlockedOnly &&
+          !filterCodexEntries(entries, {
+            category: target.category,
+            query: codexQuery,
+            unlockedOnly: true,
+          }).some((item) => item.id === target.id)
+        ) {
+          codexUnlockedOnly = false;
+        }
+      }
     }
     refreshCodexBody();
     return;
@@ -1786,8 +1821,12 @@ ui.addEventListener("click", (e) => {
       moonDeerDialog = null;
       moonDeerStage = null;
       moonDeerMirrorBannerUntil = -999;
+      gradeBanner = null;
+      pendingPrincessBoonSeed = null;
       if (scene?.started) scene.statusPreview = undefined;
       if (scene.started) persist();
+      scene.started = false;
+      selectedDifficulty = stored?.difficulty ?? selectedDifficulty;
       scene.clearInput();
       scene.effects.reset();
       scene.label.setVisible(false);
@@ -1825,9 +1864,9 @@ ui.addEventListener("input", (e) => {
 });
 ui.addEventListener("change", (e) => {
   const target = e.target as HTMLSelectElement;
-  if (target.id === "difficulty" && !scene?.arena) {
+  if (target.id === "difficulty" && !scene?.arena && !scene?.inEncounter) {
     selectedDifficulty = target.value === "challenge" ? "challenge" : "normal";
-    if (scene?.started) {
+    if (mode === "pause" && scene?.started) {
       save.difficulty = selectedDifficulty;
       scene.spawnBosses();
       scene.rescaleElitesForDifficulty();
@@ -1933,6 +1972,9 @@ document.addEventListener("keydown", (e) => {
   }
   if (
     e.code === "KeyB" &&
+    !e.ctrlKey &&
+    !e.metaKey &&
+    !e.altKey &&
     !typing &&
     !boonChoices &&
     !princessChoice &&
@@ -2233,11 +2275,18 @@ class Journey extends Phaser.Scene {
     sfx.play("boon");
     toast(`已传送至 · ${r.name}（生命与光能已整备）`);
   }
-  rematchPrincess() {
+  rematchPrincess(
+    encounterId?: string,
+    preservedBoonSeed: number | null = null,
+  ) {
     const a =
+      (encounterId
+        ? allEncounters.find((e) => e.id === encounterId)
+        : undefined) ??
       encounters.find((e) =>
         e.wave2.some((w) => w.elite?.startsWith("elf-")),
-      ) ?? encounters[encounters.length - 1];
+      ) ??
+      encounters[encounters.length - 1];
     const bounds = encounterBounds(a);
     this.activeRematch = undefined;
     this.lockedEncounter = undefined;
@@ -2259,7 +2308,7 @@ class Journey extends Phaser.Scene {
     this.effects.reset();
     this.resetAnimations();
     this.framing.reset();
-    this.spawnPrincess(a.id, bounds, false, null);
+    this.spawnPrincess(a.id, bounds, false, preservedBoonSeed);
     syncBgm(0);
     toast("晨星王女应约降临 · 准备迎战！");
   }
@@ -2386,6 +2435,8 @@ class Journey extends Phaser.Scene {
     this.hp = this.maxHp;
     this.energy = 100;
     this.hurtAt = -999;
+    this.blinkAt = -999;
+    this.parryAt = -999;
     this.invulnUntil = this.clock + 1.5;
     this.attackAt = -999;
     this.dashAt = -999;
@@ -2735,10 +2786,12 @@ class Journey extends Phaser.Scene {
         if (b.phase === "leap-warn") sfx.play("bossWarn", 200);
         if (b.phase === "sweep-warn") sfx.play("bossWarn", 290);
         if (b.phase === "leap") sfx.play("jump", 520);
-        if (b.phase === "intro" && !reduced) {
+        if (b.phase === "intro") {
           sfx.play("bossRoar");
-          this.punch(0.07);
-          if (preferences.shake) this.cameras.main.shake(500, 0.008);
+          if (!reduced) {
+            this.punch(0.07);
+            if (preferences.shake) this.cameras.main.shake(500, 0.008);
+          }
         }
         if (b.phase === "sweep") {
           sfx.play("heavySlash");
@@ -4069,8 +4122,8 @@ class Journey extends Phaser.Scene {
     }
     return undefined;
   }
-  spawnMorga(phase2 = false) {
-    if (save.outlandSeal && !phase2) {
+  spawnMorga(phase2 = false, force = false) {
+    if (save.outlandSeal && !phase2 && !force) {
       this.morga = null;
       this.morgaArt?.hide();
       return;
@@ -4211,7 +4264,41 @@ class Journey extends Phaser.Scene {
       this.princess &&
       !["dialog", "defeated"].includes(this.princess.phase)
     ) {
-      this.rematchPrincess();
+      this.rematchPrincess(this.princess.encounterId, pendingPrincessBoonSeed);
+      return;
+    }
+    if (
+      this.morga &&
+      this.morga.hp > 0 &&
+      !["sleep", "defeated"].includes(this.morga.phase)
+    ) {
+      this.clearTransientCombat();
+      this.spawnMorga(false, true);
+      this.x = OUTLAND_BOSS_ARENA.right - 90;
+      this.y = OUTLAND_B2_Y;
+      this.hp = this.maxHp;
+      this.energy = 100;
+      this.vx = 0;
+      this.vy = 0;
+      this.onGround = false;
+      this.groundIndex = -1;
+      this.safe = { x: this.x, y: this.y };
+      this.hurtAt = -999;
+      this.blinkAt = -999;
+      this.parryAt = -999;
+      this.invulnUntil = this.clock + 1.5;
+      this.attackAt = -999;
+      this.dashAt = -999;
+      this.bindAt = -999;
+      this.hitPause = 0;
+      this.applyOutlandBounds(true);
+      this.clearInput();
+      this.effects.reset();
+      this.resetAnimations();
+      this.framing.reset();
+      persist();
+      syncBgm(0);
+      toast("烬渊铸主 · 莫尔加炉心重燃。整理呼吸，再战一次。");
       return;
     }
     const active = this.arenaBoss;
@@ -4228,6 +4315,8 @@ class Journey extends Phaser.Scene {
     this.groundIndex = -1;
     this.safe = { x: this.x, y: this.y };
     this.hurtAt = -999;
+    this.blinkAt = -999;
+    this.parryAt = -999;
     this.invulnUntil = this.clock + 1.5;
     this.attackAt = -999;
     this.dashAt = -999;
@@ -4361,6 +4450,7 @@ class Journey extends Phaser.Scene {
     if (save.lenses.includes(p.id)) return "✧ 光路已接通";
     if (p.mechanic === "reflect")
       return `F · 旋转镜面 ${["↑", "→", "↓", "←"][save.angles[p.id] ?? 0]} 对齐 ${["↑", "→", "↓", "←"][p.direction]}`;
+    const bindCost = this.stats.bindCost;
     if (p.mechanic === "hold") {
       if (
         platforms.some(
@@ -4368,8 +4458,8 @@ class Journey extends Phaser.Scene {
         )
       )
         return "F · 叶台已固定，按下引光";
-      return this.energy < 25
-        ? "等待光能恢复至 25，再T 键固定叶台"
+      return this.energy < bindCost
+        ? `等待光能恢复至 ${bindCost}，再T 键固定叶台`
         : "T 键 · 固定叶台，再 F 引光";
     }
     if (p.mechanic === "guard") {
@@ -4379,8 +4469,8 @@ class Journey extends Phaser.Scene {
         )
       )
         return "F · 守卫已安静，按下引光";
-      return this.energy < 25
-        ? "等待光能恢复，或左键击退守卫"
+      return this.energy < bindCost
+        ? `等待光能恢复至 ${bindCost}，或左键击退守卫`
         : "T 键 · 束缚守卫，再 F 引光";
     }
     return `F · 点亮${p.name}`;
@@ -5058,6 +5148,9 @@ class Journey extends Phaser.Scene {
     this.vy = 0;
     this.hurtAt = -999;
     this.invulnUntil = -999;
+    this.blinkAt = -999;
+    this.parryAt = -999;
+    this.strikeAt = -999;
     this.freezePreviewAi = false;
     this.previewLotusPose = null;
     this.previewLotusCycleAt = -999;
@@ -5086,7 +5179,7 @@ class Journey extends Phaser.Scene {
       position &&
       (isInTown(position.x)
         ? isValidTownPosition(position.x, position.y, savedPlane)
-        : [...platforms, ...elvenGatePlatforms].some((p) => {
+        : allPlatforms.some((p) => {
             if (p.moving) return false;
             if (position.x <= p.x + 15 || position.x >= p.x + p.w - 15)
               return false;
@@ -5110,6 +5203,7 @@ class Journey extends Phaser.Scene {
       cp.x - (save.checkpointAt ? 0 : save.checkpoint ? 65 : 0);
     this.y = safePosition?.y ?? cp.y;
     this.safe = { x: this.x, y: this.y };
+    this.applyOutlandBounds(true);
     this.region = Math.min(
       2,
       Math.max(0, Math.floor(this.x / (ROOM_WIDTH * ROOMS_PER_REGION))),
@@ -5232,6 +5326,8 @@ class Journey extends Phaser.Scene {
         .filter((e) => e.elite && ELITES[e.elite].dropBead)
         .map((e) => `elite-${e.id}`),
       ...BOSS_ORDER.map((id) => `boss-${id}`),
+      ...allEncounters.flatMap((a) => [0, 1, 2].map((k) => `grade-${a.id}-${k}`)),
+      ...Array.from({ length: 10 }, (_, k) => `princess-bead-${k}`),
     ]).size;
     this.clearInput();
   }
@@ -5244,6 +5340,10 @@ class Journey extends Phaser.Scene {
     return queued || direct;
   }
   update(_t: number, delta: number) {
+    if (document.hidden) {
+      syncBgm(0);
+      return;
+    }
     syncBgm(Math.min(delta, 100) / 1000);
     if (mode === "play" && townDialog) {
       const dtSec = Math.min(delta, 100) / 1000;
@@ -5317,8 +5417,16 @@ class Journey extends Phaser.Scene {
         !moonDeerDialog &&
         !townDialog &&
         !townPanel
-      )
+      ) {
         render();
+      } else if (
+        mode !== "play" &&
+        toastUntil > 0 &&
+        performance.now() >= toastUntil
+      ) {
+        toastUntil = 0;
+        ui.querySelector(".toast")?.remove();
+      }
     }
   }
   step(dt: number) {
@@ -7658,7 +7766,7 @@ class Journey extends Phaser.Scene {
         )
         .setText("F · 反转花信风");
     }
-    const act1Ready = save.stones.includes(0) || bossCleared("dew-crown");
+    const act1Ready = bossCleared("dew-crown");
     if (act1Ready && this.x > 3480 && this.x < 3720) {
       this.label
         .setVisible(true)
@@ -7925,6 +8033,7 @@ class Journey extends Phaser.Scene {
             x: stones[interact].x - 65,
             y: stones[interact].y,
           };
+          this.safe = { ...save.checkpointAt };
           save.logs.push(`${names[interact]}：${stories[interact]}`);
           this.hp = this.maxHp;
           this.energy = 100;
@@ -7939,7 +8048,7 @@ class Journey extends Phaser.Scene {
             x: stones[interact].x - 65,
             y: stones[interact].y,
           };
-          this.safe = { x: this.x, y: this.y };
+          this.safe = { ...save.checkpointAt };
           this.chilledUntil = -999;
           this.snaredUntil = -999;
           this.frozenUntil = -999;
@@ -8078,6 +8187,8 @@ class Journey extends Phaser.Scene {
     this.hp = this.maxHp;
     this.energy = 100;
     this.hurtAt = -999;
+    this.blinkAt = -999;
+    this.parryAt = -999;
     this.invulnUntil = this.clock + 1.5;
     this.attackAt = -999;
     this.bindAt = -999;
@@ -8438,7 +8549,10 @@ class Journey extends Phaser.Scene {
   private onPrincessDefeated(p: ElvenPrincess, now: number) {
     if (this.princessDefeatOfferAt > 0) return;
     recordBestiary(save, "boss:elf-princess");
-    for (let k = 0; k < 10; k++) collect(save, `princess-bead-${k}`);
+    let addedBeads = 0;
+    for (let k = 0; k < 10; k++) {
+      if (collect(save, `princess-bead-${k}`)) addedBeads++;
+    }
     const entry =
       "晨星王女 · 艾蕾诺亚：双槽共鸣在晨露剑舞前崩散，王女收剑轻叹：「竟能接下星冠双咏……记住今夜的名字。」";
     if (!save.logs.includes(entry)) save.logs.push(entry);
@@ -8453,7 +8567,11 @@ class Journey extends Phaser.Scene {
     this.princessDefeatOfferAt = now + 1.1;
     persist();
     syncBgm(0);
-    toast("✧ 击败隐藏首领 · 晨星王女艾蕾诺亚！玻璃珠 +10 · 图鉴已解锁");
+    toast(
+      addedBeads > 0
+        ? `✧ 击败隐藏首领 · 晨星王女艾蕾诺亚！玻璃珠 +${addedBeads} · 图鉴已解锁`
+        : "✧ 再次击败隐藏首领 · 晨星王女艾蕾诺亚！剑意精进更胜往昔",
+    );
     render();
   }
 
@@ -9295,13 +9413,15 @@ class Journey extends Phaser.Scene {
         for (const cp of combatProps) {
           if (cp.arenaId === a.id) this.brokenProps.delete(cp.id);
         }
-        this.encounterMetrics = {
-          id: a.id,
-          startedAt: now,
-          hits: 0,
-          parries: 0,
-          maxStreak: this.killStreak,
-        };
+        if (this.encounterMetrics?.id !== a.id) {
+          this.encounterMetrics = {
+            id: a.id,
+            startedAt: now,
+            hits: 0,
+            parries: 0,
+            maxStreak: this.killStreak,
+          };
+        }
         this.wakeEncounterWave(a, 1, now);
         toast(
           a.room >= 6
@@ -9318,13 +9438,15 @@ class Journey extends Phaser.Scene {
         for (const cp of combatProps) {
           if (cp.arenaId === a.id) this.brokenProps.delete(cp.id);
         }
-        this.encounterMetrics = {
-          id: a.id,
-          startedAt: now,
-          hits: 0,
-          parries: 0,
-          maxStreak: this.killStreak,
-        };
+        if (this.encounterMetrics?.id !== a.id) {
+          this.encounterMetrics = {
+            id: a.id,
+            startedAt: now,
+            hits: 0,
+            parries: 0,
+            maxStreak: this.killStreak,
+          };
+        }
       }
       const awake = this.enemies.filter((e) => e.arena === a.id && !e.dormant);
       if (!awake.length || awake.some((e) => e.hp > 0)) continue;
@@ -9363,8 +9485,14 @@ class Journey extends Phaser.Scene {
       let sBonusText = `耗时 ${elapsed.toFixed(1)}s · 受击 ${metrics.hits} · 弹反 ${metrics.parries}`;
       if (grade === "S") {
         this.energy = Math.min(100, this.energy + 15);
-        for (let k = 0; k < 3; k++) collect(save, `grade-${a.id}-${k}`);
-        sBonusText = "无伤/速攻嘉奖 · 光能 +15 · 玻璃珠 +3";
+        let addedBeads = 0;
+        for (let k = 0; k < 3; k++) {
+          if (collect(save, `grade-${a.id}-${k}`)) addedBeads++;
+        }
+        sBonusText =
+          addedBeads > 0
+            ? `无伤/速攻嘉奖 · 光能 +15 · 玻璃珠 +${addedBeads}`
+            : "无伤/速攻嘉奖 · 光能 +15（首通玻璃珠已领取）";
       }
       gradeBanner = {
         room: encounterRoomTitle(a.room),
@@ -9646,10 +9774,23 @@ class Journey extends Phaser.Scene {
       if (preferences.shake) this.cameras.main.shake(160, 0.007);
     }
     if (this.hp <= 0) {
+      const lostPrincessBoonSeed = this.princess
+        ? pendingPrincessBoonSeed
+        : null;
+      const failedEncounter = this.lockedEncounter;
       this.lockedEncounter = undefined;
       this.clearTransientCombat();
       this.purgeMirageClones();
       this.encounterMetrics = undefined;
+      if (failedEncounter && !this.encounterCleared.has(failedEncounter.id)) {
+        this.encountered.delete(failedEncounter.id);
+        this.secondWave.delete(failedEncounter.id);
+        for (const e of this.enemies) {
+          if (e.arena !== failedEncounter.id) continue;
+          reviveCreature(e, this.clock);
+          e.dormant = true;
+        }
+      }
       this.dewShield = 0;
       this.airJumps = this.stats.maxAirJumps;
       this.skills.reset();
@@ -9738,7 +9879,14 @@ class Journey extends Phaser.Scene {
       this.vy = 0;
       this.onGround = false;
       this.groundIndex = -1;
+      this.hurtAt = -999;
+      this.blinkAt = -999;
+      this.parryAt = -999;
+      this.invulnUntil = this.clock + 1.5;
       toast("石碑留住了你的微光。玻璃珠与旅程进度已保留。");
+      if (lostPrincessBoonSeed !== null) {
+        offerBoon(lostPrincessBoonSeed);
+      }
     } else if (fall) {
       this.lockedEncounter = undefined;
       this.doll.reset();
