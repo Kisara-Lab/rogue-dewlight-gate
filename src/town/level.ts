@@ -200,7 +200,7 @@ export const TOWN_PLATFORMS: readonly TownPlatform[] = [
   { x: -3100, y: 900, w: 340, room: -1, plane: "tavern", kind: "wood-deck", oneWay: true },
 
   // ---- Archon Manor & Clocktower interior cross-section (x = -4440 .. -3620) ----
-  { x: -4400, y: TOWN_MANOR_BASEMENT_Y, w: 580, room: -1, plane: "manor", kind: "sewer-stone" },
+  { x: -4440, y: TOWN_MANOR_BASEMENT_Y, w: 820, room: -1, plane: "manor", kind: "sewer-stone" },
   { x: -4140, y: 1360, w: 160, room: -1, plane: "manor", kind: "wood-deck", oneWay: true },
   { x: -4440, y: TOWN_STREET_Y, w: 820, room: -1, plane: "manor", kind: "interior-floor" },
   { x: -3840, y: 1160, w: 160, room: -1, plane: "manor", kind: "wood-deck", oneWay: true },
@@ -587,9 +587,11 @@ export function townPlatformsForPlane(
   const out: TownPlatform[] = [];
   for (const p of list) {
     if (p.kind === "cobble" && p.x === -4900 && p.w === 3750) {
-      // Split exterior cobble spine cleanly around the open manhole (-3384 .. -3316)
+      // Split exterior cobble spine around the open manhole (-3384 .. -3316) with a one-way hatch
+      // so normal street movement never drops in, while S + Space or F cleanly descends to the sewer.
       out.push(
         { ...p, x: -4900, w: 1516 },
+        { ...p, x: -3384, w: 68, kind: "wood-deck", oneWay: true },
         { ...p, x: -3316, w: 2166 },
       );
     } else {

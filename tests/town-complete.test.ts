@@ -30,9 +30,12 @@ import {
   syncEtiquetteOnLocation,
 } from "../src/town/etiquette.ts";
 import {
+  isValidTownPosition,
+  TOWN_MANOR_BASEMENT_Y,
   TOWN_SECOND_Y,
   TOWN_SEWER_Y,
   TOWN_STREET_Y,
+  townBoundsForPlane,
   townPlatformsForPlane,
 } from "../src/town/level.ts";
 import {
@@ -102,9 +105,21 @@ test("P1 立体跑酷台阶与街角井盖开启后的物理通行豁口", () =>
     ),
   );
   assert.ok(closed.some((p) => p.x === -4900 && p.y === TOWN_STREET_Y && p.w === 3750));
-  assert.ok(!opened.some((p) => p.x < -3350 && p.x + p.w > -3350));
+  assert.ok(!opened.some((p) => !p.oneWay && p.x < -3350 && p.x + p.w > -3350));
   assert.ok(opened.some((p) => p.x === -4900 && p.w === 1516 && p.y === TOWN_STREET_Y));
+  assert.ok(
+    opened.some(
+      (p) => p.x === -3384 && p.w === 68 && p.y === TOWN_STREET_Y && p.oneWay === true,
+    ),
+  );
   assert.ok(opened.some((p) => p.x === -3316 && p.w === 2166 && p.y === TOWN_STREET_Y));
+
+  const manorBounds = townBoundsForPlane("manor", true);
+  assert.equal(
+    isValidTownPosition(manorBounds.maxX - 20, TOWN_MANOR_BASEMENT_Y, "manor"),
+    true,
+  );
+  assert.equal(isValidTownPosition(-3350, TOWN_STREET_Y, "exterior"), true);
 });
 
 test("P2 收剑礼仪：进镇收剑、双击或长按拔剑、NPC 分化反应与收剑复原", () => {
