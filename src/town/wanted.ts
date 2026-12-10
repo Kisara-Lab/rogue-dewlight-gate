@@ -73,6 +73,7 @@ export interface TownProjectile {
   life: number;
   reflected: boolean;
   damage: number;
+  hitHeroAt?: number;
 }
 
 export interface TownBallistaState {
@@ -727,6 +728,7 @@ export function reflectTownProjectile(
 ): boolean {
   const proj = state.projectiles.find((p) => p.id === projId);
   if (!proj || proj.reflected) return false;
+  proj.hitHeroAt = undefined;
   proj.reflected = true;
   if (proj.kind === "ballista-bolt" && state.ballista.active && !state.ballista.destroyed) {
     const dx = state.ballista.x - proj.x;
@@ -742,6 +744,16 @@ export function reflectTownProjectile(
     proj.life = 1.6;
   }
   proj.born = now;
+  return true;
+}
+
+export function consumeTownProjectile(
+  state: TownWantedState,
+  projId: string,
+): boolean {
+  const idx = state.projectiles.findIndex((p) => p.id === projId && !p.reflected);
+  if (idx < 0) return false;
+  state.projectiles.splice(idx, 1);
   return true;
 }
 
@@ -1090,6 +1102,10 @@ export function stepTownCombat(
   // 4. Step projectiles & resolve reflected hits (including Siege Ballista parry-back!)
   for (let i = state.projectiles.length - 1; i >= 0; i--) {
     const p = state.projectiles[i];
+    if (!p.reflected && p.hitHeroAt !== undefined) {
+      state.projectiles.splice(i, 1);
+      continue;
+    }
     if (now - p.born >= p.life) {
       state.projectiles.splice(i, 1);
       continue;
@@ -1106,6 +1122,7 @@ export function stepTownCombat(
       const hitW = p.kind === "ballista-bolt" ? 26 : p.kind === "shockwave" ? 28 : 22;
       const hitH = p.kind === "shockwave" ? 30 : 32;
       if (Math.abs(p.x - heroX) < hitW && Math.abs(p.y - (heroY - 28)) < hitH) {
+        p.hitHeroAt = now;
         events.push({
           type: "heroHit",
           x: p.x,
@@ -1115,9 +1132,6 @@ export function stepTownCombat(
           damage: p.damage,
           projId: p.id,
         });
-        if (!p.reflected) {
-          state.projectiles.splice(i, 1);
-        }
         continue;
       }
     } else if (p.reflected && plane === "exterior") {

@@ -36,6 +36,7 @@ export interface TownSaveState {
   boonFuse: boolean;
   portableAleFlask: number;
   stolenLoot: string[];
+  fencedLoot?: string[];
   bellRepairPass: boolean;
   tobyDrunk: boolean;
   cellarCleared: boolean;
@@ -74,6 +75,7 @@ export const defaultTownSave = (): TownSaveState => ({
   boonFuse: false,
   portableAleFlask: 0,
   stolenLoot: [],
+  fencedLoot: [],
   bellRepairPass: false,
   tobyDrunk: false,
   cellarCleared: false,
@@ -118,6 +120,8 @@ export interface Save {
   moonMirror?: boolean;
   /** Spendable bead coin balance (migrates from beads.length on legacy saves; spending does not mutate beads[]). */
   beadCoins?: number;
+  /** First-clear boss boon offer seeds preserved across refresh before the user chooses. */
+  pendingBoonSeeds?: number[];
   /** Persistent state for the Sivi North Frontier town west of the Gate (x < 0). */
   town?: TownSaveState;
 }
@@ -144,6 +148,7 @@ export const fresh = (): Save => ({
   moonDeerMet: false,
   moonMirror: false,
   beadCoins: 0,
+  pendingBoonSeeds: [],
   town: defaultTownSave(),
 });
 export const KEY = "dewlight.save.v2";
@@ -291,6 +296,7 @@ export function parseSave(raw: string | null): Save | null {
           ? Math.max(0, Math.min(2, Math.floor(rawTown.portableAleFlask)))
           : 0,
       stolenLoot: strList(rawTown?.stolenLoot),
+      fencedLoot: strList(rawTown?.fencedLoot),
       bellRepairPass: rawTown?.bellRepairPass === true,
       tobyDrunk: rawTown?.tobyDrunk === true,
       cellarCleared: rawTown?.cellarCleared === true,
@@ -388,6 +394,11 @@ export function parseSave(raw: string | null): Save | null {
         s.beadCoins >= 0
           ? Math.floor(s.beadCoins)
           : uniqueBeads.length,
+      pendingBoonSeeds: Array.isArray(s.pendingBoonSeeds)
+        ? s.pendingBoonSeeds
+            .filter((n: unknown): n is number => typeof n === "number" && Number.isFinite(n))
+            .map((n: number) => Math.trunc(n))
+        : [],
       town,
     };
   } catch {

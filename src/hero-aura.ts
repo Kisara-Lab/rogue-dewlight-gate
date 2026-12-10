@@ -46,6 +46,7 @@ export interface HeroPose {
   healAt?: number;
   parryAt?: number;
   parryGuardAge?: number;
+  parryWindow?: number;
   airJumpAt?: number;
   dashLungeAt?: number;
   hp?: number;
@@ -124,12 +125,13 @@ export function drawHeroAura(
   }
 
   // 1. Active parry window guard shield arc in front of the hero
+  const activeParryWindow = pose.parryWindow ?? PARRY_WINDOW;
   if (
     pose.parryGuardAge !== undefined &&
     pose.parryGuardAge >= 0 &&
-    pose.parryGuardAge < PARRY_WINDOW
+    pose.parryGuardAge < activeParryWindow
   ) {
-    const u = pose.parryGuardAge / PARRY_WINDOW;
+    const u = pose.parryGuardAge / activeParryWindow;
     const fade = 1 - u * 0.45;
     const cx = x + facing * 14;
     const arcStart = facing > 0 ? -1.15 : Math.PI - 1.15;

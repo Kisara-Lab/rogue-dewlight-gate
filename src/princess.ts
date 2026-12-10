@@ -1729,11 +1729,12 @@ export function parryElvenPrincess(
   p: ElvenPrincess,
   time: number,
 ): PrincessEvent[] | null {
-  if (
-    !p.parryOpen ||
-    time > p.parryUntil ||
-    (p.phase !== "flurry-warn" && p.phase !== "dash-warn")
-  ) {
+  const activeWarnParry =
+    p.parryOpen &&
+    time <= p.parryUntil &&
+    (p.phase === "flurry-warn" || p.phase === "dash-warn");
+  const activeStrikeParry = p.phase === "flurry" || p.phase === "dash";
+  if (!activeWarnParry && !activeStrikeParry) {
     return null;
   }
   const events: PrincessEvent[] = [{ kind: "parried", x: p.x, y: p.floorY }];

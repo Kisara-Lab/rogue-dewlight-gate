@@ -199,6 +199,7 @@ export const TOWN_PLATFORMS: readonly TownPlatform[] = [
     oneWay: true,
     bounceVel: -740,
   },
+  { x: -3700, y: TOWN_SECOND_Y, w: 120, room: -1, plane: "exterior", kind: "wood-deck", oneWay: true },
   { x: -4420, y: 800, w: 720, room: -1, plane: "exterior", kind: "rooftop", oneWay: true },
   { x: -4040, y: 690, w: 150, room: -1, plane: "exterior", kind: "wood-deck", oneWay: true },
   { x: -4520, y: 680, w: 150, room: -1, plane: "exterior", kind: "wood-deck", oneWay: true },
@@ -278,7 +279,7 @@ export const TOWN_PORTALS: readonly TownPortal[] = [
     id: "tavern-balcony",
     label: "酒馆二楼露台窗",
     a: { x: -2590, y: TOWN_SECOND_Y, plane: "exterior" },
-    b: { x: -2590, y: TOWN_SECOND_Y, plane: "tavern" },
+    b: { x: -2625, y: TOWN_SECOND_Y, plane: "tavern" },
     radius: 64,
   },
   {
@@ -292,7 +293,7 @@ export const TOWN_PORTALS: readonly TownPortal[] = [
     id: "manor-2f-window",
     label: "执政官二楼彩窗（可翻窗或冲刺破窗）",
     a: { x: -3640, y: TOWN_SECOND_Y, plane: "exterior" },
-    b: { x: -3690, y: TOWN_SECOND_Y, plane: "manor" },
+    b: { x: -3710, y: TOWN_SECOND_Y, plane: "manor" },
     radius: 64,
   },
   {

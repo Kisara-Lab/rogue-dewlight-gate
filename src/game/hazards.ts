@@ -25,6 +25,7 @@ export interface ThunderBolt {
   at: number;
   end: number;
   hit: boolean;
+  damage?: number;
 }
 
 export interface LotusMine {
@@ -61,6 +62,7 @@ export interface ElfHazard {
   end: number;
   hit: boolean;
   sourceId: string;
+  damage?: number;
 }
 
 export interface WitchHazard {
