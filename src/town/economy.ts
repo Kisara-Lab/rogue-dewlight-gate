@@ -353,6 +353,15 @@ export function purchaseTownItem(
   if (item.kind === "permanent" && town.purchasedItems.includes(item.id)) {
     return { ok: false, reason: "你已经拥有该永久器物", item };
   }
+  if (item.id === "forge-temper" && town.pendingTemper) {
+    return { ok: false, reason: "「精钢淬剑」效果已在身，进门挥剑消耗后再来补淬", item };
+  }
+  if (item.id === "boon-fuse" && town.boonFuse) {
+    return { ok: false, reason: "「露灵祝福引信」已在囊中，触发下次祝福抉择后再购", item };
+  }
+  if (item.id === "ale-flask" && (town.portableAleFlask ?? 0) >= 2) {
+    return { ok: false, reason: "外带麦酒暖身皮壶已达携带上限（2 壶）", item };
+  }
   const { price } = effectiveShopPrice(item, save);
   if (!spendBeadCoins(save, price)) {
     return {
@@ -388,7 +397,8 @@ export function purchaseTownItem(
 export function grantStolenLoot(save: Save, lootId: string): boolean {
   if (!TOWN_LOOT_CATALOG.some((l) => l.id === lootId)) return false;
   const town = ensureTownState(save);
-  if (town.stolenLoot.includes(lootId)) return false;
+  const fenced = town.fencedLoot ?? [];
+  if (town.stolenLoot.includes(lootId) || fenced.includes(lootId)) return false;
   town.stolenLoot.push(lootId);
   return true;
 }
@@ -415,6 +425,7 @@ export function fenceStolenLoot(
     return { ok: false, payout: 0, repDelta: 0, loot, reason: "身上暂无该赃物" };
   }
   town.stolenLoot = town.stolenLoot.filter((id) => id !== lootId);
+  town.fencedLoot = [...new Set([...(town.fencedLoot ?? []), lootId])];
   const payout = town.purchasedItems.includes("smuggler-pass")
     ? Math.ceil(loot.fenceCoins * 1.25)
     : loot.fenceCoins;

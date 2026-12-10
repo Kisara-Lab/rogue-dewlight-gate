@@ -1081,11 +1081,12 @@ export class TownArt {
     }
     // Iron gate slam flash when escaping back east under wanted status
     if (wanted && wanted.gateSlammedUntil > timeSec) {
-      const a = Phaser.Math.Clamp((wanted.gateSlammedUntil - timeSec) / 1.5, 0, 1);
+      const rem = Math.min(4.5, Math.max(0, wanted.gateSlammedUntil - timeSec));
+      const a = Phaser.Math.Clamp(rem / 1.5, 0, 1);
       air.lineStyle(6, 0xffd088, 0.72 * a);
       air.lineBetween(100, 860, 100, 1110);
       air.lineStyle(2.5, 0xff925c, 0.55 * a);
-      air.strokeCircle(100, 990, 26 + (4.5 - (wanted.gateSlammedUntil - timeSec)) * 18);
+      air.strokeCircle(100, 990, Math.max(0, 26 + (4.5 - rem) * 18));
     }
     if (plane === "exterior" && manholeOpened) {
       // Masonry vertical shaft mouth with iron ladder rungs and kicked-aside cast cover

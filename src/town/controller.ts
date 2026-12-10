@@ -92,6 +92,7 @@ import {
 import {
   applyHeroStrikeToTown,
   bindTownCombatant,
+  consumeTownProjectile,
   createTownWantedState,
   parryTownUnit,
   payWantedFine,
@@ -186,6 +187,7 @@ export class TownController {
   }
 
   reset(plane: TownPlane = "exterior", gateOpened = false, save?: Save): void {
+    this.clockSec = 0;
     this.plane = plane;
     this.bellRingAt = -999;
     this.canopyBouncedAt = -999;
@@ -199,9 +201,14 @@ export class TownController {
     this.etiquette.sheathNoticeShown = false;
     this.cellar = createTownCellarState(!!save?.town?.cellarCleared);
     this.eastAssist = createEastSlopeAssistState(save ?? fresh());
-    resetWestAssassin(this.westAssassin, this.clockSec, 0);
+    this.wanted.gateSlammedUntil = -999;
+    this.wanted.escapeTimer = 0;
+    this.wanted.lastAggressionAt = -999;
+    this.wanted.tavernBurstAt = -999;
+    this.wanted.ballista.phaseAt = 0;
+    resetWestAssassin(this.westAssassin, 0, 0);
     if (save) {
-      setWantedLevel(this.wanted, 0, -1400, this.clockSec, save);
+      setWantedLevel(this.wanted, 0, -1400, 0, save);
     } else {
       this.wanted.level = 0;
       this.wanted.duelActive = false;
@@ -329,6 +336,10 @@ export class TownController {
     return reflectTownProjectile(this.wanted, projId, this.clockSec);
   }
 
+  consumeProjectile(projId: string): boolean {
+    return consumeTownProjectile(this.wanted, projId);
+  }
+
   parryUnit(instanceId: string) {
     return parryTownUnit(this.wanted, instanceId, this.clockSec);
   }
@@ -371,6 +382,7 @@ export class TownController {
   }
 
   handleDefeat(save: Save) {
+    resetWestAssassin(this.westAssassin, this.clockSec, 2.0);
     const res = resolveTownDefeat(this.wanted, save);
     this.plane = res.plane;
     return res;

@@ -386,7 +386,8 @@ interface ActiveChannel {
 interface OutgoingChannel {
   id: BgmTrackId;
   audio: HTMLAudioElement;
-  volume: number;
+  fade: number;
+  trackGain: number;
   fadeSpeed: number;
 }
 
@@ -453,6 +454,13 @@ export class BgmPlayer {
     );
   }
 
+  private computeOutgoingVolume(item: OutgoingChannel): number {
+    if (!this.isAudible()) return 0;
+    return clamp01(
+      this.bgmVolume * item.trackGain * this.duckGain * item.fade,
+    );
+  }
+
   private safePlay(audio: HTMLAudioElement) {
     if (!this.unlocked || !this.isAudible()) return;
     try {
@@ -502,6 +510,9 @@ export class BgmPlayer {
         this.safePlay(this.active.audio);
       }
     }
+    for (const item of this.outgoing) {
+      item.audio.volume = this.computeOutgoingVolume(item);
+    }
   }
 
   setHidden(hidden: boolean) {
@@ -539,20 +550,26 @@ export class BgmPlayer {
     const prevActive = this.active;
     if (prevActive) {
       const prevMeta = BGM_TRACKS[prevActive.id];
-      const currentVol = prevActive.audio.paused
-        ? 0
-        : prevActive.audio.volume || this.computeEffectiveVolume();
-      if (currentVol > 0.001 && this.isAudible()) {
+      const prevFade = clamp01(prevActive.fade);
+      const prevTrackGain = clamp01(this.intensityGain);
+      if (
+        prevFade > 0.001 &&
+        prevTrackGain > 0.001 &&
+        !prevActive.audio.paused &&
+        this.isAudible()
+      ) {
         const existingOut = this.outgoing.find((o) => o.id === prevActive.id);
-        const speed = currentVol / Math.max(0.05, prevMeta.fadeOut);
+        const speed = Math.max(prevFade, 0.05) / Math.max(0.05, prevMeta.fadeOut);
         if (existingOut) {
-          existingOut.volume = currentVol;
+          existingOut.fade = prevFade;
+          existingOut.trackGain = prevTrackGain;
           existingOut.fadeSpeed = speed;
         } else {
           this.outgoing.push({
             id: prevActive.id,
             audio: prevActive.audio,
-            volume: currentVol,
+            fade: prevFade,
+            trackGain: prevTrackGain,
             fadeSpeed: speed,
           });
         }
@@ -572,11 +589,8 @@ export class BgmPlayer {
     if (outgoingIndex >= 0) {
       const reused = this.outgoing.splice(outgoingIndex, 1)[0];
       audio = reused.audio;
-      const denom = Math.max(
-        0.001,
-        this.bgmVolume * this.targetIntensityGain(nextCue) * this.duckGain,
-      );
-      initialFade = clamp01(reused.volume / denom);
+      const targetGain = Math.max(0.001, this.targetIntensityGain(nextCue));
+      initialFade = clamp01((reused.fade * reused.trackGain) / targetGain);
     } else {
       audio = this.getAudio(nextCue.track);
       try {
@@ -633,9 +647,9 @@ export class BgmPlayer {
 
     const remaining: OutgoingChannel[] = [];
     for (const item of this.outgoing) {
-      item.volume = Math.max(0, item.volume - item.fadeSpeed * dt);
-      item.audio.volume = clamp01(item.volume);
-      if (item.volume <= 0.001) {
+      item.fade = Math.max(0, item.fade - item.fadeSpeed * dt);
+      item.audio.volume = this.computeOutgoingVolume(item);
+      if (item.fade <= 0.001) {
         item.audio.pause();
         item.audio.currentTime = 0;
       } else {

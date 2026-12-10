@@ -6,6 +6,7 @@ import {
   TOWN_STREET_Y,
   type TownPlane,
 } from "./level.ts";
+import { grantSiviStarSignetIfEligible } from "./reputation.ts";
 
 export type VanguardSchedulePhase = "tavern" | "waystone" | "east-assist";
 
@@ -38,7 +39,7 @@ export interface EastSlopeAssistState {
 export type AssistEvent =
   | { type: "sfx"; sfx: SfxKind }
   | { type: "toast"; message: string }
-  | { type: "eastAssistWon"; coins: number; rep: number };
+  | { type: "eastAssistWon"; coins: number; rep: number; signetGranted: boolean };
 
 export function resolveVanguardPhase(save: Save): VanguardSchedulePhase {
   if (
@@ -233,13 +234,15 @@ function finishEastSlopeDefense(save: Save, events: AssistEvent[]): void {
   town.eastSlopeDefended = true;
   town.reputation += 8;
   grantBeadCoins(save, 8);
+  const signetGranted = grantSiviStarSignetIfEligible(save);
   events.push(
     { type: "sfx", sfx: "victory" },
-    { type: "eastAssistWon", coins: 8, rep: 8 },
+    { type: "eastAssistWon", coins: 8, rep: 8, signetGranted },
     {
       type: "toast",
-      message:
-        "与西维勇者三人组并肩击退东坡外溢裂隙魔物！获赏 8 珠币 · 西维声望 +8",
+      message: signetGranted
+        ? "与西维勇者三人组并肩击退东坡外溢裂隙魔物！获赏 8 珠币 · 西维声望 +8 · ✦ 获颁「西维北境星徽」：最大生命 +1！"
+        : "与西维勇者三人组并肩击退东坡外溢裂隙魔物！获赏 8 珠币 · 西维声望 +8",
     },
   );
 }

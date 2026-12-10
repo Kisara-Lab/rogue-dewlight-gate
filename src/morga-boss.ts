@@ -370,7 +370,7 @@ export function stepMorgaBoss(
     if (
       onHitPlayer &&
       clock >= b.beamHitCooldownAt &&
-      playerAhead >= -20 &&
+      playerAhead >= 36 &&
       playerAhead <= 820 &&
       player.y >= b.arena.floor - 110
     ) {
@@ -413,7 +413,14 @@ export function parryMorgaBoss(b: MorgaBoss, clock: number): boolean {
 }
 
 export function bindMorgaBoss(b: MorgaBoss, clock: number): boolean {
-  if (b.hp <= 0 || b.phase === "sleep" || b.phase === "defeated") return false;
+  if (
+    b.hp <= 0 ||
+    b.phase === "sleep" ||
+    b.phase === "defeated" ||
+    b.phase === "chain-broken"
+  ) {
+    return false;
+  }
   b.parryOpen = false;
   b.phase = "bound";
   b.phaseAt = clock;

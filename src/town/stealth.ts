@@ -86,10 +86,11 @@ export function tryDashBreakWindow(
   now: number,
   save: Save,
 ): StealthEvent | null {
+  if (now - state.glassBreakAt < 0.45) return null;
   if (Math.abs(heroY - TOWN_SECOND_Y) > 68) return null;
   if (
     (plane === "exterior" && Math.abs(heroX - -3640) <= 58) ||
-    (plane === "manor" && Math.abs(heroX - -3690) <= 58)
+    (plane === "manor" && Math.abs(heroX - -3710) <= 58)
   ) {
     ensureTownState(save).windowBroken = true;
     state.glassBreakAt = now;
@@ -99,13 +100,13 @@ export function tryDashBreakWindow(
     return {
       type: "windowShatter",
       targetPlane,
-      x: targetPlane === "manor" ? -3735 : -3595,
+      x: targetPlane === "manor" ? -3735 : -3640,
       y: TOWN_SECOND_Y,
     };
   }
   if (
     (plane === "exterior" && Math.abs(heroX - -2590) <= 58) ||
-    (plane === "tavern" && Math.abs(heroX - -2590) <= 58)
+    (plane === "tavern" && Math.abs(heroX - -2625) <= 58)
   ) {
     ensureTownState(save).windowBroken = true;
     state.glassBreakAt = now;
@@ -115,7 +116,7 @@ export function tryDashBreakWindow(
     return {
       type: "windowShatter",
       targetPlane,
-      x: targetPlane === "tavern" ? -2645 : -2535,
+      x: targetPlane === "tavern" ? -2645 : -2590,
       y: TOWN_SECOND_Y,
     };
   }
