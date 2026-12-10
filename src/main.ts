@@ -8597,7 +8597,7 @@ class Journey extends Phaser.Scene {
       if (collect(save, `princess-bead-${k}`)) addedBeads++;
     }
     const entry =
-      "晨星王女 · 艾蕾诺亚：双槽共鸣在晨露剑舞前崩散，王女收剑轻叹：「竟能接下星冠双咏……记住今夜的名字。」";
+      "晨星王女 · 艾蕾诺亚：双槽共鸣在晨露剑舞前崩散，王女收起巡庭细剑轻叹：「未借宝具、亦未逾界约之限，单以剑与双咏而论，今夜是你胜了——他日若登云巅王城，再见我真正之锋。」";
     if (!save.logs.includes(entry)) save.logs.push(entry);
     this.hp = this.maxHp;
     this.energy = 100;

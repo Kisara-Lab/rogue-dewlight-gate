@@ -64,6 +64,27 @@ test("晨露博物志生成 7 大卷宗共 123 篇独立词条且关联索引零
   );
   assert.equal(unlockedPrincess?.unlocked, true);
   assert.equal(unlockedPrincess?.action?.kind, "rematch");
+  assert.match(unlockedPrincess?.tactics ?? "", /星冠战术/);
+  const princessDeep = unlockedPrincess?.chronicle?.join("\n") ?? "";
+  assert.match(princessDeep, /宝具/);
+  assert.match(princessDeep, /超位级魔法/);
+
+  const sovereignEntry = defeatedEntries.find(
+    (e) => e.id === "chronicle:elven-sovereign",
+  );
+  assert.match(sovereignEntry?.chronicle?.join("\n") ?? "", /宝具/);
+  assert.match(sovereignEntry?.chronicle?.join("\n") ?? "", /超位级魔法/);
+
+  const etiquetteEntry = defeatedEntries.find(
+    (e) => e.id === "chronicle:morning-star-etiquette",
+  );
+  assert.match(etiquetteEntry?.chronicle?.join("\n") ?? "", /宝具/);
+  assert.match(etiquetteEntry?.chronicle?.join("\n") ?? "", /超位级魔法/);
+  assert.ok(
+    etiquetteEntry?.stats?.some(
+      (st) => st.label === "巡庭自缚" && st.pct === 35,
+    ),
+  );
 
   for (const entry of entries) {
     for (const rel of entry.relatedIds) {
@@ -311,6 +332,16 @@ test("全书 87 篇词条具备独立世界观考据、阵营归属与典籍引�
   assert.ok(elvenHits.some((e) => e.id === "chronicle:elven-sovereign"));
   assert.ok(elvenHits.some((e) => e.id === "boss:elf-princess"));
   assert.ok(elvenHits.some((e) => e.id === "elite:elf-shield"));
+
+  const overtierHits = filterCodexEntries(entries, { query: "超位级魔法" });
+  assert.ok(overtierHits.some((e) => e.id === "chronicle:elven-sovereign"));
+  assert.ok(overtierHits.some((e) => e.id === "chronicle:morning-star-etiquette"));
+  assert.ok(overtierHits.some((e) => e.id === "boss:elf-princess"));
+
+  const treasureHits = filterCodexEntries(entries, { query: "宝具" });
+  assert.ok(treasureHits.some((e) => e.id === "chronicle:elven-sovereign"));
+  assert.ok(treasureHits.some((e) => e.id === "chronicle:morning-star-etiquette"));
+  assert.ok(treasureHits.some((e) => e.id === "boss:elf-princess"));
 
   const gardenerHits = filterCodexEntries(entries, { query: "旧园丁" });
   assert.ok(gardenerHits.some((e) => e.id === "chronicle:old-gardener"));

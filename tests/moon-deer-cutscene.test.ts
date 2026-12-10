@@ -104,8 +104,12 @@ test("月之王女塞蕾娜「月镜映照」剧本包含三连发开盒、零�
   assert.equal(new Set(featTexts).size, 6);
   assert.match(featTexts[0], /西维王国/);
   assert.match(featTexts[1], /艾蕾诺亚/);
+  assert.match(featTexts[1], /宝具/);
+  assert.match(featTexts[1], /超位级魔法/);
   assert.match(featTexts[2], /极渊/);
   assert.match(featTexts[3], /莫尔加/);
+  assert.match(featTexts[3], /宝具/);
+  assert.match(featTexts[3], /超位级魔法/);
   assert.match(featTexts[4], /裂隙门/);
   assert.match(featTexts[5], /高庭巡卫/);
 
