@@ -17,6 +17,8 @@ import {
   princessFootOffset,
 } from "../src/content/princess-motion.ts";
 import { createRig, getClip } from "../src/content/rigs.ts";
+import { BGM_TRACKS } from "../src/bgm.ts";
+import { buildHudMarkup } from "../src/game/hud.ts";
 import {
   bindElvenPrincess,
   createElvenPrincess,
@@ -28,6 +30,7 @@ import {
   startPrincessDuel,
   stepElvenPrincess,
 } from "../src/princess.ts";
+import { fresh } from "../src/state.ts";
 
 const ARENA = { left: 33560, right: 34680 };
 
@@ -385,4 +388,327 @@ test("ActionActor runs all 26 Princess differential poses with weapon trails and
   p.phase = "recover";
   p.parryStagger = true;
   assert.equal(princessAction(p, t + 1.25).status?.kind, "stunned");
+});
+
+function makeChallengePrincess(startInDialog = false) {
+  return createElvenPrincess({
+    id: "princess-challenge-test",
+    encounterId: "room-5-ambush-1",
+    x: 34220,
+    y: 1040,
+    arena: ARENA,
+    difficulty: "challenge",
+    clock: 0,
+    startInDialog,
+  });
+}
+
+test("Challenge AI: 贴脸先瞬步拉距再咏唱、护盾稳咏抗重击打断、破盾/束缚仍可打断", () => {
+  const p = makeChallengePrincess(false);
+  // Hero is point-blank (dist < 155) -> Princess blinks to safety before chanting
+  const startEv = stepElvenPrincess(
+    p,
+    { x: p.x - 80, y: 1040 },
+    0.016,
+    0.3,
+    () => 0.4,
+  );
+  assert.equal(p.phase, "blink");
+  assert.equal(p.pendingBlinkChant, true);
+  assert.ok(startEv.some((e) => e.kind === "blink-flash"));
+  assert.ok(startEv.some((e) => e.kind === "tactic-callout" && e.tag === "blink-chant"));
+
+  // Blink finishes and seamlessly transitions directly into chant
+  const chantEv = stepElvenPrincess(
+    p,
+    { x: 34140, y: 1040 },
+    0.016,
+    0.6,
+    () => 0.4,
+  );
+  assert.equal(p.phase, "chant");
+  assert.equal(p.pendingBlinkChant, false);
+  assert.ok(Math.abs(p.x - 34140) >= 200);
+  assert.ok(chantEv.some((e) => e.kind === "chant-start"));
+
+  // While shieldLayers > 0 in Challenge mode, heavy hit breaks shield WITHOUT interrupting chant
+  assert.equal(p.shieldLayers, 1);
+  const shieldedHit = hitElvenPrincess(p, 2, 1, 0.75, { heavy: true });
+  assert.equal(shieldedHit.shieldBroken, true);
+  assert.equal(shieldedHit.chantInterrupted, false);
+  assert.equal(p.shieldLayers, 0);
+  assert.equal(p.phase, "chant");
+  assert.ok(
+    shieldedHit.events.some(
+      (e) => e.kind === "tactic-callout" && e.tag === "shield-poise",
+    ),
+  );
+
+  // Now shieldLayers === 0: heavy hit interrupts normally with 1.8s stagger
+  const brokenHit = hitElvenPrincess(p, 2, 1, 0.85, { heavy: true });
+  assert.equal(brokenHit.chantInterrupted, true);
+  assert.equal(p.phase, "recover");
+
+  // Bind still interrupts chant even when shielded
+  const pBind = makeChallengePrincess(false);
+  pBind.phase = "chant";
+  pBind.until = 2.0;
+  pBind.pendingChant = {
+    mode: "dual-spell",
+    slots: [
+      { element: "frost", mode: "spell", spell: "frost-nova", expiresAt: 4 },
+      { element: "storm", mode: "spell", spell: "storm-bolt", expiresAt: 4 },
+    ],
+  };
+  const be = bindElvenPrincess(pBind, 0.9, 1.8);
+  assert.ok(be.some((e) => e.kind === "chant-interrupted"));
+  assert.equal(pBind.phase, "bound");
+});
+
+test("Challenge AI: 单槽保留热切换与星穹回血 60% 阈值约束", () => {
+  const p = makeChallengePrincess(false);
+  p.x = 34260;
+  p.hp = p.maxHp;
+  p.slots = [
+    { element: "storm", mode: "enchant", expiresAt: 12 },
+    null,
+  ];
+  p.chantCooldownAt = 1.0;
+
+  // Dist = 190 (mid), hero on ground, storm enchant still has >= 3.5s left -> retain slot 0!
+  const ev = stepElvenPrincess(
+    p,
+    { x: 34070, y: 1040, vx: 0, onGround: true },
+    0.016,
+    1.1,
+    () => 0.8,
+  );
+  assert.equal(p.phase, "chant");
+  const cs = ev.find((e) => e.kind === "chant-start");
+  assert.ok(cs && cs.kind === "chant-start");
+  assert.equal(cs.retainedSlot, 0);
+  assert.equal(cs.slots[0].element, "storm");
+  assert.equal(cs.slots[0].mode, "enchant");
+  assert.ok(ev.some((e) => e.kind === "tactic-callout" && e.tag === "retain-chant"));
+
+  // Starlight heal should NOT trigger at 75% HP in challenge mode (threshold <= 60%)
+  const pHeal = makeChallengePrincess(false);
+  pHeal.hp = Math.round(pHeal.maxHp * 0.75);
+  pHeal.phase = "chant";
+  pHeal.until = 1.0;
+  pHeal.pendingChant = {
+    mode: "dual-enchant",
+    slots: [
+      { element: "starlight", mode: "enchant", expiresAt: 12 },
+      { element: "frost", mode: "enchant", expiresAt: 12 },
+    ],
+  };
+  const noHealEv = stepElvenPrincess(pHeal, { x: 34000, y: 1040 }, 0.016, 1.1);
+  assert.equal(noHealEv.some((e) => e.kind === "heal"), false);
+  assert.equal(pHeal.starlightHealed, false);
+
+  // When hp <= 60%, starlight heal triggers once
+  pHeal.hp = Math.floor(pHeal.maxHp * 0.6);
+  pHeal.phase = "chant";
+  pHeal.until = 2.0;
+  pHeal.pendingChant = {
+    mode: "dual-enchant",
+    slots: [
+      { element: "starlight", mode: "enchant", expiresAt: 13 },
+      { element: "storm", mode: "enchant", expiresAt: 13 },
+    ],
+  };
+  const healEv = stepElvenPrincess(pHeal, { x: 34000, y: 1040 }, 0.016, 2.1);
+  assert.equal(healEv.some((e) => e.kind === "heal"), true);
+  assert.equal(pHeal.starlightHealed, true);
+});
+
+test("Challenge AI: 错峰预判落雷协同与防空仰射法阵", () => {
+  const p = makeChallengePrincess(false);
+  p.x = 34240;
+  p.chantCooldownAt = 1.0;
+  // Close-range dual-spell (star-prison + storm-bolt) with hero moving right (vx = 280)
+  stepElvenPrincess(
+    p,
+    { x: 34100, y: 1040, vx: 280, onGround: true },
+    0.016,
+    1.1,
+    () => 0.3,
+  );
+  // Close-range triggers blink-chant -> finish blink
+  stepElvenPrincess(p, { x: 34100, y: 1040, vx: 280, onGround: true }, 0.016, 1.4, () => 0.3);
+  assert.equal(p.phase, "chant");
+  const castEv = stepElvenPrincess(
+    p,
+    { x: 34100, y: 1040, vx: 280, onGround: true },
+    0.016,
+    2.4,
+    () => 0.3,
+  );
+  assert.equal(castEv.some((e) => e.kind === "star-prison"), true);
+  const bolts = castEv.filter((e) => e.kind === "storm-bolt");
+  assert.ok(bolts.length >= 2);
+  assert.ok(bolts.every((b) => b.kind === "storm-bolt" && (b.delay ?? 0) >= 0.3));
+  assert.ok(castEv.some((e) => e.kind === "tactic-callout" && e.tag === "stagger-combo"));
+
+  // Airborne hero triggers anti-air star-orb fan + delayed arrow-rain
+  const pAir = makeChallengePrincess(false);
+  pAir.x = 34320;
+  pAir.chantCooldownAt = 1.0;
+  stepElvenPrincess(
+    pAir,
+    { x: 34080, y: 900, vx: 200, onGround: false },
+    0.016,
+    1.1,
+    () => 0.2,
+  );
+  assert.equal(pAir.phase, "chant");
+  assert.equal(pAir.pendingChant?.slots.some((s) => s.spell === "star-orb"), true);
+  const airCast = stepElvenPrincess(
+    pAir,
+    { x: 34080, y: 900, vx: 200, onGround: false },
+    0.016,
+    2.2,
+    () => 0.2,
+  );
+  assert.equal(airCast.filter((e) => e.kind === "star-orb").length, 3);
+  const rains = airCast.filter((e) => e.kind === "arrow-rain");
+  assert.ok(rains.length >= 3);
+  assert.ok(rains.every((r) => r.kind === "arrow-rain" && (r.delay ?? 0) > 0));
+});
+
+test("Challenge AI: 连续招架 2 次触发「识破招架」虚晃瞬步或慢刀变拍 + HUD 星冠战术显示", () => {
+  const p = makeChallengePrincess(false);
+  p.chantCooldownAt = 99;
+  p.actionCooldownAt = 0;
+
+  // Parry twice within 8s -> parryReadReady flips true
+  p.phase = "flurry-warn";
+  p.parryOpen = true;
+  p.parryUntil = 2.0;
+  assert.ok(parryElvenPrincess(p, 1.0));
+  assert.equal(p.parryReadReady, false);
+
+  p.phase = "dash-warn";
+  p.parryOpen = true;
+  p.parryUntil = 5.0;
+  assert.ok(parryElvenPrincess(p, 4.2));
+  assert.equal(p.parryReadReady, true);
+
+  // Branch A: rng < 0.55 triggers blink-feint + blade-wave counter + parry-read callout
+  p.phase = "flurry-warn";
+  p.comboStep = 0;
+  p.phaseAt = 5.0;
+  p.until = 5.55;
+  p.parryOpen = true;
+  p.parryUntil = 5.55;
+  p.feintChecked = false;
+  const feintEv = stepElvenPrincess(
+    p,
+    { x: p.x - 80, y: 1040 },
+    0.016,
+    5.4,
+    () => 0.2,
+  );
+  assert.equal(p.phase, "blink");
+  assert.ok(feintEv.some((e) => e.kind === "tactic-callout" && e.tag === "parry-read"));
+  const blinkCounter = stepElvenPrincess(p, { x: 34020, y: 1040 }, 0.016, 5.7);
+  assert.ok(blinkCounter.some((e) => e.kind === "blade-wave"));
+
+  // Branch B: rng >= 0.55 triggers delayed beat (+0.24s)
+  p.parryReadReady = true;
+  p.feintChecked = false;
+  p.phase = "dash-warn";
+  p.phaseAt = 6.0;
+  p.until = 6.55;
+  p.parryOpen = true;
+  p.parryUntil = 6.55;
+  const delayEv = stepElvenPrincess(
+    p,
+    { x: p.x - 240, y: 1040 },
+    0.016,
+    6.4,
+    () => 0.8,
+  );
+  assert.equal(p.feintDelayed, true);
+  assert.ok(Math.abs(p.until - 6.79) < 0.01);
+  assert.ok(delayEv.some((e) => e.kind === "tactic-callout" && e.tag === "parry-read"));
+
+  // HUD clearly distinguishes Challenge Princess tags
+  p.phase = "chant";
+  p.shieldLayers = 1;
+  p.pendingChant = {
+    mode: "dual-spell",
+    slots: [
+      { element: "starlight", mode: "spell", spell: "star-prison", expiresAt: 10 },
+      { element: "storm", mode: "spell", spell: "storm-bolt", expiresAt: 10 },
+    ],
+  };
+  const hud = buildHudMarkup({
+    mode: "play",
+    tab: "旅程",
+    save: fresh(),
+    stored: null,
+    storageOK: true,
+    selectedDifficulty: "challenge",
+    preferences: { shake: true, contrast: false },
+    muted: false,
+    volume: 0.35,
+    bgmVolume: 0.45,
+    quality: "dream",
+    graphicsBusy: false,
+    reduced: false,
+    bgmCue: { track: "p2", trackLabel: BGM_TRACKS.p2.title, intense: true, intensity: 1 },
+    boonChoices: null,
+    princessChoice: null,
+    toastText: "",
+    toastVisible: false,
+    gradeBanner: null,
+    nowReal: 1000,
+    scene: {
+      started: true,
+      x: 34020,
+      y: 1040,
+      region: 2,
+      hp: 5,
+      maxHp: 5,
+      energy: 100,
+      clock: 7,
+      dashAt: -999,
+      healAt: -999,
+      riposteUntil: -999,
+      dewShield: 0,
+      snared: false,
+      snareRemaining: 0,
+      chilled: false,
+      chillRemaining: 0,
+      dollActive: false,
+      dollRecoverReady: false,
+      killStreak: 0,
+      lastKillAt: -999,
+      pickupAt: -999,
+      pickupCount: 0,
+      roomBannerAt: -999,
+      roomBannerIndex: 5,
+      arena: true,
+      inEncounter: false,
+      bosses: [],
+      bossTrailPct: () => 100,
+      princess: p,
+      princessTrailPct: 100,
+      encounterStatus: null,
+      encounterCleared: new Set<string>(),
+      guideEnabled: false,
+      guideChangedAt: 0,
+      guideObjective: { id: "final", room: 5, title: "测试", detail: "测试" },
+      nextGuideStep: { action: "向右" },
+      lensObjective: "测试",
+      training: false,
+      totalBeads: 100,
+      stats: { dashCooldown: 0.7, maxAirJumps: 1, bindCost: 25, streakDuration: 10 },
+      skillSlots: [],
+    },
+  }).markup;
+  assert.match(hud, /星冠战术/);
+  assert.match(hud, /双重咏唱 · 盾护稳咏（破盾\/T可断）/);
 });

@@ -4705,7 +4705,11 @@ class Journey extends Phaser.Scene {
           );
         },
         rematchBoss: (id) => this.rematchBoss(id),
-        spawnPrincessPreview: (dialogMode, pose) => {
+        spawnPrincessPreview: (dialogMode, pose, diffOverride) => {
+          if (diffOverride) {
+            selectedDifficulty = diffOverride;
+            save.difficulty = diffOverride;
+          }
           const a =
             encounters.find((e) =>
               e.wave2.some((w) => w.elite?.startsWith("elf-")),
@@ -4764,17 +4768,24 @@ class Journey extends Phaser.Scene {
                 mode: "dual-spell",
                 slots: [
                   {
-                    element: "frost",
-                    mode: "spell",
-                    spell: "frost-nova",
-                    expiresAt: this.clock + 5,
-                  },
-                  {
                     element: "starlight",
                     mode: "spell",
                     spell: "star-prison",
                     expiresAt: this.clock + 5,
                   },
+                  diffOverride === "challenge"
+                    ? {
+                        element: "storm",
+                        mode: "spell",
+                        spell: "storm-bolt",
+                        expiresAt: this.clock + 5,
+                      }
+                    : {
+                        element: "frost",
+                        mode: "spell",
+                        spell: "frost-nova",
+                        expiresAt: this.clock + 5,
+                      },
                 ],
               };
             }
@@ -8398,7 +8409,8 @@ class Journey extends Phaser.Scene {
             "#fff2b2",
           );
           break;
-        case "flame-trail":
+        case "flame-trail": {
+          const d = ev.delay ?? 0;
           this.elfHazards.push({
             id: `pflame-${++this.projSerial}`,
             kind: "flame-trail",
@@ -8406,13 +8418,15 @@ class Journey extends Phaser.Scene {
             y: ev.y,
             radius: 32,
             born: now,
-            at: now + 0.5,
-            end: now + 1.0,
+            at: now + 0.5 + d,
+            end: now + 1.0 + d,
             hit: false,
             sourceId: p.id,
           });
           break;
-        case "frost-nova":
+        }
+        case "frost-nova": {
+          const d = ev.delay ?? 0;
           this.elfHazards.push({
             id: `pfrost-${++this.projSerial}`,
             kind: "frost-pulse",
@@ -8420,25 +8434,28 @@ class Journey extends Phaser.Scene {
             y: ev.y,
             radius: ev.radius,
             born: now,
-            at: now,
-            end: now + 0.45,
+            at: now + d,
+            end: now + 0.45 + d,
             hit: false,
             sourceId: p.id,
           });
           break;
-        case "storm-bolt":
+        }
+        case "storm-bolt": {
+          const d = ev.delay ?? 0;
           this.thunderBolts.push({
             id: `pbolt-${++this.projSerial}`,
             x: ev.x,
             y: ev.y,
             radius: 46,
             born: now,
-            at: now + 0.58,
-            end: now + 0.86,
+            at: now + 0.58 + d,
+            end: now + 0.86 + d,
             hit: false,
           });
           sfx.play("thunderCharge");
           break;
+        }
         case "star-prison":
           this.knightSnares.push({
             id: `psnare-${++this.projSerial}`,
@@ -8508,7 +8525,8 @@ class Journey extends Phaser.Scene {
             this.spawnFloatText("✦ 星穹牵引", this.x, this.y - 76, "#e4bdff");
           }
           break;
-        case "arrow-rain":
+        case "arrow-rain": {
+          const d = ev.delay ?? 0;
           this.elfHazards.push({
             id: `prain-${++this.projSerial}`,
             kind: "arrow-rain",
@@ -8516,13 +8534,25 @@ class Journey extends Phaser.Scene {
             y: ev.y,
             radius: 44,
             born: now,
-            at: now + 0.65,
-            end: now + 1.05,
+            at: now + 0.65 + d,
+            end: now + 1.05 + d,
             hit: false,
             sourceId: p.id,
           });
           sfx.play("elfArrowRain");
           break;
+        }
+        case "tactic-callout": {
+          const color =
+            ev.tag === "parry-read"
+              ? "#ff9cc8"
+              : ev.tag === "shield-poise"
+                ? "#d8b4ff"
+                : "#ffe7a3";
+          this.spawnFloatText(ev.text, ev.x, ev.y - p.lift - 122, color);
+          sfx.play("ui", ev.tag === "parry-read" ? 760 : 660);
+          break;
+        }
         case "blink-flash":
           this.princessArt?.addBurst({
             kind: "blink-flash",
@@ -8870,7 +8900,18 @@ class Journey extends Phaser.Scene {
       this.stepPreviewPrincessPose(now);
       return;
     }
-    const events = stepElvenPrincess(p, { x: this.x, y: this.y }, dt, now);
+    const events = stepElvenPrincess(
+      p,
+      {
+        x: this.x,
+        y: this.y,
+        vx: this.vx,
+        vy: this.vy,
+        onGround: this.onGround,
+      },
+      dt,
+      now,
+    );
     this.handlePrincessEvents(p, events, now);
   }
 
