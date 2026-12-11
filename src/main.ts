@@ -1341,7 +1341,9 @@ function refreshCodexBody() {
   if (meta) meta.textContent = body.countText;
   if (toggleBtn) {
     toggleBtn.classList.toggle("active", codexUnlockedOnly);
-    toggleBtn.textContent = codexUnlockedOnly ? "✓ 仅看已解锁" : "仅看已解锁";
+    toggleBtn.textContent = codexUnlockedOnly
+      ? t("codex.ui.unlockedOnlyOn")
+      : t("codex.ui.unlockedOnlyOff");
   }
   if (clearBtn) clearBtn.hidden = !codexQuery;
   shell.querySelectorAll<HTMLElement>(".codex-cat").forEach((btn) => {
