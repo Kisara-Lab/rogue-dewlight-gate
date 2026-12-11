@@ -437,7 +437,12 @@ test("源码结构回归：#70, #71.1, #71.12, #71.13, #72.1-#72.9, #73.3, #73.5
   assert.ok(mainTs.includes("this.shoveUntil = -999;"));
   assert.ok(mainTs.includes("this.skillSpentAt = -999;"));
   assert.ok(mainTs.includes('title: t("guide.gate0Title")'));
-  assert.ok(mainTs.includes("玻璃风花已回正：花信风恢复原风向。"));
+  const runtimeZhTs = fs.readFileSync(
+    path.join(root, "src/i18n/locales/zh-CN/runtime.ts"),
+    "utf8",
+  );
+  assert.ok(mainTs.includes('t("toast.windflowerReset")'));
+  assert.ok(runtimeZhTs.includes("玻璃风花已回正：花信风恢复原风向。"));
   assert.ok(mainTs.includes("for (const a of allEncounters)"));
   assert.ok(mainTs.includes('p.source === "forgemaster"'));
   assert.ok(mainTs.includes("m.mirageOf && m.hp <= 0 && now - m.diedAt > 1.25"));

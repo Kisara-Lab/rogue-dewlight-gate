@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import type { DewGuardian } from "../boss.ts";
 import type { BossId } from "../content/bosses.ts";
 import { drawMonument } from "../entities.ts";
+import { t, tRoomName } from "../i18n/index.ts";
 import {
   combatProps,
   GROUND_Y,
@@ -68,14 +69,8 @@ export function drawWorldInteractables(
 ) {
   const { camScrollX, viewW, clock, reduced, save } = ctx;
   if (ctx.training && ctx.x < 1100) {
-    ctx.worldText(
-      "训练光影 · Q 突进 → E 升锋 → R 空中回旋",
-      470,
-      858,
-      13,
-      0xe5e9bd,
-    );
-    ctx.worldText("无奖励 · Tab 可跳过或重新练习", 500, 880, 11, 0xb7d8bf);
+    ctx.worldText(t("world.trainTitle"), 470, 858, 13, 0xe5e9bd);
+    ctx.worldText(t("world.trainSub"), 500, 880, 11, 0xb7d8bf);
   }
   if (save.stones.length === 3) {
     g.lineStyle(3, 0xf9e8ac, 0.55);
@@ -92,9 +87,9 @@ export function drawWorldInteractables(
   for (const room of rooms) {
     if (room.x + ROOM_WIDTH < camScrollX || room.x > camScrollX + viewW)
       continue;
-    ctx.worldText(room.name, room.x + 85, GROUND_Y - 210, 15, 0xdde3b6);
     const i = rooms.indexOf(room),
       open = ctx.gateOpen(i);
+    ctx.worldText(tRoomName(i), room.x + 85, GROUND_Y - 210, 15, 0xdde3b6);
     drawRoomGate(g, room.gate, GROUND_Y, open, clock, reduced);
   }
   const seal = ctx.lockedEncounter;
@@ -123,7 +118,7 @@ export function drawWorldInteractables(
     );
     if (riftUnlocked) {
       ctx.worldText(
-        "✧ 极渊裂隙门",
+        t("world.outlandRiftGate"),
         RIFT_GATE_SURFACE.x - 42,
         RIFT_GATE_SURFACE.y - 156,
         12,
@@ -149,7 +144,7 @@ export function drawWorldInteractables(
       reduced,
     );
     ctx.worldText(
-      "✦ 归返碎镜长桥",
+      t("world.returnBridgeGate"),
       OUTLAND_ENTRY.x - 46,
       OUTLAND_ENTRY.y - 156,
       12,
@@ -214,9 +209,11 @@ export function drawWorldInteractables(
     {
       x: 3600,
       ready: act1Ready,
-      title: act1Ready ? "✦ 晨光之门" : "未启晨光之门",
+      title: act1Ready ? t("world.dawnGateOpen") : t("world.dawnGateClosed"),
     },
-    ...(act1Ready ? [{ x: 12080, ready: true, title: "✦ 庭院回廊" }] : []),
+    ...(act1Ready
+      ? [{ x: 12080, ready: true, title: t("world.courtyardReturn") }]
+      : []),
   ]) {
     if (portal.x < camScrollX - 180 || portal.x > camScrollX + viewW + 180)
       continue;

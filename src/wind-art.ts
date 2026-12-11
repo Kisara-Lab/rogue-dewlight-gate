@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { t } from "./i18n/index.ts";
 import { drawWindLandscape, drawWindRibbons } from "./wind-landscape";
 import { platforms } from "./level";
 import { sampleWind, windZones } from "./wind";
@@ -64,8 +65,13 @@ export class WindArt {
         .setAlpha(inCombat ? 0.32 : dist > 380 ? 0.55 : 0.92)
         .setText(
           z.lift > 1000
-            ? "↑ 蒲苇上升风"
-            : `${push > 0 ? "→" : "←"} 花信风 · F 转向${reversed ? " · " + Math.ceil(turned[z.id] - clock) + "秒" : ""}`,
+            ? t("wind.updraftLabel")
+            : t("wind.lateralLabel", {
+                dir: push > 0 ? "→" : "←",
+                timer: reversed
+                  ? t("wind.timerSec", { sec: Math.ceil(turned[z.id] - clock) })
+                  : "",
+              }),
         );
       drawWindRibbons(g, z, clock, push, reduced);
       drawWindLandscape(g, z, clock, push, reduced, platforms);
@@ -124,8 +130,8 @@ export class WindArt {
         .setPosition(player.x, player.y - 102)
         .setText(
           wind.lift > 1000
-            ? "↑ 跳起乘风 · 按住 S / ↓ 收身下降"
-            : "顺风延长跳跃 · 按住 S / ↓ 抵住气流",
+            ? t("wind.updraftHint")
+            : t("wind.lateralHint"),
         );
   }
 }

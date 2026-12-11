@@ -485,7 +485,7 @@ async function applyGraphics(requested: Quality) {
     quality = ready ? "webgpu" : "dream";
     if (!ready)
       toast(
-        "无法启用 WebGPU，已切换到绮梦画质。请使用支持 WebGPU 的浏览器及 localhost / HTTPS 地址。",
+        t("toast.webgpuDenied"),
       );
   } else {
     compositor.disable();
@@ -1186,7 +1186,9 @@ function chooseBoon(id: BoonId) {
     scene.spawnFloatText(`✧ ${def.name}`, scene.x, scene.y - 82, def.accent);
     if (unlocked.length) {
       scene.spawnFloatText(
-        `✦ 羁绊 · ${unlocked[0].name}`,
+        t("float.synergyUnlock", {
+        name: tSynergyName(unlocked[0].id, unlocked[0].name),
+      }),
         scene.x,
         scene.y - 112,
         unlocked[0].accent,
@@ -1991,7 +1993,7 @@ ui.addEventListener("click", (e) => {
       render();
       break;
     case "new":
-      if (!stored || confirm("开启新旅程会覆盖已有进度，确定吗？"))
+      if (!stored || confirm(t("confirm.newJourney")))
         start(false);
       break;
     case "continue":
@@ -2014,7 +2016,7 @@ ui.addEventListener("click", (e) => {
       render();
       break;
     case "restart":
-      if (confirm("重新开始并清空旅程进度？")) start(false);
+      if (confirm(t("confirm.resetRun"))) start(false);
       break;
     case "title":
       boonChoices = null;
@@ -2683,7 +2685,7 @@ class Journey extends Phaser.Scene {
         title: term("elven-sovereign"),
         subtitle: "ELVEN SOVEREIGN",
         dialogue:
-          "「区区晨露剑士，倒也能击溃我麾下的半个仪仗军团。莫说本宫以大欺小——趁你伤疲已尽数复原，向星冠致歉退下，还是敢挥剑挑衅本宫？」",
+          t("princess.choicePrompt"),
         restored: true,
       };
       this.clearInput();
@@ -3185,7 +3187,7 @@ class Journey extends Phaser.Scene {
           b.hp = Math.max(0, b.hp - this.stats.reflectBonusDamage);
           b.lastDamage += this.stats.reflectBonusDamage;
           this.spawnFloatText(
-            `流光折返 +${this.stats.reflectBonusDamage}`,
+            t("float.reflectBonus", { bonus: this.stats.reflectBonusDamage }),
             b.x,
             b.y - 108,
             "#a6f4e4",
@@ -3269,7 +3271,9 @@ class Journey extends Phaser.Scene {
     this.skillArt.impact(gx, gy, now, away, 0.9);
     this.skillArt.parryBurst(gx, gy, now, -away);
     this.spawnFloatText(
-      (enemy.witchAegisCharges ?? 0) === 1 ? "护盾裂纹!" : "固有防卫 · 弹刀!",
+      (enemy.witchAegisCharges ?? 0) === 1
+        ? t("float.hexCrack")
+        : t("float.hexDeflect"),
       enemy.x,
       enemy.y - 84,
       "#e8bdff",
@@ -3725,7 +3729,7 @@ class Journey extends Phaser.Scene {
             riposteUsed = true;
             riposteWave?.hitIds?.push(bossWaveId);
             this.spawnFloatText(
-              `反击 +${stats.riposteBonus}`,
+              t("float.riposteBonus", { bonus: stats.riposteBonus }),
               b.x,
               b.y - 105,
               "#fff0b5",
@@ -3802,7 +3806,7 @@ class Journey extends Phaser.Scene {
         riposteUsed = true;
         riposteWave?.hitIds?.push(`princess:${pr.id}`);
         this.spawnFloatText(
-          `反击 +${stats.riposteBonus}`,
+          t("float.riposteBonus", { bonus: stats.riposteBonus }),
           pr.x,
           pr.y - pr.lift - 108,
           "#fff0b5",
@@ -3849,7 +3853,7 @@ class Journey extends Phaser.Scene {
         riposteUsed = true;
         riposteWave?.hitIds?.push(`morga:${m.id}`);
         this.spawnFloatText(
-          `反击 +${stats.riposteBonus}`,
+          t("float.riposteBonus", { bonus: stats.riposteBonus }),
           m.x,
           m.y - 148,
           "#fff0b5",
@@ -3936,12 +3940,12 @@ class Journey extends Phaser.Scene {
           );
           toast(
             e.elite === "elf-shield"
-              ? "银壁塔盾格挡正面攻击 · 重斩破甲、弹反或绕背"
+              ? t("toast.blockElfShield")
               : e.elite === "rift-sword"
-                ? "暗渊招架架势挡下轻击 · 重斩破甲或迎刃弹反其反刺"
+                ? t("toast.blockRiftSword")
                 : e.elite === "thorn"
-                  ? "荆棘甲弹开正面攻击 · 从背后、重斩或技能破甲"
-                  : "护光体挡下这一击 · 先处理发光的连线",
+                  ? t("toast.blockThorn")
+                  : t("toast.blockWarden"),
           );
         } else if (e.elite === "elf-shield" || e.elite === "rift-sword") {
           sfx.play("elfShieldClang");
@@ -3966,7 +3970,7 @@ class Journey extends Phaser.Scene {
           hurtCreature(e, now, hit.facing, 12, true);
         }
         this.spawnFloatText(
-          `反击 +${stats.riposteBonus}`,
+          t("float.riposteBonus", { bonus: stats.riposteBonus }),
           e.x,
           e.y - 68,
           "#fff0b5",
@@ -4154,7 +4158,7 @@ class Journey extends Phaser.Scene {
     if (shardApplied && shardBonus > 0) {
       this.assassinShadowStrikeUntil = -999;
       this.spawnFloatText(
-        "✦ 暗契影痕 +1!",
+        t("float.pactMark"),
         this.x + hit.facing * 42,
         this.y - 76,
         "#ff7692",
@@ -4198,7 +4202,7 @@ class Journey extends Phaser.Scene {
         if (detonateMorgaCrystal(this.morga, now, det.bossDamage)) {
           this.morgaArt?.triggerBackfire(det.x, det.y, now + 0.55);
           this.spawnFloatText(
-            `炉晶反噬 -${det.bossDamage}!`,
+            t("morga.coreRecoil", { dmg: det.bossDamage }),
             this.morga.x,
             this.morga.y - 160,
             "#ffe494",
@@ -4562,9 +4566,7 @@ class Journey extends Phaser.Scene {
     persist();
     syncBgm(0);
     toast(
-      firstClear
-        ? "获得「极渊锻印」：生命上限 +1，战技附带暗蚀破甲火光！左侧上升裂隙电梯已启动"
-        : "再次击败烬渊铸主 · 莫尔加！",
+      firstClear ? t("morga.wonFirst") : t("morga.wonAgain"),
     );
     render();
   }
@@ -4922,9 +4924,12 @@ class Journey extends Phaser.Scene {
     };
   }
   prismHint(p: Prism) {
-    if (save.lenses.includes(p.id)) return "✧ 光路已接通";
+    if (save.lenses.includes(p.id)) return t("prism.done");
     if (p.mechanic === "reflect")
-      return `F · 旋转镜面 ${["↑", "→", "↓", "←"][save.angles[p.id] ?? 0]} 对齐 ${["↑", "→", "↓", "←"][p.direction]}`;
+      return t("prism.rotate", {
+        cur: ["↑", "→", "↓", "←"][save.angles[p.id] ?? 0],
+        target: ["↑", "→", "↓", "←"][p.direction],
+      });
     const bindCost = this.stats.bindCost;
     if (p.mechanic === "hold") {
       if (
@@ -4932,10 +4937,10 @@ class Journey extends Phaser.Scene {
           (v) => v.receiver === p.id && (v.frozen ?? 0) > this.clock,
         )
       )
-        return "F · 叶台已固定，按下引光";
+        return t("prism.leafReady");
       return this.energy < bindCost
-        ? `等待光能恢复至 ${bindCost}，再T 键固定叶台`
-        : "T 键 · 固定叶台，再 F 引光";
+        ? t("prism.leafWait", { cost: bindCost })
+        : t("prism.leafNeed");
     }
     if (p.mechanic === "guard") {
       if (
@@ -4943,12 +4948,14 @@ class Journey extends Phaser.Scene {
           (e) => e.guard === p.id && e.hp > 0 && e.bound <= this.clock,
         )
       )
-        return "F · 守卫已安静，按下引光";
+        return t("prism.guardReady");
       return this.energy < bindCost
-        ? `等待光能恢复至 ${bindCost}，或左键击退守卫`
-        : "T 键 · 束缚守卫，再 F 引光";
+        ? t("prism.guardWait", { cost: bindCost })
+        : t("prism.guardNeed");
     }
-    return `F · 点亮${p.name}`;
+    return t("prism.light", {
+      name: getLocale() === "en-US" ? term("dew-prism") : p.name,
+    });
   }
   activatePrism(p: Prism) {
     if (save.lenses.includes(p.id)) {
@@ -5001,18 +5008,16 @@ class Journey extends Phaser.Scene {
     toast(
       p.room === 0
         ? [
-            "第一点微光亮起。沿前方矮台继续，不必返回门廊。",
-            "露珠落在溪畔。顺着右侧的光继续前进。",
-            "守卫的灯种就在右方，接住它会唤醒守卫。",
-            "四点微光唤醒了露冠守卫。向右进入空地，左键攻击、Shift 躲避、T 键束缚。",
+            t("prism.lit0"),
+            t("prism.lit1"),
+            t("prism.lit2"),
+            t("prism.lit3"),
           ][p.order]
         : p.order === 3
-          ? "四盏灯环已相连。落回地面，沿右方继续旅程。"
-          : [
-              "光沿树冠向左延伸。",
-              "光落入中层溪流，带你向右。",
-              "沿东侧开口落下，再循根脉向左。",
-            ][p.order],
+          ? t("prism.litDone")
+          : [t("prism.dirLeft"), t("prism.dirMid"), t("prism.dirDrop")][
+              p.order
+            ],
     );
     persist();
   }
@@ -6080,7 +6085,7 @@ class Journey extends Phaser.Scene {
         } else {
           sfx.play("elfShieldClang");
           this.spawnFloatText(
-            `碎冰 ${this.freezeStruggleCount}/${FROST_STRUGGLE_HITS}`,
+            t("float.iceStruggle", { cur: this.freezeStruggleCount, max: FROST_STRUGGLE_HITS }),
             this.x,
             this.y - 76,
             "#9ef6ff",
@@ -6568,7 +6573,7 @@ class Journey extends Phaser.Scene {
       windDrift;
     if (wind.zone) {
       const entry =
-        "风的手记：跳起借蒲苇上升风登高；花信风延长顺风跳跃。按住 S / ↓ 收身下降；Tab 查看可选的风之邀约。";
+        t("wind.guideToast");
       if (!save.logs.includes(entry)) {
         save.logs.push(entry);
         toast(entry);
@@ -6685,10 +6690,10 @@ class Journey extends Phaser.Scene {
         sfx.play(shieldBefore > 0 ? "shieldBreak" : "bind");
         toast(
           shieldBefore > 1
-            ? "藤蔓绞碎一层镜盾 · 再用招架反弹晶刃，或继续束缚"
+            ? t("toast.bindMirrorLayer")
             : shieldBefore === 1
-              ? "藤蔓绞碎最后一层镜盾 · 露破绽 1.15 秒！"
-              : "藤蔓打开破绽 · 2.1 秒，攻击造成双倍伤害！",
+              ? t("toast.bindMirrorLast")
+              : t("toast.bindBossOpen"),
         );
       } else if (
         this.princess &&
@@ -6714,10 +6719,10 @@ class Journey extends Phaser.Scene {
         );
         toast(
           br.chantInterrupted
-            ? "藤蔓强断双重咏唱 · 王女破绽大开！"
+            ? t("toast.bindPrincessCast")
             : br.shieldBroken
-              ? "藤蔓震碎一层星穹护盾并束缚王女！"
-              : "藤蔓束缚晨星王女 1.8 秒 · 趁机输出！",
+              ? t("toast.bindPrincessShield")
+              : t("toast.bindPrincess"),
         );
         if (br.defeated) this.onPrincessDefeated(pr, now);
       } else if (
@@ -6853,7 +6858,7 @@ class Journey extends Phaser.Scene {
                     reduced,
                   );
                   this.spawnFloatText(
-                    "破盾 · 失衡!",
+                    i18n.t("float.shieldStagger"),
                     t.enemy.x,
                     t.enemy.y - 84,
                     "#ffd280",
@@ -6887,7 +6892,7 @@ class Journey extends Phaser.Scene {
                   if (now < (t.enemy.bindReadyAt ?? -999)) {
                     bindResisted = true;
                     this.spawnFloatText(
-                      "藤缚抗性",
+                      i18n.t("float.bindResist"),
                       t.enemy.x,
                       t.enemy.y - 68,
                       "#c6e8a6",
@@ -6902,7 +6907,7 @@ class Journey extends Phaser.Scene {
                 if (stats.synergyRootQuake && t.enemy.hp > 0) {
                   hurtCreature(t.enemy, now, this.facing, 12, true);
                   this.spawnFloatText(
-                    "根脉震颤!",
+                    i18n.t("float.rootQuakeBang"),
                     t.enemy.x,
                     t.enemy.y - 68,
                     "#d0f0a8",
@@ -6922,24 +6927,24 @@ class Journey extends Phaser.Scene {
           toast(
             t?.enemy
               ? witchAegisDeflected
-                ? "藤缚削减一层固有防卫 · 再用战技或重斩破盾！"
+                ? i18n.t("toast.bindWitch")
                 : bindResisted
-                  ? "高阶敌影触发藤缚抗性 · 破盾与打断仍生效"
+                  ? i18n.t("toast.bindEliteResist")
                   : isMajorOrLegionElite(t.enemy.elite)
-                    ? "藤蔓缠住了强敌 · 2 秒"
-                    : "藤蔓轻轻缠住了影子 · 3 秒"
+                    ? i18n.t("toast.bindElite")
+                    : i18n.t("toast.bindFoe")
               : t?.platform
-                ? "藤蔓托住了玻璃平台 · 5 秒"
-                : "藤蔓净化了地面毒露 · 恢复安全区",
+                ? i18n.t("toast.bindPlatform")
+                : i18n.t("toast.bindCleanse"),
           );
         } else {
           const resistingBoss = bossCandidates.find((b) => now < b.bindReadyAt);
           toast(
             this.energy < stats.bindCost
-              ? "光能正在恢复，请稍等片刻。"
+              ? i18n.t("toast.bindNoEnergy")
               : this.arena && resistingBoss
-                ? `守卫正在挣脱藤蔓，${Math.ceil(resistingBoss.bindReadyAt - now)} 秒后可再次束缚。`
-                : "靠近前方的敌人或叶片平台，再施放藤蔓。",
+                ? i18n.t("toast.bindBossCd", { sec: Math.ceil(resistingBoss.bindReadyAt - now) })
+                : i18n.t("toast.bindNeedTarget"),
           );
         }
       }
@@ -7471,7 +7476,7 @@ class Journey extends Phaser.Scene {
           } else if (e.elite === "rift-sword" || e.elite === "rift-saber") {
             this.energy = Math.min(100, this.energy + 10);
             this.spawnFloatText(
-              e.elite === "rift-sword" ? "暗渊破势!" : "居合弹破!",
+              e.elite === "rift-sword" ? t("float.riftParry") : t("float.iaiParry"),
               e.x,
               e.y - 80,
               e.elite === "rift-sword" ? "#d8a8ff" : "#ff8da8",
@@ -7516,7 +7521,7 @@ class Journey extends Phaser.Scene {
       } else {
         sfx.play("hit");
         this.spawnFloatText(
-          "撞击!",
+          t("float.impact"),
           bowl.target.x,
           bowl.target.y - 64,
           "#ffe49c",
@@ -7747,10 +7752,10 @@ class Journey extends Phaser.Scene {
         sfx.play("elfEnchant");
         const label =
           ev.enchant === "flame"
-            ? "炎刃附魔!"
+            ? t("float.flameEnchant")
             : ev.enchant === "frost"
-              ? "霜刃附魔!"
-              : "奥刃附魔!";
+              ? t("float.frostEnchant")
+              : t("float.arcaneEnchant");
         const col =
           ev.enchant === "flame"
             ? "#ff9058"
@@ -8165,7 +8170,7 @@ class Journey extends Phaser.Scene {
               );
           }
           this.spawnFloatText(
-            double ? "双镜回光 -4!" : "折镜回光 -2!",
+            double ? t("float.doubleMirror") : t("float.singleMirror"),
             e.x,
             e.y - 88,
             "#ffe48a",
@@ -8322,8 +8327,8 @@ class Journey extends Phaser.Scene {
         .setPosition(s.x, s.y - 165)
         .setText(
           save.stones.includes(interact)
-            ? `F · 在${names[interact]}休憩`
-            : `F · 唤醒${names[interact]}`,
+            ? t("stone.rest", { name: t(`stone.${interact}`) })
+            : t("stone.awaken", { name: t(`stone.${interact}`) }),
         );
     } else if (prism) {
       this.label
@@ -8599,8 +8604,8 @@ class Journey extends Phaser.Scene {
         );
         toast(
           restoring
-            ? "玻璃风花已回正：花信风恢复原风向。"
-            : "玻璃风花转向了：花信风反向 8 秒，再次交互可提前复原。",
+            ? t("toast.windflowerReset")
+            : t("toast.windflowerFlip"),
         );
         sound(restoring ? 680 : 540);
         this.recordTrial(Math.floor(this.x / ROOM_WIDTH), "turn");
@@ -8648,14 +8653,33 @@ class Journey extends Phaser.Scene {
           persist();
           sfx.play("heal");
           toast(
-            `${names[interact]}的微光让你恢复了生命与光能。${stories[interact]}`,
+            t("stone.healed", { name: t(`stone.${interact}`), story: t(`stone.story.${interact}`) }),
           );
         }
       } else if (prism) {
         this.activatePrism(prism);
       } else if (memory) {
         if (!save.logs.includes(memory.text)) save.logs.push(memory.text);
-        toast(memory.text);
+        const locMemory = (() => {
+          if (getLocale() !== "en-US") return memory.text;
+          if (memory.x === 240) return t("note.room0Intro");
+          if (memory.x === 385) return t("note.rafaerel");
+          if (memory.x === 40320) return t("note.outlandB1");
+          if (memory.x === 44420) return t("note.outlandShaft");
+          if (memory.x === 44640) return t("note.outlandB2");
+          const roomIdx = rooms.findIndex((r) => r.x + 150 === memory.x);
+          if (roomIdx >= 0) {
+            return t(roomIdx === 0 ? "note.room0Boss" : `note.room${roomIdx}`);
+          }
+          const prismMatch = prisms.find(
+            (p) => p.x + (p.order % 2 ? -120 : 120) === memory.x && p.y === memory.y,
+          );
+          if (prismMatch) {
+            return `${tRoomName(prismMatch.room)} · ${term("dew-prism")}: ${t(`note.prism${Math.floor(prismMatch.room / 2)}`)}`;
+          }
+          return memory.text;
+        })();
+        toast(locMemory);
         persist();
       } else if (nearElvenSummit) {
         const info = elvenGateInspectionText(save);
@@ -8696,7 +8720,7 @@ class Journey extends Phaser.Scene {
         this.energy = Math.min(100, this.energy + 20);
         this.dewShield = Math.max(this.dewShield, 1);
         toast(
-          "震碎「双倍预警结界法球」：截断西维先遣警讯并夺回 20 光能与一层露盾！",
+          t("town.toast.warningOrb"),
         );
       }
     }
@@ -8739,7 +8763,7 @@ class Journey extends Phaser.Scene {
           }
         }
         toast(
-          "极渊入口触发「双倍预警结界」！附近敌影已提前戒备，可靠近法球按 F 震碎反制。",
+          t("toast.outlandWard"),
         );
       }
     }
@@ -8762,13 +8786,13 @@ class Journey extends Phaser.Scene {
         if (!this.regionSeen.has(region)) {
           this.regionSeen.add(region);
           const REGION_TIPS = [
-            "晨露庭院：踏着微光与露珠，重返最初的门廊。",
-            "玻璃阶地：左键攻击，Shift 冲刺；留意敌人的金红色预警。",
-            "藤冠高台：用T 键束缚影子，也能固定带叶片的平台。",
+            t("toast.region0"),
+            t("toast.region1"),
+            t("toast.region2"),
           ] as const;
-          const t = REGION_TIPS[region] ?? REGION_TIPS[0];
-          if (!save.logs.includes(t)) save.logs.push(t);
-          toast(t);
+          const tip = REGION_TIPS[region] ?? REGION_TIPS[0];
+          if (!save.logs.includes(tip)) save.logs.push(tip);
+          toast(tip);
         }
       }
     }
@@ -8889,10 +8913,10 @@ class Journey extends Phaser.Scene {
           sfx.play("princessChant");
           this.spawnFloatText(
             ev.mode === "dual-enchant"
-              ? "✦ 双重附魔!"
+              ? t("princess.dualEnchant")
               : ev.mode === "hybrid"
-                ? "✦ 魔武共咏!"
-                : "✦ 双重法阵!",
+                ? t("princess.spellBlade")
+                : t("princess.dualSeal"),
             p.x,
             p.y - p.lift - 108,
             "#ffe49c",
@@ -8916,7 +8940,7 @@ class Journey extends Phaser.Scene {
         case "shield-up":
           sfx.play("elfChant");
           this.spawnFloatText(
-            "◈ 星穹护盾!",
+            t("princess.starShield"),
             ev.x,
             ev.y - p.lift - 92,
             "#f9b8e6",
@@ -8936,7 +8960,7 @@ class Journey extends Phaser.Scene {
             color: 0xffe8a6,
           });
           this.spawnFloatText(
-            `+${ev.amount} ♥ 星穹愈合`,
+            t("princess.starHeal", { amount: ev.amount }),
             ev.x,
             ev.y - p.lift - 112,
             "#ffe8a6",
@@ -9008,7 +9032,7 @@ class Journey extends Phaser.Scene {
         }
         case "parried":
           this.spawnFloatText(
-            "弹反破势!",
+            t("float.parryBreak"),
             ev.x,
             ev.y - p.lift - 102,
             "#fff2b2",
@@ -9176,7 +9200,7 @@ class Journey extends Phaser.Scene {
           sfx.play("bossRoar");
           sfx.play("princessVerdict");
           this.spawnFloatText(
-            "✧ 晨星觉醒!",
+            t("princess.awaken"),
             ev.x,
             ev.y - p.lift - 115,
             "#f9a4d8",
@@ -9219,8 +9243,8 @@ class Journey extends Phaser.Scene {
     syncBgm(0);
     toast(
       addedBeads > 0
-        ? `✧ 击败隐藏首领 · 晨星王女艾蕾诺亚！玻璃珠 +${addedBeads} · 图鉴已解锁`
-        : "✧ 再次击败隐藏首领 · 晨星王女艾蕾诺亚！剑意精进更胜往昔",
+        ? t("princess.wonFirst", { beads: addedBeads })
+        : t("princess.wonAgain"),
     );
     render();
   }
@@ -9647,10 +9671,10 @@ class Journey extends Phaser.Scene {
             }
             this.spawnFloatText(
               p.crescent
-                ? "反击破势!"
+                ? t("float.counterBreak")
                 : brokenLotus
-                  ? "破弓反弹!"
-                  : `反弹 -${p.damage}`,
+                  ? t("float.bowReflect")
+                  : t("float.reflectDmg", { dmg: p.damage }),
               e.x,
               e.y - 68,
               "#fff0b5",
@@ -10128,7 +10152,7 @@ class Journey extends Phaser.Scene {
   private tickEncounters(now: number) {
     if (this.freezePreviewAi) return;
     const encounterRoomTitle = (room: number) =>
-      room === 6 ? "渊铁前哨" : room === 7 ? "极渊铸心殿" : rooms[room].name;
+      room === 6 ? term("abyssal-outpost") : room === 7 ? term("abyssal-foundry") : tRoomName(room);
     for (const a of allEncounters) {
       const inside =
         Math.abs(this.x - a.x) <= a.width / 2 && Math.abs(this.y - a.y) <= 160;
@@ -10151,8 +10175,8 @@ class Journey extends Phaser.Scene {
         this.wakeEncounterWave(a, 1, now);
         toast(
           a.room >= 6
-            ? `敌人来袭 · ${encounterRoomTitle(a.room)} · 裂隙封锁`
-            : `敌人来袭 · ${encounterRoomTitle(a.room)} · 藤蔓封路`,
+            ? t("encounter.startRift", { room: encounterRoomTitle(a.room) })
+            : t("encounter.startVine", { room: encounterRoomTitle(a.room) }),
         );
       } else if (
         inside &&
@@ -10211,7 +10235,7 @@ class Journey extends Phaser.Scene {
             ? "A"
             : "B";
       const isNewBest = recordGrade(save, a.id, grade);
-      let sBonusText = `耗时 ${elapsed.toFixed(1)}s · 受击 ${metrics.hits} · 弹反 ${metrics.parries}`;
+      let sBonusText = t("encounter.metrics", { sec: elapsed.toFixed(1), hits: metrics.hits, parries: metrics.parries });
       if (grade === "S") {
         this.energy = Math.min(100, this.energy + 15);
         let addedBeads = 0;
@@ -10220,8 +10244,8 @@ class Journey extends Phaser.Scene {
         }
         sBonusText =
           addedBeads > 0
-            ? `无伤/速攻嘉奖 · 光能 +15 · 玻璃珠 +${addedBeads}`
-            : "无伤/速攻嘉奖 · 光能 +15（首通玻璃珠已领取）";
+            ? t("encounter.sBonus", { beads: addedBeads })
+            : t("encounter.sBonusDone");
       }
       gradeBanner = {
         room: encounterRoomTitle(a.room),
@@ -10260,8 +10284,8 @@ class Journey extends Phaser.Scene {
       }
       toast(
         a.room >= 6
-          ? `${encounterRoomTitle(a.room)} · 裂隙肃清 [RANK ${grade}] · 裂隙消散`
-          : `${encounterRoomTitle(a.room)} · 庭院肃清 [RANK ${grade}] · 藤蔓退去`,
+          ? t("encounter.clearRift", { room: encounterRoomTitle(a.room), grade })
+          : t("encounter.clearVine", { room: encounterRoomTitle(a.room), grade }),
       );
       offerBoon(allEncounters.indexOf(a) * 19 + 7);
     }
@@ -10358,7 +10382,7 @@ class Journey extends Phaser.Scene {
         sfx.play("thunderCharge");
         syncBgm(0);
         this.spawnFloatText(
-          "✦ 雾中有杀意！谨防快慢变拍！",
+          t("assassin.warn"),
           this.x,
           this.y - 84,
           "#ff6e8a",
@@ -10369,7 +10393,7 @@ class Journey extends Phaser.Scene {
         sfx.play("lotusDraw");
         if (ev.lethal) {
           this.spawnFloatText(
-            "✦ 终末绝命慢刀…忍住！",
+            t("assassin.finalHold"),
             this.x,
             this.y - 88,
             "#ff486c",
@@ -10399,8 +10423,8 @@ class Journey extends Phaser.Scene {
           const parryNum = this.town.westAssassin.parryCount + 1;
           this.spawnFloatText(
             ev.slashNo === ev.total && parryNum === ev.total
-              ? "✦ 完美二十连弹！"
-              : `✦ 叮！连弹 ${parryNum}/${ev.total}`,
+              ? t("assassin.perfect20")
+              : t("assassin.parryCount", { cur: parryNum, total: ev.total }),
             this.x,
             this.y - 82,
             "#ffe89c",
@@ -10425,10 +10449,10 @@ class Journey extends Phaser.Scene {
             sfx.play("hurt");
             this.spawnFloatText(
               ev.lethal
-                ? "✖ 绝命断喉！"
+                ? t("assassin.lethalHit")
                 : ev.baitedWhiff
-                  ? "✦ 看破空挥 -3！"
-                  : `✖ 穿身重斩 -${ev.damage} (${ev.slashNo}/${ev.total})`,
+                  ? t("assassin.baitedHit")
+                  : t("assassin.slashHit", { dmg: ev.damage, no: ev.slashNo, total: ev.total }),
               this.x,
               this.y - 80,
               ev.baitedWhiff || ev.lethal ? "#ff264e" : "#ff4a6a",
