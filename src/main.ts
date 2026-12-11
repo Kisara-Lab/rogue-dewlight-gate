@@ -31,6 +31,15 @@ import { sampleWind, windZones } from "./wind";
 import { guideLanding, type GuideObjective } from "./navigation";
 import { recordWindTrial } from "./trials";
 import { GuideArt } from "./guide-art";
+import {
+  detectBrowserLocale,
+  getLocale,
+  normalizeLocale,
+  onLocaleChange,
+  setLocale,
+  t,
+  type Locale,
+} from "./i18n/index.ts";
 import { parsePreferences } from "./preferences";
 import { BgmPlayer, resolveBgmCue, type BgmCue, type BgmTrackId } from "./bgm";
 import {
@@ -386,6 +395,28 @@ try {
 } catch {
   /* Optional. */
 }
+const urlLocale = normalizeLocale(
+  new URLSearchParams(window.location.search).get("lang"),
+);
+setLocale(urlLocale ?? preferences.locale ?? detectBrowserLocale());
+function syncDocumentLocale(loc: Locale) {
+  document.documentElement.lang = loc;
+  document.title = t("meta.documentTitle", undefined, loc);
+  const uiRoot = document.getElementById("ui");
+  if (uiRoot) uiRoot.dataset.locale = loc;
+}
+syncDocumentLocale(getLocale());
+onLocaleChange((loc) => {
+  syncDocumentLocale(loc);
+});
+function applyLocale(next: Locale, notify = true) {
+  const changed = setLocale(next);
+  preferences = { ...preferences, locale: next };
+  storePreferences();
+  syncDocumentLocale(next);
+  if (changed && notify) toast(t("lang.switchedToast", undefined, next));
+  else render();
+}
 function storePreferences() {
   preferences = {
     muted,
@@ -395,6 +426,7 @@ function storePreferences() {
     guide: scene?.guideEnabled ?? preferences.guide,
     shake: preferences.shake,
     contrast: preferences.contrast,
+    locale: preferences.locale ?? getLocale(),
   };
   try {
     localStorage.setItem(
@@ -1374,6 +1406,7 @@ function render() {
     quality,
     graphicsBusy,
     reduced,
+    locale: getLocale(),
     bgmCue: currentBgmCue(),
     boonChoices,
     princessChoice,
@@ -1605,9 +1638,17 @@ function render() {
 }
 ui.addEventListener("click", (e) => {
   const el = (e.target as HTMLElement).closest<HTMLElement>(
-    "[data-town-close],[data-town-pay-fine],[data-town-buy],[data-town-sell],[data-town-fence],[data-bounty-accept],[data-bounty-claim],[data-dialog-skip],[data-dialog-choice],[data-dialog-advance],[data-action],[data-tab],[data-boon],[data-princess-choice],[data-warp],[data-rematch],[data-codex-cat],[data-codex-id],[data-codex-toggle],[data-codex-clear],[data-codex-bgm]",
+    "button[data-lang],[data-town-close],[data-town-pay-fine],[data-town-buy],[data-town-sell],[data-town-fence],[data-bounty-accept],[data-bounty-claim],[data-dialog-skip],[data-dialog-choice],[data-dialog-advance],[data-action],[data-tab],[data-boon],[data-princess-choice],[data-warp],[data-rematch],[data-codex-cat],[data-codex-id],[data-codex-toggle],[data-codex-clear],[data-codex-bgm]",
   );
   if (!el) return;
+  if (el.dataset.lang) {
+    const next = normalizeLocale(el.dataset.lang);
+    if (next) {
+      sfx.play("ui", 460);
+      applyLocale(next, true);
+    }
+    return;
+  }
   if (el.dataset.townPayFine && scene) {
     handlePayTownFine(scene.town.payFine(save, scene.x, scene.y));
     return;
@@ -1981,6 +2022,10 @@ ui.addEventListener("change", (e) => {
     render();
   }
   if (target.id === "quality") void applyGraphics(target.value as Quality);
+  if (target.id === "locale") {
+    const next = normalizeLocale(target.value);
+    if (next) applyLocale(next, true);
+  }
 });
 document.addEventListener("keydown", (e) => {
   if (e.code === "Escape") e.preventDefault();

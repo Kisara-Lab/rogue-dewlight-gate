@@ -1,3 +1,5 @@
+import { normalizeLocale, type Locale } from "./i18n/index.ts";
+
 export interface Preferences {
   muted: boolean;
   volume: number;
@@ -6,6 +8,7 @@ export interface Preferences {
   guide: boolean;
   shake: boolean;
   contrast: boolean;
+  locale?: Locale;
 }
 export const defaultPreferences = (): Preferences => ({
   muted: false,
@@ -33,6 +36,8 @@ export function parsePreferences(raw: string | null): Preferences {
       defaults.volume = Math.max(0, Math.min(1, value.volume));
     if (typeof value.bgmVolume === "number" && Number.isFinite(value.bgmVolume))
       defaults.bgmVolume = Math.max(0, Math.min(1, value.bgmVolume));
+    const parsedLocale = normalizeLocale(value.locale);
+    if (parsedLocale) defaults.locale = parsedLocale;
     return defaults;
   } catch {
     return defaults;
