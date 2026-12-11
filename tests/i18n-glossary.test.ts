@@ -28,6 +28,8 @@ import {
   GLOSSARY,
   GLOSSARY_IDS,
   I18nEngine,
+  RUNTIME_EN_US,
+  RUNTIME_ZH_CN,
   TOWN_EN_US,
   TOWN_ZH_CN,
   UI_EN_US,
@@ -161,6 +163,7 @@ test("Locale dictionaries have 100% key parity, valid {{term:id}} refs, no CJK l
     ["combat", COMBAT_ZH_CN, COMBAT_EN_US],
     ["town", TOWN_ZH_CN, TOWN_EN_US],
     ["codex", CODEX_ZH_CN, CODEX_EN_US],
+    ["runtime", RUNTIME_ZH_CN, RUNTIME_EN_US],
   ];
 
   const forbidden = GLOSSARY_IDS.flatMap((id) =>

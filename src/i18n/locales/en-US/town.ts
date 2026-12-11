@@ -17,7 +17,7 @@ export const TOWN_EN_US: LocaleDictionary = {
   "cinema.hintReveal": "Click or press Space to reveal line…",
 
   // === Town Modal Chrome ===
-  "townModal.eyebrow": "MORNING MIST TOWN · {{term:sivi}} FRONTIER",
+  "townModal.eyebrow": "Morning Mist Town · {{term:sivi}} Frontier",
   "townModal.coinsLabel": "{{term:bead-coins}}",
   "townModal.repFallback": "{{term:sivi}} Renown",
   "townModal.close": "Close (Esc)",

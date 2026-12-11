@@ -661,7 +661,7 @@ export function buildHudMarkup(input: HudRenderInput): {
             const markers = outlandEncounters
               .map(
                 (e) =>
-                  `<i class="rail-enc ${scene.encounterCleared.has(e.id) || Boolean(save.bestGrades[e.id]) ? "done" : ""}" style="left:${outPct(e.x)}%" title="极渊战场"></i>`,
+                  `<i class="rail-enc ${scene.encounterCleared.has(e.id) || Boolean(save.bestGrades[e.id]) ? "done" : ""}" style="left:${outPct(e.x)}%" title="${escapeHtml(tr("rail.outlandArena"))}"></i>`,
               )
               .join("");
             return `<div class="progress-rail" aria-hidden="true">${markers}<b class="rail-hero" style="left:${outPct(scene.x)}%"></b></div>`;
@@ -674,11 +674,11 @@ export function buildHudMarkup(input: HudRenderInput): {
               .filter((e) => e.room === curRoom)
               .map(
                 (e) =>
-                  `<i class="rail-enc ${scene.encounterCleared.has(e.id) || Boolean(save.bestGrades[e.id]) ? "done" : ""}" style="left:${pct(e.x)}%" title="战斗庭院"></i>`,
+                  `<i class="rail-enc ${scene.encounterCleared.has(e.id) || Boolean(save.bestGrades[e.id]) ? "done" : ""}" style="left:${pct(e.x)}%" title="${escapeHtml(tr("rail.gardenArena"))}"></i>`,
               ),
             ...BOSS_ORDER.filter((id) => BOSSES[id].room === curRoom).map(
               (id) =>
-                `<i class="rail-boss ${bossCleared(id) ? "done" : ""}" style="left:${pct(BOSSES[id].x)}%" title="${BOSSES[id].name}"></i>`,
+                `<i class="rail-boss ${bossCleared(id) ? "done" : ""}" style="left:${pct(BOSSES[id].x)}%" title="${escapeHtml(tBossName(id, loc))}"></i>`,
             ),
           ].join("");
           return `<div class="progress-rail" aria-hidden="true">${markers}<b class="rail-hero" style="left:${pct(scene.x)}%"></b></div>`;
