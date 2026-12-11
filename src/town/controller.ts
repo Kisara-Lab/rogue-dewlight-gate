@@ -290,8 +290,10 @@ export class TownController {
     facing: 1 | -1,
     save: Save,
     armorBreak = false,
+    claim?: (targetId: string) => boolean,
   ): {
     hits: number;
+    damageHits: number;
     events: TownCombatEvent[];
     cellarEvents: CellarEvent[];
     assistEvents: AssistEvent[];
@@ -305,6 +307,7 @@ export class TownController {
       this.clockSec,
       save,
       armorBreak,
+      claim,
     );
     const cellarRes = applyHeroStrikeToCellar(
       this.cellar,
@@ -314,6 +317,7 @@ export class TownController {
       this.plane,
       this.clockSec,
       save,
+      claim,
     );
     const assistRes = applyHeroStrikeToEastRift(
       this.eastAssist,
@@ -323,9 +327,11 @@ export class TownController {
       this.plane,
       this.clockSec,
       save,
+      claim,
     );
     return {
       hits: wantedRes.hits + cellarRes.hits + assistRes.hits,
+      damageHits: wantedRes.damageHits + cellarRes.hits + assistRes.hits,
       events: wantedRes.events,
       cellarEvents: cellarRes.events,
       assistEvents: assistRes.events,
@@ -536,6 +542,7 @@ export class TownController {
       this.wanted.level,
       this.wanted.duelActive,
       slowWalk,
+      cellarAlive || isWestAssassinActive(this.westAssassin),
     );
     if (autoSheath.sheathedNow && !etiquetteToast) {
       etiquetteToast = "收剑入鞘 · 街坊气氛恢复平静";
@@ -879,6 +886,13 @@ export class TownController {
     if (best.kind === "scry") {
       const { scry } = best;
       if (save.moonMirror) {
+        if (scry.id === "clocktower-overlook") {
+          return {
+            type: "landmark",
+            title: "望风钟楼俯瞰台",
+            message: "持「月之镜」持续按住 F 或 S / ↓ 蓄满银蓝扇形光束，即可隔空偷听酒馆密谈。",
+          };
+        }
         this.triggerScryFx(heroX, heroY, scry.targetX, scry.targetY);
         const intelAdded = grantTownIntel(save, scry.intelId);
         return { type: "scry", spot: scry, intelAdded };

@@ -8,6 +8,7 @@ import {
 } from "./economy.ts";
 import type { MoonScrySpotId } from "./level.ts";
 import { hasSiviStarSignet, townReputationTier } from "./reputation.ts";
+import { resolveVanguardPhase } from "./vanguard-schedule.ts";
 
 export interface TownDialogueBundle {
   npcId: string;
@@ -20,6 +21,7 @@ export interface TownDialogueBundle {
 export function buildTownNpcDialogue(
   npcId: string,
   save: Save,
+  wantedLevel = 0,
 ): TownDialogueBundle {
   const rep = save.town?.reputation ?? 0;
   const bellRung = save.town?.bellRung === true;
@@ -254,13 +256,25 @@ export function buildTownNpcDialogue(
       };
 
     case "bartender-bren": {
+      const vPhase = resolveVanguardPhase(save);
+      const trioText =
+        vPhase === "tavern"
+          ? "右边那桌三位穿蓝袍披斗篷的可不是普通冒险者——他们自称奉西维王命先来探路的先锋，大部队马车如今还在大公路上啃土呢。"
+          : vPhase === "waystone"
+            ? "平时坐右边墙角那桌的三位西维先锋刚结完账出去，说是往北境界碑与望风崖那头勘察异动去了。"
+            : "刚才还坐这儿的三位西维先锋听见东坡外溢裂隙虫的动静，拎起长剑和法杖就往镇东下山坡赶去迎敌了！";
+      const shopClosed = wantedLevel >= 2;
       const choices: DialogueChoice[] = [
-        {
-          id: "action:open-shop:tavern",
-          label: "点单 / 购置二楼钥匙",
-          hint: `随身 ${coins} 珠币`,
-          nextId: "end-line",
-        },
+        ...(shopClosed
+          ? []
+          : [
+              {
+                id: "action:open-shop:tavern",
+                label: "点单 / 购置二楼钥匙",
+                hint: `随身 ${coins} 珠币`,
+                nextId: "end-line",
+              } satisfies DialogueChoice,
+            ]),
         ...(hasInnKey
           ? [
               {
@@ -287,8 +301,10 @@ export function buildTownNpcDialogue(
             id: "start",
             speaker: "酒馆老板 · 布伦",
             title: "晨雾酒馆吧台",
-            mood: "neutral",
-            text: "欢迎光临晨雾酒馆！麦酒、炖汤和二楼客栈钥匙全都在这儿结账。吧台后厨地板那扇活板门，平时锁着通地下酒窖呢。",
+            mood: shopClosed ? "annoyed" : "neutral",
+            text: shopClosed
+              ? "外头戒严钟响得震天，按西维边镇行规，我这正式柜台也得先封账打烊避险！先脱战消了通缉再做买卖吧。"
+              : "欢迎光临晨雾酒馆！麦酒、炖汤和二楼客栈钥匙全都在这儿结账。吧台后厨地板那扇活板门，平时锁着通地下酒窖呢。",
             choices,
           },
           {
@@ -296,7 +312,7 @@ export function buildTownNpcDialogue(
             speaker: "酒馆老板 · 布伦",
             title: "晨雾酒馆吧台",
             mood: "mocking",
-            text: "右边那桌三位穿蓝袍披斗篷的可不是普通冒险者——他们自称奉西维王命先来探路的先锋，大部队马车如今还在大公路上啃土呢。",
+            text: trioText,
             nextId: null,
           },
           {
@@ -784,6 +800,7 @@ export function buildTownNpcDialogue(
 export function buildMoonMirrorScryDialogue(
   spotId: MoonScrySpotId,
   save: Save,
+  intelAdded = true,
 ): {
   title: string;
   speaker: string;
@@ -791,11 +808,18 @@ export function buildMoonMirrorScryDialogue(
   nodes: DialogueNode[];
 } {
   const metDeer = save.moonDeerMet === true;
+  const repeatTitle = (id: string) =>
+    save.town?.soldIntel.includes(id) ? "已交割 · 秘闻回放" : "已留档 · 情报重温";
+  const repeatText = (id: string) =>
+    save.town?.soldIntel.includes(id)
+      ? "『这份秘闻你先前早已出手交割过了，行囊与买主那儿都有账可查；这次算陪你重温一段星月回声。』"
+      : "『这份密报你行囊里早就妥妥留着一份了，无需重复记录，直接找府邸或暗渠灰鼠交割就好。』";
   if (spotId === "tavern-eavesdrop" || spotId === "clocktower-overlook") {
+    const intelId = "vanguard-route-memo";
     return {
       title: spotId === "clocktower-overlook" ? "钟楼高台 · 扇形月镜偷听" : "月之镜 · 隔窗偷听",
       speaker: "塞蕾娜（月镜远程投影）",
-      intelId: "vanguard-route-memo",
+      intelId,
       nodes: [
         {
           id: "scry-1",
@@ -811,20 +835,23 @@ export function buildMoonMirrorScryDialogue(
         {
           id: "scry-2",
           speaker: "塞蕾娜（月镜远程投影）",
-          title: "获得情报 · 先遣密笺",
+          title: intelAdded ? "获得情报 · 先遣密笺" : repeatTitle(intelId),
           mood: "tsundere",
           cue: "interest",
-          text: "『记下了？这页《西维先遣三人行动密笺》无论丢给下面那个尖鼻子书记官还是暗渠灰鼠，都够换一把好珠币啦——别谢我！』",
+          text: intelAdded
+            ? "『记下了？这页《西维先遣三人行动密笺》无论丢给下面那个尖鼻子书记官还是暗渠灰鼠，都够换一把好珠币啦——别谢我！』"
+            : repeatText(intelId),
           nextId: null,
         },
       ],
     };
   }
   if (spotId === "carriage-scry") {
+    const intelId = "moon-mirror-carriage-whisper";
     return {
       title: "月之镜 · 透帘映影",
       speaker: "塞蕾娜（月镜远程投影）",
-      intelId: "moon-mirror-carriage-whisper",
+      intelId,
       nodes: [
         {
           id: "scry-1",
@@ -838,19 +865,22 @@ export function buildMoonMirrorScryDialogue(
         {
           id: "scry-2",
           speaker: "塞蕾娜（月镜远程投影）",
-          title: "获得情报 · 车驾秘闻",
+          title: intelAdded ? "获得情报 · 车驾秘闻" : repeatTitle(intelId),
           mood: "mocking",
           cue: "interest",
-          text: "『哼，这帮凡人还惦记着海外龙之国三十五年前断掉的蛋壳啊……拿好《王室双马车驾隔空秘闻》，屋顶和崖边的风替你收着呢。』",
+          text: intelAdded
+            ? "『哼，这帮凡人还惦记着海外龙之国三十五年前断掉的蛋壳啊……拿好《王室双马车驾隔空秘闻》，屋顶和崖边的风替你收着呢。』"
+            : repeatText(intelId),
           nextId: null,
         },
       ],
     };
   }
+  const intelId = "archon-smuggling-seal";
   return {
     title: "月之镜 · 高檐俯瞰",
     speaker: "塞蕾娜（月镜远程投影）",
-    intelId: "archon-smuggling-seal",
+    intelId,
     nodes: [
       {
         id: "scry-1",
@@ -864,10 +894,12 @@ export function buildMoonMirrorScryDialogue(
       {
         id: "scry-2",
         speaker: "塞蕾娜（月镜远程投影）",
-        title: "获得情报 · 暗渡火漆印",
+        title: intelAdded ? "获得情报 · 暗渡火漆印" : repeatTitle(intelId),
         mood: "tsundere",
         cue: "interest",
-        text: "『已收进《钟楼屋檐暗渡火漆印》里了。下次去逛街记得给我多攒点热闹看，笨蛋！』",
+        text: intelAdded
+          ? "『已收进《钟楼屋檐暗渡火漆印》里了。下次去逛街记得给我多攒点热闹看，笨蛋！』"
+          : repeatText(intelId),
         nextId: null,
       },
     ],

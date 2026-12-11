@@ -576,10 +576,14 @@ export function applyHeroStrikeToTown(
   now: number,
   save: Save,
   armorBreak = false,
-): { hits: number; events: TownCombatEvent[] } {
+  claim?: (targetId: string) => boolean,
+): { hits: number; damageHits: number; events: TownCombatEvent[] } {
   const events: TownCombatEvent[] = [];
-  if (plane !== "exterior" && !state.duelActive) return { hits: 0, events };
+  if (plane !== "exterior" && !state.duelActive) {
+    return { hits: 0, damageHits: 0, events };
+  }
   let hits = 0;
+  let damageHits = 0;
 
   // Allow direct melee/skill attacks to shatter the ★3 Watchtower Ballista
   if (
@@ -594,9 +598,11 @@ export function applyHeroStrikeToTown(
       bx + 36 >= hitRect.left &&
       bx - 36 <= hitRect.right &&
       by + 8 >= hitRect.top &&
-      by - 56 <= hitRect.bottom
+      by - 56 <= hitRect.bottom &&
+      (!claim || claim("town:ballista"))
     ) {
       hits++;
+      damageHits++;
       state.ballista.flashUntil = now + 0.16;
       state.ballista.hp = Math.max(0, state.ballista.hp - damage);
       if (state.ballista.hp === 0) {
@@ -631,6 +637,9 @@ export function applyHeroStrikeToTown(
     ) {
       continue;
     }
+    if (claim && !claim(`town:${u.id}`)) {
+      continue;
+    }
 
     hits++;
     // Shieldbearer frontal block vs light slashes when not staggered/bound
@@ -654,6 +663,7 @@ export function applyHeroStrikeToTown(
       continue;
     }
 
+    damageHits++;
     u.flashUntil = now + 0.16;
     const canBreakPoise =
       armorBreak ||
@@ -664,7 +674,7 @@ export function applyHeroStrikeToTown(
     if (u.lockHp && u.hp - damage <= 1) {
       u.hp = 1;
       if (resolveCaptainLockWin(state, u, now, save, events)) {
-        return { hits, events };
+        return { hits, damageHits, events };
       }
     }
 
@@ -693,7 +703,7 @@ export function applyHeroStrikeToTown(
     }
   }
 
-  if (hits > 0 && !state.duelActive) {
+  if (damageHits > 0 && !state.duelActive) {
     if (state.level === 1) {
       setWantedLevel(state, 2, (hitRect.left + hitRect.right) * 0.5, now, save);
       events.push(
@@ -718,7 +728,7 @@ export function applyHeroStrikeToTown(
     }
   }
 
-  return { hits, events };
+  return { hits, damageHits, events };
 }
 
 export function reflectTownProjectile(

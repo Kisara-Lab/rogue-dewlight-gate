@@ -370,6 +370,7 @@ export function hitGuardian(
   now: number,
   skill = false,
   pierceShield = false,
+  amount?: number,
 ): boolean {
   if (
     ["sleep", "intro", "defeated"].includes(b.phase) ||
@@ -396,7 +397,11 @@ export function hitGuardian(
     b.wave = [];
   }
   b.lastDamage =
-    !skill && (b.phase === "recover" || b.phase === "bound") ? 2 : 1;
+    amount !== undefined && Number.isFinite(amount) && amount > 0
+      ? Math.max(1, Math.round(amount))
+      : !skill && (b.phase === "recover" || b.phase === "bound")
+        ? 2
+        : 1;
   b.hp = Math.max(0, b.hp - b.lastDamage);
   b.hurtUntil = now + 0.25;
   if (!b.hp) {

@@ -237,8 +237,8 @@ test("百科检索、仅看已解锁筛选与全书完成度计算准确", () =>
 
   const comp = codexCompletion(s);
   assert.equal(comp.unlocked, 11);
-  assert.equal(comp.total, 78);
-  assert.equal(comp.pct, Math.round((11 / 78) * 100));
+  assert.equal(comp.total, 81);
+  assert.equal(comp.pct, Math.round((11 / 81) * 100));
 });
 
 test("百科原声试听正确覆写 BGM 裁决并支持清零恢复", () => {

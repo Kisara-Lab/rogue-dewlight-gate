@@ -60,6 +60,7 @@ export interface SfxMix {
 /** Pure WebAudio procedural SFX synthesizer layered cleanly under the BGM mix. */
 export class SfxEngine {
   private ctx?: AudioContext;
+  private masterGain?: GainNode;
   private noiseBuffer?: AudioBuffer;
   private muted = false;
   private volume = 0.35;
@@ -69,14 +70,32 @@ export class SfxEngine {
     this.volume = Number.isFinite(mix.volume)
       ? Math.max(0, Math.min(1, mix.volume))
       : this.volume;
+    if (this.ctx && this.masterGain) {
+      try {
+        this.masterGain.gain.setValueAtTime(
+          this.muted ? 0 : this.volume,
+          this.ctx.currentTime,
+        );
+      } catch {
+        /* Ignore mocked or closed audio contexts. */
+      }
+    }
   }
 
   private ensureContext(): AudioContext | undefined {
     if (this.muted || this.volume <= 0) return undefined;
     if (typeof AudioContext === "undefined") return undefined;
     try {
-      this.ctx ??= new AudioContext();
-      void this.ctx.resume().catch(() => {});
+      if (!this.ctx) {
+        this.ctx = new AudioContext();
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.setValueAtTime(
+          this.muted ? 0 : this.volume,
+          this.ctx.currentTime,
+        );
+        this.masterGain.connect(this.ctx.destination);
+      }
+      void this.ctx.resume?.()?.catch(() => {});
       return this.ctx;
     } catch {
       return undefined;
@@ -115,11 +134,11 @@ export class SfxEngine {
       Math.max(25, endFreq),
       t0 + duration,
     );
-    const peak = Math.max(0.001, this.volume * gainLevel);
+    const peak = Math.max(0.001, gainLevel);
     gain.gain.setValueAtTime(peak, t0);
     gain.gain.exponentialRampToValueAtTime(0.0008, t0 + duration);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.masterGain ?? ctx.destination);
     osc.start(t0);
     osc.stop(t0 + duration + 0.01);
   }
@@ -141,12 +160,12 @@ export class SfxEngine {
     filter.frequency.setValueAtTime(freq, t0);
     filter.Q.setValueAtTime(q, t0);
     const gain = ctx.createGain();
-    const peak = Math.max(0.001, this.volume * gainLevel);
+    const peak = Math.max(0.001, gainLevel);
     gain.gain.setValueAtTime(peak, t0);
     gain.gain.exponentialRampToValueAtTime(0.0008, t0 + duration);
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.masterGain ?? ctx.destination);
     src.start(t0);
     src.stop(t0 + duration + 0.01);
   }

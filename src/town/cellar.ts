@@ -173,6 +173,7 @@ export function applyHeroStrikeToCellar(
   plane: TownPlane,
   now: number,
   save: Save,
+  claim?: (targetId: string) => boolean,
 ): { hits: number; events: CellarEvent[] } {
   if (plane !== "sewer") return { hits: 0, events: [] };
   const events: CellarEvent[] = [];
@@ -186,6 +187,9 @@ export function applyHeroStrikeToCellar(
       m.y + 8 < hitRect.top ||
       m.y - 44 > hitRect.bottom
     ) {
+      continue;
+    }
+    if (claim && !claim(`cellar:${m.id}`)) {
       continue;
     }
     hits++;

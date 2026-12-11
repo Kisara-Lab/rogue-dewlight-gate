@@ -631,7 +631,7 @@ let townPanel: {
   buyer?: "blackmarket" | "manor" | "mage";
 } | null = null;
 function openTownNpcDialog(npcId: string) {
-  const bundle = buildTownNpcDialogue(npcId, save);
+  const bundle = buildTownNpcDialogue(npcId, save, scene?.town?.wantedLevel ?? 0);
   townPanel = null;
   townDialog = {
     state: createDialogueState(bundle.nodes),
@@ -641,7 +641,7 @@ function openTownNpcDialog(npcId: string) {
   render();
 }
 function openTownScryDialog(spot: TownScrySpot, intelAdded: boolean) {
-  const bundle = buildMoonMirrorScryDialogue(spot.id, save);
+  const bundle = buildMoonMirrorScryDialogue(spot.id, save, intelAdded);
   townPanel = null;
   townDialog = {
     state: createDialogueState(bundle.nodes),
@@ -678,6 +678,13 @@ function advanceTownDialog() {
   }
 }
 function openTownShop(shopId: TownShopId) {
+  if (scene?.town && scene.town.wantedLevel >= 2 && shopId !== "blackmarket") {
+    townDialog = null;
+    sfx.play("ui", 240);
+    toast("全镇封街戒严中，正店暂闭打烊！请先脱战消星或前往暗渠黑市。");
+    render();
+    return;
+  }
   townDialog = null;
   townPanel = { kind: "shop", shopId };
   scene?.clearInput();
@@ -983,7 +990,14 @@ function currentBgmCue(): BgmCue {
     bossId: awakeBoss?.bossId,
     bossPhase: awakeBoss?.phase,
     bossEnraged:
-      bossGroup.some((b) => b.enraged) || !!scene?.morga?.phase2,
+      bossGroup.some((b) => b.enraged) ||
+      !!(
+        scene?.morga &&
+        scene.morga.hp > 0 &&
+        scene.morga.phase !== "defeated" &&
+        scene.morga.phase2 &&
+        isInOutland(scene.x)
+      ),
     princessMode: princessDialogActive
       ? "dialog"
       : activePrincess
@@ -1217,11 +1231,17 @@ function refreshCodexBody() {
   const nav = shell.querySelector(".codex-nav-list");
   const detail = shell.querySelector(".codex-detail");
   const meta = shell.querySelector(".codex-list-meta");
+  const wasNavFocused = !!nav?.contains(document.activeElement);
   const toggleBtn = shell.querySelector<HTMLElement>(
     '[data-codex-toggle="unlocked"]',
   );
   const clearBtn = shell.querySelector<HTMLButtonElement>(".codex-clear-btn");
   if (nav) nav.innerHTML = body.navHtml;
+  if (wasNavFocused) {
+    nav?.querySelector<HTMLElement>(".codex-item.selected")?.focus({
+      preventScroll: true,
+    });
+  }
   if (detail) {
     detail.innerHTML = body.detailHtml;
     detail.scrollTop = 0;
@@ -1565,6 +1585,15 @@ ui.addEventListener("click", (e) => {
     return;
   }
   if (el.dataset.townBuy) {
+    if (
+      scene?.town &&
+      scene.town.wantedLevel >= 2 &&
+      townPanel?.shopId !== "blackmarket"
+    ) {
+      sfx.play("ui", 240);
+      toast("全镇封街戒严中，正店暂闭谢客！请先脱战消星或前往暗渠黑市。");
+      return;
+    }
     const res = purchaseTownItem(save, el.dataset.townBuy);
     if (res.ok && res.item) {
       let customToast: string | null = null;
@@ -1962,6 +1991,20 @@ document.addEventListener("keydown", (e) => {
       return;
     }
     if (e.code === "Space" || e.code === "Enter" || e.code === "KeyF") {
+      const focusedChoice =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement.closest<HTMLElement>("[data-dialog-choice]")
+          : null;
+      if (
+        focusedChoice?.dataset.dialogChoice &&
+        (e.code === "Space" || e.code === "Enter") &&
+        isLineFullyRevealed(moonDeerDialog)
+      ) {
+        e.preventDefault();
+        sfx.play("ui", 480);
+        chooseMoonDeerOption(focusedChoice.dataset.dialogChoice);
+        return;
+      }
       e.preventDefault();
       advanceMoonDeerCutscene();
       return;
@@ -1990,6 +2033,20 @@ document.addEventListener("keydown", (e) => {
       return;
     }
     if (e.code === "Space" || e.code === "Enter" || e.code === "KeyF") {
+      const focusedChoice =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement.closest<HTMLElement>("[data-dialog-choice]")
+          : null;
+      if (
+        focusedChoice?.dataset.dialogChoice &&
+        (e.code === "Space" || e.code === "Enter") &&
+        isLineFullyRevealed(townDialog.state)
+      ) {
+        e.preventDefault();
+        sfx.play("ui", 480);
+        chooseTownOption(focusedChoice.dataset.dialogChoice);
+        return;
+      }
       e.preventDefault();
       advanceTownDialog();
       return;
@@ -2183,6 +2240,7 @@ class Journey extends Phaser.Scene {
   private lastCameraRegion = "";
   private assassinHurtAt = -999;
   private assassinShadowStrikeUntil = -999;
+  private outlandMisdirectTriggered = false;
   town!: TownController;
   private elevatorCooldownUntil = -999;
   private drops: CombatDrop[] = [];
@@ -2231,6 +2289,9 @@ class Journey extends Phaser.Scene {
     this.abyssPrisms = [];
     this.assassinHurtAt = -999;
     this.assassinShadowStrikeUntil = -999;
+    this.shoveUntil = -999;
+    this.shoveVx = 0;
+    this.outlandMisdirectTriggered = false;
     this.snaredUntil = -999;
     this.snareBreakUntil = -999;
     this.snareStruggleAt = -999;
@@ -2725,13 +2786,19 @@ class Journey extends Phaser.Scene {
     else offerBoon(pendingSeed);
   }
   private applyEliteAuras(now: number) {
-    const wardens = this.enemies.filter(
-      (e) =>
-        (e.elite === "warden" || e.elite === "abyss-forgemaster") &&
-        e.hp > 0 &&
-        !e.dormant &&
-        e.bound <= now,
-    );
+    const wardens = this.enemies.filter((e) => {
+      if (e.hp <= 0 || e.dormant || e.bound > now) return false;
+      if (e.elite === "warden") return true;
+      if (e.elite === "abyss-forgemaster") {
+        return this.abyssPrisms.some(
+          (p) =>
+            p.hp > 0 &&
+            p.source === "forgemaster" &&
+            (!p.ownerId || p.ownerId === e.id),
+        );
+      }
+      return false;
+    });
     const radius = ELITES.warden.auraRadius ?? 420;
     for (const e of this.enemies) {
       if (e.hp <= 0 || e.elite === "warden" || e.elite === "abyss-forgemaster")
@@ -2743,8 +2810,7 @@ class Journey extends Phaser.Scene {
           Math.abs(w.floor - e.floor) < 170,
       );
       if (!warden) {
-        if (e.wardedBy && !wardens.some((w) => w.id === e.wardedBy))
-          e.wardedBy = e.wardShield = undefined;
+        e.wardedBy = e.wardShield = undefined;
         continue;
       }
       if ((e.wardShield ?? 0) <= 0 && now >= (e.wardAt ?? -999) + 4) {
@@ -3453,6 +3519,7 @@ class Journey extends Phaser.Scene {
           }
           if (heavyBonus > 0) extra += heavyBonus;
           if (temperBonus > 0) extra += temperBonus;
+          if (save.outlandSeal && !attack) extra += 1;
           if (shardBonus > 0) {
             extra += shardBonus;
             shardApplied = true;
@@ -3509,7 +3576,8 @@ class Journey extends Phaser.Scene {
         heavyBonus +
         temperBonus +
         shardBonus +
-        aerialBonus;
+        aerialBonus +
+        (save.outlandSeal && !attack ? 1 : 0);
       if (
         riposteReady &&
         !riposteUsed &&
@@ -3859,11 +3927,12 @@ class Journey extends Phaser.Scene {
           hit.facing >= 0 ? 1 : -1,
           save,
           townArmorBreak,
+          (id) => this.skills.claim(hit, id),
         )
       : null;
     if (townStrike && townStrike.hits > 0) {
       landed += townStrike.hits;
-      if (shardBonus > 0) shardApplied = true;
+      if (shardBonus > 0 && townStrike.damageHits > 0) shardApplied = true;
       spark(this.x + hit.facing * 42, this.y - 30);
       this.applyTownCombatEvents(townStrike.events);
     }
@@ -4550,15 +4619,25 @@ class Journey extends Phaser.Scene {
       (id) => !bossCleared(id) && BOSSES[id].room > room,
     );
     if (next)
-      return {
-        id: `gate-${room}`,
-        x: Math.min(WORLD_WIDTH - 50, rooms[room].gate + 110),
-        y: GROUND_Y,
-        room,
-        order: 0,
-        title: "前往下一幕",
-        detail: "沿地面向右，穿过光门，追击下一位守关者",
-      };
+      return room === 0
+        ? {
+            id: `gate-${room}`,
+            x: 3600,
+            y: GROUND_Y,
+            room,
+            order: 0,
+            title: "前往第二幕 · 晨光之门",
+            detail: "前往晨光之门按 F 进入玻璃阶地（也可继续向右探索可选浅溪）",
+          }
+        : {
+            id: `gate-${room}`,
+            x: Math.min(WORLD_WIDTH - 50, rooms[room].gate + 110),
+            y: GROUND_Y,
+            room,
+            order: 0,
+            title: "前往下一幕",
+            detail: "沿地面向右，穿过光门，追击下一位守关者",
+          };
     return {
       id: "final-rest",
       x: Math.min(WORLD_WIDTH - 50, this.x + 220),
@@ -5277,6 +5356,7 @@ class Journey extends Phaser.Scene {
   resetWorld() {
     this.training = !save.skillTutorial;
     this.trainingHits.clear();
+    this.activeRematch = undefined;
     this.spawnBosses();
     this.collectedStamp = -1;
     this.pickupAt = -999;
@@ -5322,7 +5402,6 @@ class Journey extends Phaser.Scene {
     this.princessTriggered.clear();
     this.brokenProps.clear();
     this.encounterMetrics = undefined;
-    this.activeRematch = undefined;
     this.purgeMirageClones();
 
     this.hp = this.maxHp;
@@ -5334,6 +5413,9 @@ class Journey extends Phaser.Scene {
     this.blinkAt = -999;
     this.parryAt = -999;
     this.strikeAt = -999;
+    this.skillSpentAt = -999;
+    this.lastMove = undefined;
+    this.lastMoveAt = -999;
     this.freezePreviewAi = false;
     this.previewLotusPose = null;
     this.previewLotusCycleAt = -999;
@@ -6176,10 +6258,17 @@ class Journey extends Phaser.Scene {
       if (this.windRide.y - this.y >= 160)
         this.recordTrial(Math.floor(this.x / ROOM_WIDTH), "rise");
     } else this.windRide = null;
+    const localFloorY = isInOutland(this.x)
+      ? this.y >= 1520
+        ? OUTLAND_B2_Y
+        : OUTLAND_B1_Y
+      : isInTown(this.x)
+        ? townGroundYAt(this.x)
+        : GROUND_Y;
     const resistingWind = this.down("S") || this.down("DOWN");
     if (
       this.onGround &&
-      this.y < GROUND_Y - 40 &&
+      this.y < localFloorY - 40 &&
       Math.abs(this.vx) < 25 &&
       resistingWind &&
       !locked
@@ -6846,7 +6935,7 @@ class Journey extends Phaser.Scene {
         save.outlandSeal &&
         this.x >= OUTLAND_ELEVATOR.left &&
         this.x <= OUTLAND_ELEVATOR.right &&
-        this.y > OUTLAND_B1_Y + 6 &&
+        this.y > OUTLAND_B1_Y &&
         this.y <= OUTLAND_B2_Y + 10 &&
         now >= this.elevatorCooldownUntil
       ) {
@@ -6855,7 +6944,7 @@ class Journey extends Phaser.Scene {
         this.onGround = false;
         this.groundIndex = -1;
         this.airJumps = stats.maxAirJumps;
-        if (this.y <= OUTLAND_B1_Y) {
+        if (this.y <= OUTLAND_B1_Y + 1) {
           this.y = OUTLAND_B1_Y;
           this.onGround = true;
           this.elevatorCooldownUntil = now + 2.5;
@@ -6994,7 +7083,7 @@ class Journey extends Phaser.Scene {
         this.down("ATTACK"),
         this.attackAt,
         this.down("C"),
-        this.down("S") || this.down("DOWN"),
+        this.down("S") || this.down("DOWN") || this.down("F"),
         save,
         this.freezePreviewAi,
         heroParryWhiffing,
@@ -8058,8 +8147,8 @@ class Journey extends Phaser.Scene {
       }
       toast(
         discovery.signetGranted
-          ? "✦ 晨雾驿镇全境踏破(6/6)！获赏 5 珠币 · 西维声望 +5 · 获颁「西维北境星徽」！"
-          : "✦ 晨雾驿镇全境踏破(6/6)！获赏 5 珠币 · 西维声望 +5",
+          ? "✦ 晨雾驿镇六区踏破 (6/6 · 含暗渠，不含西侧禁行断道)！获赏 5 珠币 · 西维声望 +5 · 获颁「西维北境星徽」！"
+          : "✦ 晨雾驿镇六区踏破 (6/6 · 含暗渠，不含西侧禁行断道)！获赏 5 珠币 · 西维声望 +5",
       );
       persist();
     }
@@ -8223,8 +8312,8 @@ class Journey extends Phaser.Scene {
           Math.abs(this.y - z.y - z.h) < 110,
       );
       if (vane && interact < 0 && !prism && !memory) {
-        this.windTurns[vane.id] =
-          now < (this.windTurns[vane.id] ?? -1) ? -1 : now + 8;
+        const restoring = now < (this.windTurns[vane.id] ?? -1);
+        this.windTurns[vane.id] = restoring ? -1 : now + 8;
         this.effects.burst(
           vane.x + vane.w / 2,
           vane.y + vane.h - 60,
@@ -8232,8 +8321,12 @@ class Journey extends Phaser.Scene {
           "collect",
           reduced,
         );
-        toast("玻璃风花转向了：花信风反向 8 秒，再次交互可提前复原。");
-        sound(540);
+        toast(
+          restoring
+            ? "玻璃风花已回正：花信风恢复原风向。"
+            : "玻璃风花转向了：花信风反向 8 秒，再次交互可提前复原。",
+        );
+        sound(restoring ? 680 : 540);
         this.recordTrial(Math.floor(this.x / ROOM_WIDTH), "turn");
       } else if (interact >= 0) {
         if (interact === 0 && this.guardian.hp > 0) {
@@ -8322,9 +8415,13 @@ class Journey extends Phaser.Scene {
         this.effects.burst(500, GROUND_Y - 64, now, "collect", reduced);
         toast("西维北境蓝银勘探旗：执政官已按你的如实密报记录星穹实情，暂缓盲目发兵。");
       } else if (nearOutlandScoutOrb) {
-        sfx.play("moonScan");
-        this.effects.burst(40380, OUTLAND_B1_Y - 64, now, "collect", reduced);
-        toast("极渊暗斥警戒法球：因你此前祸水东引，外域通道入口增布了双倍预警结界。");
+        sfx.play("shieldBreak");
+        this.effects.burst(40380, OUTLAND_B1_Y - 64, now, "awaken", reduced);
+        this.energy = Math.min(100, this.energy + 20);
+        this.dewShield = Math.max(this.dewShield, 1);
+        toast(
+          "震碎「双倍预警结界法球」：截断西维先遣警讯并夺回 20 光能与一层露盾！",
+        );
       }
     }
     if (!isInOutland(this.x) && !isInTown(this.x)) {
@@ -8343,6 +8440,31 @@ class Journey extends Phaser.Scene {
         this.lastRoom = outRoom;
         this.roomBannerIndex = outRoom;
         this.roomBannerAt = now;
+      }
+      if (
+        save.town?.intelStance === "misdirect" &&
+        !this.outlandMisdirectTriggered &&
+        Math.abs(this.x - 40380) < 160 &&
+        this.y < 1520
+      ) {
+        this.outlandMisdirectTriggered = true;
+        sfx.play("moonScan");
+        this.effects.burst(40380, OUTLAND_B1_Y - 64, now, "awaken", reduced);
+        for (const e of this.enemies) {
+          if (
+            isInOutland(e.x) &&
+            e.hp > 0 &&
+            !e.dormant &&
+            e.floor < 1520 &&
+            Math.abs(e.x - 40380) <= 1500
+          ) {
+            e.phase = "alert";
+            e.seenAt = now;
+          }
+        }
+        toast(
+          "极渊入口触发「双倍预警结界」！附近敌影已提前戒备，可靠近法球按 F 震碎反制。",
+        );
       }
     }
     for (const b of this.bosses) {
@@ -8385,7 +8507,8 @@ class Journey extends Phaser.Scene {
   }
   returnToCheckpoint() {
     this.lockedEncounter = undefined;
-    for (const a of encounters) {
+    this.activeRematch = undefined;
+    for (const a of allEncounters) {
       if (this.encounterCleared.has(a.id)) continue;
       this.encountered.delete(a.id);
       this.secondWave.delete(a.id);
@@ -8422,6 +8545,9 @@ class Journey extends Phaser.Scene {
     this.parryAt = -999;
     this.invulnUntil = this.clock + 1.5;
     this.attackAt = -999;
+    this.skillSpentAt = -999;
+    this.lastMove = undefined;
+    this.lastMoveAt = -999;
     this.bindAt = -999;
     this.dashAt = -999;
     this.pickupAt = -999;
@@ -8442,7 +8568,6 @@ class Journey extends Phaser.Scene {
     this.princessTriggered.clear();
     this.brokenProps.clear();
     this.encounterMetrics = undefined;
-    this.activeRematch = undefined;
     this.purgeMirageClones();
     this.bossTrail.clear();
     const cpRoom = Math.min(
@@ -9168,9 +9293,11 @@ class Journey extends Phaser.Scene {
       if (p.reflected) {
         let hitSomething = false;
         for (const e of targets) {
+          if (e.hp <= 0) continue;
           if (p.hitIds?.includes(e.id)) continue;
           if (Math.hypot(p.x - e.x, p.y - (e.y - 28)) < p.radius + 26) {
             (p.hitIds ??= []).push(e.id);
+            const wasAlive = e.hp > 0;
             const dir = Math.sign(p.vx) || 1;
             const wasChanting =
               e.elite === "elf-chanter" &&
@@ -9255,7 +9382,7 @@ class Journey extends Phaser.Scene {
               e.y - 68,
               "#fff0b5",
             );
-            if (e.hp <= 0) this.onEnemyDefeated(e, now);
+            if (wasAlive && e.hp <= 0) this.onEnemyDefeated(e, now);
             if (stats.reflectSplash) {
               this.damageEnemiesInRadius(e.x, e.y - 24, 115, 1, 30, now, e.id);
             }
@@ -9275,7 +9402,7 @@ class Journey extends Phaser.Scene {
               Math.hypot(p.x - b.x, p.y - (b.y - 55)) < p.radius + 44
             ) {
               (p.hitIds ??= []).push(bossWaveId);
-              if (hitGuardian(b, now, true)) {
+              if (hitGuardian(b, now, true, false, Math.max(1, p.damage))) {
                 this.effects.burst(
                   b.x,
                   b.y - 55,
@@ -9324,6 +9451,58 @@ class Journey extends Phaser.Scene {
           );
           if (res.defeated) this.onPrincessDefeated(pr, now);
           if (!p.pierce) hitSomething = true;
+        }
+        if (
+          !hitSomething &&
+          this.morga &&
+          this.morga.hp > 0 &&
+          !["sleep", "defeated"].includes(this.morga.phase) &&
+          !p.hitIds?.includes(`morga:${this.morga.id}`) &&
+          Math.hypot(p.x - this.morga.x, p.y - (this.morga.y - 72)) <
+            p.radius + 64
+        ) {
+          const m = this.morga;
+          (p.hitIds ??= []).push(`morga:${m.id}`);
+          const dir = Math.sign(p.vx) || 1;
+          if (hitMorgaBoss(m, Math.max(1, p.damage), now)) {
+            this.effects.burst(m.x, m.y - 72, now, "hit", reduced, dir);
+            this.skillArt.impact(m.x, m.y - 72, now, dir, 0.9);
+            if (m.hp <= 0) this.onMorgaDefeated(m, now);
+          }
+          if (!p.pierce) hitSomething = true;
+        }
+        if (!hitSomething && isInTown(p.x) && this.town?.hasActiveCombat()) {
+          const townProjRes = this.town.applyHeroAttackHit(
+            {
+              left: p.x - p.radius - 20,
+              right: p.x + p.radius + 20,
+              top: p.y - p.radius - 20,
+              bottom: p.y + p.radius + 20,
+            },
+            Math.max(1, p.damage),
+            p.vx >= 0 ? 1 : -1,
+            save,
+            !!p.armorBreak || !!p.crescent,
+            (id) => {
+              if (p.hitIds?.includes(id)) return false;
+              (p.hitIds ??= []).push(id);
+              return true;
+            },
+          );
+          if (townProjRes.hits > 0) {
+            this.effects.burst(
+              p.x,
+              p.y,
+              now,
+              "hit",
+              reduced,
+              p.vx >= 0 ? 1 : -1,
+            );
+            this.applyTownCombatEvents(townProjRes.events);
+            this.applyTownCellarEvents(townProjRes.cellarEvents);
+            this.applyTownAssistEvents(townProjRes.assistEvents);
+            if (!p.pierce) hitSomething = true;
+          }
         }
         if (
           p.id.startsWith("riposte-") &&
@@ -10117,6 +10296,17 @@ class Journey extends Phaser.Scene {
   }
 
   private tickRespawns(now: number) {
+    let prunedMirage = false;
+    for (let i = this.enemies.length - 1; i >= 0; i--) {
+      const m = this.enemies[i];
+      if (m.mirageOf && m.hp <= 0 && now - m.diedAt > 1.25) {
+        this.enemies.splice(i, 1);
+        prunedMirage = true;
+      }
+    }
+    if (prunedMirage) {
+      this.creatures?.prune(new Set(this.enemies.map((e) => e.id)));
+    }
     let nearby = this.enemies.filter(
       (e) => e.wild && e.hp > 0 && !e.dormant && Math.abs(e.x - this.x) < 1200,
     ).length;
