@@ -11,6 +11,7 @@ export const WEST_ASSASSIN_TOTAL_SLASHES = 20;
 export const WEST_ASSASSIN_PARRY_WINDOW = 0.14;
 export const WEST_ASSASSIN_TRUE_FLASH_LEAD = 0.12;
 export const WEST_ASSASSIN_TELEGRAPH_LEAD = WEST_ASSASSIN_TRUE_FLASH_LEAD;
+export const TOWN_WEST_AMBUSH_RETREAT_X = -5860;
 
 export type WestAssassinSlashKind = "snap" | "delay" | "feint";
 
@@ -191,7 +192,8 @@ export type WestAssassinEvent =
       perfect: boolean;
       coinsGranted: number;
       message: string;
-    };
+    }
+  | { type: "disengage"; message: string };
 
 export function createWestAssassinState(): WestAssassinState {
   const initialScript = generateWestAssassinScript(() => 0);
@@ -248,6 +250,9 @@ export function resetWestAssassin(
   s.baitedWhiff = false;
   s.telegraphRatio = 0;
   s.telegraphEmittedFor = -1;
+  s.slainFlashUntil = -999;
+  s.trails.length = 0;
+  s.retreatLine = "";
 }
 
 export function stepWestAssassin(
@@ -269,6 +274,15 @@ export function stepWestAssassin(
     if (isWestAssassinActive(s)) {
       resetWestAssassin(s, now, 1.5);
     }
+    return events;
+  }
+
+  if (isWestAssassinActive(s) && heroX > TOWN_WEST_AMBUSH_RETREAT_X) {
+    resetWestAssassin(s, now, 3.0);
+    events.push({
+      type: "disengage",
+      message: "退回断截旧界碑东侧，雾隙无影客收刃隐入红枫深雾。",
+    });
     return events;
   }
 

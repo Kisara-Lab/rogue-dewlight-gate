@@ -118,6 +118,14 @@ export class PhaserActorView implements ActorView {
     this.debug.setVisible(value && this.showBones);
     if (!value) this.echoes.forEach((e) => e.container.setVisible(false));
   }
+  destroy() {
+    this.container.destroy();
+    this.trail.destroy();
+    this.accents.destroy();
+    this.debug.destroy();
+    for (const e of this.echoes) e.container.destroy();
+    this.echoes.length = 0;
+  }
   /** Write the solved skeleton to its sprites and place the actor in the scene. */
   submit(input: ActorInput) {
     const { rig, world, parts } = this.state;

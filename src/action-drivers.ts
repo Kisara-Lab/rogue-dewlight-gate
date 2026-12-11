@@ -58,7 +58,8 @@ export function heroAction(p: HeroPose, reduced = false): ActorInput {
       : 1;
   const moveId = p.movePose?.id;
   const parryWindowActive =
-    p.parryGuardAge !== undefined && p.parryGuardAge < 0.18;
+    p.parryGuardAge !== undefined &&
+    p.parryGuardAge < (p.parryWindow ?? 0.18);
   const dashFlow =
     (since(p.dashAt) >= 0 && since(p.dashAt) < 0.22) ||
     (since(p.dashLungeAt) >= 0 && since(p.dashLungeAt) < 0.2);

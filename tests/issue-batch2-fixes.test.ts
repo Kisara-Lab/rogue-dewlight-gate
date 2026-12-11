@@ -369,8 +369,9 @@ test("源码结构回归：#36, #39, #42/#61, #43, #46, #48, #52, #54, #55, #56/
 
   // #36 manhole updates safe before persist
   assert.ok(mainTs.includes("this.safe = { x: -3350, y: TOWN_SEWER_Y };"));
-  // #39 boonFuse checks synergyCandidate before consuming
-  assert.ok(mainTs.includes("if (synergyCandidate) {\r\n      save.town.boonFuse = false;") || mainTs.includes("if (synergyCandidate) {\n      save.town.boonFuse = false;"));
+  // #39 / #22 boonFuse checks synergyCandidate before marking pending and consumes only in chooseBoon
+  assert.ok(mainTs.includes("if (synergyCandidate) {\r\n      pendingBoonFuse = true;") || mainTs.includes("if (synergyCandidate) {\n      pendingBoonFuse = true;"));
+  assert.ok(mainTs.includes("if (pendingBoonFuse && save.town) {\r\n    save.town.boonFuse = false;") || mainTs.includes("if (pendingBoonFuse && save.town) {\n    save.town.boonFuse = false;"));
   // #42 / #61 storm-bolt & arrow-rain carry damage and pass to this.damage
   assert.ok(mainTs.includes("p.damage ?? 1"));
   assert.ok(mainTs.includes("bolt.damage ?? 1"));

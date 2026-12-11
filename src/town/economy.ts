@@ -159,7 +159,7 @@ export const TOWN_SHOP_ITEMS: readonly TownShopItemDef[] = [
     price: 7,
     kind: "consumable",
     desc: "灌满浓缩麦蜜的旅用铜口皮壶，可带入门内庭院随时应急饮用。",
-    effectSummary: "携带上限 2 壶 · 门内光能不足时按 V 零消耗急救回满",
+    effectSummary: "携带上限 2 壶 · 门内光能不足时按 V 零消耗急救回复 1 点生命与满额光能",
   },
   {
     id: "inn-key",

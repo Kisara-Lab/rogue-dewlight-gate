@@ -7,6 +7,7 @@ export function createEffectArt(scene: Phaser.Scene) {
     h: number,
     draw: (c: CanvasRenderingContext2D) => void,
   ) => {
+    if (scene.textures.exists(key)) return;
     const t = scene.textures.createCanvas(key, w, h)!;
     draw(t.context);
     t.refresh();

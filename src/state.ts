@@ -110,6 +110,8 @@ export interface Save {
   bestiary: Record<string, number>;
   /** Best rank achieved in each encounter arena. */
   bestGrades: Record<string, EncounterGrade>;
+  /** Cleared encounter arena ids persisted across reloads. */
+  clearedEncounters?: string[];
   /** Hidden Outland rift gate torn open at Shattered Mirror Bridge. */
   outlandGateUnlocked?: boolean;
   /** Outland relic seal granted upon defeating Forge Lord Morga. */
@@ -143,6 +145,7 @@ export const fresh = (): Save => ({
   boons: [],
   bestiary: {},
   bestGrades: {},
+  clearedEncounters: [],
   outlandGateUnlocked: false,
   outlandSeal: false,
   moonDeerMet: false,
@@ -197,10 +200,7 @@ export function parseSave(raw: string | null): Save | null {
       (s.bestiary !== undefined &&
         (typeof s.bestiary !== "object" ||
           s.bestiary === null ||
-          Array.isArray(s.bestiary) ||
-          !Object.values(s.bestiary).every(
-            (v: unknown) => Number.isInteger(v) && Number(v) >= 0,
-          ))) ||
+          Array.isArray(s.bestiary))) ||
       (s.bestGrades !== undefined &&
         (typeof s.bestGrades !== "object" ||
           s.bestGrades === null ||
@@ -345,7 +345,12 @@ export function parseSave(raw: string | null): Save | null {
         typeof s.bestiary === "object" &&
         !Array.isArray(s.bestiary)
           ? Object.fromEntries(
-              Object.entries(s.bestiary).map(([k, v]) => [k, Number(v)]),
+              Object.entries(s.bestiary)
+                .filter(
+                  ([, v]) =>
+                    typeof v === "number" && Number.isFinite(v) && v > 0,
+                )
+                .map(([k, v]) => [k, Math.floor(Number(v))]),
             )
           : {},
       bestGrades:
@@ -358,6 +363,22 @@ export function parseSave(raw: string | null): Save | null {
               ) as [string, EncounterGrade][],
             )
           : {},
+      clearedEncounters: [
+        ...new Set<string>([
+          ...(Array.isArray(s.clearedEncounters)
+            ? s.clearedEncounters.filter(
+                (id: unknown): id is string => typeof id === "string",
+              )
+            : []),
+          ...(s.bestGrades &&
+          typeof s.bestGrades === "object" &&
+          !Array.isArray(s.bestGrades)
+            ? Object.entries(s.bestGrades)
+                .filter(([, v]) => v === "S" || v === "A" || v === "B")
+                .map(([id]) => id)
+            : []),
+        ]),
+      ],
       position:
         s.position &&
         typeof s.position === "object" &&

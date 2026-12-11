@@ -346,7 +346,7 @@ export const TOWN_LANDMARKS: readonly TownLandmark[] = [
     id: "tavern-bar",
     title: "晨雾酒馆橡木吧台",
     note: "酒保擦净铜杯。不远处角落坐着奉命先行的三位王室先遣成员——主队伍此刻仍在西维大公路慢行。",
-    x: -2990,
+    x: -3060,
     y: TOWN_STREET_Y,
     plane: "tavern",
     kind: "bar",
@@ -409,7 +409,7 @@ export const TOWN_LANDMARKS: readonly TownLandmark[] = [
     id: "sewer-blackmarket",
     title: "酒窖暗渠黑市栈台",
     note: "黑袍掮客将走私酒桶码在潮湿木排上：「上面官兵盘查紧时，从东坡排洪口或这儿走水路最稳妥。」",
-    x: -2970,
+    x: -2905,
     y: 1580,
     plane: "sewer",
     kind: "blackmarket",
@@ -729,13 +729,13 @@ export const TOWN_SCRY_SPOTS: readonly TownScrySpot[] = [
   {
     id: "clocktower-overlook",
     label: "钟楼高台俯瞰 · 长按 F / 下蹲 S 月镜扇形偷听",
-    x: -4220,
+    x: -4150,
     y: TOWN_CLOCK_BELFRY_Y,
     plane: "exterior",
     targetX: -2750,
     targetY: TOWN_STREET_Y - 30,
     intelId: "vanguard-route-memo",
-    radius: 96,
+    radius: 105,
   },
 ] as const;
 

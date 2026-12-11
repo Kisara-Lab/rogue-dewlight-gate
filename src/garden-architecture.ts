@@ -301,6 +301,7 @@ export class GardenArchitecture {
   private images: Phaser.GameObjects.Image[] = [];
   constructor(scene: Phaser.Scene) {
     const make = (key: string, fn: (c: C) => void) => {
+      if (scene.textures.exists(key)) return key;
       const tex = scene.textures.createCanvas(key, 900, 650)!;
       fn(tex.context);
       tex.refresh();

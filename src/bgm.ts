@@ -413,6 +413,7 @@ export class BgmPlayer {
   private hidden = false;
   private duckGain = 1;
   private intensityGain = BGM_TRACKS.theme.baseGain;
+  private playBackoffUntil = new WeakMap<HTMLAudioElement, number>();
 
   private canPlayAudio(): boolean {
     return typeof Audio !== "undefined";
@@ -456,21 +457,29 @@ export class BgmPlayer {
 
   private computeOutgoingVolume(item: OutgoingChannel): number {
     if (!this.isAudible()) return 0;
-    return clamp01(
-      this.bgmVolume * item.trackGain * this.duckGain * item.fade,
-    );
+    return clamp01(this.bgmVolume * item.trackGain * item.fade);
   }
 
-  private safePlay(audio: HTMLAudioElement) {
+  private safePlay(audio: HTMLAudioElement, force = false) {
     if (!this.unlocked || !this.isAudible()) return;
+    const now = Date.now();
+    if (!force && now < (this.playBackoffUntil.get(audio) ?? 0)) return;
+    this.playBackoffUntil.set(audio, now + 1000);
     try {
       const result = audio.play();
-      if (result && typeof result.catch === "function") {
-        result.catch(() => {
-          /* Ignore autoplay / abort rejections when browser blocks or switches rapidly. */
-        });
+      if (result && typeof result.then === "function") {
+        result.then(
+          () => {
+            this.playBackoffUntil.delete(audio);
+          },
+          () => {
+            this.playBackoffUntil.set(audio, Date.now() + 1000);
+            /* Ignore autoplay / abort rejections when browser blocks or switches rapidly. */
+          },
+        );
       }
     } catch {
+      this.playBackoffUntil.set(audio, Date.now() + 1000);
       /* Audio playback is optional in restricted environments. */
     }
   }
@@ -542,7 +551,7 @@ export class BgmPlayer {
       }
       if (this.isAudible() && this.unlocked && this.active.audio.paused) {
         this.active.audio.volume = this.computeEffectiveVolume();
-        this.safePlay(this.active.audio);
+        this.safePlay(this.active.audio, true);
       }
       return;
     }
@@ -551,7 +560,7 @@ export class BgmPlayer {
     if (prevActive) {
       const prevMeta = BGM_TRACKS[prevActive.id];
       const prevFade = clamp01(prevActive.fade);
-      const prevTrackGain = clamp01(this.intensityGain);
+      const prevTrackGain = clamp01(this.intensityGain * this.duckGain);
       if (
         prevFade > 0.001 &&
         prevTrackGain > 0.001 &&
@@ -589,7 +598,10 @@ export class BgmPlayer {
     if (outgoingIndex >= 0) {
       const reused = this.outgoing.splice(outgoingIndex, 1)[0];
       audio = reused.audio;
-      const targetGain = Math.max(0.001, this.targetIntensityGain(nextCue));
+      const targetGain = Math.max(
+        0.001,
+        this.targetIntensityGain(nextCue) * this.targetDuckGain(nextCue),
+      );
       initialFade = clamp01((reused.fade * reused.trackGain) / targetGain);
     } else {
       audio = this.getAudio(nextCue.track);
@@ -609,7 +621,7 @@ export class BgmPlayer {
       fadeSpeed: 1 / Math.max(0.05, nextMeta.fadeIn),
     };
     audio.volume = this.computeEffectiveVolume();
-    this.safePlay(audio);
+    this.safePlay(audio, true);
   }
 
   tick(dtSeconds: number) {

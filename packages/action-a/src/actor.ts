@@ -82,6 +82,9 @@ export class ActionActor<V extends ActorView = ActorView> {
   setVisible(value: boolean) {
     this.view.setVisible(value);
   }
+  destroy() {
+    this.view.destroy?.();
+  }
   setWeaponVisible(value: boolean) {
     this.weaponHidden = !value;
   }
@@ -136,7 +139,7 @@ export class ActionActor<V extends ActorView = ActorView> {
       if (this.doll.transition(input, previous)) this.blade.clear();
       input = this.advance(input, previous, dt);
       const pose = this.composer.compose(input, previous, dt);
-      this.expression.apply(pose, input, this.composer.reacting);
+      this.expression.apply(pose, input, this.composer.reacting, dt);
       state.world = worldPose(rig.bones, pose, state.world);
       // The grip follows the affine wrist, while the blade remains rigid.
       rigidify(state.world[rig.slots.front.end]);

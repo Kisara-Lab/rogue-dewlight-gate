@@ -192,23 +192,62 @@ export class TownController {
     this.bellRingAt = -999;
     this.canopyBouncedAt = -999;
     this.gateOpenRatio = gateOpened ? 1 : 0;
+    this.stealth.clerkState = "dozing";
     this.stealth.suspicion = 0;
+    this.stealth.scrySpotId = null;
     this.stealth.scryProgress = 0;
     this.stealth.scryBeamActive = false;
+    this.stealth.scryTargetX = 0;
+    this.stealth.scryTargetY = 0;
+    this.stealth.missingMirrorNotifiedAt = -999;
+    this.stealth.glassBreakAt = -999;
     this.stealth.bellLuredUntil = -999;
     this.stealth.clerkBoundUntil = -999;
     sheathSword(this.etiquette);
+    this.etiquette.lastLeftClickAt = -999;
+    this.etiquette.drawnAt = -999;
     this.etiquette.sheathNoticeShown = false;
+    this.etiquette.drawNoticeAt = -999;
     this.cellar = createTownCellarState(!!save?.town?.cellarCleared);
     this.eastAssist = createEastSlopeAssistState(save ?? fresh());
     this.wanted.gateSlammedUntil = -999;
     this.wanted.escapeTimer = 0;
+    this.wanted.aggressionCount = 0;
     this.wanted.lastAggressionAt = -999;
     this.wanted.tavernBurstAt = -999;
+    this.wanted.defeatedNonCaptains = 0;
+    this.wanted.lastSwingAt = -999;
+    this.wanted.duelStake = 0;
     this.wanted.ballista.phaseAt = 0;
     resetWestAssassin(this.westAssassin, 0, 0);
     if (save) {
       setWantedLevel(this.wanted, 0, -1400, 0, save);
+    } else {
+      this.wanted.level = 0;
+      this.wanted.duelActive = false;
+      this.wanted.units.length = 0;
+      this.wanted.projectiles.length = 0;
+    }
+  }
+
+  /** Clear transient town plane, wanted/duel pursuit, stealth suspicion, and west-assassin state on boss/zone transitions. */
+  clearTransientCombat(save?: Save, now = this.clockSec): void {
+    this.plane = "exterior";
+    if (save?.town) save.town.plane = "exterior";
+    this.stealth.suspicion = 0;
+    this.stealth.scryProgress = 0;
+    this.stealth.scryBeamActive = false;
+    this.stealth.scrySpotId = null;
+    sheathSword(this.etiquette);
+    this.wanted.escapeTimer = 0;
+    this.wanted.gateSlammedUntil = -999;
+    this.wanted.aggressionCount = 0;
+    this.wanted.lastAggressionAt = -999;
+    this.wanted.lastSwingAt = -999;
+    this.wanted.duelStake = 0;
+    resetWestAssassin(this.westAssassin, now, 0);
+    if (save) {
+      setWantedLevel(this.wanted, 0, -1400, now, save);
     } else {
       this.wanted.level = 0;
       this.wanted.duelActive = false;
