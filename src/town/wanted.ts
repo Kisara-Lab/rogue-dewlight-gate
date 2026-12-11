@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 import type { SfxKind } from "../sfx.ts";
 import {
   grantBeadCoins,
@@ -269,7 +270,7 @@ export function setWantedLevel(
     makeUnit(
       "guard-1",
       "sivi-guard",
-      "西维盾兵",
+      t("town.wanted.unitGuard"),
       g1x,
       townGroundYAt(g1x),
       -1,
@@ -279,7 +280,7 @@ export function setWantedLevel(
     makeUnit(
       "guard-2",
       "sivi-guard",
-      "西维盾兵",
+      t("town.wanted.unitGuard"),
       g2x,
       townGroundYAt(g2x),
       1,
@@ -308,7 +309,7 @@ export function setWantedLevel(
         makeUnit(
           `archer-${idx + 1}`,
           "sivi-archer",
-          "屋顶长弓手",
+          t("town.wanted.unitArcher"),
           ax,
           p.y,
           facing,
@@ -330,7 +331,7 @@ export function setWantedLevel(
       makeUnit(
         "captain-roland",
         "sivi-captain",
-        "西维重剑领队 · 罗兰",
+        t("town.wanted.unitCaptain"),
         bossX,
         townGroundYAt(bossX),
         heroX < bossX ? -1 : 1,
@@ -341,7 +342,7 @@ export function setWantedLevel(
       makeUnit(
         "mage-vena",
         "sivi-mage",
-        "宫廷法师 · 维娜",
+        t("town.wanted.unitMage"),
         mageX,
         townGroundYAt(mageX) - 12,
         heroX < bossX ? -1 : 1,
@@ -384,7 +385,7 @@ export function registerStreetAggression(
       { type: "wantedEscalated", level: 1 },
       {
         type: "toast",
-        message: `镇东卫兵吹响铜哨！★1 戒备（可向卫兵按 F 赔款 ${wantedFineCost(state, save)} 珠币消星，继续挥剑将封街！）`,
+        message: t("town.wanted.lv1", { cost: wantedFineCost(state, save) }),
       },
     ];
   }
@@ -398,7 +399,7 @@ export function registerStreetAggression(
       { type: "wantedEscalated", level: 2 },
       {
         type: "toast",
-        message: "★★ 全镇封街打烊！屋顶长弓手与西维盾兵包夹街面！",
+        message: t("town.wanted.lv2Street"),
       },
     ];
   }
@@ -416,8 +417,8 @@ export function payWantedFine(
       paid: 0,
       reason:
         state.level === 0
-          ? "当前并无通缉悬案"
-          : "★★ 以上重案无法直接交涉赔款，请躲入暗渠、退回铁门或正面击退领队！",
+          ? t("town.wanted.noCase")
+          : t("town.wanted.tooHigh"),
     };
   }
   const cost = wantedFineCost(state, save);
@@ -425,7 +426,7 @@ export function payWantedFine(
     return {
       ok: false,
       paid: 0,
-      reason: `珠币不足（交涉赔款需 ${cost} 珠币）`,
+      reason: t("town.wanted.fineNoCoins", { cost }),
     };
   }
   setWantedLevel(state, 0, -1400, 0, save);
@@ -444,7 +445,7 @@ export function startLookoutDuel(
     makeUnit(
       "duel-roland",
       "sivi-captain",
-      "西维重剑领队 · 罗兰",
+      t("town.wanted.unitCaptain"),
       -4600,
       townGroundYAt(-4600),
       -1,
@@ -483,8 +484,8 @@ function resolveCaptainLockWin(
       {
         type: "toast",
         message: signetGranted
-          ? `望风崖切磋胜出！罗兰收剑拱手：获胜彩头 +${state.duelStake} 珠币 · 声望 +8 · ✦ 获颁「西维北境星徽」！`
-          : `望风崖切磋胜出！罗兰收剑拱手：获胜彩头 +${state.duelStake} 珠币 · 西维声望 +8`,
+          ? t("town.wanted.duelWinSignet", { stake: state.duelStake })
+          : t("town.wanted.duelWin", { stake: state.duelStake }),
       },
     );
     return true;
@@ -500,8 +501,7 @@ function resolveCaptainLockWin(
       { type: "wantedCleared", reason: "repel" },
       {
         type: "toast",
-        message:
-          "重剑领队罗兰单膝点地认输并吹哨罢兵！★★★ 通缉瓦解 · 捡得战利赏金 +8 珠币",
+        message: t("town.wanted.captainRepelled"),
       },
     );
     return true;
@@ -613,7 +613,7 @@ export function applyHeroStrikeToTown(
           { type: "ballistaDestroyed", byParry: false, x: bx, y: by - 26 },
           {
             type: "toast",
-            message: "✦ 斩毁镇东哨塔「西维重型巨弩」！本轮 ★3 通缉不再复射！",
+            message: t("town.wanted.ballistaBroken"),
           },
         );
       } else {
@@ -657,7 +657,7 @@ export function applyHeroStrikeToTown(
         { type: "sfx", sfx: "elfShieldClang" },
         {
           type: "toast",
-          message: "西维塔盾格挡正面轻击！重斩、战技、弹反或绕背破盾！",
+          message: t("town.wanted.shieldBlock"),
         },
       );
       continue;
@@ -711,7 +711,7 @@ export function applyHeroStrikeToTown(
         { type: "wantedEscalated", level: 2 },
         {
           type: "toast",
-          message: "打伤执勤哨兵！★★ 镇长敲响戒严钟，长弓手上屋檐封街！",
+          message: t("town.wanted.lv2Guard"),
         },
       );
     } else if (state.level === 2 && state.defeatedNonCaptains >= 2) {
@@ -721,8 +721,7 @@ export function applyHeroStrikeToTown(
         { type: "wantedEscalated", level: 3 },
         {
           type: "toast",
-          message:
-            "★★★ 通缉飙升！酒馆轰开、罗兰与维娜杀出，镇东哨塔「西维重型巨弩」已上弦激活！",
+          message: t("town.wanted.lv3"),
         },
       );
     }
@@ -791,7 +790,7 @@ export function stepTownCombat(
       { type: "wantedCleared", reason: "gate" },
       {
         type: "toast",
-        message: "铁门在身后轰然撞合落锁！追兵与箭矢被彻底隔绝在拉法瑞尔山外。",
+        message: t("town.wanted.gateSlam"),
       },
     );
     return events;
@@ -808,7 +807,7 @@ export function stepTownCombat(
           { type: "wantedCleared", reason: "sewer" },
           {
             type: "toast",
-            message: "借排水暗渠甩开镇卫眼线，通缉星级已悄然消退！",
+            message: t("town.wanted.sewerEvade"),
           },
         );
         return events;
@@ -1166,7 +1165,7 @@ export function stepTownCombat(
           },
           {
             type: "toast",
-            message: "✦ 完美招架回轰重弩巨矢！镇东哨塔「西维重型巨弩」已被彻底瘫痪！",
+            message: t("town.wanted.ballistaParried"),
           },
         );
         continue;
@@ -1207,7 +1206,7 @@ export function stepTownCombat(
               { type: "wantedEscalated", level: 2 },
               {
                 type: "toast",
-                message: "打伤执勤哨兵！★★ 镇长敲响戒严钟，长弓手上屋檐封街！",
+                message: t("town.wanted.lv2Guard"),
               },
             );
             return events;
@@ -1218,8 +1217,7 @@ export function stepTownCombat(
               { type: "wantedEscalated", level: 3 },
               {
                 type: "toast",
-                message:
-                  "★★★ 通缉飙升！酒馆轰开、罗兰与维娜杀出，镇东哨塔「西维重型巨弩」已上弦激活！",
+                message: t("town.wanted.lv3"),
               },
             );
             return events;

@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 import type { Save } from "../state.ts";
 import type { SfxKind } from "../sfx.ts";
 import { ensureTownState, grantTownIntel } from "./economy.ts";
@@ -170,8 +171,7 @@ export function stepTownStealth(
           { type: "suspicionAlarm" },
           {
             type: "toast",
-            message:
-              "疑心条涨满！书记官惊叫呼卫，执政官府邸立刻拉响戒备！",
+            message: t("town.stealth.alarm"),
           },
         );
       }

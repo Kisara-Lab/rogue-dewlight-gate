@@ -8,6 +8,11 @@ import { BOSSES } from "../src/content/bosses.ts";
 import { CREATURES } from "../src/content/creatures.ts";
 import { ELITES } from "../src/content/elites.ts";
 import { SKILLS } from "../src/content/skills.ts";
+import {
+  analyzePlayerDeeds,
+  buildMoonDeerScript,
+} from "../src/content/moon-deer-cutscene.ts";
+import { elvenGateInspectionText } from "../src/elven-gate.ts";
 import { buildHudMarkup } from "../src/game/hud.ts";
 import {
   COMBAT_EN_US,
@@ -17,6 +22,8 @@ import {
   GLOSSARY,
   GLOSSARY_IDS,
   I18nEngine,
+  TOWN_EN_US,
+  TOWN_ZH_CN,
   UI_EN_US,
   UI_ZH_CN,
   detectBrowserLocale,
@@ -24,18 +31,35 @@ import {
   formatLogEntry,
   normalizeLocale,
   resolveTemplate,
+  setLocale,
   t,
   tBossName,
   tRoomName,
+  tShopItem,
+  tTownBounty,
+  tTownIntel,
+  tTownLoot,
   term,
 } from "../src/i18n/index.ts";
 import { defaultPreferences, parsePreferences } from "../src/preferences.ts";
-import { fresh } from "../src/state.ts";
+import { defaultTownSave, fresh } from "../src/state.ts";
+import { TownController } from "../src/town/controller.ts";
 import {
+  buildMoonMirrorScryDialogue,
+  buildTownNpcDialogue,
+  pickTownRumor,
+} from "../src/town/dialogue.ts";
+import {
+  TOWN_BOUNTIES,
   TOWN_INTEL_CATALOG,
+  TOWN_LOOT_CATALOG,
   TOWN_SHOP_ITEMS,
 } from "../src/town/economy.ts";
-import { TOWN_DISTRICTS } from "../src/town/level.ts";
+import {
+  TOWN_DISTRICTS,
+  TOWN_NPC_PLACEMENTS,
+  TOWN_SCRY_SPOTS,
+} from "../src/town/level.ts";
 
 const CJK_RE = /[\u4e00-\u9fff]/;
 
@@ -129,6 +153,7 @@ test("Locale dictionaries have 100% key parity, valid {{term:id}} refs, no CJK l
     ["core", CORE_ZH_CN, CORE_EN_US],
     ["ui", UI_ZH_CN, UI_EN_US],
     ["combat", COMBAT_ZH_CN, COMBAT_EN_US],
+    ["town", TOWN_ZH_CN, TOWN_EN_US],
   ];
 
   const forbidden = GLOSSARY_IDS.flatMap((id) =>
@@ -378,4 +403,192 @@ test("P2 structured logs, legacy log fallback, and zero stray CJK in en-US Title
     CJK_RE.test(stripAllowedZhLabel(endOut.markup).replaceAll("晨光尽头", "Dawn")),
     false,
   );
+});
+
+test("P3 Morning Mist Town dialogues, scry, Serena cutscene, Sky-Gate, and Town/Cinema HUD have zero CJK and zero forbidden aliases in en-US", () => {
+  const forbidden = GLOSSARY_IDS.flatMap((id) =>
+    (GLOSSARY[id].forbiddenAliases ?? []).map((alias) => ({
+      id,
+      alias,
+      re: new RegExp(`\\b${alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i"),
+    })),
+  );
+  const assertCleanEn = (label: string, text: string) => {
+    assert.equal(
+      CJK_RE.test(text),
+      false,
+      `stray CJK in ${label}: ${text.match(/[\u4e00-\u9fff]+/g)?.slice(0, 5)}`,
+    );
+    for (const rule of forbidden) {
+      assert.equal(
+        rule.re.test(text),
+        false,
+        `forbidden alias "${rule.alias}" (${rule.id}) in ${label}: ${text}`,
+      );
+    }
+  };
+
+  setLocale("en-US");
+  try {
+    const save = fresh();
+    save.moonMirror = true;
+    save.outlandSeal = true;
+    save.bestiary = { "boss:elf-princess": 1 };
+    save.town = {
+      ...defaultTownSave(),
+      gateOpened: true,
+      bellRung: true,
+      westAssassinDefeated: true,
+      stolenLoot: ["royal-silverware"],
+      intelItems: ["manor-tariff-ledger", "vanguard-route-memo"],
+    };
+
+    // 1. All 13 town NPC dialogues
+    for (const npc of TOWN_NPC_PLACEMENTS) {
+      const bundle = buildTownNpcDialogue(npc.id, save, 0);
+      assertCleanEn(`npc:${npc.id}:speaker`, bundle.speaker);
+      assertCleanEn(`npc:${npc.id}:title`, bundle.title);
+      for (const node of bundle.nodes) {
+        assertCleanEn(`npc:${npc.id}:${node.id}:text`, node.text);
+        for (const ch of node.choices ?? []) {
+          assertCleanEn(`npc:${npc.id}:${node.id}:choice`, `${ch.label} ${ch.hint ?? ""}`);
+        }
+      }
+    }
+
+    // 2. All 4 Moon Mirror scry spots & town rumors
+    for (const spot of TOWN_SCRY_SPOTS) {
+      const scry = buildMoonMirrorScryDialogue(spot.id, save, true);
+      assertCleanEn(`scry:${spot.id}:title`, scry.title);
+      assertCleanEn(`scry:${spot.id}:speaker`, scry.speaker);
+      for (const node of scry.nodes) {
+        assertCleanEn(`scry:${spot.id}:${node.id}`, `${node.title} ${node.text}`);
+      }
+    }
+    assertCleanEn("rumor", pickTownRumor(save));
+
+    // 3. Moon-Deer Serena cutscene & West Assassin meta roast
+    const deeds = analyzePlayerDeeds(save);
+    assert.ok(deeds.habitText.includes("(probably...?)"));
+    assert.equal(/\d/.test(deeds.habitText), false, "Serena roast must stay diegetic (no Arabic digits)");
+    const script = buildMoonDeerScript(save);
+    for (const node of script) {
+      assertCleanEn(`serena:${node.id}`, `${node.speaker} ${node.title} ${node.text}`);
+      for (const ch of node.choices ?? []) {
+        assertCleanEn(`serena:${node.id}:choice`, `${ch.label} ${ch.hint ?? ""}`);
+      }
+    }
+
+    // 4. Elven Sky-Gate inspection
+    const gateInfo = elvenGateInspectionText(save);
+    assertCleanEn("elvenGate", `${gateInfo.title} ${gateInfo.body} ${gateInfo.log}`);
+
+    // 5. Town items, bounties, intel, loot, and TownController prompts
+    for (const item of TOWN_SHOP_ITEMS) {
+      const loc = tShopItem(item);
+      assertCleanEn(`shop:${item.id}`, `${loc.name} ${loc.desc} ${loc.effectSummary}`);
+    }
+    for (const b of TOWN_BOUNTIES) {
+      const loc = tTownBounty(b);
+      assertCleanEn(`bounty:${b.id}`, `${loc.title} ${loc.issuer} ${loc.desc} ${loc.objectiveHint}`);
+    }
+    for (const i of TOWN_INTEL_CATALOG) {
+      const loc = tTownIntel(i);
+      assertCleanEn(`intel:${i.id}`, `${loc.title} ${loc.summary}`);
+    }
+    for (const l of TOWN_LOOT_CATALOG) {
+      const loc = tTownLoot(l);
+      assertCleanEn(`loot:${l.id}`, `${loc.title} ${loc.desc}`);
+    }
+
+    const ctrl = new TownController(null);
+    const gateSave = fresh();
+    const pGate = ctrl.getInteractPrompt(80, 1100, gateSave);
+    assert.ok(pGate);
+    assertCleanEn("prompt:gate", pGate);
+    const pUlf = ctrl.getInteractPrompt(-1610, 1280, save);
+    assert.ok(pUlf);
+    assertCleanEn("prompt:ulf", pUlf);
+
+    // 6. Cinema & Town Modal HUD markup in en-US
+    const cinemaHud = buildHudMarkup({
+      mode: "play",
+      tab: "旅程",
+      save,
+      stored: save,
+      storageOK: true,
+      saveCorrupted: false,
+      selectedDifficulty: "normal",
+      preferences: defaultPreferences(),
+      muted: false,
+      volume: 0.35,
+      bgmVolume: 0.55,
+      quality: "dream",
+      graphicsBusy: false,
+      reduced: false,
+      locale: "en-US",
+      bgmCue: { track: "theme", intensity: "normal", ducked: true },
+      boonChoices: null,
+      toastText: "",
+      toastVisible: false,
+      gradeBanner: null,
+      nowReal: 0,
+      cinematicDialog: {
+        speaker: "Moon-Stag Serena",
+        title: "Lunar-Stag Projection",
+        mood: "tsundere",
+        text: "Catch—and don't smudge it!",
+        fullyRevealed: true,
+        showMirrorBanner: true,
+      },
+    });
+    assertCleanEn("hud:cinema", cinemaHud.markup);
+
+    const shopHud = buildHudMarkup({
+      mode: "play",
+      tab: "旅程",
+      save,
+      stored: save,
+      storageOK: true,
+      saveCorrupted: false,
+      selectedDifficulty: "normal",
+      preferences: defaultPreferences(),
+      muted: false,
+      volume: 0.35,
+      bgmVolume: 0.55,
+      quality: "dream",
+      graphicsBusy: false,
+      reduced: false,
+      locale: "en-US",
+      bgmCue: { track: "theme", intensity: "normal", ducked: false },
+      boonChoices: null,
+      toastText: "",
+      toastVisible: false,
+      gradeBanner: null,
+      nowReal: 0,
+      townPanel: {
+        kind: "shop",
+        shopId: "blacksmith",
+        title: t("townPanel.shop.blacksmith.title"),
+        subtitle: t("townPanel.shop.blacksmith.sub"),
+        coins: 20,
+        reputation: 12,
+        reputationTierLabel: "Honored Guest",
+        reputationTone: "trusted",
+        items: [
+          {
+            ...TOWN_SHOP_ITEMS[0],
+            ...tShopItem(TOWN_SHOP_ITEMS[0]),
+            owned: false,
+            affordable: true,
+            effectivePrice: 3,
+            priceNote: t("town.price.trustedDiscount"),
+          },
+        ],
+      },
+    });
+    assertCleanEn("hud:townShop", shopHud.markup);
+  } finally {
+    setLocale("zh-CN");
+  }
 });

@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 import {
   defaultTownSave,
   grantBeadCoins,
@@ -348,25 +349,25 @@ export function purchaseTownItem(
   itemId: string,
 ): { ok: boolean; reason?: string; item?: TownShopItemDef; paid?: number } {
   const item = TOWN_SHOP_ITEMS.find((entry) => entry.id === itemId);
-  if (!item) return { ok: false, reason: "商品不存在" };
+  if (!item) return { ok: false, reason: t("town.err.noItem") };
   const town = ensureTownState(save);
   if (item.kind === "permanent" && town.purchasedItems.includes(item.id)) {
-    return { ok: false, reason: "你已经拥有该永久器物", item };
+    return { ok: false, reason: t("town.err.alreadyOwned"), item };
   }
   if (item.id === "forge-temper" && town.pendingTemper) {
-    return { ok: false, reason: "「精钢淬剑」效果已在身，进门挥剑消耗后再来补淬", item };
+    return { ok: false, reason: t("town.err.temperActive"), item };
   }
   if (item.id === "boon-fuse" && town.boonFuse) {
-    return { ok: false, reason: "「露灵祝福引信」已在囊中，触发下次祝福抉择后再购", item };
+    return { ok: false, reason: t("town.err.boonFuseActive"), item };
   }
   if (item.id === "ale-flask" && (town.portableAleFlask ?? 0) >= 2) {
-    return { ok: false, reason: "外带麦酒暖身皮壶已达携带上限（2 壶）", item };
+    return { ok: false, reason: t("town.err.flaskMax"), item };
   }
   const { price } = effectiveShopPrice(item, save);
   if (!spendBeadCoins(save, price)) {
     return {
       ok: false,
-      reason: `珠币不足（需要 ${price} 枚，当前 ${townCoins(save)} 枚）`,
+      reason: t("town.err.notEnoughCoins", { price, have: townCoins(save) }),
       item,
     };
   }
@@ -419,10 +420,10 @@ export function fenceStolenLoot(
   reason?: string;
 } {
   const loot = TOWN_LOOT_CATALOG.find((l) => l.id === lootId);
-  if (!loot) return { ok: false, payout: 0, repDelta: 0, reason: "未知赃物" };
+  if (!loot) return { ok: false, payout: 0, repDelta: 0, reason: t("town.err.noLoot") };
   const town = ensureTownState(save);
   if (!town.stolenLoot.includes(lootId)) {
-    return { ok: false, payout: 0, repDelta: 0, loot, reason: "身上暂无该赃物" };
+    return { ok: false, payout: 0, repDelta: 0, loot, reason: t("town.err.missingLoot") };
   }
   town.stolenLoot = town.stolenLoot.filter((id) => id !== lootId);
   town.fencedLoot = [...new Set([...(town.fencedLoot ?? []), lootId])];
@@ -467,13 +468,13 @@ export function sellTownIntel(
   reason?: string;
 } {
   const intel = TOWN_INTEL_CATALOG.find((entry) => entry.id === intelId);
-  if (!intel) return { ok: false, payout: 0, repDelta: 0, reason: "未知情报" };
+  if (!intel) return { ok: false, payout: 0, repDelta: 0, reason: t("town.err.noIntel") };
   const town = ensureTownState(save);
   if (!town.intelItems.includes(intelId)) {
-    return { ok: false, payout: 0, repDelta: 0, intel, reason: "尚未取得此情报" };
+    return { ok: false, payout: 0, repDelta: 0, intel, reason: t("town.err.missingIntel") };
   }
   if (town.soldIntel.includes(intelId)) {
-    return { ok: false, payout: 0, repDelta: 0, intel, reason: "该情报已完成交易" };
+    return { ok: false, payout: 0, repDelta: 0, intel, reason: t("town.err.soldIntel") };
   }
   const payout = effectiveIntelPayout(intel, buyer, save);
   const repDelta =
@@ -541,10 +542,10 @@ export function claimBounty(
   reason?: string;
 } {
   const bounty = TOWN_BOUNTIES.find((b) => b.id === bountyId);
-  if (!bounty) return { ok: false, rewardCoins: 0, repDelta: 0, reason: "未知悬赏" };
+  if (!bounty) return { ok: false, rewardCoins: 0, repDelta: 0, reason: t("town.err.noBounty") };
   const town = ensureTownState(save);
   if (town.completedBounties.includes(bountyId)) {
-    return { ok: false, rewardCoins: 0, repDelta: 0, bounty, reason: "已完成领赏" };
+    return { ok: false, rewardCoins: 0, repDelta: 0, bounty, reason: t("town.err.bountyDone") };
   }
   if (!town.activeBounties.includes(bountyId)) {
     return {
@@ -552,11 +553,11 @@ export function claimBounty(
       rewardCoins: 0,
       repDelta: 0,
       bounty,
-      reason: "请先在悬赏告示板揭榜接取该委托",
+      reason: t("town.err.bountyNotActive"),
     };
   }
   if (!isBountyReady(save, bountyId)) {
-    return { ok: false, rewardCoins: 0, repDelta: 0, bounty, reason: "尚未满足委托条件" };
+    return { ok: false, rewardCoins: 0, repDelta: 0, bounty, reason: t("town.err.bountyNotReady") };
   }
   town.activeBounties = town.activeBounties.filter((id) => id !== bountyId);
   town.completedBounties.push(bountyId);

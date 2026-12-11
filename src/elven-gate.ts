@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { getLocale } from "./i18n/index.ts";
 import type { Platform } from "./level";
 import type { Save } from "./state";
 
@@ -92,6 +93,54 @@ export function elvenGateInspectionText(
   const metPrincess = (save.bestiary["boss:elf-princess"] ?? 0) > 0;
   const sealedOutland = save.outlandSeal === true;
   const hasMirror = save.moonMirror === true;
+  if (getLocale() === "en-US") {
+    if (hasMirror) {
+      const extra =
+        metPrincess && sealedOutland
+          ? "Elenoa's recognition and the pacification of the Abyssal Outland also illuminate the dial, yet "
+          : metPrincess
+            ? "the astrolabe also remembers Elenoa's dueling mark, yet "
+            : sealedOutland
+              ? "the subterranean Abyssal tremors have stilled, yet "
+              : "";
+      return {
+        title: "Astrolabe Lift · Moon Mirror Resonance",
+        body: `The Moon Mirror at your side shimmers silver-blue in sympathy with the lunar socket—${extra}the remaining Celestial tokens and repeal of the Seal Edict are still missing, so the lift remains locked!`,
+        log: "Elven Sky-Gate · Lunar Echo: Your Moon Mirror resonated with the Astrolabe Lift, yet the remaining tokens and High Court decree are still required.",
+        royalResonance: true,
+      };
+    }
+    if (metPrincess && sealedOutland) {
+      return {
+        title: "Astrolabe Lift · Twin Royal Resonance",
+        body: "Both Morningstar Princess Elenoa's trial and the Abyssal Forge Seal shimmer upon the dial as four light-locks hum—yet the Celestial Seal Edict still holds the upper gate closed.",
+        log: "Elven Sky-Gate · Twin Resonance: Both Elenoa's mark and the Abyssal Forge Seal lit the astrolabe, awaiting a new High Court decree.",
+        royalResonance: true,
+      };
+    }
+    if (metPrincess) {
+      return {
+        title: "Astrolabe Lift · Morningstar Resonance",
+        body: "The astrolabe recognizes Morningstar Princess Elenoa's blade salute, bathing its outer ring in rose-gold starlight—yet the Celestial Seal Edict keeps the lift dormant.",
+        log: "Elven Sky-Gate · Morningstar Echo: The astrolabe recalled your bout with Elenoa, though the Seal Edict still holds it dormant.",
+        royalResonance: true,
+      };
+    }
+    if (sealedOutland) {
+      return {
+        title: "Astrolabe Lift · Earth-Tremors Stilled",
+        body: "The plinth senses that the Abyssal Foundry beneath Shattered Mirror Bridge has fallen silent and its chains quiver—yet the royal key-seal is still missing.",
+        log: "Elven Sky-Gate · Stilled Foundry: Subterranean tremors have faded, but the High Court star-locks remain asleep.",
+        royalResonance: true,
+      };
+    }
+    return {
+      title: "Elven Sky-Gate · Sealed",
+      body: "The celestial vertical lift stands halted under the Celestial Seal Edict—barring both the subterranean rift and mortal ambition seeking the ancient Star-Dragon Gate above.",
+      log: "Elven Sky-Gate · Celestial Edict: Subterranean rifts and mortal schemes compelled the High Court to seal the Astrolabe Lift.",
+      royalResonance: false,
+    };
+  }
   if (hasMirror) {
     const extra =
       metPrincess && sealedOutland

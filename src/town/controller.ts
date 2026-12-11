@@ -1,4 +1,11 @@
 import type Phaser from "phaser";
+import {
+  t,
+  tLandmark,
+  tNpcName,
+  tPortalLabel,
+  tScryLabel,
+} from "../i18n/index.ts";
 import type { SfxKind } from "../sfx.ts";
 import {
   defaultTownSave,
@@ -410,7 +417,7 @@ export class TownController {
         return {
           ok: false,
           paid: 0,
-          reason: "需靠近执勤西维卫兵才能交涉赔款",
+          reason: t("town.wanted.fineNeedNear"),
         };
       }
     }
@@ -568,7 +575,7 @@ export class TownController {
       cellarAlive,
     );
     let etiquetteToast = loc.autoSheathed
-      ? "进入西维边镇 · 自动切换为收剑漫步态（双击或长按左键即可拔剑）"
+      ? t("town.etiquette.autoSheathed")
       : undefined;
 
     const hold = handleTownLeftHold(this.etiquette, dt, holdingLeft, now);
@@ -584,7 +591,7 @@ export class TownController {
       cellarAlive || isWestAssassinActive(this.westAssassin),
     );
     if (autoSheath.sheathedNow && !etiquetteToast) {
-      etiquetteToast = "收剑入鞘 · 街坊气氛恢复平静";
+      etiquetteToast = t("town.etiquette.sheathedCalm");
     }
 
     const combatEvents = this.stepCombat(
@@ -837,20 +844,24 @@ export class TownController {
   ): string | null {
     const gateOpened = !!save.town?.gateOpened;
     if (!gateOpened && isNearTownGate(heroX, heroY)) {
-      return "按 F 推开生锈铁门 · 踏入晨雾驿镇";
+      return t("town.prompt.openGate");
     }
     if (this.hasNearbyWantedGuard(heroX, heroY)) {
-      return `按 F 交涉赔款消星（${wantedFineCost(this.wanted, save)} 珠币）`;
+      return t("town.prompt.payFine", { cost: wantedFineCost(this.wanted, save) });
     }
     const best = this.pickClosestCandidate(heroX, heroY, save);
     if (!best) return null;
     if (best.kind === "npc") {
-      return `按 F 对话 · ${best.npc.name}`;
+      return t("town.prompt.talkNpc", {
+        name: tNpcName(best.npc.id, best.npc.name),
+      });
     }
     if (best.kind === "scry") {
       return save.moonMirror
-        ? `按 F · ${best.scry.label}`
-        : "按 S / F · 望风钟楼俯瞰庭院（尚缺宝镜折射）";
+        ? t("town.prompt.scry", {
+            label: tScryLabel(best.scry.id, best.scry.label),
+          })
+        : t("town.prompt.scryNoMirror");
     }
     if (best.kind === "portal") {
       if (this.wanted.duelActive) return null;
@@ -862,8 +873,8 @@ export class TownController {
         !hasTownItem(save, "iron-grate-crowbar")
       ) {
         return this.plane === "exterior"
-          ? "按 F 检视 · 巷口铸铁井盖（挥剑重劈砸开或用铁梃撬开）"
-          : "按 F 检视 · 巷口铸铁井盖（上方井盖锁死，需铁梃撬开）";
+          ? t("town.prompt.manholeExt")
+          : t("town.prompt.manholeSewer");
       }
       if (
         portal.portal.id === "manor-grate" &&
@@ -871,18 +882,22 @@ export class TownController {
         !save.town?.sewerGrateOpened &&
         !hasTownItem(save, "iron-grate-crowbar")
       ) {
-        return "按 F 检视 · 府邸锈铁栅（T 藤蔓扯开或用铁梃撬开）";
+        return t("town.prompt.grate");
       }
-      return portal.label;
+      const pLabel = tPortalLabel(portal.portal.id, portal.portal.label);
+      const isEntering = portal.target === portal.portal.b;
+      return t(isEntering ? "town.prompt.portalEnter" : "town.prompt.portalReturn", {
+        label: pLabel,
+      });
     }
     const { lm } = best;
     if (lm.id === "manor-archive" && !this.hasManorAccess(save, true)) {
-      return "按 F 查看 · 执政官密档书桌（需打盹/鸣钟/缚官潜入，或万能匙/通行牌/醉酒暗号/强闯）";
+      return t("town.prompt.archiveLocked");
     }
     if (lm.id === "manor-basement-vault" && !this.hasManorAccess(save, false)) {
-      return "按 F 查看 · 地下密库封存铁箱（需万能匙/通行牌/醉酒暗号/强闯）";
+      return t("town.prompt.vaultLocked");
     }
-    return `按 F 查看 · ${lm.title}`;
+    return t("town.prompt.landmark", { title: tLandmark(lm).title });
   }
 
   tryInteract(
@@ -895,7 +910,7 @@ export class TownController {
       return {
         type: "open-gate",
         sfx: "gateCreak",
-        message: "生锈铁门缓缓敞开，山外温暖的晨风与红枫迎面拂来。",
+        message: t("town.interact.gateOpen"),
       };
     }
     if (this.hasNearbyWantedGuard(heroX, heroY)) {
@@ -914,13 +929,17 @@ export class TownController {
       if (this.wanted.level >= 2 && npc.plane === "exterior") {
         return {
           type: "landmark",
-          title: "全镇封街戒严",
-          message: "戒严钟尚未解除，商贩与店面皆已落锁避险！先脱战消星吧。",
+          title: t("town.interact.curfewTitle"),
+          message: t("town.interact.curfewMsg"),
         };
       }
       const town = ensureTownState(save);
       if (!town.talkedNpcs.includes(npc.id)) town.talkedNpcs.push(npc.id);
-      return { type: "npc", npcId: npc.id, npcName: npc.name };
+      return {
+        type: "npc",
+        npcId: npc.id,
+        npcName: tNpcName(npc.id, npc.name),
+      };
     }
     if (best.kind === "scry") {
       const { scry } = best;
@@ -928,8 +947,8 @@ export class TownController {
         if (scry.id === "clocktower-overlook") {
           return {
             type: "landmark",
-            title: "望风钟楼俯瞰台",
-            message: "持「月之镜」持续按住 F 或 S / ↓ 蓄满银蓝扇形光束，即可隔空偷听酒馆密谈。",
+            title: t("town.interact.overlookTitle"),
+            message: t("town.interact.overlookMirror"),
           };
         }
         this.triggerScryFx(heroX, heroY, scry.targetX, scry.targetY);
@@ -939,9 +958,8 @@ export class TownController {
       if (scry.id === "clocktower-overlook") {
         return {
           type: "landmark",
-          title: "望风钟楼俯瞰台",
-          message:
-            "从钟楼正好俯瞰整座酒馆庭院，隐约听见先遣队低语……可惜随身尚缺一面能折射星月余光的宝镜（待门内获「月之镜」后可隔空偷听）。",
+          title: t("town.interact.overlookTitle"),
+          message: t("town.interact.overlookNoMirror"),
         };
       }
     }
@@ -950,8 +968,8 @@ export class TownController {
       if (this.wanted.duelActive) {
         return {
           type: "landmark",
-          title: "望风崖切磋",
-          message: "切磋尚未分出胜负，暂不可经由出入口离场！",
+          title: t("town.interact.duelTitle"),
+          message: t("town.interact.duelMsg"),
         };
       }
       const town = ensureTownState(save);
@@ -965,11 +983,11 @@ export class TownController {
         } else {
           return {
             type: "landmark",
-            title: "巷口铸铁井盖",
+            title: t("town.interact.manholeTitle"),
             message:
               this.plane === "exterior"
-                ? "井盖沉重锁死。挥剑向下劈砍可砸开井口，或向铁匠铺购置锻钢撬铁梃无声撬开。"
-                : "上方巷口铸铁井盖仍处于锁死状态，需由地面砸开或持锻钢撬铁梃撬开。",
+                ? t("town.interact.manholeExtMsg")
+                : t("town.interact.manholeSewerMsg"),
           };
         }
       }
@@ -983,9 +1001,8 @@ export class TownController {
         } else {
           return {
             type: "landmark",
-            title: "府邸地底锈铁栅",
-            message:
-              "铁栅锈死在暗渠与密库之间。按 T 用微光藤蔓硬生生扯断，或使用锻钢撬铁梃潜入。",
+            title: t("town.interact.grateTitle"),
+            message: t("town.interact.grateMsg"),
           };
         }
       }
@@ -996,11 +1013,12 @@ export class TownController {
         y: portal.target.y,
         plane: portal.target.plane,
         sfx: "doorOpen",
-        message: portal.portal.label,
+        message: tPortalLabel(portal.portal.id, portal.portal.label),
       };
     }
     if (best.kind === "landmark") {
       const { lm } = best;
+      const locLm = tLandmark(lm);
       if (lm.id === "bounty-board") {
         return { type: "open-bounties" };
       }
@@ -1010,19 +1028,18 @@ export class TownController {
           const gainedRoute = grantTownIntel(save, "vanguard-route-memo");
           return {
             type: "landmark",
-            title: "执政官二楼密档室",
+            title: t("town.interact.archiveTitle"),
             message:
               gainedLedger || gainedRoute
-                ? "趁机翻检红木档案抽屉——同时抄录了《北境封山关税暗账》与《西维先遣三人行动密笺》！"
-                : "红木密档柜里的关税暗账与先遣密笺已被你收齐。",
+                ? t("town.interact.archiveGain")
+                : t("town.interact.archiveDone"),
             sfx: gainedLedger || gainedRoute ? "boon" : undefined,
           };
         }
         return {
           type: "landmark",
-          title: lm.title,
-          message:
-            "书记官奥尔登正紧盯书案！可待他打盹、上楼敲响铜钟引开、隔窗用 T 藤蔓束缚，或凭万能匙/通行牌/醉酒暗号/强闯打开。",
+          title: locLm.title,
+          message: t("town.interact.archiveBlocked"),
         };
       }
       if (lm.id === "manor-silverware") {
@@ -1032,10 +1049,10 @@ export class TownController {
         }
         return {
           type: "landmark",
-          title: lm.title,
+          title: locLm.title,
           message: stolen
-            ? "顺手牵羊摸走了「西维王室镀银茶器匣」！可去暗渠黑市向灰鼠高价销赃。"
-            : "银器陈列柜已经被搬空了。",
+            ? t("town.interact.silverGain")
+            : t("town.interact.silverDone"),
           sfx: stolen ? "bead" : undefined,
         };
       }
@@ -1045,19 +1062,18 @@ export class TownController {
           const gainedRoute = grantTownIntel(save, "vanguard-route-memo");
           return {
             type: "landmark",
-            title: lm.title,
+            title: locLm.title,
             message:
               gained || gainedRoute
-                ? "开启沉重铜锁铁箱——在夹层摸到了《失龙三十五年王庭密诏副本》与王庭调度摘录！"
-                : "铁箱中的《失龙三十五年王庭密诏副本》已被你收好。",
+                ? t("town.interact.vaultGain")
+                : t("town.interact.vaultDone"),
             sfx: gained || gainedRoute ? "boon" : undefined,
           };
         }
         return {
           type: "landmark",
-          title: lm.title,
-          message:
-            "铁箱挂着双环王庭暗锁，需万能匙、修钟通行牌、灌醉托比拿暗号、贵客声望(≥10)或强闯镇压守卫破锁。",
+          title: locLm.title,
+          message: t("town.interact.vaultBlocked"),
         };
       }
       if (lm.id === "tavern-inn-desk") {
@@ -1073,20 +1089,20 @@ export class TownController {
         if (hasTownItem(save, "inn-key")) {
           return {
             type: "landmark",
-            title: lm.title,
+            title: locLm.title,
             message: firstNote
-              ? "用客栈铜钥打开客房并整备一番（生命与光能全满），顺手从抽屉角捡到先遣队落下的 2 枚珠币与暗号手记！"
-              : "用「二楼客栈备用铜钥」在灯桌旁略作整备，生命与光能已恢复全满。",
+              ? t("town.interact.innRestFirst")
+              : t("town.interact.innRest"),
             sfx: "heal",
             healHero: true,
           };
         }
         return {
           type: "landmark",
-          title: lm.title,
+          title: locLm.title,
           message: firstNote
-            ? "你在书案抽屉角翻到先遣队落下的 2 枚珠币与暗号手记！若想在二楼客房歇息回满，需向酒馆老板布伦购置「二楼客栈备用铜钥」。"
-            : "靠窗书案旁的客房门锁着——需向一楼酒馆老板布伦购置「二楼客栈备用铜钥」后，方可在此免费整备回满。",
+            ? t("town.interact.innLockedFirst")
+            : t("town.interact.innLocked"),
           sfx: firstNote ? "bead" : undefined,
         };
       }
@@ -1099,10 +1115,10 @@ export class TownController {
         }
         return {
           type: "landmark",
-          title: lm.title,
+          title: locLm.title,
           message: firstFind
-            ? "拨开潮湿石砖后的生锈铁盒，翻出走私客留下的 5 枚玻璃珠币！"
-            : "东段排水渠暗格铁盒已经空空如也。",
+            ? t("town.interact.sewerStashFirst")
+            : t("town.interact.sewerStashDone"),
           sfx: firstFind ? "bead" : undefined,
         };
       }
@@ -1112,17 +1128,16 @@ export class TownController {
         triggerBellLure(this.stealth, this.clockSec);
         return {
           type: "landmark",
-          title: lm.title,
-          message:
-            "「咚——！」百年古钟鸣响，金橙音波震散全镇薄雾，奥尔登书记官也探头观望（潜入零疑心空窗开启 22 秒）！",
+          title: locLm.title,
+          message: t("town.interact.bellRung"),
           sfx: "bellToll",
           bellRung: true,
         };
       }
       return {
         type: "landmark",
-        title: lm.title,
-        message: lm.note,
+        title: locLm.title,
+        message: locLm.note,
       };
     }
     return null;

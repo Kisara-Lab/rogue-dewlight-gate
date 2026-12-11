@@ -1,17 +1,21 @@
 import { i18n } from "./engine.ts";
 import { COMBAT_EN_US } from "./locales/en-US/combat.ts";
 import { CORE_EN_US } from "./locales/en-US/core.ts";
+import { TOWN_EN_US } from "./locales/en-US/town.ts";
 import { UI_EN_US } from "./locales/en-US/ui.ts";
 import { COMBAT_ZH_CN } from "./locales/zh-CN/combat.ts";
 import { CORE_ZH_CN } from "./locales/zh-CN/core.ts";
+import { TOWN_ZH_CN } from "./locales/zh-CN/town.ts";
 import { UI_ZH_CN } from "./locales/zh-CN/ui.ts";
 
 i18n.register("zh-CN", CORE_ZH_CN);
 i18n.register("zh-CN", UI_ZH_CN);
 i18n.register("zh-CN", COMBAT_ZH_CN);
+i18n.register("zh-CN", TOWN_ZH_CN);
 i18n.register("en-US", CORE_EN_US);
 i18n.register("en-US", UI_EN_US);
 i18n.register("en-US", COMBAT_EN_US);
+i18n.register("en-US", TOWN_EN_US);
 
 export {
   I18nEngine,
@@ -54,10 +58,23 @@ export {
 } from "./helpers.ts";
 export { COMBAT_EN_US } from "./locales/en-US/combat.ts";
 export { CORE_EN_US } from "./locales/en-US/core.ts";
+export { TOWN_EN_US } from "./locales/en-US/town.ts";
 export { UI_EN_US } from "./locales/en-US/ui.ts";
 export { COMBAT_ZH_CN } from "./locales/zh-CN/combat.ts";
 export { CORE_ZH_CN } from "./locales/zh-CN/core.ts";
+export { TOWN_ZH_CN } from "./locales/zh-CN/town.ts";
 export { UI_ZH_CN } from "./locales/zh-CN/ui.ts";
+export {
+  tLandmark,
+  tNpcName,
+  tPortalLabel,
+  tRepSummary,
+  tScryLabel,
+  tShopItem,
+  tTownBounty,
+  tTownIntel,
+  tTownLoot,
+} from "./town-text.ts";
 export {
   SUPPORTED_LOCALES,
   type GlossaryDomain,

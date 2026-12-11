@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 import { TOWN_NPC_PLACEMENTS, type TownPlane } from "./level.ts";
 
 export type NpcEtiquetteReaction = "calm" | "retreat" | "alert";
@@ -64,7 +65,7 @@ export function handleTownLeftClickDown(
     return {
       allowAttack: false,
       justDrew: true,
-      nudgeToast: "拔剑出鞘！街坊惊退，西维哨兵按剑喝止——再挥剑将触发通缉！",
+      nudgeToast: t("town.etiquette.doubleDraw"),
     };
   }
   const canToast = now - state.drawNoticeAt >= 4.5;
@@ -72,9 +73,7 @@ export function handleTownLeftClickDown(
   return {
     allowAttack: false,
     justDrew: false,
-    nudgeToast: canToast
-      ? "收剑漫步态 · 双击或长按左键拔剑，按 F 与人交谈"
-      : undefined,
+    nudgeToast: canToast ? t("town.etiquette.walkHint") : undefined,
   };
 }
 
@@ -100,7 +99,7 @@ export function handleTownLeftHold(
     state.drawNoticeAt = now;
     return {
       justDrew: true,
-      toast: "长按拔剑出鞘！路边行人惊呼退避，西维哨兵进入戒备！",
+      toast: t("town.etiquette.holdDraw"),
     };
   }
   return { justDrew: false };
