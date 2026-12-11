@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import { getLocale } from "./i18n/index.ts";
+import { getLocale, t } from "./i18n/index.ts";
 import type { Platform } from "./level";
 import type { Save } from "./state";
 
@@ -47,6 +47,13 @@ export const ELVEN_GROUND_GAZE_TEXT = {
     "界碑铭文：风铃以下归晨露，风铃以上归星穹。——乘双柱间星屑上升气流，即可登临垂星界关。",
   log: "垂星界关 · 底层界碑：风铃以下归晨露，风铃以上归星穹。循双柱星轨乘风而上，可抵停摆的星盘昇空仪。",
 } as const;
+
+export function elvenGroundGazeText(): { toast: string; log: string } {
+  return {
+    toast: t("elvenGate.groundToast"),
+    log: t("elvenGate.groundLog"),
+  };
+}
 
 export function sampleElvenStarDraft(
   x: number,

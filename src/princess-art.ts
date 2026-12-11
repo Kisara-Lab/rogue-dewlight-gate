@@ -88,7 +88,7 @@ export class PrincessArt {
     this.backdrop = scene.add.graphics().setDepth(1.2);
     this.g = scene.add.graphics().setDepth(10);
     this.title = scene.add
-      .text(0, 0, "晨星王女 · 艾蕾诺亚", {
+      .text(0, 0, term("elven-sovereign"), {
         fontFamily: "Georgia, 'Noto Serif SC', 'Microsoft YaHei', serif",
         fontSize: "13px",
         color: "#fff4e6",
