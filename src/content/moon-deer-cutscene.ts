@@ -1,7 +1,12 @@
 import { activeSynergies } from "../boons.ts";
 import type { DialogueMood, DialogueNode } from "../dialogue.ts";
 import { ELVEN_SKY_GATE } from "../elven-gate.ts";
+import { getLocale } from "../i18n/index.ts";
 import type { Save } from "../state.ts";
+import {
+  analyzePlayerDeedsEn,
+  buildMoonDeerScriptEn,
+} from "./moon-deer-cutscene-en.ts";
 
 export const MOON_PRINCESS_NAME = "月之王女 · 塞蕾娜";
 export const MOON_PRINCESS_TITLE = "星穹王室次女 · 月之鹿远程化身";
@@ -76,6 +81,7 @@ export interface PlayerDeedInsight {
  * (strictly diegetic prose: zero Arabic digits and zero meta/UI jargon).
  */
 export function analyzePlayerDeeds(save: Partial<Save>): PlayerDeedInsight {
+  if (getLocale() === "en-US") return analyzePlayerDeedsEn(save);
   const bestiary = save.bestiary ?? {};
   const cleared = save.clearedBosses ?? [];
   const boons = save.boons ?? [];
@@ -326,6 +332,7 @@ export function analyzePlayerDeeds(save: Partial<Save>): PlayerDeedInsight {
 
 /** Build Moon Princess Serena's omniscient 3-beat progressive script. */
 export function buildMoonDeerScript(save: Partial<Save>): DialogueNode[] {
+  if (getLocale() === "en-US") return buildMoonDeerScriptEn(save);
   const insight = analyzePlayerDeeds(save);
 
   return [

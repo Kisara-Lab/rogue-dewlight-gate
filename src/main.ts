@@ -43,8 +43,12 @@ import {
   tBoonSummary,
   tBossName,
   tRoomName,
+  tShopItem,
   tSynergyName,
   tSynergySummary,
+  tTownBounty,
+  tTownIntel,
+  tTownLoot,
   term,
   type Locale,
 } from "./i18n/index.ts";
@@ -615,7 +619,7 @@ function finishMoonDeerCutscene(wasSkipped = false) {
   persist();
   syncBgm(0);
   if (wasSkipped) {
-    toast("已获得关键信物「月之镜」（暂封）· 塞蕾娜已隐去身形");
+    toast(t("town.toast.mirrorGot"));
   } else {
     render();
   }
@@ -698,7 +702,7 @@ function closeTownDialog() {
   townDialog = null;
   scene?.clearInput();
   if (gainedIntel) {
-    toast("月之镜隔空刺探完毕 · 新密报已收入行囊，可前往暗渠黑市或府邸出售。");
+    toast(t("town.toast.scryDone"));
     persist();
   }
   render();
@@ -721,7 +725,7 @@ function openTownShop(shopId: TownShopId) {
   if (scene?.town && scene.town.wantedLevel >= 2 && shopId !== "blackmarket") {
     townDialog = null;
     sfx.play("ui", 240);
-    toast("全镇封街戒严中，正店暂闭打烊！请先脱战消星或前往暗渠黑市。");
+    toast(t("town.toast.shopCurfew"));
     render();
     return;
   }
@@ -753,14 +757,14 @@ function handlePayTownFine(res: { ok: boolean; paid: number; reason?: string }) 
     sfx.play("bead");
     toast(
       res.paid === 0
-        ? "凭借「西维北境星徽」豁免罚金，★1 哨所戒备已解除！"
-        : `已向卫兵交涉赔款 ${res.paid} 珠币，★1 哨所戒备已解除！`,
+        ? t("town.toast.fineWaived")
+        : t("town.toast.finePaid", { paid: res.paid }),
     );
     persist();
     syncBgm(0);
   } else {
     sfx.play("ui", 260);
-    toast(res.reason ?? "当前无法交涉赔款");
+    toast(res.reason ?? t("town.wanted.noCase"));
   }
   render();
 }
@@ -781,26 +785,26 @@ function chooseTownOption(choiceId: string) {
     return;
   }
   if (choiceId === "action:bribe-scout-beer") {
-    const t = ensureTownState(save);
-    if (t.tobyDrunk) return;
-    const stoutIdx = t.purchasedItems.indexOf("black-stout");
+    const townState = ensureTownState(save);
+    if (townState.tobyDrunk) return;
+    const stoutIdx = townState.purchasedItems.indexOf("black-stout");
     if (stoutIdx >= 0) {
-      t.purchasedItems.splice(stoutIdx, 1);
+      townState.purchasedItems.splice(stoutIdx, 1);
     } else if (!spendBeadCoins(save, 4)) {
       sfx.play("ui", 260);
-      toast(`请托比喝晨雾黑啤需要 4 枚珠币（当前 ${townCoins(save)} 枚）`);
+      toast(t("town.toast.beerNeedCoins", { have: townCoins(save) }));
       return;
     }
-    t.tobyDrunk = true;
+    townState.tobyDrunk = true;
     grantTownIntel(save, "vanguard-route-memo");
     sfx.play("bead");
-    toast("递上北境烈性黑麦啤，请托比痛饮两杯！醉醺醺的斥候供出了先遣密令与府邸换岗空当。");
+    toast(t("town.toast.tobyBribed"));
     persist();
   }
   if (choiceId === "action:grant-bell-pass") {
     ensureTownState(save).bellRepairPass = true;
     sfx.play("boon");
-    toast("执政官瓦伦丁授予「修钟通行牌」：府邸二楼与钟楼区域对你免疑敞开！");
+    toast(t("town.toast.bellPass"));
     persist();
   }
   if (choiceId === "action:inn-rest" && scene) {
@@ -822,7 +826,7 @@ function chooseTownOption(choiceId: string) {
     scene.framing.reset();
     scene.applyOutlandBounds(true);
     sfx.play("bossWarn");
-    toast("望风崖切磋开始！与西维重剑队长罗兰点到即止一决高下！");
+    toast(t("town.toast.duelStart"));
     syncBgm(0);
     render();
     return;
@@ -840,20 +844,20 @@ function chooseTownOption(choiceId: string) {
       sfx.play("boon");
       toast(
         signetGranted
-          ? "已如实呈报星穹实情（声望 +6），东坡立起西维勘探旗 · ✦ 获颁「西维北境星徽」！"
-          : "已如实呈报星穹实情（西维声望 +6），东坡立起西维蓝银勘探旗。",
+          ? t("town.toast.stanceHonestSignet")
+          : t("town.toast.stanceHonest"),
       );
       persist();
     } else if (stance === "conceal") {
       town.intelStance = "conceal";
       sfx.play("ui", 480);
-      toast("选择向山外隐瞒真相：先遣队只得暂留观望，门内暗涌不致外泄。");
+      toast(t("town.toast.stanceConceal"));
       persist();
     } else if (stance === "misdirect") {
       town.intelStance = "misdirect";
       town.reputation -= 4;
       sfx.play("ui", 320);
-      toast("祸水东引宣称门内皆是极渊魔族（声望 -4）：西维哨所转入戒备封山。");
+      toast(t("town.toast.stanceMisdirect"));
       persist();
     }
   }
@@ -872,13 +876,8 @@ function buildCurrentTownPanel(): import("./game/hud.ts").TownPanelView | null {
   const repMeta = townReputationMeta(reputation);
   if (townPanel.kind === "shop" && townPanel.shopId) {
     const shopId = townPanel.shopId;
-    const titles: Record<TownShopId, [string, string]> = {
-      blacksmith: ["山麓铁匠铺 · 乌尔夫", "锻钢军备、撬门工具与护剑配重"],
-      tavern: ["晨雾酒馆 · 布伦", "热汤麦酒补给、便携酒壶与二楼客房铜钥"],
-      mage: ["宫廷星象行囊 · 维娜", "星光酊剂、镜片抛光与珍稀密档收购"],
-      blackmarket: ["酒窖暗渠黑市 · 灰鼠", "走私晶瓶、万能细丝匙与暗印"],
-    };
-    const [title, subtitle] = titles[shopId];
+    const title = t(`townPanel.shop.${shopId}.title`);
+    const subtitle = t(`townPanel.shop.${shopId}.sub`);
     return {
       kind: "shop",
       shopId,
@@ -889,6 +888,7 @@ function buildCurrentTownPanel(): import("./game/hud.ts").TownPanelView | null {
       reputationTierLabel: repMeta.label,
       reputationTone: repMeta.tone,
       items: getShopItems(shopId).map((item) => {
+        const locItem = tShopItem(item);
         const eff = effectiveShopPrice(item, save);
         const alreadyFull =
           (item.id === "forge-temper" && !!save.town?.pendingTemper) ||
@@ -896,6 +896,9 @@ function buildCurrentTownPanel(): import("./game/hud.ts").TownPanelView | null {
           (item.id === "ale-flask" && (save.town?.portableAleFlask ?? 0) >= 2);
         return {
           ...item,
+          name: locItem.name,
+          desc: locItem.desc,
+          effectSummary: locItem.effectSummary,
           owned:
             (item.kind === "permanent" &&
               !!save.town?.purchasedItems.includes(item.id)) ||
@@ -910,18 +913,25 @@ function buildCurrentTownPanel(): import("./game/hud.ts").TownPanelView | null {
   if (townPanel.kind === "bounties") {
     return {
       kind: "bounties",
-      title: "晨雾驿镇 · 悬赏告示板",
-      subtitle: "接取王庭招贤、执政官巡检与角落那张银蓝火漆私活",
+      title: t("townPanel.bounties.title"),
+      subtitle: t("townPanel.bounties.sub"),
       coins,
       reputation,
       reputationTierLabel: repMeta.label,
       reputationTone: repMeta.tone,
-      bounties: TOWN_BOUNTIES.map((b) => ({
-        ...b,
-        active: !!save.town?.activeBounties.includes(b.id),
-        completed: !!save.town?.completedBounties.includes(b.id),
-        ready: isBountyReady(save, b.id),
-      })),
+      bounties: TOWN_BOUNTIES.map((b) => {
+        const locB = tTownBounty(b);
+        return {
+          ...b,
+          title: locB.title,
+          issuer: locB.issuer,
+          desc: locB.desc,
+          objectiveHint: locB.objectiveHint,
+          active: !!save.town?.activeBounties.includes(b.id),
+          completed: !!save.town?.completedBounties.includes(b.id),
+          ready: isBountyReady(save, b.id),
+        };
+      }),
     };
   }
   if (townPanel.kind === "intel") {
@@ -929,50 +939,50 @@ function buildCurrentTownPanel(): import("./game/hud.ts").TownPanelView | null {
     return {
       kind: "intel",
       buyer,
-      title:
-        buyer === "manor"
-          ? "执政官府邸 · 官府密档呈报"
-          : buyer === "mage"
-            ? "宫廷星象 · 维娜密档收购"
-            : "暗渠黑市 · 匿名密报收购",
-      subtitle:
-        buyer === "manor"
-          ? "向书记官奥尔登交还密档：稳步提升西维声望，换取正规薄酬"
-          : buyer === "mage"
-            ? "向宫廷法师维娜提供密档：高额赏金且兼顾轻微正派声望"
-            : "向黑市掮客灰鼠脱手情报：回报丰厚，但会引来执政官猜忌",
+      title: t(`townPanel.intel.${buyer}.title`),
+      subtitle: t(`townPanel.intel.${buyer}.sub`),
       coins,
       reputation,
       reputationTierLabel: repMeta.label,
       reputationTone: repMeta.tone,
-      intel: getUnsoldIntel(save).map((entry) => ({
-        ...entry,
-        payout: effectiveIntelPayout(entry, buyer, save),
-        repDelta:
-          buyer === "blackmarket"
-            ? entry.blackmarketRep
-            : buyer === "mage"
-              ? 2
-              : entry.manorRep,
-      })),
+      intel: getUnsoldIntel(save).map((entry) => {
+        const locIntel = tTownIntel(entry);
+        return {
+          ...entry,
+          title: locIntel.title,
+          summary: locIntel.summary,
+          payout: effectiveIntelPayout(entry, buyer, save),
+          repDelta:
+            buyer === "blackmarket"
+              ? entry.blackmarketRep
+              : buyer === "mage"
+                ? 2
+                : entry.manorRep,
+        };
+      }),
     };
   }
   if (townPanel.kind === "fence") {
     const hasPass = !!save.town?.purchasedItems.includes("smuggler-pass");
     return {
       kind: "fence",
-      title: "暗渠黑市 · 赃物销赃",
-      subtitle: "将顺手牵羊得来的王室银器转手给灰鼠换取珠币",
+      title: t("townPanel.fence.title"),
+      subtitle: t("townPanel.fence.sub"),
       coins,
       reputation,
       reputationTierLabel: repMeta.label,
       reputationTone: repMeta.tone,
-      loot: getFenceableLoot(save).map((item) => ({
-        ...item,
-        effectiveCoins: hasPass
-          ? Math.ceil(item.fenceCoins * 1.25)
-          : item.fenceCoins,
-      })),
+      loot: getFenceableLoot(save).map((item) => {
+        const locLoot = tTownLoot(item);
+        return {
+          ...item,
+          title: locLoot.title,
+          desc: locLoot.desc,
+          effectiveCoins: hasPass
+            ? Math.ceil(item.fenceCoins * 1.25)
+            : item.fenceCoins,
+        };
+      }),
     };
   }
   return null;
@@ -1413,7 +1423,7 @@ function render() {
               townDialog.portrait,
               activeDialogNode.mood,
             ),
-            skipLabel: "结束对话 (Esc) ✕",
+            skipLabel: t("cinema.skipDialog"),
           }
         : null;
   const { panel, markup } = buildHudMarkup({
@@ -1692,11 +1702,12 @@ ui.addEventListener("click", (e) => {
       townPanel?.shopId !== "blackmarket"
     ) {
       sfx.play("ui", 240);
-      toast("全镇封街戒严中，正店暂闭谢客！请先脱战消星或前往暗渠黑市。");
+      toast(t("town.toast.shopCurfew"));
       return;
     }
     const res = purchaseTownItem(save, el.dataset.townBuy);
     if (res.ok && res.item) {
+      const locItem = tShopItem(res.item);
       let customToast: string | null = null;
       if (res.item.id === "whetstone-oil" && scene) {
         scene.hp = scene.maxHp;
@@ -1709,7 +1720,7 @@ ui.addEventListener("click", (e) => {
         }
         const rumor = pickTownRumor(save);
         if (!save.logs.includes(rumor)) save.logs.push(rumor);
-        customToast = `饮下「${res.item.name}」· ${rumor}`;
+        customToast = `${locItem.name} · ${rumor}`;
       } else if (res.item.id === "black-stout") {
         if (scene) {
           scene.hp = scene.maxHp;
@@ -1718,7 +1729,7 @@ ui.addEventListener("click", (e) => {
         }
         const rumor = pickTownRumor(save);
         if (!save.logs.includes(rumor)) save.logs.push(rumor);
-        customToast = `痛饮「${res.item.name}」· ${rumor}`;
+        customToast = `${locItem.name} · ${rumor}`;
       } else if (res.item.id === "star-tincture" && scene) {
         scene.hp = scene.maxHp;
         scene.energy = 100;
@@ -1733,12 +1744,13 @@ ui.addEventListener("click", (e) => {
       }
       sfx.play("bead");
       toast(
-        customToast ?? `已购置「${res.item.name}」：${res.item.effectSummary}`,
+        customToast ??
+          `${t("town.toast.purchased", { name: locItem.name })} · ${locItem.effectSummary}`,
       );
       persist();
     } else {
       sfx.play("ui", 260);
-      toast(res.reason ?? "购买失败");
+      toast(res.reason ?? t("town.err.noItem"));
     }
     render();
     return;
@@ -1746,7 +1758,12 @@ ui.addEventListener("click", (e) => {
   if (el.dataset.bountyAccept) {
     if (acceptBounty(save, el.dataset.bountyAccept)) {
       sfx.play("ui", 560);
-      toast("已揭下悬赏委托。");
+      const b = TOWN_BOUNTIES.find((x) => x.id === el.dataset.bountyAccept);
+      toast(
+        t("town.toast.bountyAccepted", {
+          title: b ? tTownBounty(b).title : el.dataset.bountyAccept,
+        }),
+      );
       persist();
     }
     render();
@@ -1755,18 +1772,25 @@ ui.addEventListener("click", (e) => {
   if (el.dataset.bountyClaim) {
     const res = claimBounty(save, el.dataset.bountyClaim);
     if (res.ok && res.bounty) {
+      const locB = tTownBounty(res.bounty);
       sfx.play("boon");
       if (res.signetGranted && scene) {
         scene.hp = Math.min(scene.maxHp, scene.hp + 1);
       }
       toast(
         res.signetGranted
-          ? `完成「${res.bounty.title}」(+${res.rewardCoins} 珠币) · ✦ 获颁「西维北境星徽」：最大生命 +1！`
-          : `完成「${res.bounty.title}」：获赏 ${res.rewardCoins} 珠币！`,
+          ? t("town.toast.bountyClaimedSignet", {
+              title: locB.title,
+              coins: res.rewardCoins,
+            })
+          : t("town.toast.bountyClaimed", {
+              title: locB.title,
+              coins: res.rewardCoins,
+            }),
       );
       persist();
     } else {
-      toast(res.reason ?? "暂未满足领取条件");
+      toast(res.reason ?? t("town.err.bountyNotReady"));
     }
     render();
     return;
@@ -1774,14 +1798,18 @@ ui.addEventListener("click", (e) => {
   if (el.dataset.townFence) {
     const res = fenceStolenLoot(save, el.dataset.townFence);
     if (res.ok && res.loot) {
+      const locLoot = tTownLoot(res.loot);
       sfx.play("bead");
       toast(
-        `已在暗渠黑市销赃「${res.loot.title}」：+${res.payout} 珠币（西维声望 ${res.repDelta}）`,
+        t("town.toast.lootFenced", {
+          title: locLoot.title,
+          payout: res.payout,
+        }),
       );
       persist();
     } else {
       sfx.play("ui", 260);
-      toast(res.reason ?? "销赃失败");
+      toast(res.reason ?? t("town.err.missingLoot"));
     }
     render();
     return;
@@ -1790,20 +1818,24 @@ ui.addEventListener("click", (e) => {
     const buyer = townPanel.buyer ?? "blackmarket";
     const res = sellTownIntel(save, el.dataset.townSell, buyer);
     if (res.ok && res.intel) {
+      const locIntel = tTownIntel(res.intel);
       sfx.play("bead");
       if (res.signetGranted && scene) {
         scene.hp = Math.min(scene.maxHp, scene.hp + 1);
       }
-      const buyerLabel =
-        buyer === "manor"
-          ? "执政官府邸"
-          : buyer === "mage"
-            ? "宫廷法师维娜"
-            : "暗渠黑市";
+      const buyerLabel = t(`town.buyer.${buyer}`);
       toast(
         res.signetGranted
-          ? `已向${buyerLabel}交割${res.intel.title}(+${res.payout} 珠币) · ✦ 获颁「西维北境星徽」：最大生命 +1！`
-          : `已向${buyerLabel}交割${res.intel.title}：+${res.payout} 珠币！`,
+          ? t("town.toast.intelSoldSignet", {
+              buyer: buyerLabel,
+              title: locIntel.title,
+              payout: res.payout,
+            })
+          : t("town.toast.intelSold", {
+              buyer: buyerLabel,
+              title: locIntel.title,
+              payout: res.payout,
+            }),
       );
       persist();
     }
@@ -3544,7 +3576,7 @@ class Journey extends Phaser.Scene {
       ) {
         sfx.play("bellToll");
         this.effects.burst(-4230, 505, now, "awaken", reduced);
-        toast("「咚——！」望风钟楼大铜钟鸣响，音波震荡全镇。");
+        toast(t("town.toast.bellSwing"));
         persist();
       }
     }
@@ -5846,7 +5878,11 @@ class Journey extends Phaser.Scene {
     if (mode === "play" && townDialog) {
       const dtSec = Math.min(delta, 100) / 1000;
       const wasRevealed = isLineFullyRevealed(townDialog.state);
-      const typed = stepDialogueTyping(townDialog.state, dtSec, 38);
+      const typed = stepDialogueTyping(
+        townDialog.state,
+        dtSec,
+        getLocale() === "en-US" ? 76 : 38,
+      );
       if (typed.state !== townDialog.state) {
         townDialog = { ...townDialog, state: typed.state };
         const activeNode = currentDialogueNode(townDialog.state);
@@ -5863,7 +5899,7 @@ class Journey extends Phaser.Scene {
           }
           if (nowRevealed) {
             const hintEl = ui.querySelector<HTMLElement>(".cinema-hint");
-            if (hintEl) hintEl.textContent = "Space / Enter / F / 点击继续 ▸";
+            if (hintEl) hintEl.textContent = t("cinema.hintContinue");
           }
         }
       }
@@ -5956,7 +5992,11 @@ class Journey extends Phaser.Scene {
         this.pressed(k);
       }
       const wasRevealed = isLineFullyRevealed(moonDeerDialog);
-      const typed = stepDialogueTyping(moonDeerDialog, dt, 34);
+      const typed = stepDialogueTyping(
+        moonDeerDialog,
+        dt,
+        getLocale() === "en-US" ? 68 : 34,
+      );
       moonDeerDialog = typed.state;
       if (typed.newlyRevealedChars > 0) {
         moonDeerBlipCounter += typed.newlyRevealedChars;
@@ -5978,7 +6018,7 @@ class Journey extends Phaser.Scene {
           }
           if (nowRevealed) {
             const hintEl = ui.querySelector<HTMLElement>(".cinema-hint");
-            if (hintEl) hintEl.textContent = "Space / Enter / F / 点击继续 ▸";
+            if (hintEl) hintEl.textContent = t("cinema.hintContinue");
           }
         }
       }
@@ -6161,14 +6201,14 @@ class Journey extends Phaser.Scene {
             sfx.play("bellToll");
             this.effects.burst(-4230, 505, now, "awaken", reduced);
             if (!reduced && preferences.shake) this.cameras.main.shake(140, 0.005);
-            toast("「咚——！」望风钟楼大铜钟鸣响，音波震荡全镇。");
+            toast(t("town.toast.bellSwing"));
             persist();
           }
           if (isInTown(this.x) && this.town?.trySmashManhole(this.x, this.y, save)) {
             sfx.play("gateCreak");
             this.effects.burst(-3350, TOWN_STREET_Y - 12, now, "hit", reduced);
             if (!reduced && preferences.shake) this.cameras.main.shake(130, 0.006);
-            toast("一剑劈开巷口铸铁井盖！按 F 或跨入井口可直接跃入地下暗渠。");
+            toast(t("town.toast.manholeSmash"));
             persist();
           }
           if (isInTown(this.x) && this.town) {
@@ -6698,11 +6738,7 @@ class Journey extends Phaser.Scene {
         this.bindTarget = { x: -3950, y: grateY };
         this.effects.burst(-3950, grateY, now, "bind", reduced);
         sfx.play("bind");
-        toast(
-          this.town.plane === "manor"
-            ? "微光藤蔓扯断府邸地底锈铁栅！按 F 可跃入排水暗渠。"
-            : "微光藤蔓硬生生扯断府邸地底锈铁栅！按 F 可潜入地下密档室。",
-        );
+        toast(t("town.toast.grateYank"));
         persist();
       } else if (
         this.energy >= stats.bindCost &&
@@ -7138,7 +7174,7 @@ class Journey extends Phaser.Scene {
           save.town = { ...(save.town ?? defaultTownSave()), plane: "sewer" };
           this.applyOutlandBounds(true);
           sfx.play("gateCreak");
-          toast("纵身跃入开启的巷口井洞 · 落入排水暗渠！");
+          toast(t("town.toast.manholeJump"));
           persist();
           render();
         } else {
@@ -8345,12 +8381,12 @@ class Journey extends Phaser.Scene {
       this.label
         .setVisible(true)
         .setPosition(ELVEN_SKY_GATE.x, ELVEN_SKY_GATE.platformY - 122)
-        .setText("F · 查验星盘昇空仪（封停中）");
+        .setText(t("elvenGate.promptAstrolabe"));
     } else if (!this.label.visible && nearElvenGround) {
       this.label
         .setVisible(true)
         .setPosition(ELVEN_SKY_GATE.waystoneX, ELVEN_SKY_GATE.groundY - 126)
-        .setText("F · 仰望垂星界关");
+        .setText(t("elvenGate.promptWaystone"));
     }
     const nearRoom0Banner =
       !inOutNow &&
@@ -8367,7 +8403,7 @@ class Journey extends Phaser.Scene {
       this.label
         .setVisible(true)
         .setPosition(500, GROUND_Y - 122)
-        .setText("F · 查验西维北境勘探旗");
+        .setText(t("elvenGate.promptSurveyFlag"));
     } else if (!this.label.visible && nearOutlandScoutOrb) {
       this.label
         .setVisible(true)
@@ -8382,8 +8418,8 @@ class Journey extends Phaser.Scene {
       }
       toast(
         discovery.signetGranted
-          ? "✦ 晨雾驿镇六区踏破 (6/6 · 含暗渠，不含西侧禁行断道)！获赏 5 珠币 · 西维声望 +5 · 获颁「西维北境星徽」！"
-          : "✦ 晨雾驿镇六区踏破 (6/6 · 含暗渠，不含西侧禁行断道)！获赏 5 珠币 · 西维声望 +5",
+          ? t("town.toast.exploreAllSignet")
+          : t("town.toast.exploreAll"),
       );
       persist();
     }
@@ -8648,7 +8684,7 @@ class Journey extends Phaser.Scene {
       } else if (nearRoom0Banner) {
         sfx.play("boon");
         this.effects.burst(500, GROUND_Y - 64, now, "collect", reduced);
-        toast("西维北境蓝银勘探旗：执政官已按你的如实密报记录星穹实情，暂缓盲目发兵。");
+        toast(t("town.toast.surveyFlag"));
       } else if (nearOutlandScoutOrb) {
         sfx.play("shieldBreak");
         this.effects.burst(40380, OUTLAND_B1_Y - 64, now, "awaken", reduced);
@@ -9746,7 +9782,7 @@ class Journey extends Phaser.Scene {
           (p.hitIds ??= []).push("town-bell");
           sfx.play("bellToll");
           this.effects.burst(-4230, 505, now, "awaken", reduced);
-          toast("「咚——！」剑气遥击望风钟楼大铜钟，音波震荡全镇。");
+          toast(t("town.toast.bellWave"));
           persist();
         }
         if (hitSomething) {
@@ -10500,7 +10536,7 @@ class Journey extends Phaser.Scene {
         openTownScryDialog(ev.spot, ev.intelAdded);
         dirty = true;
       } else if (ev.type === "missingMirrorHint") {
-        toast("钟楼栏杆处可借『月之镜』远眺偷听酒馆庭院动静……（需先取得月之镜）");
+        toast(t("town.toast.missingMirror"));
       }
     }
     if (dirty) {
@@ -10522,8 +10558,8 @@ class Journey extends Phaser.Scene {
         this.hp = Math.min(this.maxHp, this.hp + 1);
         toast(
           ev.signetGranted
-            ? `东坡外溢裂隙虫肃清！获赏 ${ev.coins} 珠币 · 西维声望 +${ev.rep} · ✦ 获颁「西维北境星徽」：最大生命 +1！`
-            : `东坡外溢裂隙虫肃清！先遣队致谢并赠予 ${ev.coins} 珠币 · 西维声望 +${ev.rep}`,
+            ? t("town.toast.eastAssistSignet", { coins: ev.coins, rep: ev.rep })
+            : t("town.toast.eastAssist", { coins: ev.coins, rep: ev.rep }),
         );
         dirty = true;
       }
@@ -10663,10 +10699,10 @@ class Journey extends Phaser.Scene {
         syncBgm(0);
         toast(
           townDefeat.kind === "duel-loss"
-            ? "望风崖切磋点到为止！罗兰收剑扶你起身并回复了状态。"
+            ? t("town.toast.duelLost")
             : townDefeat.bailPaid > 0
-              ? `不敌西维守军，被押出铁门并缴付保释金 ${townDefeat.bailPaid} 珠币（保留全部旅途进度）。`
-              : "在镇口卫兵戒备下被礼送出生锈铁门，未受额外财物损失。",
+              ? t("town.toast.bailoutPaid", { paid: townDefeat.bailPaid })
+              : t("town.toast.bailoutFree"),
         );
         return;
       }

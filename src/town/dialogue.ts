@@ -1,6 +1,12 @@
 import type { CivicActorKind } from "../content/civic-registry.ts";
 import type { DialogueChoice, DialogueNode } from "../dialogue.ts";
+import { getLocale } from "../i18n/index.ts";
 import type { Save } from "../state.ts";
+import {
+  buildMoonMirrorScryDialogueEn,
+  buildTownNpcDialogueEn,
+  pickTownRumorEn,
+} from "./dialogue-en.ts";
 import {
   getFenceableLoot,
   hasTownItem,
@@ -23,6 +29,9 @@ export function buildTownNpcDialogue(
   save: Save,
   wantedLevel = 0,
 ): TownDialogueBundle {
+  if (getLocale() === "en-US") {
+    return buildTownNpcDialogueEn(npcId, save, wantedLevel);
+  }
   const rep = save.town?.reputation ?? 0;
   const bellRung = save.town?.bellRung === true;
   const hasMirror = save.moonMirror === true;
@@ -807,6 +816,9 @@ export function buildMoonMirrorScryDialogue(
   intelId: string;
   nodes: DialogueNode[];
 } {
+  if (getLocale() === "en-US") {
+    return buildMoonMirrorScryDialogueEn(spotId, save, intelAdded);
+  }
   const metDeer = save.moonDeerMet === true;
   const repeatTitle = (id: string) =>
     save.town?.soldIntel.includes(id) ? "已交割 · 秘闻回放" : "已留档 · 情报重温";
@@ -907,6 +919,7 @@ export function buildMoonMirrorScryDialogue(
 }
 
 export function pickTownRumor(save: Save): string {
+  if (getLocale() === "en-US") return pickTownRumorEn(save);
   const town = save.town;
   const candidates: string[] = [];
   if ((town?.wantedPeak ?? 0) >= 3) {

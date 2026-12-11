@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 import { grantBeadCoins, type Save } from "../state.ts";
 import { ensureTownState } from "./economy.ts";
 import {
@@ -281,7 +282,7 @@ export function stepWestAssassin(
     resetWestAssassin(s, now, 3.0);
     events.push({
       type: "disengage",
-      message: "退回断截旧界碑东侧，雾隙无影客收刃隐入红枫深雾。",
+      message: t("town.assassin.disengage"),
     });
     return events;
   }
@@ -543,8 +544,8 @@ export function recordWestAssassinSlashResult(
 
   const perfect = s.parryCount >= WEST_ASSASSIN_TOTAL_SLASHES;
   s.retreatLine = perfect
-    ? "「……二十连影斩一刀未漏？雇主给的价码可没算这一出……今日之约作罢。」"
-    : "「……竟能撑过二十连穿身斩？这单暗契，暂且封刃。」";
+    ? t("town.assassin.retreatPerfect")
+    : t("town.assassin.retreatClear");
 
   const logLine =
     "西维古驿断道：硬生生接下雾隙无影客的二十连变速穿身斩，迫使不知受谁雇佣的清道夫遁入西雾。";
@@ -553,10 +554,10 @@ export function recordWestAssassinSlashResult(
   }
 
   const message = firstClear
-    ? `✦ 熬过二十连穿身斩（格挡 ${s.parryCount}/20）！无名刺客收刃遁雾 · 获「无名暗契残片」+ 20 珠币`
+    ? t("town.assassin.toastFirst", { parries: s.parryCount })
     : perfect
-      ? "✦ 完美二十连弹！雾隙无影客惊愕退散（已持无名暗契残片）"
-      : `✦ 接下二十连穿身斩（格挡 ${s.parryCount}/20）！无名刺客收刃退入雾中`;
+      ? t("town.assassin.toastPerfect")
+      : t("town.assassin.toastClear", { parries: s.parryCount });
 
   return {
     type: "retreat",
@@ -584,7 +585,6 @@ export function resolveWestAssassinHeroSlain(
   return {
     x: TOWN_WEST_WAKEUP_POS.x,
     y: TOWN_WEST_WAKEUP_POS.y,
-    message:
-      "白刃掠雾！你甚至没看清那道黑影的来路……冷汗涔涔地在望风崖栏杆旁惊醒（零损失）",
+    message: t("town.assassin.wakeup"),
   };
 }

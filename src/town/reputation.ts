@@ -1,3 +1,4 @@
+import { t, tRepSummary, tRepTierLabel } from "../i18n/index.ts";
 import type { Save } from "../state.ts";
 import type { TownIntelDef, TownShopItemDef } from "./economy.ts";
 
@@ -27,30 +28,42 @@ export function townReputationMeta(rep: number): TownReputationMeta {
     case "notorious":
       return {
         tier,
-        label: "暗影恶名",
-        summary: "地上正店加价 20% 戒备，暗渠黑市享 8 折熟客优待与额外情报溢价",
+        label: tRepTierLabel(tier, "暗影恶名"),
+        summary: tRepSummary(
+          tier,
+          "地上正店加价 20% 戒备，暗渠黑市享 8 折熟客优待与额外情报溢价",
+        ),
         tone: "shadow",
       };
     case "trusted":
       return {
         tier,
-        label: "驿镇贵客",
-        summary: "铁匠铺与酒馆全货品 85 折，呈交府邸情报额外加酬，免匙借阅密档室",
+        label: tRepTierLabel(tier, "驿镇贵客"),
+        summary: tRepSummary(
+          tier,
+          "铁匠铺与酒馆全货品 85 折，呈交府邸情报额外加酬，免匙借阅密档室",
+        ),
         tone: "trusted",
       };
     case "honored":
       return {
         tier,
-        label: "北境星勋",
-        summary: "正店全货 75 折且晨雾麦酒免费畅饮，获授「西维北境星徽」(+1 生命上限)",
+        label: tRepTierLabel(tier, "北境星勋"),
+        summary: tRepSummary(
+          tier,
+          "正店全货 75 折且晨雾麦酒免费畅饮，获授「西维北境星徽」(+1 生命上限)",
+        ),
         tone: "honored",
       };
     case "neutral":
     default:
       return {
         tier: "neutral",
-        label: "寻常行旅",
-        summary: "北境驿镇正店与暗渠黑市均按市价公平往来",
+        label: tRepTierLabel("neutral", "寻常行旅"),
+        summary: tRepSummary(
+          "neutral",
+          "北境驿镇正店与暗渠黑市均按市价公平往来",
+        ),
         tone: "neutral",
       };
   }
@@ -66,7 +79,7 @@ export function effectiveShopPrice(
     if (tier === "notorious") {
       return {
         price: Math.max(1, Math.floor(item.price * 0.8)),
-        note: "黑市暗誉 -20%",
+        note: t("town.price.blackmarketDiscount"),
       };
     }
     return { price: item.price };
@@ -74,22 +87,22 @@ export function effectiveShopPrice(
   if (tier === "notorious") {
     return {
       price: Math.ceil(item.price * 1.2),
-      note: "戒备加价 +20%",
+      note: t("town.price.notoriousMarkup"),
     };
   }
   if (tier === "honored") {
     if (item.id === "mist-ale") {
-      return { price: 0, note: "星勋礼敬 · 免费" };
+      return { price: 0, note: t("town.price.honoredFree") };
     }
     return {
       price: Math.max(1, Math.floor(item.price * 0.75)),
-      note: "星勋优待 -25%",
+      note: t("town.price.honoredDiscount"),
     };
   }
   if (tier === "trusted") {
     return {
       price: Math.max(1, Math.floor(item.price * 0.85)),
-      note: "贵客礼遇 -15%",
+      note: t("town.price.trustedDiscount"),
     };
   }
   return { price: item.price };

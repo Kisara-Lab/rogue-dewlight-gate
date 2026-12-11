@@ -448,6 +448,11 @@ test("源码结构回归：#70, #71.1, #71.12, #71.13, #72.1-#72.9, #73.3, #73.5
   assert.ok(mainTs.includes("save.outlandSeal && !attack ? 1 : 0"));
   assert.ok(mainTs.includes("this.down(\"S\") || this.down(\"DOWN\") || this.down(\"F\")"));
   assert.ok(mainTs.includes("const localFloorY = isInOutland(this.x)"));
-  assert.ok(mainTs.includes("晨雾驿镇六区踏破 (6/6 · 含暗渠，不含西侧禁行断道)"));
+  const townZhTs = fs.readFileSync(
+    path.join(root, "src/i18n/locales/zh-CN/town.ts"),
+    "utf8",
+  );
+  assert.ok(mainTs.includes('t("town.toast.exploreAll")'));
+  assert.ok(townZhTs.includes("六区踏破 (6/6 · 含暗渠，不含西侧禁行断道)"));
   assert.ok(mainTs.includes("this.outlandMisdirectTriggered = true"));
 });

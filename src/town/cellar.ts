@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 import type { SfxKind } from "../sfx.ts";
 import { type Save } from "../state.ts";
 import { ensureTownState } from "./economy.ts";
@@ -217,7 +218,7 @@ export function applyHeroStrikeToCellar(
           { type: "cleared" },
           {
             type: "toast",
-            message: "酒窖暗渠蚀苔鼠群已肃清！可回悬赏告示板领赏或向布伦报喜。",
+            message: t("town.cellar.cleared"),
           },
         );
       }

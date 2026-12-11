@@ -782,27 +782,27 @@ export function buildHudMarkup(input: HudRenderInput): {
 
   const cinema = mode === "play" ? input.cinematicDialog : null;
   const moodLabelMap: Record<DialogueMood, string> = {
-    annoyed: "抱怨",
-    smug: "嚣张",
-    mocking: "毒舌",
-    tsundere: "傲娇",
-    panicked: "慌乱",
-    neutral: "投影",
+    annoyed: tr("cinema.mood.annoyed"),
+    smug: tr("cinema.mood.smug"),
+    mocking: tr("cinema.mood.mocking"),
+    tsundere: tr("cinema.mood.tsundere"),
+    panicked: tr("cinema.mood.panicked"),
+    neutral: tr("cinema.mood.neutral"),
   };
   const cinemaMarkup = cinema
     ? `<div class="cinema-overlay" data-cutscene-dialog="1" role="dialog" aria-label="${escapeHtml(cinema.speaker)}">
         <div class="cinema-bar top" aria-hidden="true"></div>
         <div class="cinema-bar bottom" aria-hidden="true"></div>
-        <button class="cinema-skip-btn" data-dialog-skip="1" type="button">${escapeHtml(cinema.skipLabel ?? "跳过演出 (Esc) ⏭")}</button>
+        <button class="cinema-skip-btn" data-dialog-skip="1" type="button">${escapeHtml(cinema.skipLabel ?? tr("cinema.skipDefault"))}</button>
         ${
           cinema.showMirrorBanner
-            ? `<div class="relic-obtain-banner" role="status"><small>KEY RELIC · 星穹信物入手</small><strong>✦ 获得关键信物 · 月之镜（暂封）</strong><span>尚缺其余启关信物与《封关律》解除 · 暂不可使用</span></div>`
+            ? `<div class="relic-obtain-banner" role="status"><small>${escapeHtml(tr("cinema.mirrorEyebrow"))}</small><strong>${escapeHtml(tr("cinema.mirrorTitle"))}</strong><span>${escapeHtml(tr("cinema.mirrorSub"))}</span></div>`
             : ""
         }
         <section class="cinema-dialog-box" data-dialog-advance="1">
           <div class="cinema-portrait">
             ${cinema.portraitSvg ?? serenaPortraitSvg(cinema.mood)}
-            <span class="cinema-mood-tag">${moodLabelMap[cinema.mood] ?? "投影"}</span>
+            <span class="cinema-mood-tag">${escapeHtml(moodLabelMap[cinema.mood] ?? tr("cinema.mood.neutral"))}</span>
           </div>
           <div class="cinema-body">
             <div class="cinema-head">
@@ -818,7 +818,7 @@ export function buildHudMarkup(input: HudRenderInput): {
                         `<button class="cinema-choice-btn" data-dialog-choice="${escapeHtml(c.id)}" type="button"><kbd>${idx + 1}</kbd><span>${escapeHtml(c.label)}</span>${c.hint ? `<small>${escapeHtml(c.hint)}</small>` : ""}</button>`,
                     )
                     .join("")}</div>`
-                : `<div class="cinema-hint">${cinema.fullyRevealed ? "Space / Enter / F / 点击继续 ▸" : "点击或按 Space 显示整句…"}</div>`
+                : `<div class="cinema-hint">${escapeHtml(tr(cinema.fullyRevealed ? "cinema.hintContinue" : "cinema.hintReveal"))}</div>`
             }
           </div>
         </section>
@@ -831,14 +831,14 @@ export function buildHudMarkup(input: HudRenderInput): {
         <section class="town-modal-card">
           <header class="town-modal-head">
             <div>
-              <small>MORNING MIST TOWN · 西维边镇</small>
+              <small>${escapeHtml(tr("townModal.eyebrow"))}</small>
               <h2>${escapeHtml(tp.title)}</h2>
               <p>${escapeHtml(tp.subtitle)}</p>
             </div>
             <div class="town-wallet-pills">
-              <span class="town-pill coins">◈ 珠币 <strong>${tp.coins}</strong></span>
-              <span class="town-pill rep tone-${escapeHtml(tp.reputationTone ?? "neutral")}">❖ ${escapeHtml(tp.reputationTierLabel ?? "西维声望")} <strong>${tp.reputation}</strong></span>
-              <button class="town-close-btn" data-town-close="1" type="button">关闭 (Esc)</button>
+              <span class="town-pill coins">◈ ${escapeHtml(tr("townModal.coinsLabel"))} <strong>${tp.coins}</strong></span>
+              <span class="town-pill rep tone-${escapeHtml(tp.reputationTone ?? "neutral")}">❖ ${escapeHtml(tp.reputationTierLabel ?? tr("townModal.repFallback"))} <strong>${tp.reputation}</strong></span>
+              <button class="town-close-btn" data-town-close="1" type="button">${escapeHtml(tr("townModal.close"))}</button>
             </div>
           </header>
           <div class="town-modal-body">
@@ -849,15 +849,15 @@ export function buildHudMarkup(input: HudRenderInput): {
                       const shownPrice = item.effectivePrice ?? item.price;
                       return `<div class="town-item-row ${item.owned ? "is-owned" : ""}">
                         <div class="town-item-meta">
-                          <strong>${escapeHtml(item.name)} <em class="town-tag">${item.kind === "permanent" ? "永久" : "消耗"}</em>${item.priceNote ? `<em class="town-price-note">${escapeHtml(item.priceNote)}</em>` : ""}</strong>
+                          <strong>${escapeHtml(item.name)} <em class="town-tag">${escapeHtml(tr(item.kind === "permanent" ? "townModal.tagPermanent" : "townModal.tagConsumable"))}</em>${item.priceNote ? `<em class="town-price-note">${escapeHtml(item.priceNote)}</em>` : ""}</strong>
                           <p>${escapeHtml(item.desc)}</p>
                           <small>${escapeHtml(item.effectSummary)}</small>
                         </div>
                         <div class="town-item-action">
                           ${
                             item.owned
-                              ? `<span class="town-owned-badge">已持有</span>`
-                              : `<button class="town-action-btn ${shownPrice === 0 ? "ready" : ""}" data-town-buy="${escapeHtml(item.id)}" type="button" ${item.affordable ? "" : "disabled"}>${shownPrice === 0 ? "贵宾免费" : `购置 · ${shownPrice} 珠币`}</button>`
+                              ? `<span class="town-owned-badge">${escapeHtml(tr("townModal.owned"))}</span>`
+                              : `<button class="town-action-btn ${shownPrice === 0 ? "ready" : ""}" data-town-buy="${escapeHtml(item.id)}" type="button" ${item.affordable ? "" : "disabled"}>${escapeHtml(shownPrice === 0 ? tr("townModal.vipFree") : tr("townModal.buy", { price: shownPrice }))}</button>`
                           }
                         </div>
                       </div>`;
@@ -873,17 +873,17 @@ export function buildHudMarkup(input: HudRenderInput): {
                         <div class="town-item-meta">
                           <strong>${escapeHtml(b.title)} <em class="town-tag">${escapeHtml(b.issuer)}</em></strong>
                           <p>${escapeHtml(b.desc)}</p>
-                          <small>条件：${escapeHtml(b.objectiveHint)} · 悬赏 ◈ ${b.rewardCoins} 珠币</small>
+                          <small>${escapeHtml(tr("townModal.bountyCond", { hint: b.objectiveHint, coins: b.rewardCoins }))}</small>
                         </div>
                         <div class="town-item-action">
                           ${
                             b.completed
-                              ? `<span class="town-owned-badge">已结赏</span>`
+                              ? `<span class="town-owned-badge">${escapeHtml(tr("townModal.bountyDone"))}</span>`
                               : b.active && b.ready
-                                ? `<button class="town-action-btn ready" data-bounty-claim="${escapeHtml(b.id)}" type="button">领取 ◈ ${b.rewardCoins} 珠币</button>`
+                                ? `<button class="town-action-btn ready" data-bounty-claim="${escapeHtml(b.id)}" type="button">${escapeHtml(tr("townModal.bountyClaim", { coins: b.rewardCoins }))}</button>`
                                 : b.active
-                                  ? `<span class="town-active-badge">进行中</span>`
-                                  : `<button class="town-action-btn" data-bounty-accept="${escapeHtml(b.id)}" type="button">揭榜接取</button>`
+                                  ? `<span class="town-active-badge">${escapeHtml(tr("townModal.bountyActive"))}</span>`
+                                  : `<button class="town-action-btn" data-bounty-accept="${escapeHtml(b.id)}" type="button">${escapeHtml(tr("townModal.bountyAccept"))}</button>`
                           }
                         </div>
                       </div>`,
@@ -900,15 +900,15 @@ export function buildHudMarkup(input: HudRenderInput): {
                           <div class="town-item-meta">
                             <strong>${escapeHtml(intel.title)}</strong>
                             <p>${escapeHtml(intel.summary)}</p>
-                            <small>声望变化：${intel.repDelta >= 0 ? `+${intel.repDelta}` : intel.repDelta}</small>
+                            <small>${escapeHtml(tr("townModal.repDelta", { delta: intel.repDelta >= 0 ? `+${intel.repDelta}` : intel.repDelta }))}</small>
                           </div>
                           <div class="town-item-action">
-                            <button class="town-action-btn ready" data-town-sell="${escapeHtml(intel.id)}" type="button">出货 · +${intel.payout} 珠币</button>
+                            <button class="town-action-btn ready" data-town-sell="${escapeHtml(intel.id)}" type="button">${escapeHtml(tr("townModal.sellIntel", { payout: intel.payout }))}</button>
                           </div>
                         </div>`,
                       )
                       .join("")
-                  : `<div class="town-empty-note">随身暂未持有未售出的密报。可凭月之镜在酒馆二楼、望风崖马车旁、府邸屋檐或钟楼俯瞰台刺探，或通过潜入/灌醉托比/通行牌取得。</div>`
+                  : `<div class="town-empty-note">${escapeHtml(tr("townModal.emptyIntel"))}</div>`
                 : ""
             }
             ${
@@ -918,17 +918,17 @@ export function buildHudMarkup(input: HudRenderInput): {
                       .map(
                         (l) => `<div class="town-item-row is-secret">
                           <div class="town-item-meta">
-                            <strong>${escapeHtml(l.title)} <em class="town-tag">失窃赃物</em></strong>
+                            <strong>${escapeHtml(l.title)} <em class="town-tag">${escapeHtml(tr("townModal.tagStolen"))}</em></strong>
                             <p>${escapeHtml(l.desc)}</p>
-                            <small>声望变化：${l.repDelta}</small>
+                            <small>${escapeHtml(tr("townModal.repDelta", { delta: l.repDelta }))}</small>
                           </div>
                           <div class="town-item-action">
-                            <button class="town-action-btn ready" data-town-fence="${escapeHtml(l.id)}" type="button">销赃 · +${l.effectiveCoins} 珠币</button>
+                            <button class="town-action-btn ready" data-town-fence="${escapeHtml(l.id)}" type="button">${escapeHtml(tr("townModal.fenceLoot", { coins: l.effectiveCoins }))}</button>
                           </div>
                         </div>`,
                       )
                       .join("")
-                  : `<div class="town-empty-note">随身暂未携带可销赃的王室器物。执政官府邸二楼陈列柜藏着上等银器。</div>`
+                  : `<div class="town-empty-note">${escapeHtml(tr("townModal.emptyFence"))}</div>`
                 : ""
             }
           </div>

@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 import type { SfxKind } from "../sfx.ts";
 import { grantBeadCoins, type Save } from "../state.ts";
 import { ensureTownState } from "./economy.ts";
@@ -250,8 +251,8 @@ function finishEastSlopeDefense(save: Save, events: AssistEvent[]): void {
     {
       type: "toast",
       message: signetGranted
-        ? "与西维勇者三人组并肩击退东坡外溢裂隙魔物！获赏 8 珠币 · 西维声望 +8 · ✦ 获颁「西维北境星徽」：最大生命 +1！"
-        : "与西维勇者三人组并肩击退东坡外溢裂隙魔物！获赏 8 珠币 · 西维声望 +8",
+        ? t("town.assist.wonSignet")
+        : t("town.assist.won"),
     },
   );
 }
