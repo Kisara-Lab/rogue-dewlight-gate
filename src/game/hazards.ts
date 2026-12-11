@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import type { CombatDrop } from "../drops.ts";
+import { t } from "../i18n/index.ts";
 import type { EnemyProjectile, GroundWave, VenomPool } from "../projectiles.ts";
 import { drawElfHazard, drawElfProjectile } from "./elf-vfx.ts";
 import { drawFrostPillars, type FrostPillar } from "./frost-pillars.ts";
@@ -339,7 +340,7 @@ export function drawCombatHazards(
     cg.strokeCircle(ctx.x, ctx.y - 28, radius + 4);
     cg.lineStyle(2.2, 0xffe99c, 0.92 * pulse);
     cg.strokeCircle(ctx.x, ctx.y - 28, radius);
-    ctx.worldText("空格/Shift 受身", ctx.x - 42, ctx.y - 84, 12, 0xbefae0);
+    ctx.worldText(t("world.ukemiHint"), ctx.x - 42, ctx.y - 84, 12, 0xbefae0);
   }
   for (const p of ctx.projectiles) {
     if (drawElfProjectile(cg, p, clock, reduced)) continue;

@@ -272,7 +272,10 @@ test("源码防回归断言覆盖全部关键状态机修复 (#22–#29)", () =>
   assert.match(mainSrc, /e\.code === "KeyB" &&\s*!e\.ctrlKey &&\s*!e\.metaKey &&\s*!e\.altKey/);
 
   // #25.1 棱镜 hold 与 guard 提示均读取 this.stats.bindCost
-  assert.match(mainSrc, /const bindCost = this\.stats\.bindCost;[\s\S]*等待光能恢复至 \$\{bindCost\}，再T 键固定叶台[\s\S]*等待光能恢复至 \$\{bindCost\}，或左键击退守卫/);
+  assert.match(
+    mainSrc,
+    /const bindCost = this\.stats\.bindCost;[\s\S]*t\("prism\.leafWait", \{ cost: bindCost \}\)[\s\S]*t\("prism\.guardWait", \{ cost: bindCost \}\)/,
+  );
 
   // #29.2 主线守关者 intro 咆哮不依赖 !reduced
   assert.match(mainSrc, /if \(b\.phase === "intro"\) \{\s*sfx\.play\("bossRoar"\);/);

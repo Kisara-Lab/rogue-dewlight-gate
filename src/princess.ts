@@ -1,4 +1,5 @@
 import { type Difficulty } from "./boss.ts";
+import { t } from "./i18n/index.ts";
 
 export type PrincessElement = "flame" | "frost" | "storm" | "starlight";
 export type PrincessSlotMode = "enchant" | "spell";
@@ -807,7 +808,7 @@ function emitChallengeTwinSpells(
       {
         kind: "tactic-callout",
         tag: "stagger-combo",
-        text: "✦ 错峰合击",
+        text: t("princess.ai.stagger"),
         x: p.x,
         y: p.floorY,
       },
@@ -835,7 +836,7 @@ function emitChallengeTwinSpells(
     events.push({
       kind: "tactic-callout",
       tag: "stagger-combo",
-      text: "✦ 错峰合击",
+      text: t("princess.ai.stagger"),
       x: p.x,
       y: p.floorY,
     });
@@ -855,7 +856,7 @@ function emitChallengeTwinSpells(
   events.push({
     kind: "tactic-callout",
     tag: "stagger-combo",
-    text: "✦ 错峰合击",
+    text: t("princess.ai.stagger"),
     x: p.x,
     y: p.floorY,
   });
@@ -907,7 +908,7 @@ function beginPrincessChant(
     events.push({
       kind: "tactic-callout",
       tag: "retain-chant",
-      text: "✦ 留槽换咏",
+      text: t("princess.ai.holdSlot"),
       x: p.x,
       y: p.floorY,
     });
@@ -1126,7 +1127,7 @@ export function stepElvenPrincess(
           {
             kind: "tactic-callout",
             tag: "blink-chant",
-            text: "✦ 瞬步咏唱",
+            text: t("princess.ai.blinkCast"),
             x: fromX,
             y: p.floorY,
           },
@@ -1269,7 +1270,7 @@ export function stepElvenPrincess(
           {
             kind: "tactic-callout",
             tag: "parry-read",
-            text: "✦ 识破招架",
+            text: t("princess.ai.readParry"),
             x: fromX,
             y: p.floorY,
           },
@@ -1282,7 +1283,7 @@ export function stepElvenPrincess(
       events.push({
         kind: "tactic-callout",
         tag: "parry-read",
-        text: "✦ 识破招架 · 变拍",
+        text: t("princess.ai.readParryFeint"),
         x: p.x,
         y: p.floorY,
       });
@@ -1369,7 +1370,7 @@ export function stepElvenPrincess(
           {
             kind: "tactic-callout",
             tag: "parry-read",
-            text: "✦ 识破招架",
+            text: t("princess.ai.readParry"),
             x: fromX,
             y: p.floorY,
           },
@@ -1382,7 +1383,7 @@ export function stepElvenPrincess(
       events.push({
         kind: "tactic-callout",
         tag: "parry-read",
-        text: "✦ 识破招架 · 变拍",
+        text: t("princess.ai.readParryFeint"),
         x: p.x,
         y: p.floorY,
       });
@@ -1615,7 +1616,7 @@ export function hitElvenPrincess(
       events.push({
         kind: "tactic-callout",
         tag: "shield-poise",
-        text: "✦ 护盾稳咏",
+        text: t("princess.ai.shieldCast"),
         x: p.x,
         y: p.floorY,
       });
