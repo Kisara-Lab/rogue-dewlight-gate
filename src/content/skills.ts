@@ -356,17 +356,19 @@ export function nextAttack(
       : "slash1";
 }
 
+import { t } from "../i18n/index.ts";
+
 /** Player-facing wording for why a skill is unavailable. */
 export function skillBlockText(block: SkillBlock | null, cooldown: number) {
   return block === "blocked"
-    ? "失衡中"
+    ? t("skill.reason.locked")
     : block === "air-only"
-      ? "仅空中"
+      ? t("skill.reason.air")
       : block === "once-per-air"
-        ? "落地后恢复"
+        ? t("skill.reason.airUsed")
         : block === "cooldown"
           ? `${cooldown.toFixed(1)}s`
           : block === "energy"
-            ? "光能不足"
+            ? t("skill.reason.energy")
             : "";
 }

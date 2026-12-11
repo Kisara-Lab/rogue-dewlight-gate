@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import type { PhaserActor as ActionActor } from "@dewlight/action-a/phaser";
 import type { IntentTarget } from "@dewlight/action-a";
+import { getLocale, term } from "./i18n/index.ts";
 import { princessAction } from "./action-drivers.ts";
 import { createActor } from "./content/actors.ts";
 import {
@@ -174,18 +175,25 @@ export class PrincessArt {
 
     // Floating Crown Name Tag & Parry/Interrupt Status cleanly above sword/tiara
     if (!dead) {
+      const en = getLocale() === "en-US";
       const statusSuffix =
         p.phase === "chant"
-          ? " · ✦ 双重咏唱中"
+          ? en
+            ? " · ✦ Dual Chanting"
+            : " · ✦ 双重咏唱中"
           : p.phase === "awaken"
-            ? " · ✧ 晨星觉醒"
+            ? en
+              ? " · ✧ Morningstar Awakened"
+              : " · ✧ 晨星觉醒"
             : p.phase2
-              ? " · 晨星形态"
+              ? en
+                ? " · Morningstar Form"
+                : " · 晨星形态"
               : "";
       this.title
         .setVisible(true)
         .setPosition(x, topY - 154)
-        .setText(`${p.name}${statusSuffix}`);
+        .setText(`${term("elven-sovereign")}${statusSuffix}`);
     }
 
     if (time < p.hurtUntil && !dead) {

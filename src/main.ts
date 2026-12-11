@@ -33,11 +33,19 @@ import { recordWindTrial } from "./trials";
 import { GuideArt } from "./guide-art";
 import {
   detectBrowserLocale,
+  encodeLog,
   getLocale,
   normalizeLocale,
   onLocaleChange,
   setLocale,
   t,
+  tBoonName,
+  tBoonSummary,
+  tBossName,
+  tRoomName,
+  tSynergyName,
+  tSynergySummary,
+  term,
   type Locale,
 } from "./i18n/index.ts";
 import { parsePreferences } from "./preferences";
@@ -414,6 +422,7 @@ function applyLocale(next: Locale, notify = true) {
   preferences = { ...preferences, locale: next };
   storePreferences();
   syncDocumentLocale(next);
+  if (scene) scene.invalidateGuideCache();
   if (changed && notify) toast(t("lang.switchedToast", undefined, next));
   else render();
 }
@@ -1132,7 +1141,7 @@ function offerBoon(seedOffset = 0) {
       scene.spawnFloatText("全祝福共鸣!", scene.x, scene.y - 82, "#ffeaa7");
     }
     sfx.play("boon");
-    toast("全祝福共鸣 · 生命与光能完全充盈");
+    toast(t("toast.allBoonsFull"));
     return;
   }
   boonOfferCount++;
@@ -1173,15 +1182,31 @@ function chooseBoon(id: BoonId) {
   }
   if (unlocked.length) {
     sfx.play("synergy");
-    const namesText = unlocked.map((s) => `「${s.name}」`).join(" ");
-    const entry = `共鸣羁绊觉醒 · ${namesText}：${unlocked[0].summary}`;
+    const namesText = unlocked
+      .map((s) => `「${tSynergyName(s.id, s.name)}」`)
+      .join(" ");
+    const synSummary = tSynergySummary(unlocked[0].id, unlocked[0].summary);
+    const entry = encodeLog("log.synergy", {
+      synId: unlocked[0].id,
+      names: unlocked[0].name,
+      summary: unlocked[0].summary,
+    });
     if (!save.logs.includes(entry)) save.logs.push(entry);
-    toast(`✦ 共鸣羁绊觉醒 ${namesText} · ${unlocked[0].summary}`);
+    toast(t("toast.synergyAwakened", { names: namesText, summary: synSummary }));
   } else {
     sfx.play("boon");
-    toast(`获得祝福「${def.name}」· ${def.summary}`);
+    toast(
+      t("toast.boonPicked", {
+        name: tBoonName(def.id, def.name),
+        summary: tBoonSummary(def.id, def.summary),
+      }),
+    );
   }
-  const logEntry = `晨露祝福 · ${def.name}：${def.summary}`;
+  const logEntry = encodeLog("log.boon", {
+    boonId: def.id,
+    name: def.name,
+    summary: def.summary,
+  });
   if (!save.logs.includes(logEntry)) save.logs.push(logEntry);
   if (gradeBanner) {
     gradeBanner.until = Math.max(gradeBanner.until, performance.now() + 2600);
@@ -1883,7 +1908,7 @@ ui.addEventListener("click", (e) => {
   }
   if (el.dataset.rematch) {
     if (scene.inEncounter) {
-      toast("遭遇战封锁中，清场后即可重战守关者。");
+      toast(t("toast.rematchBlocked"));
       return;
     }
     if (el.dataset.rematch === "elf-princess") {
@@ -1899,11 +1924,11 @@ ui.addEventListener("click", (e) => {
     const idx = Number(el.dataset.warp);
     if (!Number.isInteger(idx) || idx < 0 || idx >= rooms.length) return;
     if (scene.arena || scene.inEncounter || scene.town?.hasActiveCombat()) {
-      toast("战斗封锁中，暂不可快速传送。");
+      toast(t("toast.warpBlocked"));
       return;
     }
     if (idx > 0 && !gateOpenForSave(save, idx - 1)) {
-      toast("该花园尚未解锁，请先击败前置守关者。");
+      toast(t("toast.warpLocked"));
       return;
     }
     scene.warpToRoom(idx);
@@ -2479,6 +2504,9 @@ class Journey extends Phaser.Scene {
     for (const f of this.floats) f.text.destroy();
     this.floats = [];
   }
+  invalidateGuideCache() {
+    this.guideCacheAt = -999;
+  }
   resetTitleVisuals() {
     this.moonDeerG?.clear().setVisible(false);
     this.moonDeerAir?.clear().setVisible(false);
@@ -2517,7 +2545,7 @@ class Journey extends Phaser.Scene {
     persist();
     syncBgm(0);
     sfx.play("boon");
-    toast(`已传送至 · ${r.name}（生命与光能已整备）`);
+    toast(t("toast.warped", { name: tRoomName(roomIndex) }));
   }
   rematchPrincess(
     encounterId?: string,
@@ -2557,7 +2585,7 @@ class Journey extends Phaser.Scene {
     this.framing.reset();
     this.spawnPrincess(a.id, bounds, false, preservedBoonSeed);
     syncBgm(0);
-    toast("晨星王女应约降临 · 准备迎战！");
+    toast(t("toast.rematchPrincess"));
   }
   spawnPrincess(
     encounterId: string,
@@ -2698,7 +2726,7 @@ class Journey extends Phaser.Scene {
     this.framing.reset();
     syncBgm(0);
     sfx.play("boon");
-    toast(`再战「${profile.name}」· 胜负结果不会覆盖已获进度`);
+    toast(t("toast.rematchBoss", { name: tBossName(bossId) }));
   }
   /** The camera jolts in toward the hero. */
   punch(power: number) {
@@ -3105,7 +3133,7 @@ class Journey extends Phaser.Scene {
         parryGuardian(b, now, result.impact);
         if (before !== b.phase) {
           this.effects.burst(b.x, b.y - 55, now, "collect", reduced);
-          toast("招架！守关者失衡 · 攻击造成双倍伤害");
+          toast(t("toast.parryGuardian"));
         }
       }
       if (result.returned) {
@@ -4430,8 +4458,8 @@ class Journey extends Phaser.Scene {
   private notifyClosedGate(roomIndex: number, now: number) {
     if (now - this.gateToastAt < 2.5) return;
     this.gateToastAt = now;
-    const bossName = BOSSES[gateRequiredBoss(roomIndex)].name;
-    toast(`光门暂未开启 · 先击败本幕守关者「${bossName}」`);
+    const bossName = tBossName(gateRequiredBoss(roomIndex));
+    toast(t("toast.closedGate", { name: bossName }));
   }
   get arena() {
     const b = this.arenaBoss;
@@ -4700,8 +4728,8 @@ class Journey extends Phaser.Scene {
             y: OUTLAND_B1_Y,
             room: 6,
             order: 0,
-            title: "极渊竖井 · 下潜 B2",
-            detail: "沿 B1 黑曜栈道向东至竖井口，跃入 B2 熔炉地层",
+            title: t("guide.outlandShaftTitle"),
+            detail: t("guide.outlandShaftDetail"),
           };
         }
         return {
@@ -4710,8 +4738,8 @@ class Journey extends Phaser.Scene {
           y: OUTLAND_B2_Y,
           room: 7,
           order: 0,
-          title: "烬渊铸主 · 莫尔加",
-          detail: "向西踏入铸心锻炉，招架断链并斩碎暗蚀炉晶",
+          title: term("boss-morga"),
+          detail: t("guide.outlandMorgaDetail"),
         };
       }
       if (this.y >= 1520) {
@@ -4721,8 +4749,8 @@ class Journey extends Phaser.Scene {
           y: OUTLAND_B2_Y,
           room: 7,
           order: 0,
-          title: "裂隙上升电梯 · 返回 B1",
-          detail: "沿西侧裂隙电梯升回极渊 B1 入口",
+          title: t("guide.outlandElevTitle"),
+          detail: t("guide.outlandElevDetail"),
         };
       }
       return {
@@ -4731,8 +4759,8 @@ class Journey extends Phaser.Scene {
         y: OUTLAND_ENTRY.y,
         room: 6,
         order: 0,
-        title: "返回地表 · 碎镜裂隙",
-        detail: "极渊已平息，可经裂隙返回地表庭院",
+        title: t("guide.outlandExitTitle"),
+        detail: t("guide.outlandExitDetail"),
       };
     }
     if (isInTown(this.x)) {
@@ -4742,8 +4770,8 @@ class Journey extends Phaser.Scene {
         y: this.y,
         room: 0,
         order: 0,
-        title: "晨雾驿镇 · 自由漫步",
-        detail: "自由逛街、探访酒馆与府邸、或推门重返露水门廊",
+        title: t("guide.townFreeTitle"),
+        detail: t("guide.townFreeDetail"),
       };
     }
     const room = Math.min(
@@ -4761,8 +4789,8 @@ class Journey extends Phaser.Scene {
         y: b.y,
         room: b.room,
         order: 0,
-        title: `${b.name} · 守关`,
-        detail: "穿过战斗庭院，击败守关者。右键招架 · T 束缚 · Y 重试",
+        title: t("guide.bossTitle", { name: tBossName(b.id) }),
+        detail: t("guide.bossDetail"),
       };
     }
     const next = BOSS_ORDER.find(
@@ -4776,8 +4804,8 @@ class Journey extends Phaser.Scene {
             y: GROUND_Y,
             room,
             order: 0,
-            title: "前往第二幕 · 晨光之门",
-            detail: "前往晨光之门按 F 进入玻璃阶地（也可继续向右探索可选浅溪）",
+            title: t("guide.gate0Title"),
+            detail: t("guide.gate0Detail"),
           }
         : {
             id: `gate-${room}`,
@@ -4785,8 +4813,8 @@ class Journey extends Phaser.Scene {
             y: GROUND_Y,
             room,
             order: 0,
-            title: "前往下一幕",
-            detail: "沿地面向右，穿过光门，追击下一位守关者",
+            title: t("guide.gateNextTitle"),
+            detail: t("guide.gateNextDetail"),
           };
     return {
       id: "final-rest",
@@ -4794,8 +4822,8 @@ class Journey extends Phaser.Scene {
       y: GROUND_Y,
       room,
       order: 0,
-      title: "清晨已醒，自由漫步",
-      detail: "所有守关者都已安息，庭院重新呼吸",
+      title: t("guide.finalRestTitle"),
+      detail: t("guide.finalRestDetail"),
     };
   }
   get nextGuideStep() {
@@ -4838,7 +4866,7 @@ class Journey extends Phaser.Scene {
           .lift >
         1000
     )
-      return { ...this.guidePoint, action: "S / ↓ · 收身离开上升风" };
+      return { ...this.guidePoint, action: t("nav.leaveUpdraft") };
     return this.guidePoint;
   }
   get lensObjective() {
@@ -8795,7 +8823,7 @@ class Journey extends Phaser.Scene {
     this.resetAnimations();
     this.framing.reset();
     persist();
-    toast("已回到检查点并恢复生命与光能。已击败的守关者与收集进度全部保留。");
+    toast(t("toast.checkpoint"));
   }
   private encounterSeal() {
     const a = this.lockedEncounter;

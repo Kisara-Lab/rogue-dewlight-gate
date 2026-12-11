@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import type { PhaserActor as ActionActor } from "@dewlight/action-a/phaser";
 import type { IntentTarget } from "@dewlight/action-a";
+import { getLocale, term } from "./i18n/index.ts";
 import { morgaAction } from "./action-drivers.ts";
 import { createActor } from "./content/actors.ts";
 import { OUTLAND_DIVIDER_BOTTOM } from "./outland-level.ts";
@@ -290,9 +291,18 @@ export class MorgaArt {
     }
 
     // 5. Floating status callout over Morga's head
+    const en = getLocale() === "en-US";
     if (stagger) {
       this.hit
-        .setText(b.phase === "chain-broken" ? "断链破核！" : "藤蔓禁锢！")
+        .setText(
+          b.phase === "chain-broken"
+            ? en
+              ? "CHAIN BROKEN!"
+              : "断链破核！"
+            : en
+              ? "VINE BOUND!"
+              : "藤蔓禁锢！",
+        )
         .setPosition(b.x, b.y - 208)
         .setVisible(true);
     } else {
@@ -312,7 +322,9 @@ export class MorgaArt {
       hud.fillStyle(b.phase2 ? 0xff5a48 : 0xd44cb8, 0.95);
       hud.fillRoundedRect(barX, barY, Math.max(4, barW * ratio), 10, 3);
       this.title
-        .setText(`${b.name}${b.phase2 ? " · 裂隙熔核暴走" : ""}`)
+        .setText(
+          `${term("boss-morga")}${b.phase2 ? (en ? " · Rift Core Overdrive" : " · 裂隙熔核暴走") : ""}`,
+        )
         .setPosition(viewW * 0.5, barY - 18)
         .setVisible(true);
     } else {

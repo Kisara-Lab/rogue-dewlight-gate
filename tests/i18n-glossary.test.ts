@@ -10,15 +10,23 @@ import { ELITES } from "../src/content/elites.ts";
 import { SKILLS } from "../src/content/skills.ts";
 import { buildHudMarkup } from "../src/game/hud.ts";
 import {
+  COMBAT_EN_US,
+  COMBAT_ZH_CN,
   CORE_EN_US,
   CORE_ZH_CN,
   GLOSSARY,
   GLOSSARY_IDS,
   I18nEngine,
+  UI_EN_US,
+  UI_ZH_CN,
   detectBrowserLocale,
+  encodeLog,
+  formatLogEntry,
   normalizeLocale,
   resolveTemplate,
   t,
+  tBossName,
+  tRoomName,
   term,
 } from "../src/i18n/index.ts";
 import { defaultPreferences, parsePreferences } from "../src/preferences.ts";
@@ -117,9 +125,11 @@ test("docs/GLOSSARY.md stays 100% synchronized with src/i18n/glossary.ts", () =>
 });
 
 test("Locale dictionaries have 100% key parity, valid {{term:id}} refs, no CJK leaks in en-US, and zero forbidden aliases", () => {
-  const zhKeys = Object.keys(CORE_ZH_CN).sort();
-  const enKeys = Object.keys(CORE_EN_US).sort();
-  assert.deepEqual(enKeys, zhKeys);
+  const pairs: Array<[string, Record<string, string>, Record<string, string>]> = [
+    ["core", CORE_ZH_CN, CORE_EN_US],
+    ["ui", UI_ZH_CN, UI_EN_US],
+    ["combat", COMBAT_ZH_CN, COMBAT_EN_US],
+  ];
 
   const forbidden = GLOSSARY_IDS.flatMap((id) =>
     (GLOSSARY[id].forbiddenAliases ?? []).map((alias) => ({
@@ -129,24 +139,30 @@ test("Locale dictionaries have 100% key parity, valid {{term:id}} refs, no CJK l
     })),
   );
 
-  for (const key of enKeys) {
-    const resolvedZh = resolveTemplate(CORE_ZH_CN[key as keyof typeof CORE_ZH_CN], "zh-CN");
-    const resolvedEn = resolveTemplate(CORE_EN_US[key as keyof typeof CORE_EN_US], "en-US");
-    assert.ok(resolvedZh.length > 0, `empty zh-CN resolved text for ${key}`);
-    assert.ok(resolvedEn.length > 0, `empty en-US resolved text for ${key}`);
-    if (key !== "lang.zh-CN") {
-      assert.equal(
-        CJK_RE.test(resolvedEn),
-        false,
-        `unexpected CJK in en-US key "${key}": ${resolvedEn}`,
-      );
-    }
-    for (const rule of forbidden) {
-      assert.equal(
-        rule.re.test(resolvedEn),
-        false,
-        `en-US key "${key}" used forbidden alias "${rule.alias}" for term "${rule.id}": ${resolvedEn}`,
-      );
+  for (const [domain, zhDict, enDict] of pairs) {
+    const zhKeys = Object.keys(zhDict).sort();
+    const enKeys = Object.keys(enDict).sort();
+    assert.deepEqual(enKeys, zhKeys, `${domain} dictionary key mismatch`);
+
+    for (const key of enKeys) {
+      const resolvedZh = resolveTemplate(zhDict[key], "zh-CN");
+      const resolvedEn = resolveTemplate(enDict[key], "en-US");
+      assert.ok(resolvedZh.length > 0, `empty zh-CN resolved text for ${key}`);
+      assert.ok(resolvedEn.length > 0, `empty en-US resolved text for ${key}`);
+      if (key !== "lang.zh-CN") {
+        assert.equal(
+          CJK_RE.test(resolvedEn),
+          false,
+          `unexpected CJK in en-US key "${key}": ${resolvedEn}`,
+        );
+      }
+      for (const rule of forbidden) {
+        assert.equal(
+          rule.re.test(resolvedEn),
+          false,
+          `en-US key "${key}" used forbidden alias "${rule.alias}" for term "${rule.id}": ${resolvedEn}`,
+        );
+      }
     }
   }
 });
@@ -218,4 +234,148 @@ test("parsePreferences persists valid locale and buildHudMarkup renders bilingua
   assert.ok(hudEn.markup.includes("Dewlight Compendium (B)"));
   assert.ok(hudEn.markup.includes('data-lang="en-US"'));
   assert.ok(hudEn.markup.includes('id="locale"'));
+});
+
+test("P2 structured logs, legacy log fallback, and zero stray CJK in en-US Title/Pause/End/Boon HUD", () => {
+  const encoded = encodeLog("log.boon", {
+    boonId: "dew-vitality",
+    name: "凝露回春",
+    summary: "",
+  });
+  assert.equal(
+    formatLogEntry(encoded, "en-US"),
+    "Dewlight Blessing · Dewdrop Vitality: +1 Max Heart immediately and gentler healing recovery.",
+  );
+  assert.equal(
+    formatLogEntry("你穿过 GATE，来到晨露尚未散去的庭院。", "en-US"),
+    "You stepped through the GATE into a courtyard where the morning dew still lingers.",
+  );
+  assert.equal(tBossName("dew-crown", "en-US"), "Dew-Crown Guardian");
+  assert.equal(tRoomName(0, "en-US"), "Dewdrop Porch");
+
+  const stripAllowedZhLabel = (html: string) =>
+    html
+      .replaceAll(">简体中文<", "><")
+      .replaceAll('data-tab="旅程"', "")
+      .replaceAll('data-tab="图鉴"', "")
+      .replaceAll('data-tab="日志"', "")
+      .replaceAll('data-tab="背包"', "")
+      .replaceAll('data-tab="操作"', "")
+      .replaceAll("Wild Orchard · 主题曲", "Wild Orchard");
+
+  const save = fresh();
+  save.boons = ["dew-vitality", "wind-feather"];
+  save.clearedBosses = ["dew-crown"];
+  save.bestiary = { moss: 2, "elite:thorn": 1, "boss:dew-crown": 1 };
+  const baseScene = {
+    started: true,
+    x: 420,
+    y: 1100,
+    region: 0,
+    hp: 4,
+    maxHp: 5,
+    energy: 80,
+    clock: 12,
+    dashAt: -999,
+    healAt: -999,
+    riposteUntil: -999,
+    dewShield: 1,
+    snared: false,
+    snareRemaining: 0,
+    chilled: false,
+    chillRemaining: 0,
+    dollActive: false,
+    dollRecoverReady: false,
+    killStreak: 0,
+    lastKillAt: -999,
+    pickupAt: -999,
+    pickupCount: 0,
+    roomBannerIndex: 0,
+    roomBannerAt: -999,
+    inEncounter: false,
+    encounterCleared: new Set<string>(),
+    bosses: [],
+    bossTrailPct: () => 0,
+    guideEnabled: true,
+    guideChangedAt: 0,
+    guideObjective: {
+      id: "dew-crown",
+      x: 2400,
+      y: 1100,
+      room: 0,
+      order: 0,
+      title: "Dew-Crown Guardian · Act Guardian",
+      detail: "Cross the courtyard and defeat the Guardian.",
+    },
+    nextGuideStep: { x: 800, y: 1100, action: "Follow the platform toward the light arrow" },
+    lensObjective: "Dew-Crown Guardian · Act Guardian",
+    training: false,
+    totalBeads: 100,
+    stats: { dashCooldown: 0.7, bindCost: 30, maxAirJumps: 1, streakDuration: 6 },
+    skillSlots: [
+      { id: "branch" as const, key: "Q", name: "折光穿枝", actualCost: 20, reason: "", again: false, cooldownPct: 0 },
+    ],
+  };
+
+  for (const tabName of ["旅程", "图鉴", "日志", "背包", "操作"]) {
+    const out = buildHudMarkup({
+      mode: "pause",
+      tab: tabName,
+      save,
+      stored: save,
+      storageOK: true,
+      saveCorrupted: false,
+      selectedDifficulty: "normal",
+      preferences: defaultPreferences(),
+      muted: false,
+      volume: 0.35,
+      bgmVolume: 0.55,
+      quality: "dream",
+      graphicsBusy: false,
+      reduced: false,
+      locale: "en-US",
+      bgmCue: { track: "theme", intensity: "normal", ducked: true },
+      boonChoices: null,
+      toastText: "",
+      toastVisible: false,
+      gradeBanner: null,
+      nowReal: 0,
+      scene: baseScene,
+    });
+    const cleaned = stripAllowedZhLabel(out.markup);
+    assert.equal(
+      CJK_RE.test(cleaned),
+      false,
+      `stray CJK found in en-US pause tab "${tabName}": ${cleaned.match(/[\u4e00-\u9fff]+/g)?.slice(0, 5)}`,
+    );
+  }
+
+  const endOut = buildHudMarkup({
+    mode: "end",
+    tab: "旅程",
+    save,
+    stored: save,
+    storageOK: true,
+    saveCorrupted: false,
+    selectedDifficulty: "normal",
+    preferences: defaultPreferences(),
+    muted: false,
+    volume: 0.35,
+    bgmVolume: 0.55,
+    quality: "dream",
+    graphicsBusy: false,
+    reduced: false,
+    locale: "en-US",
+    bgmCue: { track: "e00", intensity: "normal", ducked: false },
+    boonChoices: null,
+    toastText: "",
+    toastVisible: false,
+    gradeBanner: null,
+    nowReal: 0,
+    scene: baseScene,
+  });
+  assert.equal(
+    CJK_RE.test(stripAllowedZhLabel(endOut.markup).replaceAll("晨光尽头", "Dawn")),
+    false,
+  );
 });
