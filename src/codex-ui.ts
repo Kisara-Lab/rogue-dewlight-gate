@@ -7,6 +7,7 @@ import {
   type CodexCategoryId,
   type CodexEntry,
 } from "./codex-data.ts";
+import { t } from "./i18n/index.ts";
 import type { Save } from "./state.ts";
 
 export interface CodexUiState {
@@ -69,9 +70,9 @@ export function renderCodexBody(
               <span class="codex-item-tag">${escapeHtml(item.tag)}</span>
               ${
                 item.count !== undefined
-                  ? `<small class="codex-item-count">${item.unlocked ? `击破 ${item.count}` : "未记录"}</small>`
+                  ? `<small class="codex-item-count">${escapeHtml(item.unlocked ? t("codex.ui.navDefeated", { count: item.count }) : t("codex.ui.navUnrecorded"))}</small>`
                   : item.owned
-                    ? `<small class="codex-item-owned">✦ 已激活</small>`
+                    ? `<small class="codex-item-owned">${escapeHtml(t("codex.ui.navOwned"))}</small>`
                     : ""
               }
             </div>
@@ -80,7 +81,7 @@ export function renderCodexBody(
           </button>`,
         )
         .join("")
-    : `<div class="codex-empty"><strong>未找到匹配词条</strong><p>尝试输入「精灵国」「旧园丁」「招架」「霸体」或关闭「仅看已解锁」。</p></div>`;
+    : `<div class="codex-empty"><strong>${escapeHtml(t("codex.ui.emptyTitle"))}</strong><p>${escapeHtml(t("codex.ui.emptyDesc"))}</p></div>`;
 
   let detailHtml = "";
   if (active) {
@@ -103,7 +104,7 @@ export function renderCodexBody(
       .join("");
     const lyricsHtml = active.lyrics?.length
       ? `<section class="codex-block codex-lyrics">
-        <small class="codex-block-label">原声歌词 · LYRICS</small>
+        <small class="codex-block-label">${escapeHtml(t("codex.ui.blockLyrics"))}</small>
         <div class="codex-lyrics-flow">${active.lyrics
           .map(
             (stanza) =>
@@ -120,7 +121,7 @@ export function renderCodexBody(
     );
     const chronicleHtml = chronicleParagraphs.length
       ? `<section class="codex-block codex-chronicle">
-        <small class="codex-block-label">博物志考据 · CHRONICLE</small>
+        <small class="codex-block-label">${escapeHtml(t("codex.ui.blockChronicle"))}</small>
         <div class="codex-chronicle-flow">${chronicleParagraphs
           .map((p) => `<p>${escapeHtml(p)}</p>`)
           .join("")}</div>
@@ -138,34 +139,34 @@ export function renderCodexBody(
         ${codexSpecimenSvg(active)}
         <div class="codex-detail-head">
           <div class="codex-tag-row">
-            <span class="codex-tag-pill">${escapeHtml(active.tag)}${active.owned ? " · ✦ 已激活" : active.unlocked ? "" : " · 未记录"}</span>
+            <span class="codex-tag-pill">${escapeHtml(active.tag)}${escapeHtml(active.owned ? t("codex.ui.tagOwned") : active.unlocked ? "" : t("codex.ui.tagUnrecorded"))}</span>
             ${active.faction ? `<span class="codex-faction-pill">${escapeHtml(active.faction)}</span>` : ""}
           </div>
           <h3>${escapeHtml(active.title)}</h3>
           <p class="codex-subtitle">${escapeHtml(active.subtitle)}</p>
-          ${active.count !== undefined ? `<small class="codex-tally">历史讨伐 / 遭遇记录：<strong>${active.count}</strong></small>` : ""}
+          ${active.count !== undefined ? `<small class="codex-tally">${escapeHtml(t("codex.ui.tally"))}<strong>${active.count}</strong></small>` : ""}
           <div class="codex-detail-actions">${actionMarkup(active, escapeHtml)}</div>
         </div>
       </div>
       <div class="codex-stats">${statsHtml}</div>
       <section class="codex-block">
-        <small class="codex-block-label">${isChronicle ? "卷宗提要 · SYNOPSIS" : "机制档案 · OVERVIEW"}</small>
+        <small class="codex-block-label">${escapeHtml(t(isChronicle ? "codex.ui.blockSynopsis" : "codex.ui.blockOverview"))}</small>
         <p>${escapeHtml(active.summary)}</p>
       </section>
       ${chronicleHtml}
       <section class="codex-block codex-tactics ${active.unlocked ? "" : "is-locked"}">
-        <small class="codex-block-label">${isChronicle ? "实地线索 · FIELD LEADS" : "克制与实战对策 · TACTICS"}</small>
+        <small class="codex-block-label">${escapeHtml(t(isChronicle ? "codex.ui.blockFieldLeads" : "codex.ui.blockTactics"))}</small>
         <p>${escapeHtml(active.tactics)}</p>
       </section>
       ${lyricsHtml}
       <blockquote class="codex-lore">
-        <small class="codex-block-label">晨露手记 · FIELD NOTES</small>
+        <small class="codex-block-label">${escapeHtml(t("codex.ui.blockLore"))}</small>
         <p>${escapeHtml(active.lore)}</p>
         ${quoteHtml}
       </blockquote>
       ${
         relatedChips
-          ? `<section class="codex-related"><small class="codex-block-label">关联索引 · CROSS REFERENCES</small><div class="codex-rel-list">${relatedChips}</div></section>`
+          ? `<section class="codex-related"><small class="codex-block-label">${escapeHtml(t("codex.ui.blockRelated"))}</small><div class="codex-rel-list">${relatedChips}</div></section>`
           : ""
       }
     </article>`;
@@ -176,8 +177,8 @@ export function renderCodexBody(
     detailHtml,
     activeId: active?.id ?? "",
     countText: state.query.trim()
-      ? `全书检索命中 ${filtered.length} / ${entries.length}`
-      : `本卷收录 ${filtered.length} 篇`,
+      ? t("codex.ui.countSearch", { shown: filtered.length, total: entries.length })
+      : t("codex.ui.countVolume", { shown: filtered.length }),
   };
 }
 
@@ -193,58 +194,58 @@ export function renderCodexShell(
     (
       c,
     ) => `<button class="codex-cat ${!state.query.trim() && state.category === c.id ? "active" : ""}" data-codex-cat="${c.id}">
-      <small>${c.numeral}</small>
-      <span>${c.title}</span>
+      <small>${escapeHtml(t(`codex.cat.${c.id}.num`))}</small>
+      <span>${escapeHtml(t(`codex.cat.${c.id}.title`))}</span>
     </button>`,
   ).join("");
   const breakdownHtml = comp.breakdown
     .map(
       (b) =>
-        `<span title="${b.label}">${b.label} <b>${b.done}/${b.total}</b></span>`,
+        `<span title="${escapeHtml(b.label)}">${escapeHtml(b.label)} <b>${b.done}/${b.total}</b></span>`,
     )
     .join("");
 
   return `<div class="overlay codex-overlay">
-    <section class="codex-shell" aria-label="晨露博物志 · 百科全书">
+    <section class="codex-shell" aria-label="${escapeHtml(t("codex.ui.shellAria"))}">
       <header class="codex-header">
         <div class="codex-title-wrap">
           ${codexCrestSvg()}
           <div>
-            <div class="eyebrow">THE DEWBOUND ENCYCLOPEDIA · 晨露博物志</div>
-            <h2>庭院全书与战术档案馆</h2>
+            <div class="eyebrow">${escapeHtml(t("codex.ui.eyebrow"))}</div>
+            <h2>${escapeHtml(t("codex.ui.heading"))}</h2>
           </div>
         </div>
         <div class="codex-progress">
           <div class="codex-progress-top">
-            <span>全书探索收录</span>
+            <span>${escapeHtml(t("codex.ui.progressLabel"))}</span>
             <strong>${comp.unlocked} / ${comp.total} · ${comp.pct}%</strong>
           </div>
           <div class="codex-progress-track"><i style="width:${comp.pct}%"></i></div>
           <div class="codex-breakdown">${breakdownHtml}</div>
         </div>
-        <button class="iconbtn codex-close" data-action="close-codex" aria-label="合上博物志">✕</button>
+        <button class="iconbtn codex-close" data-action="close-codex" aria-label="${escapeHtml(t("codex.ui.closeAria"))}">✕</button>
       </header>
       <div class="codex-toolbar">
-        <nav class="codex-cats" aria-label="百科卷宗">${tabsHtml}</nav>
+        <nav class="codex-cats" aria-label="${escapeHtml(t("codex.ui.catsAria"))}">${tabsHtml}</nav>
         <div class="codex-filters">
           <div class="codex-search-wrap">
-            <input id="codex-search" type="search" placeholder="全书搜索：精灵国 / 园丁 / 弹反 / 羁绊 / 曲名…" value="${escapeHtml(state.query)}" aria-label="搜索百科全书">
-            <button class="codex-clear-btn" data-codex-clear="1" aria-label="清空搜索" ${state.query ? "" : "hidden"}>✕</button>
+            <input id="codex-search" type="search" placeholder="${escapeHtml(t("codex.ui.searchPlaceholder"))}" value="${escapeHtml(state.query)}" aria-label="${escapeHtml(t("codex.ui.searchAria"))}">
+            <button class="codex-clear-btn" data-codex-clear="1" aria-label="${escapeHtml(t("codex.ui.clearAria"))}" ${state.query ? "" : "hidden"}>✕</button>
           </div>
-          <button class="btn codex-toggle ${state.unlockedOnly ? "active" : ""}" data-codex-toggle="unlocked">${state.unlockedOnly ? "✓ 仅看已解锁" : "仅看已解锁"}</button>
+          <button class="btn codex-toggle ${state.unlockedOnly ? "active" : ""}" data-codex-toggle="unlocked">${escapeHtml(t(state.unlockedOnly ? "codex.ui.unlockedOnlyOn" : "codex.ui.unlockedOnlyOff"))}</button>
         </div>
       </div>
       <div class="codex-body">
         <aside class="codex-sidebar">
-          <div class="codex-list-meta">${body.countText}</div>
+          <div class="codex-list-meta">${escapeHtml(body.countText)}</div>
           <div class="codex-nav-list">${body.navHtml}</div>
         </aside>
         <main class="codex-detail">${body.detailHtml}</main>
       </div>
       <footer class="codex-footer">
-        <span><kbd>↑ / ↓</kbd> 切换词条</span>
-        <span><kbd>B</kbd> 或 <kbd>ESC</kbd> 合上博物志</span>
-        <span class="codex-footer-right">共收录 ${entries.length} 篇实时数据档案</span>
+        <span><kbd>↑ / ↓</kbd> ${escapeHtml(t("codex.ui.footerNav"))}</span>
+        <span><kbd>B</kbd> ${escapeHtml(t("codex.ui.footerClose"))} <kbd>ESC</kbd> ${escapeHtml(t("codex.ui.footerCloseTail"))}</span>
+        <span class="codex-footer-right">${escapeHtml(t("codex.ui.footerTotal", { total: entries.length }))}</span>
       </footer>
     </section>
   </div>`;

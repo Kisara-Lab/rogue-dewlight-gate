@@ -41,6 +41,8 @@ import {
   SKILLS,
   SWORD_ATTACKS,
 } from "./content/skills.ts";
+import { buildCodexEntriesEn } from "./codex-data-en.ts";
+import { getLocale, t } from "./i18n/index.ts";
 import {
   combatProps,
   encounters,
@@ -654,6 +656,7 @@ export function buildCodexEntries(
     maxAirJumps?: number;
   } = {},
 ): CodexEntry[] {
+  if (getLocale() === "en-US") return buildCodexEntriesEn(save, options);
   const entries: CodexEntry[] = [];
   const unlockedSynergies = new Set(
     activeSynergies(save.boons).map((s) => s.id),
@@ -2138,18 +2141,18 @@ export function codexCompletion(save: Save): {
     );
   const breakdown = [
     {
-      label: "敌影",
+      label: t("codex.comp.creatures"),
       done: CREATURE_KINDS.filter((k) => (save.bestiary[k] ?? 0) > 0).length,
       total: CREATURE_KINDS.length,
     },
     {
-      label: "精英",
+      label: t("codex.comp.elites"),
       done: ELITE_KINDS.filter((k) => (save.bestiary[`elite:${k}`] ?? 0) > 0)
         .length,
       total: ELITE_KINDS.length,
     },
     {
-      label: "守关者",
+      label: t("codex.comp.guardians"),
       done: BOSS_ORDER.filter(
         (id) =>
           save.clearedBosses.includes(id) ||
@@ -2157,11 +2160,11 @@ export function codexCompletion(save: Save): {
       ).length,
       total: BOSS_ORDER.length,
     },
-    { label: "隐藏首领", done: hiddenDone, total: 3 },
-    { label: "祝福", done: save.boons.length, total: BOON_IDS.length },
-    { label: "羁绊", done: synDone, total: SYNERGY_IDS.length },
-    { label: "棱镜", done: save.lenses.length, total: prisms.length },
-    { label: "石碑", done: save.stones.length, total: names.length },
+    { label: t("codex.comp.hiddenBosses"), done: hiddenDone, total: 3 },
+    { label: t("codex.comp.boons"), done: save.boons.length, total: BOON_IDS.length },
+    { label: t("codex.comp.synergies"), done: synDone, total: SYNERGY_IDS.length },
+    { label: t("codex.comp.lenses"), done: save.lenses.length, total: prisms.length },
+    { label: t("codex.comp.stones"), done: save.stones.length, total: names.length },
   ];
   const unlocked = breakdown.reduce((sum, item) => sum + item.done, 0);
   const total = breakdown.reduce((sum, item) => sum + item.total, 0);

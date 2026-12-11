@@ -3,7 +3,11 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { BOONS, SYNERGIES } from "../src/boons.ts";
-import { CODEX_CATEGORIES } from "../src/codex-data.ts";
+import {
+  CODEX_CATEGORIES,
+  buildCodexEntries,
+} from "../src/codex-data.ts";
+import { renderCodexShell } from "../src/codex-ui.ts";
 import { BOSSES } from "../src/content/bosses.ts";
 import { CREATURES } from "../src/content/creatures.ts";
 import { ELITES } from "../src/content/elites.ts";
@@ -15,6 +19,8 @@ import {
 import { elvenGateInspectionText } from "../src/elven-gate.ts";
 import { buildHudMarkup } from "../src/game/hud.ts";
 import {
+  CODEX_EN_US,
+  CODEX_ZH_CN,
   COMBAT_EN_US,
   COMBAT_ZH_CN,
   CORE_EN_US,
@@ -154,6 +160,7 @@ test("Locale dictionaries have 100% key parity, valid {{term:id}} refs, no CJK l
     ["ui", UI_ZH_CN, UI_EN_US],
     ["combat", COMBAT_ZH_CN, COMBAT_EN_US],
     ["town", TOWN_ZH_CN, TOWN_EN_US],
+    ["codex", CODEX_ZH_CN, CODEX_EN_US],
   ];
 
   const forbidden = GLOSSARY_IDS.flatMap((id) =>
@@ -285,8 +292,7 @@ test("P2 structured logs, legacy log fallback, and zero stray CJK in en-US Title
       .replaceAll('data-tab="图鉴"', "")
       .replaceAll('data-tab="日志"', "")
       .replaceAll('data-tab="背包"', "")
-      .replaceAll('data-tab="操作"', "")
-      .replaceAll("Wild Orchard · 主题曲", "Wild Orchard");
+      .replaceAll('data-tab="操作"', "");
 
   const save = fresh();
   save.boons = ["dew-vitality", "wind-feather"];
@@ -400,7 +406,7 @@ test("P2 structured logs, legacy log fallback, and zero stray CJK in en-US Title
     scene: baseScene,
   });
   assert.equal(
-    CJK_RE.test(stripAllowedZhLabel(endOut.markup).replaceAll("晨光尽头", "Dawn")),
+    CJK_RE.test(stripAllowedZhLabel(endOut.markup)),
     false,
   );
 });
@@ -588,6 +594,96 @@ test("P3 Morning Mist Town dialogues, scry, Serena cutscene, Sky-Gate, and Town/
       },
     });
     assertCleanEn("hud:townShop", shopHud.markup);
+  } finally {
+    setLocale("zh-CN");
+  }
+});
+
+test("P4 Codex all 7 volumes (124 entries), 25 Chronicles, OST lyrics, and renderCodexShell have 100% ID parity, zero CJK, and zero forbidden aliases in en-US", () => {
+  const forbidden = GLOSSARY_IDS.flatMap((id) =>
+    (GLOSSARY[id].forbiddenAliases ?? []).map((alias) => ({
+      id,
+      alias,
+      re: new RegExp(`\\b${alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i"),
+    })),
+  );
+  const assertCleanEn = (label: string, text: string) => {
+    assert.equal(
+      CJK_RE.test(text),
+      false,
+      `stray CJK in ${label}: ${text.match(/[\u4e00-\u9fff]+/g)?.slice(0, 5)}`,
+    );
+    for (const rule of forbidden) {
+      assert.equal(
+        rule.re.test(text),
+        false,
+        `forbidden alias "${rule.alias}" (${rule.id}) in ${label}: ${text}`,
+      );
+    }
+  };
+
+  const save = fresh();
+  save.moonMirror = true;
+  save.outlandSeal = true;
+  save.clearedBosses = ["dew-crown", "twin"];
+  save.boons = ["dew-vitality", "wind-feather"];
+  save.bestiary = { moss: 2, "elite:thorn": 1, "boss:elf-princess": 1, "boss:morga": 1 };
+
+  setLocale("zh-CN");
+  const zhEntries = buildCodexEntries(save, { started: true });
+
+  setLocale("en-US");
+  try {
+    const enEntries = buildCodexEntries(save, { started: true });
+    assert.equal(enEntries.length, zhEntries.length, "en-US Codex entry count must match zh-CN");
+    assert.deepEqual(
+      enEntries.map((e) => e.id),
+      zhEntries.map((e) => e.id),
+      "en-US Codex entry IDs must match zh-CN 1:1",
+    );
+
+    for (const e of enEntries) {
+      assertCleanEn(`${e.id}:title`, e.title);
+      assertCleanEn(`${e.id}:subtitle`, e.subtitle);
+      assertCleanEn(`${e.id}:tag`, e.tag);
+      if (e.faction) assertCleanEn(`${e.id}:faction`, e.faction);
+      assertCleanEn(`${e.id}:summary`, e.summary);
+      assertCleanEn(`${e.id}:tactics`, e.tactics);
+      assertCleanEn(`${e.id}:lore`, e.lore);
+      for (const p of e.chronicle ?? []) assertCleanEn(`${e.id}:chronicle`, p);
+      if (e.quote) {
+        assertCleanEn(`${e.id}:quote`, `${e.quote.text} ${e.quote.source}`);
+      }
+      for (const st of e.stats) {
+        assertCleanEn(`${e.id}:stat`, `${st.label} ${st.value}`);
+      }
+      if (e.action) assertCleanEn(`${e.id}:action`, e.action.label);
+    }
+
+    // Verify original English lyrics preserved on theme track
+    const themeEntry = enEntries.find((e) => e.id === "bgm:theme");
+    assert.ok(themeEntry?.lyrics?.length && themeEntry.lyrics.length >= 6);
+    assert.ok(themeEntry.lyrics[0][0].includes("Rust along the iron garden gate"));
+
+    // Verify renderCodexShell renders all 7 volumes cleanly with zero CJK
+    const esc = (s: string) => s;
+    for (const cat of CODEX_CATEGORIES) {
+      const first = enEntries.find((e) => e.category === cat.id);
+      const html = renderCodexShell(
+        save,
+        enEntries,
+        {
+          category: cat.id,
+          selectedId: first?.id ?? "",
+          query: "",
+          unlockedOnly: false,
+          previewTrack: null,
+          started: true,
+        },
+        esc,
+      );
+      assertCleanEn(`codexShell:${cat.id}`, html);
+    }
   } finally {
     setLocale("zh-CN");
   }
