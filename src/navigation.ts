@@ -1,3 +1,5 @@
+import { t } from "./i18n/index.ts";
+
 export interface GuidePlatform {
   x: number;
   y: number;
@@ -84,10 +86,10 @@ export function guideLanding(
       x: target.x,
       y: target.y,
       action:
-        Math.abs(player.x - target.x) < 85 ? target.detail : "沿平台靠近微光",
+        Math.abs(player.x - target.x) < 85 ? target.detail : t("nav.approachGlow"),
     };
   if (previous[next] < 0)
-    return { x: target.x, y: target.y, action: "寻找相邻的落脚平台" };
+    return { x: target.x, y: target.y, action: t("nav.findLedge") };
   const p = nodes[next],
     from = nodes[start];
   let x = Math.max(p.x + 30, Math.min(p.x + p.w - 30, player.x));
@@ -105,11 +107,11 @@ export function guideLanding(
     y: p.y,
     action:
       Math.abs(player.x - x) > 140 && takeoffDistance > 85
-        ? "沿平台前行，靠近光箭头"
+        ? t("nav.walkTowardArrow")
         : dy > 12 && player.x >= p.x + 15 && player.x <= p.x + p.w - 15
-          ? "S + 空格 · 穿下平台"
+          ? t("nav.dropThrough")
           : dy < -30
-            ? "空格 · 跃上枝台"
-            : "空格 · 越过平台间隙",
+            ? t("nav.jumpUp")
+            : t("nav.jumpGap"),
   };
 }

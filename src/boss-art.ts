@@ -1,6 +1,7 @@
 import type { PhaserActor as ActionActor } from "@dewlight/action-a/phaser";
 import { createActor } from "./content/actors.ts";
 import type { SkinVariant } from "./content/rigs.ts";
+import { getLocale, t, tBossName } from "./i18n/index.ts";
 import { guardianAction } from "./action-drivers";
 import Phaser from "phaser";
 import type { DewGuardian } from "./boss";
@@ -142,7 +143,7 @@ export class GuardianArt {
       )
       .setText(
         b.lastDamage <= 0
-          ? "格挡"
+          ? t("combat.blocked")
           : b.lastDamage >= 2
             ? `✧ ${b.lastDamage}`
             : "1",
@@ -487,14 +488,61 @@ export class GuardianArt {
       g.strokeEllipse(x, y - 65, 100, 100);
     }
     const center = b.arena.twin ? b.x : (b.arena.left + b.arena.right) / 2;
+    const en = getLocale() === "en-US";
+    const bossLabel = tBossName(b.bossId);
+    const hintText = en
+      ? warning
+        ? "→ Charge incoming · Jump, Dash through, or RMB Parry"
+        : b.phase === "slam-warn"
+          ? "↑ Root wave incoming · Jump over, or press T to interrupt"
+          : b.phase === "crystal-warn"
+            ? "◇ Crystal scatter · Weave through or RMB deflect"
+            : b.phase === "garden-warn"
+              ? "♧ Thorn bloom · Step off vine markers"
+              : b.phase === "radiance-warn"
+                ? "↓ Crown radiance · Move out of light pillars"
+                : b.phase === "leap-warn" || b.phase === "leap"
+                  ? "⤓ Leap strike · Clear landing zone, then jump wave"
+                  : b.phase === "sweep-warn" || b.phase === "sweep"
+                    ? "↔ Backhand sweep · Jump, back off, or RMB Parry"
+                    : b.phase === "rage"
+                      ? "✹ Thorn carapace shattering"
+                      : b.phase === "recover"
+                        ? "✧ Exhausted opening · Double attack damage"
+                        : b.phase === "bound"
+                          ? "✧ Vine-bound opening · Double attack damage"
+                          : "RMB Parry · T Vine Bind · Y Retry"
+      : warning
+        ? "→ 冲锋将至 · 跳起、Shift 穿过或右键招架"
+        : b.phase === "slam-warn"
+          ? "↑ 根浪将至 · 空格跳过，T 可打断"
+          : b.phase === "crystal-warn"
+            ? "◇ 折冠散晶 · 穿过晶刃间隙，右键可反弹"
+            : b.phase === "garden-warn"
+              ? "♧ 根庭绽刺 · 离开藤芽标记"
+              : b.phase === "radiance-warn"
+                ? "↓ 露冠辉落 · 离开竖直光柱"
+                : b.phase === "leap-warn" || b.phase === "leap"
+                  ? "⤓ 跃击将至 · 离开落点，再跳过根浪"
+                  : b.phase === "sweep-warn" || b.phase === "sweep"
+                    ? "↔ 回身横扫 · 跳起、退开或右键招架"
+                    : b.phase === "rage"
+                      ? "✹ 荆壳炸裂"
+                      : b.phase === "recover"
+                        ? "✧ 疲惫破绽 · 左键双倍伤害"
+                        : b.phase === "bound"
+                          ? "✧ 藤蔓破绽 · 左键双倍伤害"
+                          : "右键招架 · T 束缚 · Y 重试";
     this.title
       .setPosition(center, y - 235)
       .setText(
         dead
-          ? `${b.name} · 已安息`
+          ? `${bossLabel} · ${en ? "At Rest" : "已安息"}`
           : active
-            ? `${b.name} · ${b.difficulty === "challenge" ? "挑战" : "普通"}${b.enraged ? " · 狂怒" : ""}${b.shield ? ` · 镜盾 ${b.shield}` : ""} · ${b.hp}/${b.maxHp}\n${warning ? "→ 冲锋将至 · 跳起、Shift 穿过或右键招架" : b.phase === "slam-warn" ? "↑ 根浪将至 · 空格跳过，T 可打断" : b.phase === "crystal-warn" ? "◇ 折冠散晶 · 穿过晶刃间隙，右键可反弹" : b.phase === "garden-warn" ? "♧ 根庭绽刺 · 离开藤芽标记" : b.phase === "radiance-warn" ? "↓ 露冠辉落 · 离开竖直光柱" : b.phase === "leap-warn" || b.phase === "leap" ? "⤓ 跃击将至 · 离开落点，再跳过根浪" : b.phase === "sweep-warn" || b.phase === "sweep" ? "↔ 回身横扫 · 跳起、退开或右键招架" : b.phase === "rage" ? "✹ 荆壳炸裂" : b.phase === "recover" ? "✧ 疲惫破绽 · 左键双倍伤害" : b.phase === "bound" ? "✧ 藤蔓破绽 · 左键双倍伤害" : "右键招架 · T 束缚 · Y 重试"}`
-            : `沉睡的${b.name}`,
+            ? `${bossLabel} · ${b.difficulty === "challenge" ? (en ? "Challenge" : "挑战") : en ? "Normal" : "普通"}${b.enraged ? (en ? " · ENRAGED" : " · 狂怒") : ""}${b.shield ? ` · ${en ? "Shield" : "镜盾"} ${b.shield}` : ""} · ${b.hp}/${b.maxHp}\n${hintText}`
+            : en
+              ? `Slumbering ${bossLabel}`
+              : `沉睡的${bossLabel}`,
       );
     if (active) {
       const barW = b.arena.twin ? 150 : 300;
