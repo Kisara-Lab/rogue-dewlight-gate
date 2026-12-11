@@ -34,6 +34,7 @@ export interface EastSlopeAssistState {
   phase: VanguardSchedulePhase;
   mobs: EastRiftMob[];
   lastAllyStrikeAt: number;
+  playerParticipated?: boolean;
 }
 
 export type AssistEvent =
@@ -119,6 +120,7 @@ export function createEastSlopeAssistState(save: Save): EastSlopeAssistState {
     phase,
     mobs,
     lastAllyStrikeAt: -999,
+    playerParticipated: false,
   };
 }
 
@@ -131,6 +133,7 @@ export function syncEastSlopeAssist(
   const fresh = createEastSlopeAssistState(save);
   state.phase = fresh.phase;
   state.mobs = fresh.mobs;
+  state.playerParticipated = false;
 }
 
 export function stepEastSlopeAssist(
@@ -174,13 +177,14 @@ export function stepEastSlopeAssist(
 
   if (heroEngaged && now - state.lastAllyStrikeAt >= 2.2) {
     state.lastAllyStrikeAt = now;
-    const frontMob = alive[0];
+    const minHp = state.playerParticipated ? 0 : 1;
+    const frontMob = alive.find((m) => m.hp > minHp);
     if (frontMob) {
-      frontMob.hp = Math.max(0, frontMob.hp - 1);
+      frontMob.hp = Math.max(minHp, frontMob.hp - 1);
       frontMob.flashUntil = now + 0.16;
       frontMob.vx = 140;
       events.push({ type: "sfx", sfx: "slash" });
-      if (state.mobs.every((m) => m.hp <= 0)) {
+      if (state.playerParticipated && state.mobs.every((m) => m.hp <= 0)) {
         finishEastSlopeDefense(save, events);
       }
     }
@@ -197,6 +201,7 @@ export function applyHeroStrikeToEastRift(
   plane: TownPlane,
   now: number,
   save: Save,
+  claim?: (targetId: string) => boolean,
 ): { hits: number; events: AssistEvent[] } {
   if (plane !== "exterior" || state.phase !== "east-assist") {
     return { hits: 0, events: [] };
@@ -214,7 +219,11 @@ export function applyHeroStrikeToEastRift(
     ) {
       continue;
     }
+    if (claim && !claim(`east:${m.id}`)) {
+      continue;
+    }
     hits++;
+    state.playerParticipated = true;
     m.hp = Math.max(0, m.hp - damage);
     m.flashUntil = now + 0.16;
     m.vx = facing * 210;

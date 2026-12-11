@@ -53,6 +53,13 @@ export class CreatureDirector {
     for (const [id, entry] of this.actors) {
       if (!validIds.has(id)) {
         entry.actor.setVisible(false);
+        const v = entry.actor.view;
+        v.container?.destroy();
+        v.trail?.destroy();
+        v.accents?.destroy();
+        v.debug?.destroy();
+        for (const echo of v.echoes) echo.container?.destroy();
+        v.echoes.length = 0;
         this.actors.delete(id);
       }
     }

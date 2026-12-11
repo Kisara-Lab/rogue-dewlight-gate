@@ -100,10 +100,10 @@ export function journeyMapHtml(
   currentX: number,
   canWarp: boolean,
 ) {
-  const current = Math.min(
-    rooms.length - 1,
-    Math.max(0, Math.floor(currentX / ROOM_WIDTH)),
-  );
+  const inSurface = currentX >= 0 && currentX < ROOM_WIDTH * rooms.length;
+  const current = inSurface
+    ? Math.min(rooms.length - 1, Math.floor(currentX / ROOM_WIDTH))
+    : -1;
   const open = (room: number) => gateOpenForSave(save, room);
   return (
     '<div class="journey-map" aria-label="六座花园路线">' +
@@ -388,12 +388,19 @@ export function buildHudMarkup(input: HudRenderInput): {
     }).join("")}</div></div>`;
     const roomIdx = Math.min(
       rooms.length - 1,
-      Math.floor(scene.x / ROOM_WIDTH),
+      Math.max(0, Math.floor(scene.x / ROOM_WIDTH)),
     );
+    const inOutNow = isInOutland(scene.x);
+    const inTownNow = isInTown(scene.x);
     const canWarp = scene.started && !scene.arena && !scene.inEncounter;
+    const regionCard = inOutNow
+      ? `<section class="trial-card"><div><small>当前所在 · 极渊外域</small><strong>${(scene.y ?? 1100) >= 1520 ? "极渊铸心殿 · 地下二层" : "渊铁前哨 · 地下一层"}</strong></div><p>${save.outlandSeal ? "✧ 已获「极渊锻印」· 可经裂隙返回碎镜长桥" : "◇ 潜入地下二层铸心锻炉击败烬渊铸主 · 莫尔加"}</p><small>上方路线图仍可点击已解锁地表花园快速传送。</small></section>`
+      : inTownNow
+        ? `<section class="trial-card"><div><small>当前所在 · 西维边镇</small><strong>晨雾驿镇 · ${escapeHtml(scene.townDistrict ?? "北境街区")}</strong></div><p>✧ 可在镇内逛街、打听情报、揭取悬赏或推门重返露水门廊</p><small>上方路线图可随时快速传送回已解锁地表花园。</small></section>`
+        : trialCardHtml(roomIdx, save.trials);
     const content =
       tab === "旅程"
-        ? `<div class="current-quest"><small>当前目标</small><h3>${escapeHtml(scene.guideObjective.title)}</h3><p>${escapeHtml(scene.guideObjective.detail)} · ${escapeHtml(scene.nextGuideStep.action)}</p><small>光箭头指向下一处落脚点；H 可显示或收起。点击路线图中已解锁的花园可快速传送，或随时重战已击败的守关者。</small></div>${journeyMapHtml(save, scene.x, canWarp)}${trialCardHtml(roomIdx, save.trials)}<p>主线不再要求点灯或唤醒石碑：击败每一幕的守关者，下一道门才会打开。石碑负责存档与满状态休整，点亮棱镜可回血并永久加速光能恢复；集齐 3 枚风语玻璃签、选取「晨露生机」祝福，或取得「极渊锻印」「西维北境星徽」均可提升生命上限。</p><div class="cards">${BOSS_ORDER.map((id, i) => `<div class="card"><div class="eyebrow">ACT 0${i + 1} / ${bossCleared(id) ? "CLEARED" : "WAITING"}</div><h3>${BOSSES[id].name}</h3><p>${["露水门廊 · 第一幕", "碎镜长桥 · 第二幕", "风铃树冠 · 第三幕", "彼此生长的花庭 · 终幕"][i]}</p><strong>${bossCleared(id) ? "✧ 已击败" : "◇ 守关中"}</strong>${bossCleared(id) ? `<button class="btn rematch-btn" data-rematch="${id}">再次挑战</button>` : ""}</div>`).join("")}</div><p>旅程时间 ${formatTime(save.elapsed)} · 守关者 ${save.clearedBosses.length}/4 · 祝福 ${save.boons.length}/12 · 羁绊 ${unlockedSyn.length}/6</p>`
+        ? `<div class="current-quest"><small>当前目标</small><h3>${escapeHtml(scene.guideObjective.title)}</h3><p>${escapeHtml(scene.guideObjective.detail)} · ${escapeHtml(scene.nextGuideStep.action)}</p><small>光箭头指向下一处落脚点；H 可显示或收起。点击路线图中已解锁的花园可快速传送，或随时重战已击败的守关者。</small></div>${journeyMapHtml(save, scene.x, canWarp)}${regionCard}<p>主线不再要求点灯或唤醒石碑：击败每一幕的守关者，下一道门才会打开。石碑负责存档与满状态休整，点亮棱镜可回血并永久加速光能恢复；集齐 3 枚风语玻璃签、选取「晨露生机」祝福，或取得「极渊锻印」「西维北境星徽」均可提升生命上限。</p><div class="cards">${BOSS_ORDER.map((id, i) => `<div class="card"><div class="eyebrow">ACT 0${i + 1} / ${bossCleared(id) ? "CLEARED" : "WAITING"}</div><h3>${BOSSES[id].name}</h3><p>${["露水门廊 · 第一幕", "碎镜长桥 · 第二幕", "风铃树冠 · 第三幕", "彼此生长的花庭 · 终幕"][i]}</p><strong>${bossCleared(id) ? "✧ 已击败" : "◇ 守关中"}</strong>${bossCleared(id) ? `<button class="btn rematch-btn" data-rematch="${id}">再次挑战</button>` : ""}</div>`).join("")}</div><p>旅程时间 ${formatTime(save.elapsed)} · 守关者 ${save.clearedBosses.length}/4 · 祝福 ${save.boons.length}/12 · 羁绊 ${unlockedSyn.length}/6</p>`
         : tab === "图鉴"
           ? bestiaryContent
           : tab === "日志"
@@ -474,7 +481,7 @@ export function buildHudMarkup(input: HudRenderInput): {
     !princessChoice &&
     !showRoomBanner &&
     scene.guideEnabled &&
-    save.clearedBosses.length < 4 &&
+    (save.clearedBosses.length < 4 || (isInOutland(scene.x) && !save.outlandSeal)) &&
     !scene.arena &&
     !scene.inEncounter &&
     !(isTownHere && ((tw && tw.level > 0) || !!td || !!wa))

@@ -118,8 +118,11 @@ export function stepFrostPillars(
 
     // Sliding billiard ice block
     p.x += p.vx * dt;
-    let consumed =
-      now >= p.expiresAt || p.x < bounds.left + 12 || p.x > bounds.right - 12;
+    if (now >= p.expiresAt || p.x < bounds.left + 12 || p.x > bounds.right - 12) {
+      list.splice(i, 1);
+      continue;
+    }
+    let consumed = false;
     for (const e of enemies) {
       if (e.dormant || e.hp <= 0 || p.hitIds.includes(e.id)) continue;
       if (Math.abs(p.x - e.x) < 42 && Math.abs(p.y - e.y) < 76) {

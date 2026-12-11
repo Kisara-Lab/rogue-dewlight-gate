@@ -123,8 +123,9 @@ export function stepEtiquette(
   wantedLevel: number,
   duelActive: boolean,
   slowWalk: boolean,
+  combatPresent = false,
 ): { sheathedNow: boolean } {
-  if (!state.swordDrawn || wantedLevel > 0 || duelActive) {
+  if (!state.swordDrawn || wantedLevel > 0 || duelActive || combatPresent) {
     return { sheathedNow: false };
   }
   const idleFor = now - Math.max(state.drawnAt, lastAttackAt);

@@ -2129,6 +2129,13 @@ export function codexCompletion(save: Save): {
   breakdown: { label: string; done: number; total: number }[];
 } {
   const synDone = activeSynergies(save.boons).length;
+  const hiddenDone =
+    Number((save.bestiary["boss:elf-princess"] ?? 0) > 0) +
+    Number(save.outlandSeal === true || (save.bestiary["boss:morga"] ?? 0) > 0) +
+    Number(
+      save.town?.westAssassinDefeated === true ||
+        (save.bestiary["boss:west-assassin"] ?? 0) > 0,
+    );
   const breakdown = [
     {
       label: "敌影",
@@ -2150,6 +2157,7 @@ export function codexCompletion(save: Save): {
       ).length,
       total: BOSS_ORDER.length,
     },
+    { label: "隐藏首领", done: hiddenDone, total: 3 },
     { label: "祝福", done: save.boons.length, total: BOON_IDS.length },
     { label: "羁绊", done: synDone, total: SYNERGY_IDS.length },
     { label: "棱镜", done: save.lenses.length, total: prisms.length },

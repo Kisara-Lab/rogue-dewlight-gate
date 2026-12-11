@@ -148,6 +148,7 @@ export function stepTownStealth(
   const immune =
     !!town?.bellRepairPass ||
     hasSiviStarSignet(save) ||
+    townReputationTier(town?.reputation ?? 0) === "trusted" ||
     wantedLevel >= 2;
   const notorious = townReputationTier(town?.reputation ?? 0) === "notorious";
 

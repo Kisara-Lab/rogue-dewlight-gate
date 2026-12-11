@@ -295,6 +295,7 @@ export function hurtCreature(
   }
   if (e.hp <= 0) {
     e.diedAt = time;
+    e.miragePending = false;
     e.liftVy = undefined;
     const doll = new DollHitController(HIT_PROFILES);
     doll.start(
@@ -524,13 +525,14 @@ export function stepCreature(
   events?: CreatureEvent[],
 ) {
   if (e.dormant) return false;
+  if (e.hp <= 0) {
+    e.miragePending = false;
+    if (e.corpse) stepCorpse(e, time, dt);
+    return false;
+  }
   if (e.miragePending) {
     e.miragePending = false;
     events?.push({ kind: "mirage-split", enemy: e, x: e.x, y: e.y });
-  }
-  if (e.hp <= 0) {
-    if (e.corpse) stepCorpse(e, time, dt);
-    return false;
   }
   const t = creatureTuning(e);
   ensureRiftWitchAegis(e, time);
