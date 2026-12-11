@@ -160,7 +160,13 @@ export function coordinateCreatures(
               ? 480
               : e.elite === "rift-witch"
                 ? 440
-                : tune.strikeRange;
+                : e.elite === "chime-sylph"
+                  ? 430
+                  : e.elite === "prism-weaver"
+                    ? 490
+                    : e.elite === "frost-warden"
+                      ? 265
+                      : tune.strikeRange;
     const inRange =
       distance < effectiveRange && Math.abs(player.y - e.y) < tune.strikeHeight;
     const canAct = time >= e.cool && inRange;

@@ -9,6 +9,7 @@ export function skillFootOffset(
   out.x = out.y = 0;
   if (!pose || airWeight <= 0) return out;
   const duration = SKILL_DURATION[pose.id];
+  if (!Number.isFinite(duration) || duration <= 0) return out;
   const progress = Math.max(0, Math.min(1, pose.age / duration));
   const envelope = Math.sin(progress * Math.PI) ** 2 * Math.min(1, airWeight);
   if (pose.id === "branch") {

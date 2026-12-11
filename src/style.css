@@ -477,6 +477,25 @@ input:focus-visible {
   font: 20px Georgia;
   color: #e8d79d;
 }
+@media (max-width: 1360px) {
+  .topbar {
+    padding: 12px 18px;
+    gap: 12px;
+  }
+  .brand {
+    font-size: 16px;
+    letter-spacing: 3px;
+  }
+  .hud {
+    gap: 12px;
+    font-size: 12px;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+  .hud strong {
+    font-size: 17px;
+  }
+}
 .streak {
   color: #ffd89a;
   letter-spacing: 0.08em;
@@ -756,6 +775,9 @@ kbd {
   flex-direction: column;
   gap: 8px;
   font: 12px "Microsoft YaHei";
+  background: none;
+  border: none;
+  padding: 0;
 }
 .map-node span {
   font-size: 22px;
@@ -1208,9 +1230,18 @@ input[type="checkbox"]:checked::after {
     background 0.18s ease,
     border-color 0.18s ease;
 }
-.map-node.warpable:hover {
+.map-node.warpable:hover,
+.map-node.warpable:focus-visible {
   background: #d2e7c31f;
   border-color: #f0dfb0aa;
+}
+.map-node.warpable:focus-visible,
+.town-action-btn:focus-visible,
+.town-close-btn:focus-visible,
+.town-fine-btn:focus-visible,
+.cinema-skip-btn:focus-visible {
+  outline: 2px solid #f2d99b;
+  outline-offset: 2px;
 }
 .boon-strip {
   color: #f4e2a6;
@@ -2684,10 +2715,13 @@ input[type="checkbox"]:checked::after {
 #ui[data-cutscene="1"] .encounter-hud,
 #ui[data-cutscene="1"] .town-wanted-hud,
 #ui[data-cutscene="1"] .town-duel-hud,
+#ui[data-cutscene="1"] .town-suspicion-hud,
+#ui[data-cutscene="1"] .town-scry-bar,
 #ui[data-cutscene="1"] .town-assassin-hud {
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.25s ease;
+  transition: opacity 0.25s ease, visibility 0.25s ease;
 }
 .cinema-overlay {
   position: fixed;

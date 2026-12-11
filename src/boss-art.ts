@@ -80,6 +80,7 @@ export class GuardianArt {
     const wanted = bossVariantOf(b);
     if (this.variant !== wanted) {
       this.actor.setVisible(false);
+      this.actor.destroy();
       this.variant = wanted;
       this.actor = createActor(this.scene, "guardian", 5.6, true, wanted);
     }
@@ -94,9 +95,10 @@ export class GuardianArt {
     const dead = b.phase === "defeated",
       warning = b.phase === "warn";
     const pulse = reduced ? 0 : Math.sin(time * 3);
-    const age = time - b.phaseAt;
-    const windup = b.phase === "warn" ? Math.min(1, age / 0.95) : 0;
-    const slamWind = b.phase === "slam-warn" ? Math.min(1, age / 1.05) : 0;
+    const age = Math.max(0, time - b.phaseAt);
+    const phaseDur = Math.max(0.35, b.until - b.phaseAt);
+    const windup = b.phase === "warn" ? Math.min(1, age / phaseDur) : 0;
+    const slamWind = b.phase === "slam-warn" ? Math.min(1, age / phaseDur) : 0;
     const x = b.x,
       y = b.y;
     // Per-boss low-clutter arena floor & ceremonial backdrop motifs.
@@ -138,7 +140,13 @@ export class GuardianArt {
         x + b.facing * 22,
         y - 155 - (0.25 - (b.hurtUntil - time)) * 65,
       )
-      .setText(b.lastDamage === 2 ? "✧ 2" : "1");
+      .setText(
+        b.lastDamage <= 0
+          ? "格挡"
+          : b.lastDamage >= 2
+            ? `✧ ${b.lastDamage}`
+            : "1",
+      );
     g.fillStyle(0x0e3037, 0.35);
     g.fillEllipse(x, y + 2, 108 * (1 - b.lift / 420), 16);
     const active = !dead && b.phase !== "sleep";

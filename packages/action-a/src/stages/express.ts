@@ -23,7 +23,7 @@ export class BodyExpression {
     this.state.guardRecoil = 0;
     this.state.guardRecoilVel = 0;
   }
-  apply(pose: Pose, input: ActorInput, reacting: boolean) {
+  apply(pose: Pose, input: ActorInput, reacting: boolean, frameDt = 0.016) {
     const { rig, layers, recovery } = this.state;
     const slots = rig.slots;
     const traits = traitsOf(rig, input.action);
@@ -83,9 +83,7 @@ export class BodyExpression {
         pose[slots.hip].x += 3;
       }
     } else if (rig.weaponStyle === "shield") {
-      const dt = this.state.last
-        ? clamp(input.clock - this.state.last.clock, 0, 0.05)
-        : 0.016;
+      const dt = clamp(frameDt, 0, 0.05);
       const impact = clamp(input.guardImpact ?? 0, 0, 1);
       if (impact > 0.05) {
         this.state.guardRecoil = Math.max(this.state.guardRecoil, impact);

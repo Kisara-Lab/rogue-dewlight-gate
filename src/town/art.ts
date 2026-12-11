@@ -1938,12 +1938,12 @@ export class TownArt {
     this.gateG.destroy();
     for (const npc of this.npcs) {
       npc.actor.setVisible(false);
-      npc.actor.view.container.destroy();
+      npc.actor.destroy();
       npc.badge.destroy();
     }
     for (const actor of this.combatActors.values()) {
       actor.setVisible(false);
-      actor.view.container.destroy();
+      actor.destroy();
     }
     this.combatActors.clear();
     this.combatDolls.clear();

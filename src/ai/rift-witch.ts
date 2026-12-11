@@ -159,7 +159,7 @@ export function tryStartRiftWitchWindup(
     lo + 20,
     hi - 20,
   );
-  e.witchTargetY = player.y;
+  e.witchTargetY = spell === "fireball" ? player.y : e.floor;
   enter("windup");
   e.windupDur = dur;
   e.warn = dur;

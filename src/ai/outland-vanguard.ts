@@ -89,11 +89,19 @@ export function tryStartOutlandWindup(
       distance < 460 && time >= (e.outlandPrismCooldown ?? -999);
     skill = canSummon ? "prism" : "firebolt";
     dur = skill === "prism" ? 0.66 : 0.62;
-    e.outlandAimX = clamp(
-      e.x + toward * clamp(distance * 0.48, 70, 160),
-      lo + 40,
-      hi - 40,
-    );
+    e.outlandAimX =
+      skill === "prism"
+        ? clamp(
+            e.x + toward * clamp(distance * 0.48, 70, 160),
+            lo + 40,
+            hi - 40,
+          )
+        : clamp(
+            player.x +
+              computeBallisticLead(e.x, player.x, player.vx, 410, 0.3, 60),
+            lo + 24,
+            hi - 24,
+          );
     e.outlandAimY = player.y - 32;
   }
 

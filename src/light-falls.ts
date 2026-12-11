@@ -23,47 +23,46 @@ export class LightFalls {
       "255,104,110",
     ];
     for (let theme = 0; theme < 8; theme++) {
-      const texture = scene.textures.createCanvas(
-        `light-fall-${theme}`,
-        160,
-        640,
-      )!;
-      const c = texture.context,
-        color = fallColors[theme];
-      for (let strand = 0; strand < 9; strand++) {
-        const x = 45 + strand * 8,
-          g = c.createLinearGradient(0, 0, 0, 640);
-        g.addColorStop(0, `rgba(${color},0)`);
-        g.addColorStop(0.12, `rgba(${color},${strand % 3 === 0 ? 0.3 : 0.09})`);
-        g.addColorStop(0.65, `rgba(${color},.08)`);
-        g.addColorStop(1, `rgba(${color},0)`);
-        c.beginPath();
-        c.moveTo(x, 0);
-        c.bezierCurveTo(x - 12, 180, x + 22, 390, x - 8, 640);
-        c.strokeStyle = g;
-        c.lineWidth = strand % 3 === 0 ? 2 : 7;
-        c.stroke();
+      const key = `light-fall-${theme}`;
+      if (!scene.textures.exists(key)) {
+        const texture = scene.textures.createCanvas(key, 160, 640)!;
+        const c = texture.context,
+          color = fallColors[theme];
+        for (let strand = 0; strand < 9; strand++) {
+          const x = 45 + strand * 8,
+            g = c.createLinearGradient(0, 0, 0, 640);
+          g.addColorStop(0, `rgba(${color},0)`);
+          g.addColorStop(0.12, `rgba(${color},${strand % 3 === 0 ? 0.3 : 0.09})`);
+          g.addColorStop(0.65, `rgba(${color},.08)`);
+          g.addColorStop(1, `rgba(${color},0)`);
+          c.beginPath();
+          c.moveTo(x, 0);
+          c.bezierCurveTo(x - 12, 180, x + 22, 390, x - 8, 640);
+          c.strokeStyle = g;
+          c.lineWidth = strand % 3 === 0 ? 2 : 7;
+          c.stroke();
+        }
+        for (let n = 0; n < 32; n++) {
+          c.beginPath();
+          c.ellipse(
+            80 + Math.sin(n * 3.7) * 32,
+            n * 18 + 25,
+            1 + (n % 3) * 0.4,
+            2.5,
+            0,
+            0,
+            Math.PI * 2,
+          );
+          c.fillStyle = `rgba(${color},${0.12 + (n % 4) * 0.07})`;
+          c.fill();
+        }
+        const splash = c.createRadialGradient(80, 622, 0, 80, 622, 54);
+        splash.addColorStop(0, `rgba(${color},.26)`);
+        splash.addColorStop(1, `rgba(${color},0)`);
+        c.fillStyle = splash;
+        c.fillRect(26, 568, 108, 72);
+        texture.refresh();
       }
-      for (let n = 0; n < 32; n++) {
-        c.beginPath();
-        c.ellipse(
-          80 + Math.sin(n * 3.7) * 32,
-          n * 18 + 25,
-          1 + (n % 3) * 0.4,
-          2.5,
-          0,
-          0,
-          Math.PI * 2,
-        );
-        c.fillStyle = `rgba(${color},${0.12 + (n % 4) * 0.07})`;
-        c.fill();
-      }
-      const splash = c.createRadialGradient(80, 622, 0, 80, 622, 54);
-      splash.addColorStop(0, `rgba(${color},.26)`);
-      splash.addColorStop(1, `rgba(${color},0)`);
-      c.fillStyle = splash;
-      c.fillRect(26, 568, 108, 72);
-      texture.refresh();
     }
     for (let room = 0; room < 6; room++) {
       const fallTheme = [0, 4, 1, 5, 3, 2][room] ?? 0;

@@ -12,6 +12,7 @@ export class ActionLight {
       ["action-riposte", "255,232,164"],
       ["action-heal", "144,248,205"],
     ]) {
+      if (scene.textures.exists(key)) continue;
       const t = scene.textures.createCanvas(key, 256, 256)!;
       const c = t.context,
         g = c.createRadialGradient(128, 128, 0, 128, 128, 126);

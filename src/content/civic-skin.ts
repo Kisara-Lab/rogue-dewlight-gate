@@ -18,6 +18,7 @@ const ALL_CIVIC_KINDS: readonly CivicActorKind[] = [
   "bartender",
   "smuggler",
   "clerk",
+  "archon",
   "villager",
 ];
 

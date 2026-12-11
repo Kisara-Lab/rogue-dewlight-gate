@@ -529,23 +529,27 @@ export class GardenVistas {
   private frames: Phaser.GameObjects.Image[] = [];
   constructor(scene: Phaser.Scene) {
     for (let theme = 0; theme < 8; theme++) {
-      const key = `near-garden-${theme}`,
-        t = scene.textures.createCanvas(key, 1000, 700)!;
-      if (theme === 3) paintWindchimeCanopyForeground(t.context);
-      else if (theme === 2) paintSanctuaryForeground(t.context);
-      else if (theme === 4) paintBrookForeground(t.context);
-      else if (theme === 5) paintGreenhouseForeground(t.context);
-      else if (theme === 6) paintOutlandB1Foreground(t.context);
-      else if (theme === 7) paintOutlandB2Foreground(t.context);
-      else paintForeground(t.context, theme);
-      t.refresh();
+      const key = `near-garden-${theme}`;
+      if (!scene.textures.exists(key)) {
+        const t = scene.textures.createCanvas(key, 1000, 700)!;
+        if (theme === 3) paintWindchimeCanopyForeground(t.context);
+        else if (theme === 2) paintSanctuaryForeground(t.context);
+        else if (theme === 4) paintBrookForeground(t.context);
+        else if (theme === 5) paintGreenhouseForeground(t.context);
+        else if (theme === 6) paintOutlandB1Foreground(t.context);
+        else if (theme === 7) paintOutlandB2Foreground(t.context);
+        else paintForeground(t.context, theme);
+        t.refresh();
+      }
       this.frames.push(scene.add.image(0, 0, key).setOrigin(0).setDepth(13));
     }
     for (let room = 0; room < 6; room++) {
-      const key = `garden-vista-${room}`,
-        t = scene.textures.createCanvas(key, 1000, 900)!;
-      paintVista(t.context, room);
-      t.refresh();
+      const key = `garden-vista-${room}`;
+      if (!scene.textures.exists(key)) {
+        const t = scene.textures.createCanvas(key, 1000, 900)!;
+        paintVista(t.context, room);
+        t.refresh();
+      }
       for (let n = 0; n < 2; n++)
         this.images.push(
           scene.add
@@ -560,10 +564,12 @@ export class GardenVistas {
       [6, [41550, 43350], 1090],
       [7, [41300, 43150], 2290],
     ] as const) {
-      const key = `garden-vista-${room}`,
-        t = scene.textures.createCanvas(key, 1000, 900)!;
-      paintVista(t.context, room);
-      t.refresh();
+      const key = `garden-vista-${room}`;
+      if (!scene.textures.exists(key)) {
+        const t = scene.textures.createCanvas(key, 1000, 900)!;
+        paintVista(t.context, room);
+        t.refresh();
+      }
       xs.forEach((vx, n) =>
         this.images.push(
           scene.add

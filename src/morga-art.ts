@@ -235,11 +235,21 @@ export class MorgaArt {
         fg.strokeEllipse(tx, b.arena.floor - 2, 148, 22);
       }
     } else if (b.phase === "furnace-pillars") {
+      const elapsed = Math.max(0, clock - b.phaseAt);
       for (const tx of b.pillarTargets) {
-        fg.fillStyle(0xff6b54, 0.34);
-        fg.fillRect(tx - 38, b.arena.floor - 420, 76, 420);
-        fg.fillStyle(0xffd2b8, 0.65);
-        fg.fillRect(tx - 14, b.arena.floor - 420, 28, 420);
+        if (elapsed < 0.16) {
+          fg.fillStyle(0xff6b54, 0.28 + 0.25 * pulse);
+          fg.fillEllipse(tx, b.arena.floor - 2, 136, 20);
+          fg.lineStyle(2.5, 0xffd2b8, 0.92);
+          fg.strokeEllipse(tx, b.arena.floor - 2, 118, 16);
+        } else {
+          fg.fillStyle(0xff6b54, 0.36);
+          fg.fillRect(tx - 38, b.arena.floor - 110, 76, 110);
+          fg.fillStyle(0xffd2b8, 0.72);
+          fg.fillRect(tx - 14, b.arena.floor - 104, 28, 104);
+          fg.fillStyle(0xff8e68, 0.14);
+          fg.fillRect(tx - 24, b.arena.floor - 165, 48, 55);
+        }
       }
     }
 

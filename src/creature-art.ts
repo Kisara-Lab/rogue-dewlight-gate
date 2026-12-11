@@ -53,13 +53,7 @@ export class CreatureDirector {
     for (const [id, entry] of this.actors) {
       if (!validIds.has(id)) {
         entry.actor.setVisible(false);
-        const v = entry.actor.view;
-        v.container?.destroy();
-        v.trail?.destroy();
-        v.accents?.destroy();
-        v.debug?.destroy();
-        for (const echo of v.echoes) echo.container?.destroy();
-        v.echoes.length = 0;
+        entry.actor.destroy();
         this.actors.delete(id);
       }
     }
@@ -174,7 +168,10 @@ export class CreatureDirector {
         entry.actorKind !== actorKind ||
         entry.variant !== variant
       ) {
-        entry?.actor.setVisible(false);
+        if (entry) {
+          entry.actor.setVisible(false);
+          entry.actor.destroy();
+        }
         entry = {
           actor: createActor(this.scene, actorKind, 4, isStalker, variant),
           actorKind,
@@ -534,33 +531,35 @@ export class CreatureDirector {
       if (e.phase === "windup" && !bound) {
         const lotusSnipe = e.elite === "lotus" && e.lotusMode === "snipe";
         const knightSnare = e.elite === "knight" && e.knightSkill === "snare";
-        const windupDur = e.thunderSlash
-          ? (e.thunderChain ?? 0) === 0
-            ? 0.52
-            : 0.62
-          : e.elite === "lotus"
-            ? lotusSnipe
-              ? 0.72
-              : 0.66
-            : e.elite === "knight"
-              ? knightSnare
-                ? 0.56
-                : 0.78
-              : isElfLegion(e)
-                ? (elfWindupDuration(e) ?? tune.windup)
-                : isRiftWitch(e)
-                  ? (witchWindupDuration(e) ?? tune.windup)
-                  : isFrostWarden(e)
-                    ? (frostWardenWindupDuration(e) ?? tune.windup)
-                    : isChimeSylph(e)
-                      ? (chimeSylphWindupDuration(e) ?? tune.windup)
-                      : isPrismWeaver(e)
-                        ? (prismWeaverWindupDuration(e) ?? tune.windup)
-                        : isOutlandVanguard(e)
-                          ? (outlandWindupDuration(e) ?? tune.windup)
-                          : isRiftScout(e)
-                            ? (riftScoutWindupDuration(e) ?? tune.windup)
-                            : tune.windup;
+        const windupDur =
+          e.windupDur ??
+          (e.thunderSlash
+            ? (e.thunderChain ?? 0) === 0
+              ? 0.52
+              : 0.62
+            : e.elite === "lotus"
+              ? lotusSnipe
+                ? 0.72
+                : 0.66
+              : e.elite === "knight"
+                ? knightSnare
+                  ? 0.56
+                  : 0.78
+                : isElfLegion(e)
+                  ? (elfWindupDuration(e) ?? tune.windup)
+                  : isRiftWitch(e)
+                    ? (witchWindupDuration(e) ?? tune.windup)
+                    : isFrostWarden(e)
+                      ? (frostWardenWindupDuration(e) ?? tune.windup)
+                      : isChimeSylph(e)
+                        ? (chimeSylphWindupDuration(e) ?? tune.windup)
+                        : isPrismWeaver(e)
+                          ? (prismWeaverWindupDuration(e) ?? tune.windup)
+                          : isOutlandVanguard(e)
+                            ? (outlandWindupDuration(e) ?? tune.windup)
+                            : isRiftScout(e)
+                              ? (riftScoutWindupDuration(e) ?? tune.windup)
+                              : tune.windup);
         const p = Math.max(0, Math.min(1, 1 - e.warn / windupDur)),
           dir = e.attackDir;
         const witchSpell = e.witchSpell ?? "fireball";
@@ -903,10 +902,17 @@ export class CreatureDirector {
         } else if (tune.attackMode === "slam") {
           g.lineStyle(3, 0xff5e57, 0.85);
           g.strokeRoundedRect(e.x - 30, e.y - 68, 60, 58, 12);
-          g.fillStyle(0xff5e57, 0.12 + p * 0.18);
-          g.fillEllipse(e.x, e.floor, 150 * p + 60, 18);
-          g.lineStyle(2.4, 0xff9482, 0.85);
-          g.lineBetween(e.x - 160, e.floor - 4, e.x + 160, e.floor - 4);
+          g.fillStyle(0xff5e57, 0.14 + p * 0.2);
+          g.fillEllipse(e.x, e.floor, 96 + p * 20, 14);
+          g.lineStyle(2.4, 0xff9482, 0.88);
+          g.lineBetween(e.x - 58, e.floor - 4, e.x + 58, e.floor - 4);
+          const waveDist = 72 + p * 120;
+          for (const side of [-1, 1]) {
+            const cx = e.x + side * waveDist;
+            g.lineStyle(2, 0xffb09e, 0.45 + p * 0.4);
+            g.lineBetween(cx - side * 12, e.floor - 11, cx, e.floor - 5);
+            g.lineBetween(cx, e.floor - 5, cx - side * 12, e.floor + 1);
+          }
         } else if (tune.attackMode === "explode") {
           const rad = tune.explosionRadius ?? 138;
           g.fillStyle(0xff5e57, 0.1 + p * 0.22);

@@ -104,7 +104,7 @@ export const CODEX_CATEGORIES: readonly CodexCategoryMeta[] = [
     id: "music",
     numeral: "卷六",
     title: "庭院原声鉴赏",
-    subtitle: "15 首原创配乐 · 支持卷内即时试听",
+    subtitle: `${Object.keys(BGM_TRACKS).length} 首原创配乐 · 支持卷内即时试听`,
   },
   {
     id: "chronicles",
