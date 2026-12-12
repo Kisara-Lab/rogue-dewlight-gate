@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import {
+  encodeLog,
   t,
   tLandmark,
   tNpcName,
@@ -424,9 +425,12 @@ export class TownController {
     return payWantedFine(this.wanted, save);
   }
 
-  startDuel(save: Save): { x: number; y: number; facing: 1 | -1 } {
+  startDuel(save: Save): { x: number; y: number; facing: 1 | -1 } | null {
+    if (this.wanted.level > 0) return null;
+    const spawn = startLookoutDuel(this.wanted, this.clockSec, save);
+    if (!spawn) return null;
     this.plane = "exterior";
-    return startLookoutDuel(this.wanted, this.clockSec, save);
+    return spawn;
   }
 
   setWantedPreview(level: TownWantedLevel, heroX: number, save: Save): void {
@@ -1026,13 +1030,18 @@ export class TownController {
         if (this.hasManorAccess(save, true)) {
           const gainedLedger = grantTownIntel(save, "manor-tariff-ledger");
           const gainedRoute = grantTownIntel(save, "vanguard-route-memo");
+          const message =
+            gainedLedger && gainedRoute
+              ? t("town.interact.archiveGain")
+              : gainedLedger
+                ? t("town.interact.archiveGainLedgerOnly")
+                : gainedRoute
+                  ? t("town.interact.archiveGainRouteOnly")
+                  : t("town.interact.archiveDone");
           return {
             type: "landmark",
             title: t("town.interact.archiveTitle"),
-            message:
-              gainedLedger || gainedRoute
-                ? t("town.interact.archiveGain")
-                : t("town.interact.archiveDone"),
+            message,
             sfx: gainedLedger || gainedRoute ? "boon" : undefined,
           };
         }
@@ -1060,13 +1069,18 @@ export class TownController {
         if (this.hasManorAccess(save, false)) {
           const gained = grantTownIntel(save, "sivi-dragon-edict");
           const gainedRoute = grantTownIntel(save, "vanguard-route-memo");
+          const message =
+            gained && gainedRoute
+              ? t("town.interact.vaultGain")
+              : gained
+                ? t("town.interact.vaultGainEdictOnly")
+                : gainedRoute
+                  ? t("town.interact.vaultGainRouteOnly")
+                  : t("town.interact.vaultDone");
           return {
             type: "landmark",
             title: locLm.title,
-            message:
-              gained || gainedRoute
-                ? t("town.interact.vaultGain")
-                : t("town.interact.vaultDone"),
+            message,
             sfx: gained || gainedRoute ? "boon" : undefined,
           };
         }
@@ -1082,9 +1096,12 @@ export class TownController {
         if (firstNote) {
           town.discoveredSpots.push("tavern-inn-stash");
           grantBeadCoins(save, 2);
-          const memo =
+          const legacyMemo =
             "酒馆二楼客栈暗号残页：先遣队长罗兰写着『主车队尚滞于大公路东段，若见门后持灯者勿轻易交锋』。";
-          if (!save.logs.includes(memo)) save.logs.push(memo);
+          const encodedMemo = encodeLog("log.tavernInnStash");
+          if (!save.logs.includes(legacyMemo) && !save.logs.includes(encodedMemo)) {
+            save.logs.push(encodedMemo);
+          }
         }
         if (hasTownItem(save, "inn-key")) {
           return {
@@ -1143,8 +1160,17 @@ export class TownController {
     return null;
   }
 
-  tryStrikeBell(heroX: number, heroY: number, save?: Save): boolean {
+  tryStrikeBell(
+    heroX: number,
+    heroY: number,
+    save?: Save,
+    facing?: 1 | -1,
+    bothSides = false,
+  ): boolean {
     if (this.plane !== "exterior") return false;
+    if (facing !== undefined && !bothSides && (-4230 - heroX) * facing < -28) {
+      return false;
+    }
     if (Math.hypot(heroX - -4230, heroY - TOWN_CLOCK_BELFRY_Y) <= 135) {
       this.bellRingAt = this.clockSec;
       triggerBellLure(this.stealth, this.clockSec);
@@ -1154,10 +1180,19 @@ export class TownController {
     return false;
   }
 
-  trySmashManhole(heroX: number, heroY: number, save: Save): boolean {
+  trySmashManhole(
+    heroX: number,
+    heroY: number,
+    save: Save,
+    facing?: 1 | -1,
+    bothSides = false,
+  ): boolean {
     if (this.plane !== "exterior") return false;
     const town = ensureTownState(save);
     if (town.manholeOpened) return false;
+    if (facing !== undefined && !bothSides && (-3350 - heroX) * facing < -28) {
+      return false;
+    }
     if (Math.hypot(heroX - -3350, heroY - TOWN_STREET_Y) <= 105) {
       town.manholeOpened = true;
       return true;

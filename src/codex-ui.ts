@@ -54,11 +54,9 @@ export function renderCodexBody(
     query: state.query,
     unlockedOnly: state.unlockedOnly,
   });
-  const active =
-    filtered.find((e) => e.id === state.selectedId) ??
-    filtered[0] ??
-    entries.find((e) => e.category === state.category) ??
-    entries[0];
+  const active = filtered.length
+    ? (filtered.find((e) => e.id === state.selectedId) ?? filtered[0])
+    : undefined;
 
   const navHtml = filtered.length
     ? filtered
@@ -170,6 +168,8 @@ export function renderCodexBody(
           : ""
       }
     </article>`;
+  } else {
+    detailHtml = `<div class="codex-empty codex-detail-empty"><strong>${escapeHtml(t("codex.ui.emptyDetailTitle"))}</strong><p>${escapeHtml(t("codex.ui.emptyDetailDesc"))}</p></div>`;
   }
 
   return {

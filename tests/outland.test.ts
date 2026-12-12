@@ -142,8 +142,10 @@ test("烬渊铸主莫尔加支持两阶段唤醒、招架断链硬直、炉晶�
   morga.phaseAt = 2;
   morga.until = 2.72;
   stepMorgaBoss(morga, { x: morga.x + 120, y: OUTLAND_B2_Y }, 0.016, 2.35);
+  assert.equal(morga.parryOpen, false);
+  stepMorgaBoss(morga, { x: morga.x + 120, y: OUTLAND_B2_Y }, 0.016, 2.62);
   assert.equal(morga.parryOpen, true);
-  assert.equal(parryMorgaBoss(morga, 2.36), true);
+  assert.equal(parryMorgaBoss(morga, 2.63), true);
   assert.equal(morga.phase, "chain-broken");
 
   // Phase 2 awaken below 50% HP and Abyssal Crystal backfire

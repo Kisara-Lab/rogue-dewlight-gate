@@ -70,6 +70,8 @@ export const TOWN_EN_US: LocaleDictionary = {
   "town.err.alreadyOwned": "You already own this permanent item",
   "town.err.temperActive": "Northern Forge Tempering is already active—spend it past the gate first",
   "town.err.boonFuseActive": "{{term:item-boon-fuse}} is already primed for your next blessing choice",
+  "town.err.allBoonsOwned":
+    "All 12 {{term:dew-blessing}}s are already owned—{{term:item-boon-fuse}} has no remaining target.",
   "town.err.flaskMax": "{{term:item-ale-flask}} capacity full (max 2 flasks)",
   "town.err.notEnoughCoins": "Not enough {{term:bead-coins}} (need {price}, have {have})",
   "town.err.noLoot": "Unknown stolen item",
@@ -188,6 +190,10 @@ export const TOWN_EN_US: LocaleDictionary = {
   "town.interact.archiveTitle": "Archon's 2F Archive",
   "town.interact.archiveGain":
     "Rifled the mahogany drawers—copied both the {{term:intel-manor-tariff}} and the {{term:intel-vanguard-route}}!",
+  "town.interact.archiveGainLedgerOnly":
+    "Rifled the mahogany drawers—copied the {{term:intel-manor-tariff}}!",
+  "town.interact.archiveGainRouteOnly":
+    "Rifled the mahogany drawers—copied the {{term:intel-vanguard-route}}!",
   "town.interact.archiveDone":
     "You have already copied both the tariff ledger and the vanguard dispatch from this desk.",
   "town.interact.archiveBlocked":
@@ -196,7 +202,11 @@ export const TOWN_EN_US: LocaleDictionary = {
     "Pocketed the {{term:loot-royal-silverware}}! Fence it to Grayrat in the sewer black market for coin.",
   "town.interact.silverDone": "The royal silverware cabinet is already empty.",
   "town.interact.vaultGain":
-    "Unlocked the heavy brass-clasped chest—recovered the {{term:intel-dragon-edict}} and royal dispatch notes!",
+    "Unlocked the heavy brass-clasped chest—recovered the {{term:intel-dragon-edict}} and {{term:intel-vanguard-route}}!",
+  "town.interact.vaultGainEdictOnly":
+    "Unlocked the heavy brass-clasped chest—recovered the {{term:intel-dragon-edict}}!",
+  "town.interact.vaultGainRouteOnly":
+    "Unlocked the heavy brass-clasped chest—recovered the {{term:intel-vanguard-route}}!",
   "town.interact.vaultDone": "You have already secured the {{term:intel-dragon-edict}} from this chest.",
   "town.interact.vaultBlocked":
     "Double-tumbler royal lock: requires Skeleton Key, Bell Repair Pass, Toby's drunken code, Honored Guest renown (≥10), or forcing the guards.",
@@ -235,6 +245,8 @@ export const TOWN_EN_US: LocaleDictionary = {
     "Rested in the warm Upper Inn room—HP and {{term:light-energy}} fully restored.",
   "town.toast.duelStart":
     "Windwatch Cliff duel begins! Cross blades with Captain Roland in an honorable bout!",
+  "town.toast.duelWantedBlocked":
+    "Clear your ★ Wanted alert first before Roland will meet you for an honorable duel on Windwatch Cliff.",
   "town.toast.stanceHonestSignet":
     "Reported the Celestial truth (+6 Renown); a {{term:sivi}} survey banner rises on the East Slope · ✦ Awarded {{term:relic-sivi-star-signet}}!",
   "town.toast.stanceHonest":
@@ -268,8 +280,26 @@ export const TOWN_EN_US: LocaleDictionary = {
     "Overwhelmed by the {{term:sivi}} watch—escorted to the gate for {paid} {{term:bead-coins}} bail (all progress kept).",
   "town.toast.bailoutFree":
     "Overwhelmed by the {{term:sivi}} watch—escorted to the gate (bail waived by Star Signet · all progress kept).",
+  "town.toast.bailoutBroke":
+    "Overwhelmed by the {{term:sivi}} watch—escorted to the gate with no {{term:bead-coins}} left (all progress kept).",
+  "town.toast.cellarRescue":
+    "Knocked unconscious in the shadows—recovered safely back by the iron gate (no loss, all progress kept).",
   "town.toast.duelLost":
     "Narrowly defeated at Windwatch Cliff! Roland sheathes and lends a hand (no loss—rematch anytime).",
+  "town.rumor.wanted3":
+    "Town Rumor: Captain Roland himself burst out of the tavern during the lockdown, and even Court Mage Vena cast spells in the street.",
+  "town.rumor.bell":
+    "Town Rumor: The century-old bronze bell in the clocktower rang out on its own; Archon Manor is asking who climbed up to test it.",
+  "town.rumor.sewer":
+    "Town Rumor: Shadows have been slipping through the street manhole and east floodgate at night—Grayrat's sewer dock is booming.",
+  "town.rumor.outland":
+    "Town Rumor: Tremors stopped beneath Mount Rafael as an abyssal forge fell silent; Blacksmith Ulf stayed up all night asking for news.",
+  "town.rumor.mirror":
+    "Town Rumor: A silver-blue crescent glint has been seen near the Windwatch carriage and tavern upper window—the coachman swears it's Celestial light.",
+  "town.rumor.vanguard":
+    "Town Rumor: The three Sivi Vanguard knights in the tavern are only outriders; the main royal column still marches down the Sivi Highroad.",
+  "town.rumor.kitchen":
+    "Town Rumor: The tavern kitchen trapdoor drops into the drainage sewer, and an unguarded floodgate hides behind the east-slope shrubs.",
   "town.toast.purchased": "Purchased {name}",
   "town.toast.bountyAccepted": "Accepted bounty: {title}",
   "town.toast.bountyClaimedSignet":

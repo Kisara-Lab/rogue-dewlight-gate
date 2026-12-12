@@ -61,6 +61,15 @@ function bossSpecimenGraphic(
       <rect x="156" y="32" width="22" height="16" rx="3" fill="#2b1224" stroke="#ff8a66" stroke-width="1.8" />
     </g>`;
   }
+  if (artKey === "west-assassin") {
+    return `<g stroke="${accent}" fill="none" stroke-width="1.8" opacity="${opacity}">
+      <path d="M88 112L104 42L124 46L138 112Z" fill="#0d0a14" stroke="${accent}" stroke-width="1.8" />
+      <ellipse cx="112" cy="36" rx="11" ry="14" fill="#dde2ec" stroke="${accent}" stroke-width="1.6" />
+      <rect x="106" y="34" width="12" height="3.2" rx="1" fill="#ff2e58" />
+      <path d="M48 92L172 44" stroke="#ff3b60" stroke-width="3.2" stroke-linecap="round" />
+      <path d="M56 102L164 58M62 72L146 38" stroke="#ffe49e" stroke-width="1.2" stroke-dasharray="5 4" />
+    </g>`;
+  }
   return `<g stroke="${accent}" fill="none" stroke-width="1.8" opacity="${opacity}">
     <path d="M82 96C82 60 95 36 110 30C125 36 138 60 138 96Z" fill="${accent}22" />
     <path d="M76 58L94 42L110 54L126 42L144 58" />
@@ -319,6 +328,7 @@ function chronicleSpecimenGraphic(artKey: string, accent: string): string {
 
 export function codexSpecimenSvg(entry: CodexEntry): string {
   const accent = entry.accent;
+  const artKey = entry.artKey.replace(/^(boss|elite|boon):/, "");
   const frame = `<defs>
     <radialGradient id="spec-glow" cx="50%" cy="46%" r="54%">
       <stop offset="0%" stop-color="${accent}" stop-opacity=".28" />
@@ -335,7 +345,7 @@ export function codexSpecimenSvg(entry: CodexEntry): string {
       <svg class="codex-specimen-svg" viewBox="0 0 220 148" aria-hidden="true">${frame}
         <circle cx="110" cy="74" r="46" fill="none" stroke="${accent}55" stroke-dasharray="4 4" />
       </svg>
-      <div class="codex-specimen-badge" style="color:${accent}">${boonIconSvg(entry.artKey as BoonId)}</div>
+      <div class="codex-specimen-badge" style="color:${accent}">${boonIconSvg(artKey as BoonId)}</div>
     </div>`;
   }
 
@@ -363,7 +373,7 @@ export function codexSpecimenSvg(entry: CodexEntry): string {
     </div>`;
   }
 
-  if (entry.kind === "boss" && entry.artKey === "elf-princess") {
+  if (entry.kind === "boss" && artKey === "elf-princess") {
     return `<div class="codex-specimen-wrap">${princessPortraitSvg({ locked: !entry.unlocked })}</div>`;
   }
 
@@ -371,9 +381,9 @@ export function codexSpecimenSvg(entry: CodexEntry): string {
   if (entry.kind === "creature") {
     body = creatureSpecimenGraphic(entry);
   } else if (entry.kind === "boss") {
-    body = bossSpecimenGraphic(entry.artKey, accent, entry.unlocked);
+    body = bossSpecimenGraphic(artKey, accent, entry.unlocked);
   } else if (entry.kind === "elite") {
-    if (entry.artKey === "elf-shield") {
+    if (artKey === "elf-shield") {
       body = `<path d="M110 26L148 42V82Q148 112 110 124Q72 112 72 82V42Z" fill="${accent}22" stroke="${accent}" stroke-width="2.2" />
         <path d="M110 38V110M86 64H134" stroke="#f3d67a" stroke-width="1.6" />
         <circle cx="110" cy="64" r="7" fill="#fff4c4" />`;

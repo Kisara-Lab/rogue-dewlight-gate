@@ -123,14 +123,18 @@ function chooseMorgaMove(
     ? ["hammer", "sweep", "pillars", "meteor", "beam"]
     : ["hammer", "sweep", "pillars"];
   const candidates = pool.filter((m) => m !== b.lastMove);
+  const available = candidates.filter(
+    (m) => (m !== "pillars" && m !== "beam") || clock >= b.crystalCooldownAt,
+  );
+  const activePool = available.length > 0 ? available : candidates;
   if (b.attacks === 0) return "hammer";
-  if (b.phase2 && !candidates.includes("beam") === false && clock >= b.crystalCooldownAt && b.attacks % 4 === 2) {
+  if (b.phase2 && activePool.includes("beam") && clock >= b.crystalCooldownAt && b.attacks % 4 === 2) {
     return "beam";
   }
-  if (b.phase2 && dist > 360 && candidates.includes("meteor")) return "meteor";
-  if (dist < 175 && candidates.includes("sweep")) return "sweep";
-  if (clock >= b.crystalCooldownAt && candidates.includes("pillars")) return "pillars";
-  return candidates[b.attacks % candidates.length] ?? "hammer";
+  if (b.phase2 && dist > 360 && activePool.includes("meteor")) return "meteor";
+  if (dist < 175 && activePool.includes("sweep")) return "sweep";
+  if (clock >= b.crystalCooldownAt && activePool.includes("pillars")) return "pillars";
+  return activePool[b.attacks % activePool.length] ?? "hammer";
 }
 
 export function stepMorgaBoss(
@@ -256,7 +260,7 @@ export function stepMorgaBoss(
 
   if (b.phase === "sweep-warn") {
     b.vx = 0;
-    b.parryOpen = clock >= b.phaseAt + 0.18;
+    b.parryOpen = clock >= b.until - 0.15;
     if (clock >= b.until) {
       enter("chain-sweep", 0.32);
     }
@@ -266,6 +270,7 @@ export function stepMorgaBoss(
   if (b.phase === "pillars-warn") {
     b.vx = 0;
     if (clock >= b.until) {
+      const canSpawnCrystal = clock >= b.crystalCooldownAt;
       b.crystalCooldownAt = clock + 7.5;
       enter("furnace-pillars", 0.42);
       events.push({
@@ -274,11 +279,13 @@ export function stepMorgaBoss(
         y: b.arena.floor,
         radius: 78,
       });
-      events.push({
-        kind: "spawn-crystal",
-        x: clamp(b.x + b.facing * 145, b.arena.left + 90, b.arena.right - 90),
-        y: b.arena.floor,
-      });
+      if (canSpawnCrystal) {
+        events.push({
+          kind: "spawn-crystal",
+          x: clamp(b.x + b.facing * 145, b.arena.left + 90, b.arena.right - 90),
+          y: b.arena.floor,
+        });
+      }
     }
     return events;
   }

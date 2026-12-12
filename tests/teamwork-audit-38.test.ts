@@ -392,9 +392,16 @@ test("#28 & #33 BgmPlayer preserves outgoing gain across duck switch and throttl
     const afterUnlock = playCalls;
     player.sync({ track: "theme", intensity: "normal", ducked: true });
     const afterSync = playCalls;
-    for (let i = 0; i < 10; i++) player.tick(0.016);
+    for (let i = 0; i < 60; i++) {
+      player.sync({ track: "theme", intensity: "normal", ducked: true });
+      player.tick(0.016);
+    }
     assert.ok(afterUnlock >= 1 && afterSync >= 1);
-    assert.equal(playCalls, afterSync, "expected 60Hz tick not to spam rejected play() inside backoff");
+    assert.equal(
+      playCalls,
+      afterSync,
+      "expected 60Hz sync()+tick() not to bypass rejected play() backoff",
+    );
   } finally {
     (globalThis as { Audio?: unknown }).Audio = origAudio;
   }

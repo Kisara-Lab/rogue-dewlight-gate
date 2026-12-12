@@ -1202,13 +1202,28 @@ export class TownArt {
       air.fillStyle(0x4b535e, 0.72);
       air.fillRect(-10, 1100, 32, 8);
     }
-    // Broken 2F stained glass shards FX
-    if (save?.town?.windowBroken && (plane === "exterior" || plane === "manor" || plane === "tavern")) {
-      const gx = plane === "tavern" ? -2590 : -3665;
+    // Broken 2F stained glass shards FX (per-building flags prevent cross-talk)
+    const manorBroken =
+      save?.town?.manorWindowBroken ??
+      (save?.town?.windowBroken === true && !save?.town?.tavernWindowBroken);
+    const tavernBroken = save?.town?.tavernWindowBroken === true;
+    if (
+      (manorBroken && (plane === "exterior" || plane === "manor")) ||
+      (tavernBroken && (plane === "exterior" || plane === "tavern"))
+    ) {
+      const shardAnchors: number[] = [];
+      if (manorBroken && (plane === "exterior" || plane === "manor")) {
+        shardAnchors.push(-3665);
+      }
+      if (tavernBroken && (plane === "exterior" || plane === "tavern")) {
+        shardAnchors.push(-2590);
+      }
       const gy = TOWN_SECOND_Y - 30;
       air.lineStyle(2, 0xc8f2ff, 0.72);
-      for (const [dx, dy] of [[-12, -16], [10, -22], [14, 12], [-8, 18]] as const) {
-        air.lineBetween(gx, gy, gx + dx, gy + dy);
+      for (const gx of shardAnchors) {
+        for (const [dx, dy] of [[-12, -16], [10, -22], [14, 12], [-8, 18]] as const) {
+          air.lineBetween(gx, gy, gx + dx, gy + dy);
+        }
       }
       if (stealth && timeSec - stealth.glassBreakAt < 1.2) {
         const t = timeSec - stealth.glassBreakAt;

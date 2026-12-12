@@ -1,3 +1,4 @@
+import { BOON_IDS } from "../boons.ts";
 import { t } from "../i18n/index.ts";
 import {
   defaultTownSave,
@@ -359,6 +360,9 @@ export function purchaseTownItem(
   }
   if (item.id === "boon-fuse" && town.boonFuse) {
     return { ok: false, reason: t("town.err.boonFuseActive"), item };
+  }
+  if (item.id === "boon-fuse" && save.boons.length >= BOON_IDS.length) {
+    return { ok: false, reason: t("town.err.allBoonsOwned"), item };
   }
   if (item.id === "ale-flask" && (town.portableAleFlask ?? 0) >= 2) {
     return { ok: false, reason: t("town.err.flaskMax"), item };

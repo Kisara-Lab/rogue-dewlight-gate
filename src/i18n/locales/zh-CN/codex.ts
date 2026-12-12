@@ -20,6 +20,8 @@ export const CODEX_ZH_CN: LocaleDictionary = {
   "codex.ui.tagUnrecorded": " · 未记录",
   "codex.ui.emptyTitle": "未找到匹配词条",
   "codex.ui.emptyDesc": "尝试输入「精灵国」「旧园丁」「招架」「霸体」或关闭「仅看已解锁」。",
+  "codex.ui.emptyDetailTitle": "暂无匹配的档案详情",
+  "codex.ui.emptyDetailDesc": "请调整左侧筛选条件或搜索关键词，以查看对应词条的卷宗详情。",
   "codex.ui.tally": "历史讨伐 / 遭遇记录：",
   "codex.ui.blockSynopsis": "卷宗提要 · SYNOPSIS",
   "codex.ui.blockOverview": "机制档案 · OVERVIEW",

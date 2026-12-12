@@ -1,11 +1,11 @@
 import type { CivicActorKind } from "../content/civic-registry.ts";
 import type { DialogueChoice, DialogueNode } from "../dialogue.ts";
-import { getLocale } from "../i18n/index.ts";
+import { encodeLog, getLocale, t } from "../i18n/index.ts";
+import type { Locale } from "../i18n/types.ts";
 import type { Save } from "../state.ts";
 import {
   buildMoonMirrorScryDialogueEn,
   buildTownNpcDialogueEn,
-  pickTownRumorEn,
 } from "./dialogue-en.ts";
 import {
   getFenceableLoot,
@@ -350,14 +350,18 @@ export function buildTownNpcDialogue(
       const peakWanted = save.town?.wantedPeak ?? 0;
       const stance = save.town?.intelStance ?? "none";
       const choices: DialogueChoice[] = [
-        {
-          id: "action:start-duel",
-          label: wonDuel
-            ? "再去望风崖切磋一局（彩头 12 珠币）"
-            : "应战 · 前往望风崖切磋赌斗（胜出获 12 珠币 + 8 声望）",
-          hint: "不死不休仅切磋，点到即止",
-          nextId: "done",
-        },
+        ...(wantedLevel === 0
+          ? [
+              {
+                id: "action:start-duel",
+                label: wonDuel
+                  ? "再去望风崖切磋一局（彩头 12 珠币）"
+                  : "应战 · 前往望风崖切磋赌斗（胜出获 12 珠币 + 8 声望）",
+                hint: "不死不休仅切磋，点到即止",
+                nextId: "done",
+              },
+            ]
+          : []),
         ...(stance === "none"
           ? [
               {
@@ -385,15 +389,18 @@ export function buildTownNpcDialogue(
             speaker: "先遣重剑士 · 罗兰",
             title: "晨雾酒馆角落",
             mood: repelled || wonDuel ? "smug" : clearedCount > 0 ? "smug" : "neutral",
-            text: repelled
-              ? "你那手剑术……真是我生平罕见的劲敌。既然上次在街上被你逼退，这回我可不会随便挥剑，要战便去西边望风崖正大光明切磋！"
-              : wonDuel
-                ? "上次在望风崖输得心服口服！什么时候想再舒活筋骨，我罗兰随时奉陪。"
-                : peakWanted >= 2
-                  ? "听说你在外头街上和卫兵动过手？少惹麻烦，不过你要是手痒想找个像样的对手，望风崖空地正合适。"
-                  : clearedCount > 0
-                    ? "你竟已亲手斩落过门内守关者？……真不敢信。我们接到的密令只说主队还在大公路慢行，让我们先摸清拉法瑞尔山门虚实。"
-                    : "嘘，小声点。勇者主队还在西维大公路按仪仗徐行，国王却密令我等三人轻装先抵晨雾驿镇，探听进山穿过古门前往星穹国度的捷径。",
+            text:
+              wantedLevel > 0
+                ? "街面上戒备钟正响着，眼下不是私下切磋的时候——先把通缉风波平息再来找我。"
+                : repelled
+                  ? "你那手剑术……真是我生平罕见的劲敌。既然上次在街上被你逼退，这回我可不会随便挥剑，要战便去西边望风崖正大光明切磋！"
+                  : wonDuel
+                    ? "上次在望风崖输得心服口服！什么时候想再舒活筋骨，我罗兰随时奉陪。"
+                    : peakWanted >= 2
+                      ? "听说你在外头街上和卫兵动过手？少惹麻烦，不过你要是手痒想找个像样的对手，望风崖空地正合适。"
+                      : clearedCount > 0
+                        ? "你竟已亲手斩落过门内守关者？……真不敢信。我们接到的密令只说主队还在大公路慢行，让我们先摸清拉法瑞尔山门虚实。"
+                        : "嘘，小声点。勇者主队还在西维大公路按仪仗徐行，国王却密令我等三人轻装先抵晨雾驿镇，探听进山穿过古门前往星穹国度的捷径。",
             choices,
           },
           {
@@ -918,38 +925,46 @@ export function buildMoonMirrorScryDialogue(
   };
 }
 
-export function pickTownRumor(save: Save): string {
-  if (getLocale() === "en-US") return pickTownRumorEn(save);
+export interface TownRumorEntry {
+  id: string;
+  logEntry: string;
+  text: string;
+}
+
+export function pickTownRumorEntry(
+  save: Save,
+  loc: Locale = getLocale(),
+): TownRumorEntry {
   const town = save.town;
-  const candidates: string[] = [];
-  if ((town?.wantedPeak ?? 0) >= 3) {
-    candidates.push(
-      "镇上传言：先遣队长罗兰前阵子亲自破门封街，连宫廷法师维娜都出了手。",
+  const ids: string[] = [];
+  if ((town?.wantedPeak ?? 0) >= 3) ids.push("wanted3");
+  if (town?.bellRung) ids.push("bell");
+  if (town?.manholeOpened || town?.sewerGrateOpened) ids.push("sewer");
+  if (save.outlandSeal) ids.push("outland");
+  if (save.moonMirror) ids.push("mirror");
+  ids.push("vanguard", "kitchen");
+
+  const isUnread = (id: string) => {
+    const key = `town.rumor.${id}`;
+    const encoded = encodeLog(key);
+    const zh = t(key, undefined, "zh-CN");
+    const en = t(key, undefined, "en-US");
+    return (
+      !save.logs.includes(encoded) &&
+      !save.logs.includes(zh) &&
+      !save.logs.includes(en)
     );
-  }
-  if (town?.bellRung) {
-    candidates.push(
-      "镇上传言：望风钟楼那口百年大铜钟日前忽然自鸣，执政官府邸正打听是谁登顶试音。",
-    );
-  }
-  if (town?.manholeOpened || town?.sewerGrateOpened) {
-    candidates.push(
-      "镇上传言：夜里总有人影从巷口铁井与东坡排洪暗口进出，灰鼠黑市的木栈台热闹得很。",
-    );
-  }
-  if (save.outlandSeal) {
-    candidates.push(
-      "镇上传言：山门深处传来极渊锻火熄灭的余震，老铁匠乌尔夫整夜守着炉台打听门内动静。",
-    );
-  }
-  if (save.moonMirror) {
-    candidates.push(
-      "镇上传言：望风崖王室马车与酒馆二楼南窗近来常掠过一缕银蓝月影，车夫以为是星穹回光。",
-    );
-  }
-  candidates.push(
-    "镇上传言：晨雾酒馆角落那三位西维先遣骑士只是前哨，大部队仪仗还在西维大公路上慢行。",
-    "镇上传言：酒馆后厨活板门直通排水暗渠，东坡矮灌木后头其实还藏着一处无人把守的排洪暗口。",
-  );
-  return candidates.find((line) => !save.logs.includes(line)) ?? candidates[0];
+  };
+
+  const chosenId = ids.find(isUnread) ?? ids[0];
+  const key = `town.rumor.${chosenId}`;
+  return {
+    id: chosenId,
+    logEntry: encodeLog(key),
+    text: t(key, undefined, loc),
+  };
+}
+
+export function pickTownRumor(save: Save): string {
+  return pickTownRumorEntry(save, getLocale()).text;
 }

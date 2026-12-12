@@ -124,7 +124,7 @@ export function mapIllustration(index: number) {
 }
 
 export function journeyMapHtml(
-  save: Pick<Save, "clearedBosses">,
+  save: Pick<Save, "clearedBosses"> & { visitedRooms?: number[] },
   currentX: number,
   canWarp: boolean,
   loc: Locale = getLocale(),
@@ -140,6 +140,7 @@ export function journeyMapHtml(
       .map((_r, i) => {
         const roomLabel = tRoomName(i, loc);
         const unlocked = i === 0 || open(i - 1);
+        const visited = save.visitedRooms ? save.visitedRooms.includes(i) : i === current;
         const warpable = canWarp && unlocked;
         const tag = warpable ? "button" : "div";
         return (
@@ -147,7 +148,7 @@ export function journeyMapHtml(
           (warpable ? ' type="button"' : "") +
           ' class="map-node ' +
           (i === current ? "current " : "") +
-          (open(i) ? "visited " : "") +
+          (visited ? "visited " : "") +
           (warpable ? "warpable" : "") +
           '"' +
           (warpable
@@ -253,6 +254,7 @@ export interface HudSceneSnapshot {
   roomBannerIndex: number;
   arena: boolean;
   inEncounter: boolean;
+  townActiveCombat?: boolean;
   arenaBoss?: DewGuardian;
   bosses: readonly DewGuardian[];
   bossTrailPct: (b: DewGuardian) => number;
@@ -437,7 +439,11 @@ export function buildHudMarkup(input: HudRenderInput): {
     );
     const inOutNow = isInOutland(scene.x);
     const inTownNow = isInTown(scene.x);
-    const canWarp = scene.started && !scene.arena && !scene.inEncounter;
+    const canWarp =
+      scene.started &&
+      !scene.arena &&
+      !scene.inEncounter &&
+      !scene.townActiveCombat;
     const townDistNow = inTownNow ? townDistrictAt(scene.x) : null;
     const townDistLabel = townDistNow
       ? tTownDistrictName(townDistNow.id, townDistNow.name, loc)
@@ -447,9 +453,25 @@ export function buildHudMarkup(input: HudRenderInput): {
       : inTownNow
         ? `<section class="trial-card"><div><small>${escapeHtml(tr("pause.townCardEyebrow"))}</small><strong>${escapeHtml(term("morning-mist-town", loc))} · ${escapeHtml(townDistLabel)}</strong></div><p>${escapeHtml(tr("pause.townCardBody"))}</p><small>${escapeHtml(tr("pause.townWarpHint"))}</small></section>`
         : trialCardHtml(roomIdx, save.trials, loc);
+    const nonSEncounters = [...encounters, ...outlandEncounters].filter(
+      (a) => save.bestGrades[a.id] && save.bestGrades[a.id] !== "S",
+    );
+    const encounterRematchBlock = nonSEncounters.length
+      ? `<h3>${escapeHtml(tr("pause.encounterSectionTitle"))}</h3><div class="cards">${nonSEncounters
+          .map((a) => {
+            const roomTitle =
+              a.room === 6
+                ? term("abyssal-outpost", loc)
+                : a.room === 7
+                  ? term("abyssal-foundry", loc)
+                  : tRoomName(a.room, loc);
+            return `<div class="card"><div class="eyebrow">${escapeHtml(tr("pause.encounterGradeLabel", { grade: save.bestGrades[a.id] }))}</div><strong>${escapeHtml(roomTitle)}</strong><button class="btn rematch-btn" data-rematch-encounter="${a.id}" ${canWarp ? "" : "disabled"}>${escapeHtml(tr("pause.encounterRematch"))}</button></div>`;
+          })
+          .join("")}</div>`
+      : "";
     const content =
       tab === "旅程"
-        ? `<div class="current-quest"><small>${escapeHtml(tr("pause.currentQuest"))}</small><h3>${escapeHtml(scene.guideObjective.title)}</h3><p>${escapeHtml(scene.guideObjective.detail)} · ${escapeHtml(scene.nextGuideStep.action)}</p><small>${escapeHtml(tr("pause.questHelp"))}</small></div>${journeyMapHtml(save, scene.x, canWarp, loc)}${regionCard}<p>${escapeHtml(tr("pause.mainlineDesc"))}</p><div class="cards">${BOSS_ORDER.map((id, i) => `<div class="card"><div class="eyebrow">ACT 0${i + 1} / ${bossCleared(id) ? "CLEARED" : "WAITING"}</div><h3>${escapeHtml(tBossName(id, loc))}</h3><p>${escapeHtml(tr(`pause.actSub.${i}`))}</p><strong>${escapeHtml(tr(bossCleared(id) ? "pause.actBossCleared" : "pause.actBossWaiting"))}</strong>${bossCleared(id) ? `<button class="btn rematch-btn" data-rematch="${id}">${escapeHtml(tr("pause.rematch"))}</button>` : ""}</div>`).join("")}</div><p>${escapeHtml(tr("pause.summaryLine", { elapsed: formatTime(save.elapsed), bosses: save.clearedBosses.length, boons: save.boons.length, synergies: unlockedSyn.length }))}</p>`
+        ? `<div class="current-quest"><small>${escapeHtml(tr("pause.currentQuest"))}</small><h3>${escapeHtml(scene.guideObjective.title)}</h3><p>${escapeHtml(scene.guideObjective.detail)} · ${escapeHtml(scene.nextGuideStep.action)}</p><small>${escapeHtml(tr("pause.questHelp"))}</small></div>${journeyMapHtml(save, scene.x, canWarp, loc)}${regionCard}<p>${escapeHtml(tr("pause.mainlineDesc"))}</p><div class="cards">${BOSS_ORDER.map((id, i) => `<div class="card"><div class="eyebrow">ACT 0${i + 1} / ${bossCleared(id) ? "CLEARED" : "WAITING"}</div><h3>${escapeHtml(tBossName(id, loc))}</h3><p>${escapeHtml(tr(`pause.actSub.${i}`))}</p><strong>${escapeHtml(tr(bossCleared(id) ? "pause.actBossCleared" : "pause.actBossWaiting"))}</strong>${bossCleared(id) ? `<button class="btn rematch-btn" data-rematch="${id}">${escapeHtml(tr("pause.rematch"))}</button>` : ""}</div>`).join("")}</div>${encounterRematchBlock}<p>${escapeHtml(tr("pause.summaryLine", { elapsed: formatTime(save.elapsed), bosses: save.clearedBosses.length, boons: save.boons.length, synergies: unlockedSyn.length }))}</p>`
         : tab === "图鉴"
           ? bestiaryContent
           : tab === "日志"
@@ -465,7 +487,19 @@ export function buildHudMarkup(input: HudRenderInput): {
   }
 
   if (mode === "play" && boonChoices) {
-    panel = `<div class="eyebrow">${escapeHtml(tr("boon.eyebrow"))}</div><h2>${escapeHtml(tr("boon.heading"))}</h2><p>${escapeHtml(tr("boon.subtitle"))}</p><div class="boon-cards" data-ids="${boonChoices.map((b) => b.id).join(",")}">${boonChoices
+    const headingKey =
+      boonChoices.length === 1
+        ? "boon.heading1"
+        : boonChoices.length === 2
+          ? "boon.heading2"
+          : "boon.heading";
+    const subtitleKey =
+      boonChoices.length === 1
+        ? "boon.subtitle1"
+        : boonChoices.length === 2
+          ? "boon.subtitle2"
+          : "boon.subtitle";
+    panel = `<div class="eyebrow">${escapeHtml(tr("boon.eyebrow"))}</div><h2>${escapeHtml(tr(headingKey))}</h2><p>${escapeHtml(tr(subtitleKey))}</p><div class="boon-cards" data-ids="${boonChoices.map((b) => b.id).join(",")}">${boonChoices
       .map((b, idx) => {
         const syn = pendingSynergyFor(save.boons, b.id);
         return `<button class="boon-card" data-boon="${b.id}" style="--accent:${b.accent};--i:${idx}"><div class="boon-head"><span class="boon-sigil-wrap">${boonIconSvg(b.id)}</span><span class="boon-tag">${escapeHtml(tBoonTag(b.id, b.tag, loc))}</span><kbd>${idx + 1}</kbd></div><strong>${escapeHtml(tBoonName(b.id, b.name, loc))}</strong><p>${escapeHtml(tBoonSummary(b.id, b.summary, loc))}</p>${syn ? `<div class="synergy-hint">${escapeHtml(tr("boon.synergyHint", { name: tSynergyName(syn.id, syn.name, loc), summary: tSynergySummary(syn.id, syn.summary, loc) }))}</div>` : ""}<span class="boon-pick">${escapeHtml(tr("boon.pickPrompt", { idx: idx + 1 }))}</span></button>`;
@@ -742,7 +776,9 @@ export function buildHudMarkup(input: HudRenderInput): {
   }
 
   const difficultyLocked = !!(scene?.arena || scene?.inEncounter);
-  const difficultySettings = `<label>${escapeHtml(tr("settings.difficulty"))} <select id="difficulty" aria-label="${escapeHtml(tr("settings.difficulty"))}" ${difficultyLocked ? "disabled" : ""}><option value="normal" ${(scene?.started ? save.difficulty : input.selectedDifficulty) !== "challenge" ? "selected" : ""}>${escapeHtml(tr("settings.diffNormal"))}</option><option value="challenge" ${(scene?.started ? save.difficulty : input.selectedDifficulty) === "challenge" ? "selected" : ""}>${escapeHtml(tr("settings.diffChallenge"))}</option></select></label>${difficultyLocked ? `<small>${escapeHtml(tr("settings.diffLocked"))}</small>` : ""}`;
+  const activeDifficulty =
+    scene?.started && mode !== "end" ? save.difficulty : input.selectedDifficulty;
+  const difficultySettings = `<label>${escapeHtml(tr("settings.difficulty"))} <select id="difficulty" aria-label="${escapeHtml(tr("settings.difficulty"))}" ${difficultyLocked ? "disabled" : ""}><option value="normal" ${activeDifficulty !== "challenge" ? "selected" : ""}>${escapeHtml(tr("settings.diffNormal"))}</option><option value="challenge" ${activeDifficulty === "challenge" ? "selected" : ""}>${escapeHtml(tr("settings.diffChallenge"))}</option></select></label>${difficultyLocked ? `<small>${escapeHtml(tr("settings.diffLocked"))}</small>` : ""}`;
   const streakMarkup =
     scene &&
     mode === "play" &&

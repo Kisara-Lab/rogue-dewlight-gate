@@ -25,12 +25,12 @@ export const MOON_DEER_LOG_ENTRY =
 
 /** Trigger once when the player first lands on the Elven Sky-Gate summit astrolabe terrace (y = 160). */
 export function shouldTriggerMoonDeerCutscene(
-  save: Pick<Save, "moonDeerMet">,
+  save: Pick<Save, "moonDeerMet"> & Partial<Pick<Save, "moonMirror">>,
   x: number,
   y: number,
   onGround: boolean,
 ): boolean {
-  if (save.moonDeerMet) return false;
+  if (save.moonDeerMet || save.moonMirror) return false;
   if (!onGround) return false;
   return (
     Math.abs(x - ELVEN_SKY_GATE.x) <= 215 &&
@@ -95,6 +95,13 @@ export function analyzePlayerDeeds(save: Partial<Save>): PlayerDeedInsight {
 
   const metElenora = (bestiary["boss:elf-princess"] ?? 0) > 0;
   const sealedMorga = save.outlandSeal === true;
+  const enteredOutland =
+    save.outlandVisited === true ||
+    (bestiary["elite:abyss-halberdier"] ?? 0) > 0 ||
+    (bestiary["elite:abyss-imp"] ?? 0) > 0 ||
+    (bestiary["elite:abyss-arbalest"] ?? 0) > 0 ||
+    (bestiary["elite:abyss-brute"] ?? 0) > 0 ||
+    (bestiary["elite:abyss-forgemaster"] ?? 0) > 0;
 
   // ── 1. Major Feats & Faction Encounters ──────────────────────────────────
   let featId: PlayerDeedInsight["featId"];
@@ -116,7 +123,7 @@ export function analyzePlayerDeeds(save: Partial<Save>): PlayerDeedInsight {
     featMood = "tsundere";
     featText =
       "……咦？刚才碎镜桥底下吵得我耳朵直疼的极渊打铁声突然歇了——合着就是你这个浑身冒露水的小家伙干的好事？！";
-  } else if (save.outlandGateUnlocked === true) {
+  } else if (enteredOutland) {
     featId = "outland-fled";
     featMood = "mocking";
     featText =

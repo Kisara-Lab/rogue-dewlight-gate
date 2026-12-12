@@ -41,6 +41,8 @@ export interface TownSaveState {
   tobyDrunk: boolean;
   cellarCleared: boolean;
   windowBroken: boolean;
+  manorWindowBroken?: boolean;
+  tavernWindowBroken?: boolean;
   eastSlopeDefended: boolean;
   westAssassinEncounters: number;
   westAssassinDefeated: boolean;
@@ -80,6 +82,8 @@ export const defaultTownSave = (): TownSaveState => ({
   tobyDrunk: false,
   cellarCleared: false,
   windowBroken: false,
+  manorWindowBroken: false,
+  tavernWindowBroken: false,
   eastSlopeDefended: false,
   westAssassinEncounters: 0,
   westAssassinDefeated: false,
@@ -122,8 +126,16 @@ export interface Save {
   moonMirror?: boolean;
   /** Spendable bead coin balance (migrates from beads.length on legacy saves; spending does not mutate beads[]). */
   beadCoins?: number;
-  /** First-clear boss boon offer seeds preserved across refresh before the user chooses. */
+  /** First-clear boss/encounter boon offer seeds preserved across refresh before the user chooses. */
   pendingBoonSeeds?: number[];
+  /** Monotonic revision counter to prevent stale background tabs from clobbering newer saves. */
+  revision?: number;
+  /** Surface garden room indices (0..5) actually visited by the player. */
+  visitedRooms?: number[];
+  /** True once the player has physically crossed into the Abyssal Outland (x >= 40000). */
+  outlandVisited?: boolean;
+  /** True when the player explicitly skipped the Room 0 practice phantom drill. */
+  trainingSkipped?: boolean;
   /** Persistent state for the Sivi North Frontier town west of the Gate (x < 0). */
   town?: TownSaveState;
 }
@@ -131,6 +143,7 @@ export const fresh = (): Save => ({
   version: 2,
   difficulty: "normal",
   skillTutorial: false,
+  trainingSkipped: false,
   checkpoint: 0,
   beads: [],
   stones: [],
@@ -146,12 +159,15 @@ export const fresh = (): Save => ({
   bestiary: {},
   bestGrades: {},
   clearedEncounters: [],
+  visitedRooms: [0],
   outlandGateUnlocked: false,
+  outlandVisited: false,
   outlandSeal: false,
   moonDeerMet: false,
   moonMirror: false,
   beadCoins: 0,
   pendingBoonSeeds: [],
+  revision: 0,
   town: defaultTownSave(),
 });
 export const KEY = "dewlight.save.v2";
@@ -232,6 +248,13 @@ export function parseSave(raw: string | null): Save | null {
       Array.isArray(val)
         ? [...new Set<string>(val.filter((v): v is string => typeof v === "string"))]
         : [];
+    const hasSplitWindowFlags =
+      rawTown?.manorWindowBroken !== undefined ||
+      rawTown?.tavernWindowBroken !== undefined;
+    const manorWindowBroken =
+      rawTown?.manorWindowBroken === true ||
+      (!hasSplitWindowFlags && rawTown?.windowBroken === true);
+    const tavernWindowBroken = rawTown?.tavernWindowBroken === true;
     const town: TownSaveState = {
       gateOpened: rawTown?.gateOpened === true,
       plane:
@@ -300,7 +323,12 @@ export function parseSave(raw: string | null): Save | null {
       bellRepairPass: rawTown?.bellRepairPass === true,
       tobyDrunk: rawTown?.tobyDrunk === true,
       cellarCleared: rawTown?.cellarCleared === true,
-      windowBroken: rawTown?.windowBroken === true,
+      windowBroken:
+        rawTown?.windowBroken === true ||
+        manorWindowBroken ||
+        tavernWindowBroken,
+      manorWindowBroken,
+      tavernWindowBroken,
       eastSlopeDefended: rawTown?.eastSlopeDefended === true,
       westAssassinEncounters:
         typeof rawTown?.westAssassinEncounters === "number" &&
@@ -315,13 +343,39 @@ export function parseSave(raw: string | null): Save | null {
           : 0,
       assassinContractShard: rawTown?.assassinContractShard === true,
     };
+    const legacyLenses = [...new Set<string>(s.lenses ?? [])];
+    const inferredVisited = new Set<number>([0]);
+    if (
+      s.position &&
+      typeof s.position === "object" &&
+      Number.isFinite(s.position.x) &&
+      s.position.x >= 0 &&
+      s.position.x < 36000
+    ) {
+      inferredVisited.add(Math.min(5, Math.max(0, Math.floor(s.position.x / 6000))));
+    }
+    for (const lid of legacyLenses) {
+      const m = /^lens-([0-5])-[0-3]$/.exec(lid);
+      if (m) inferredVisited.add(Number(m[1]));
+    }
+    const visitedRooms = Array.isArray(s.visitedRooms)
+      ? [
+          ...new Set<number>(
+            s.visitedRooms.filter(
+              (r: unknown): r is number =>
+                typeof r === "number" && Number.isInteger(r) && r >= 0 && r <= 5,
+            ),
+          ),
+        ]
+      : [...inferredVisited];
     return {
       ...s,
       difficulty: s.difficulty === "challenge" ? "challenge" : "normal",
       skillTutorial: s.skillTutorial === true,
+      trainingSkipped: s.trainingSkipped === true,
       stones: [...new Set<number>(s.stones)],
       beads: uniqueBeads,
-      lenses: [...new Set<string>(s.lenses ?? [])],
+      lenses: legacyLenses,
       trials: [...new Set<string>(s.trials ?? [])],
       clearedBosses: [
         ...new Set<BossId>(
@@ -406,6 +460,7 @@ export function parseSave(raw: string | null): Save | null {
             )
           : {},
       outlandGateUnlocked: s.outlandGateUnlocked === true,
+      outlandVisited: s.outlandVisited === true,
       outlandSeal: s.outlandSeal === true,
       moonDeerMet: s.moonDeerMet === true,
       moonMirror: s.moonMirror === true,
@@ -420,11 +475,32 @@ export function parseSave(raw: string | null): Save | null {
             .filter((n: unknown): n is number => typeof n === "number" && Number.isFinite(n))
             .map((n: number) => Math.trunc(n))
         : [],
+      revision:
+        typeof s.revision === "number" &&
+        Number.isFinite(s.revision) &&
+        s.revision >= 0
+          ? Math.floor(s.revision)
+          : 0,
+      visitedRooms,
       town,
     };
   } catch {
     return null;
   }
+}
+
+/**
+ * Returns true when an incoming save snapshot is at least as recent as the save
+ * currently stored on disk/localStorage, preventing stale background tabs from
+ * overwriting newer progress during visibility/unload persistence.
+ */
+export function canWriteSaveRevision(
+  incoming: Pick<Save, "revision">,
+  diskRaw: string | null,
+): boolean {
+  const disk = parseSave(diskRaw);
+  if (!disk) return true;
+  return (incoming.revision ?? 0) >= (disk.revision ?? 0);
 }
 export function collect(s: Save, id: string): boolean {
   if (s.beads.includes(id)) return false;

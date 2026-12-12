@@ -78,6 +78,8 @@ export const RUNTIME_ZH_CN: LocaleDictionary = {
   "float.dewDrop": "+1 ♥ 露滴",
   "float.light20": "+20 {{term:light-energy}}",
   "float.light25": "+25 {{term:light-energy}}",
+  "float.lightGain": "+{amount} {{term:light-energy}}",
+  "float.lightFull": "{{term:light-energy}}已满",
   "float.ballistaParry": "✦ 弹反巨弩巨矢!",
   "float.townParry": "招架破招!",
   "float.ballistaBreak": "✦ 摧毁巨弩!",
@@ -209,6 +211,16 @@ export const RUNTIME_ZH_CN: LocaleDictionary = {
   "stone.story.0": "愿你记得，微小的露珠也能托住整个清晨。",
   "stone.story.1": "光会在破碎的地方转弯，而旅程仍会继续。",
   "stone.story.2": "生长并不总要向上，也可以是朝彼此伸出枝条。",
+  "log.stone": "{name}：{story}",
+  "log.moonDeer":
+    "垂星界关 · 月之鹿：首次登临星盘昇空仪时遭月之王女塞蕾娜的灵鹿投影以月环硬控。她抱怨过艾蕾诺亚后邀你他日登上精灵王庭，并掷下一片暂封的「月之镜」，随即因察觉姐姐靠近慌张退散。",
+  "log.princessDefeated":
+    "{{term:elven-sovereign}}：双槽共鸣在晨露剑舞前崩散，王女收起巡庭细剑轻叹：「未借宝具、亦未逾界约之限，单以剑与双咏而论，今夜是你胜了——他日若登云巅王城，再见我真正之锋。」",
+  "log.tavernInnStash":
+    "酒馆二楼客栈暗号残页：先遣队长罗兰写着『主车队尚滞于大公路东段，若见门后持灯者勿轻易交锋』。",
+  "log.notePrism": "{room} · {{term:dew-prism}}：{body}",
+  "log.guardianAwake":
+    "{name}：守关者从沉睡中醒来。读懂冠冕的预警，在破绽时反击。招架能打断冲锋，藤蔓能撕开防御。",
   "confirm.newJourney": "开启新旅程会覆盖已有进度，确定吗？",
   "confirm.resetRun": "重新开始并清空旅程进度？",
   "toast.webgpuDenied":
