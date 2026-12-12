@@ -358,6 +358,11 @@ export function nextAttack(
 
 import { t } from "../i18n/index.ts";
 
+/** Integer energy cost shown in the HUD, matching the minimum energy required to cast. */
+export function displaySkillCost(baseCost: number, scale: number): number {
+  return Math.max(0, Math.ceil(baseCost * scale - 1e-6));
+}
+
 /** Player-facing wording for why a skill is unavailable. */
 export function skillBlockText(block: SkillBlock | null, cooldown: number) {
   return block === "blocked"

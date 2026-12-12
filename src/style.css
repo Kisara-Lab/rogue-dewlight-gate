@@ -1471,7 +1471,28 @@ input[type="checkbox"]:checked::after {
 }
 .toast {
   bottom: 138px;
-  z-index: 4;
+  z-index: 48;
+  pointer-events: none;
+}
+.save-stale-banner {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 26;
+  pointer-events: none;
+  padding: 6px 14px;
+  border-radius: 99px;
+  border: 1px solid #f09e7aaa;
+  background: rgba(54, 22, 18, 0.9);
+  color: #ffd7c2;
+  font: 12px "Microsoft YaHei", sans-serif;
+  text-align: center;
+  max-width: 86vw;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+}
+.save-stale-notice {
+  color: #ffb89a;
 }
 .boon-cards {
   display: grid;

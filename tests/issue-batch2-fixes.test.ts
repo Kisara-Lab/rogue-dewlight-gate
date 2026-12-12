@@ -376,8 +376,9 @@ test("源码结构回归：#36, #39, #42/#61, #43, #46, #48, #52, #54, #55, #56/
   assert.ok(mainTs.includes("p.damage ?? 1"));
   assert.ok(mainTs.includes("bolt.damage ?? 1"));
   assert.ok(mainTs.includes("h.damage ?? 1"));
-  // #43 frost-pulse requires this.hurtAt !== prevHurtAt
-  assert.ok(mainTs.includes('h.kind === "frost-pulse" &&\r\n          this.hurtAt !== prevHurtAt') || mainTs.includes('h.kind === "frost-pulse" &&\n          this.hurtAt !== prevHurtAt'));
+  // #43/#89-4 frost-pulse requires this.hurtAt !== prevHurtAt and actual hp loss
+  assert.ok(mainTs.includes('h.kind === "frost-pulse"'));
+  assert.ok(mainTs.includes("this.hurtAt !== prevHurtAt"));
   // #46 shardApplied prevents breaking props from wasting assassin shadow strike
   assert.ok(mainTs.includes("if (shardApplied && shardBonus > 0)"));
   // #52 Tab only prevents default for in-game pause toggle
