@@ -34,6 +34,9 @@ export const UI_ZH_CN = {
   "settings.gpuSoft": "减少飘花、悬露与雾层，保留场景完整美术",
   "settings.gpuDream": "完整花园层次与光效 · WebGPU 档需浏览器支持",
   "settings.storageNotice": "浏览器无法保存进度，本次旅程仍可正常游玩。",
+  "settings.saveStaleNotice": "其他标签页已更新存档，本页后续进度不会覆盖保存，请刷新页面载入最新进度。",
+  "toast.saveStale": "其他标签页已更新存档：为防止覆盖，本页后续进度将不会保存，请刷新页面。",
+  "skill.block.snared": "魔链禁锢",
 
   // Pause & Journey Map
   "pause.tab.旅程": "旅程",

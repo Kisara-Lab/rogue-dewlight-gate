@@ -8,6 +8,7 @@ import {
   SKILLS,
   SKILL_IDS,
   SECOND_STAGE,
+  displaySkillCost,
   isArmorBreakingMove,
   isSkill,
   nextAttack,
@@ -46,6 +47,7 @@ import {
   tEliteName,
   tRoomName,
   tShopItem,
+  tSkillName,
   tSynergyName,
   tSynergySummary,
   tTownBounty,
@@ -397,7 +399,8 @@ let save: Save = fresh(),
   stored: Save | null = null,
   storageOK = true,
   saveCorrupted = false,
-  saveStale = false;
+  saveStale = false,
+  titleTrainingSkipped: boolean | null = null;
 try {
   const rawSave = localStorage.getItem(KEY);
   stored = parseSave(rawSave);
@@ -410,7 +413,11 @@ window.addEventListener("storage", (ev) => {
   const external = parseSave(ev.newValue);
   if (external && (external.revision ?? 0) > (save.revision ?? 0)) {
     stored = external;
-    saveStale = true;
+    if (scene?.started) {
+      markSaveStale();
+    } else {
+      render();
+    }
   }
 });
 let preferences = parsePreferences(null);
@@ -1121,6 +1128,16 @@ function gateOpen(room: number) {
   return gateOpenForSave(save, room);
 }
 
+function markSaveStale() {
+  const wasStale = saveStale;
+  saveStale = true;
+  if (!wasStale && scene?.started) {
+    toast(t("toast.saveStale"));
+  } else if (!wasStale) {
+    render();
+  }
+}
+
 function persist(opts?: { force?: boolean; fromUnload?: boolean }) {
   if (scene?.started) {
     save.position = { ...scene.safe };
@@ -1131,8 +1148,12 @@ function persist(opts?: { force?: boolean; fromUnload?: boolean }) {
   try {
     const diskRaw = localStorage.getItem(KEY);
     if (!opts?.force) {
+      if (!scene?.started && diskRaw !== null) {
+        return;
+      }
       if ((opts?.fromUnload && saveStale) || !canWriteSaveRevision(save, diskRaw)) {
-        saveStale = true;
+        if (!opts?.fromUnload) markSaveStale();
+        else saveStale = true;
         return;
       }
     }
@@ -1227,7 +1248,12 @@ function chooseBoon(id: BoonId) {
     (s) => !prevSynergies.has(s.id),
   );
   if (scene) {
-    scene.spawnFloatText(`✧ ${def.name}`, scene.x, scene.y - 82, def.accent);
+    scene.spawnFloatText(
+      `✧ ${tBoonName(def.id, def.name)}`,
+      scene.x,
+      scene.y - 82,
+      def.accent,
+    );
     if (unlocked.length) {
       scene.spawnFloatText(
         t("float.synergyUnlock", {
@@ -1322,15 +1348,20 @@ function start(load: boolean) {
   moonDeerMirrorBannerUntil = -999;
   gradeBanner = null;
   pendingPrincessBoonSeed = null;
+  saveStale = false;
   save = load && stored ? structuredClone(stored) : fresh();
   if (!load) {
     boonOfferCount = 0;
+    if (titleTrainingSkipped !== null) {
+      save.trainingSkipped = titleTrainingSkipped;
+    }
     const difficulty =
       document.querySelector<HTMLSelectElement>("#difficulty")?.value;
     if (difficulty === "normal" || difficulty === "challenge")
       selectedDifficulty = difficulty;
     save.difficulty = selectedDifficulty;
   }
+  titleTrainingSkipped = null;
   mode = "play";
   scene.resetWorld();
   sfx.play("ui", 460);
@@ -1484,6 +1515,7 @@ function render() {
     stored,
     storageOK,
     saveCorrupted,
+    saveStale,
     selectedDifficulty,
     preferences,
     muted,
@@ -1584,13 +1616,17 @@ function render() {
           skillSlots: scene.started
             ? SKILL_IDS.map((id) => {
                 const d = SKILLS[id],
-                  actualCost = Math.round(d.cost * scene.skillCostScaleNow()),
-                  reason = skillBlockText(
-                    scene.skills.reason(id, scene.skillInput()),
-                    scene.skills.cooldowns[id],
-                  ),
+                  actualCost = displaySkillCost(d.cost, scene.skillCostScaleNow()),
+                  snaredSkill = scene.snared && (id === "branch" || id === "rise"),
+                  reason = snaredSkill
+                    ? t("skill.block.snared")
+                    : skillBlockText(
+                        scene.skills.reason(id, scene.skillInput()),
+                        scene.skills.cooldowns[id],
+                      ),
                   second = SECOND_STAGE[id],
                   again =
+                    !snaredSkill &&
                     !!second &&
                     scene.skills.reason(second, scene.skillInput()) === null;
                 return {
@@ -2075,8 +2111,12 @@ ui.addEventListener("click", (e) => {
     case "training":
       scene.training = !scene.training;
       scene.trainingHits.clear();
-      save.trainingSkipped = !scene.training;
-      persist();
+      if (scene.started) {
+        save.trainingSkipped = !scene.training;
+        persist();
+      } else {
+        titleTrainingSkipped = !scene.training;
+      }
       render();
       break;
     case "new":
@@ -2162,7 +2202,10 @@ ui.addEventListener("input", (e) => {
 });
 ui.addEventListener("change", (e) => {
   const target = e.target as HTMLSelectElement;
-  if (target.id === "difficulty" && !scene?.arena && !scene?.inEncounter) {
+  if (
+    target.id === "difficulty" &&
+    !(scene?.started && mode === "pause" && (scene.arena || scene.inEncounter))
+  ) {
     selectedDifficulty = target.value === "challenge" ? "challenge" : "normal";
     if (mode === "pause" && scene?.started) {
       save.difficulty = selectedDifficulty;
@@ -2648,6 +2691,11 @@ class Journey extends Phaser.Scene {
     this.guideCacheAt = -999;
   }
   resetTitleVisuals() {
+    this.lockedEncounter = undefined;
+    this.encounterMetrics = undefined;
+    this.activeRematch = undefined;
+    this.princess = null;
+    this.princessArt?.hide();
     this.moonDeerG?.clear().setVisible(false);
     this.moonDeerAir?.clear().setVisible(false);
     this.terrainG?.clear().setVisible(false);
@@ -2866,7 +2914,7 @@ class Journey extends Phaser.Scene {
       }
       const seed = pendingPrincessBoonSeed;
       pendingPrincessBoonSeed = null;
-      if (seed !== null) {
+      if (seed !== null && !save.pendingBoonSeeds?.includes(seed)) {
         save.pendingBoonSeeds = [...(save.pendingBoonSeeds ?? []), seed];
       }
       persist();
@@ -5323,6 +5371,9 @@ class Journey extends Phaser.Scene {
       }
       if (
         event.repeat ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
         mode !== "play" ||
         boonChoices ||
         princessChoice ||
@@ -6397,7 +6448,7 @@ class Journey extends Phaser.Scene {
         this.skills.request(second, input);
       else if (!this.skills.request(id, input))
         toast(
-          `${SKILLS[id].name} · ${skillBlockText(this.skills.reason(id, input), this.skills.cooldowns[id])}`,
+          `${tSkillName(id, SKILLS[id].name)} · ${skillBlockText(this.skills.reason(id, input), this.skills.cooldowns[id])}`,
         );
     }
     if (!locked && !stunned && !frozen && !deflected && this.pressed("PARRY")) {
@@ -10261,6 +10312,7 @@ class Journey extends Phaser.Scene {
         Math.abs(this.y - h.y) < (h.kind === "arrow-rain" ? 130 : 72)
       ) {
         const dir = this.x < h.x ? -1 : 1;
+        const prevHp = this.hp;
         const prevHurtAt = this.hurtAt;
         this.damage(
           false,
@@ -10277,10 +10329,9 @@ class Journey extends Phaser.Scene {
         );
         if (
           h.kind === "frost-pulse" &&
-          this.hurtAt !== prevHurtAt &&
-          !this.doll.state.active &&
-          now - this.dashAt >= 0.22 &&
-          now - this.blinkAt >= 0.12
+          this.hp < prevHp &&
+          this.hurtAt === now &&
+          this.hurtAt !== prevHurtAt
         ) {
           this.chilledUntil = Math.max(this.chilledUntil, now + 1.8);
           this.spawnFloatText(t("float.frostSlow"), this.x, this.y - 76, "#9eeeff");
@@ -10596,6 +10647,9 @@ class Journey extends Phaser.Scene {
         shouldTriggerPrincess()
       ) {
         const princessSeed = computeBoonSeed(allEncounters.indexOf(a) * 19 + 7);
+        if (!save.pendingBoonSeeds?.includes(princessSeed)) {
+          save.pendingBoonSeeds = [...(save.pendingBoonSeeds ?? []), princessSeed];
+        }
         persist();
         sfx.play("grade");
         this.princessTriggered.add(a.id);
@@ -11146,11 +11200,16 @@ class Journey extends Phaser.Scene {
       this.parryAt = -999;
       this.invulnUntil = this.clock + 1.5;
       toast(t("toast.stoneRespawn"));
-      if (lostPrincessBoonSeed !== null) {
+      if (
+        lostPrincessBoonSeed !== null &&
+        !save.pendingBoonSeeds?.includes(lostPrincessBoonSeed)
+      ) {
         save.pendingBoonSeeds = [
           ...(save.pendingBoonSeeds ?? []),
           lostPrincessBoonSeed,
         ];
+      }
+      if (lostPrincessBoonSeed !== null) {
         persist();
         offerBoon(0, { exactSeed: lostPrincessBoonSeed });
       }

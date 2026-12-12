@@ -34,6 +34,9 @@ export const UI_EN_US = {
   "settings.gpuSoft": "Reduced petals, mist, and dew while keeping full painted art",
   "settings.gpuDream": "Full garden depth & lighting · WebGPU tier requires browser support",
   "settings.storageNotice": "Browser storage is unavailable; your journey still plays normally.",
+  "settings.saveStaleNotice": "Another tab updated your save. Further progress in this tab will not overwrite it—reload to load the latest save.",
+  "toast.saveStale": "Save updated in another tab: saving is paused here to prevent overwrite. Reload to load the latest save.",
+  "skill.block.snared": "Void-Chained",
 
   // Pause & Journey Map
   "pause.tab.旅程": "Journey",
