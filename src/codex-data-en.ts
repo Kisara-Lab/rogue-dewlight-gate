@@ -568,7 +568,7 @@ export function buildCodexEntriesEn(
       id: `elite:${kind}`,
       category: "bosses",
       kind: "elite",
-      artKey: `elite:${kind}`,
+      artKey: kind,
       title: `Elite · ${name}`,
       subtitle: summary,
       tag: "Elite Variant",
@@ -600,7 +600,7 @@ export function buildCodexEntriesEn(
       id: `boss:${id}`,
       category: "bosses",
       kind: "boss",
-      artKey: `boss:${id}`,
+      artKey: id,
       title: name,
       subtitle: meta.titleSub,
       tag: cleared ? "Guardian · Cleared" : "Act Guardian",
@@ -631,7 +631,7 @@ export function buildCodexEntriesEn(
     id: "boss:elf-princess",
     category: "bosses",
     kind: "boss",
-    artKey: "boss:elf-princess",
+    artKey: "elf-princess",
     title: term("elven-sovereign", LOC),
     subtitle: "Hidden Sovereign · Dual-Cast Spellblade of Windchime Canopy",
     tag: princessCount > 0 ? "Hidden Boss · Recorded" : "Hidden Boss",
@@ -651,6 +651,14 @@ export function buildCodexEntriesEn(
       { label: "Encounters", value: `${princessCount}`, pct: Math.min(100, princessCount * 50), tone: "gold" },
     ],
     relatedIds: ["bgm:p1", "bgm:p2", "chronicle:morning-star-etiquette", "landmark:elven-sky-gate"],
+    action:
+      started && princessCount > 0
+        ? {
+            kind: "rematch",
+            target: "elf-princess",
+            label: "Challenge Princess Again",
+          }
+        : undefined,
     searchText: buildSearchText([
       term("elven-sovereign", LOC),
       "hidden boss",
@@ -667,7 +675,7 @@ export function buildCodexEntriesEn(
     id: "boss:morga",
     category: "bosses",
     kind: "boss",
-    artKey: "boss:morga",
+    artKey: "morga",
     title: term("boss-morga", LOC),
     subtitle: "Abyssal Outland B2 Boss · Chained Foundry Titan",
     tag: save.outlandSeal ? "Abyssal Boss · Sealed" : "Abyssal Boss",
@@ -702,7 +710,7 @@ export function buildCodexEntriesEn(
     id: "boss:west-assassin",
     category: "bosses",
     kind: "boss",
-    artKey: "boss:west-assassin",
+    artKey: "west-assassin",
     title: `??? · ${term("west-assassin", LOC)}`,
     subtitle: "Broken Sivi Post Road · Anonymous 20-Slash Sweeper",
     tag: westDefeated ? "Nameless Pact · Weathered" : "Mysterious Ambush",
@@ -745,12 +753,12 @@ export function buildCodexEntriesEn(
       id: `boon:${id}`,
       category: "boons",
       kind: "boon",
-      artKey: `boon:${id}`,
+      artKey: id,
       title: name,
       subtitle: `${tag} · ${summary}`,
       tag,
       accent: def.accent,
-      unlocked: owned || save.boons.length > 0,
+      unlocked: true,
       owned,
       summary,
       tactics:
@@ -778,12 +786,12 @@ export function buildCodexEntriesEn(
       id: `synergy:${id}`,
       category: "boons",
       kind: "synergy",
-      artKey: `synergy:${id}`,
+      artKey: id,
       title: `Synergy · ${name}`,
       subtitle: `${reqNames.join(" + ")}`,
       tag: "Resonance Synergy",
       accent: def.accent,
-      unlocked: owned || save.boons.length >= 2,
+      unlocked: true,
       owned,
       summary,
       tactics: `Hold both ${reqNames.join(" and ")} in the same run (Blacksmith Ulf's Dew-Spirit Boon Fuse increases synergy odds).`,
@@ -813,9 +821,9 @@ export function buildCodexEntriesEn(
   }> = [
     {
       id: "skill:combo",
-      artKey: "skill:combo",
+      artKey: "combo",
       title: "3-Hit Light & Heavy Blade Combo",
-      subtitle: "LMB / J · 3rd Hit Armor-Breaking Cleave",
+      subtitle: "LMB · 3rd Hit Armor-Breaking Cleave",
       tag: "Core Swordplay",
       accent: "#9ef5d8",
       summary: `Three-stage lantern-blade combo (${Object.keys(SWORD_ATTACKS).length} attacks). The third finisher deals heavy poise damage and breaks frontal shields.`,
@@ -829,9 +837,9 @@ export function buildCodexEntriesEn(
     },
     {
       id: "skill:air",
-      artKey: "skill:air",
+      artKey: "air",
       title: "Aerial Horizontal Slash",
-      subtitle: "Midair LMB / J · Hover-Cut & Pogo Follow-Up",
+      subtitle: "Midair LMB · Hover-Cut & Pogo Follow-Up",
       tag: "Aerial Swordplay",
       accent: "#88f0ff",
       summary: "Crisp horizontal slash usable midair to intercept Dew Moths, Chime Sylphs, and suspended resonance bells.",
@@ -877,13 +885,13 @@ export function buildCodexEntriesEn(
     },
     {
       id: "skill:bloom",
-      artKey: "skill:bloom",
+      artKey: "bloom",
       title: `R · ${tSkillName("bloom", SKILLS.bloom.name, LOC)}`,
-      subtitle: `Cost ${SKILLS.bloom.cost} Light Energy · 360° Dewlight Whirlwind`,
+      subtitle: `Midair Only · Cost ${SKILLS.bloom.cost} Light Energy · 3-Hit Bi-Directional Pull Vortex`,
       tag: "Blade Art",
       accent: "#ffae85",
-      summary: "Spins your lantern-blade in a full-circle blossom vortex hitting both flanks and clearing surrounding projectiles.",
-      tactics: "Ideal against Mirage Weaver decoys, tight vine arenas, or finishing a staggered boss.",
+      summary: `Spends ${SKILLS.bloom.cost} Light Energy in midair to unleash a 3-hit bi-directional blossom vortex (${SKILLS.bloom.hits[0].reach}px each side) that pulls enemies inward while slowing fall speed for the first 0.48s.`,
+      tactics: "Chains cleanly out of Rising Tendril (E) or a double jump to cluster hovering foes and break guards—does not clear projectiles (use RMB Parry instead).",
       lore: "A full ring of morning light that refuses to leave your back unguarded.",
       stats: [
         { label: "Light Cost", value: `${SKILLS.bloom.cost}`, pct: SKILLS.bloom.cost * 2, tone: "violet" },
@@ -989,16 +997,18 @@ export function buildCodexEntriesEn(
     const roomName = tRoomName(idx, LOC);
     const roomPrisms = prisms.filter((p) => p.room === idx);
     const litPrisms = roomPrisms.filter((p) => save.lenses.includes(p.id)).length;
+    const canWarp = started && (idx === 0 || gateOpenForSave(save, idx - 1));
     entries.push({
       id: `garden:${idx}`,
       category: "world",
       kind: "garden",
-      artKey: `garden:${idx}`,
-      title: `0${idx + 1} · ${roomName}${idx === 1 ? " · Optional" : ""}`,
+      artKey: `garden-${idx}`,
+      title: `0${idx + 1} · ${roomName}${idx === 1 && !roomName.includes("Optional") ? " · Optional" : ""}`,
       subtitle: meta.sub,
       tag: `Garden ${idx + 1}`,
       accent: "#8ee8d0",
-      unlocked: litPrisms > 0 || idx === 0,
+      unlocked: true,
+      owned: roomPrisms.length > 0 && litPrisms === roomPrisms.length,
       summary: meta.summary,
       tactics: `Dewlight Prisms lit here: ${litPrisms} / ${roomPrisms.length}. Follow prism beams to spot hidden beads and safe landings.`,
       lore: meta.lore,
@@ -1007,10 +1017,9 @@ export function buildCodexEntriesEn(
         { label: "Act", value: `Act ${rm.region + 1}`, pct: Math.min(100, (rm.region + 1) * 33), tone: "dew" },
       ],
       relatedIds: ["chronicle:six-gardens"],
-      action:
-        started && (litPrisms > 0 || idx === 0)
-          ? { kind: "warp", target: `room:${idx}`, label: `Warp to ${roomName}` }
-          : undefined,
+      action: canWarp
+        ? { kind: "warp", target: String(idx), label: `Warp to ${roomName}` }
+        : undefined,
       searchText: buildSearchText([roomName, meta.sub, meta.summary, meta.lore]),
     });
   });
@@ -1021,12 +1030,12 @@ export function buildCodexEntriesEn(
       id: "outland:b1",
       category: "world",
       kind: "garden",
-      artKey: "outland:b1",
+      artKey: "outland-b1",
       title: `B1 · ${term("abyssal-outpost", LOC)}`,
       subtitle: "Subterranean Rift Upper Tier · Iron Bastion",
       tag: "Abyssal Outland",
       accent: "#e94fa8",
-      unlocked: save.outlandGateUnlocked === true,
+      unlocked: save.outlandGateUnlocked === true || save.outlandSeal === true,
       summary:
         "Upper subterranean fortress carved beneath Shattered Mirror Bridge, garrisoned by Abyss-Iron Halberdiers, Rift Lantern Imps, and Light-Thief Arbalests.",
       tactics:
@@ -1043,12 +1052,12 @@ export function buildCodexEntriesEn(
       id: "outland:b2",
       category: "world",
       kind: "garden",
-      artKey: "outland:b2",
+      artKey: "outland-b2",
       title: `B2 · ${term("abyssal-foundry", LOC)}`,
       subtitle: "Subterranean Rift Core · Forge Lord Morga's Anvil",
       tag: "Abyssal Outland",
       accent: "#ff6848",
-      unlocked: save.outlandSeal === true || (save.bestiary["boss:morga"] ?? 0) > 0,
+      unlocked: save.outlandGateUnlocked === true || save.outlandSeal === true,
       summary:
         "Deep molten smelting chamber housing Foundry Flail Juggernauts and Forge Lord Morga himself.",
       tactics:
@@ -1072,12 +1081,15 @@ export function buildCodexEntriesEn(
       id: "landmark:elven-sky-gate",
       category: "world",
       kind: "garden",
-      artKey: "landmark:elven-sky-gate",
+      artKey: "elven-sky-gate",
       title: `Sky-Gate · ${term("elven-sky-gate", LOC)} & Astrolabe Lift`,
       subtitle: "Windchime Canopy Summit · Sealed Celestial Ascent",
       tag: "Celestial Landmark",
       accent: "#aef6e2",
-      unlocked: save.moonDeerMet === true || save.moonMirror === true,
+      unlocked: true,
+      owned:
+        (save.bestiary["boss:elf-princess"] ?? 0) > 0 &&
+        save.outlandSeal === true,
       summary:
         "Twin silver-marble guide pylons and a triple-ring Astrolabe Lift standing above Windchime Canopy, currently halted under the Celestial Seal Edict.",
       tactics:
@@ -1094,12 +1106,13 @@ export function buildCodexEntriesEn(
       id: "landmark:morning-mist-town",
       category: "world",
       kind: "garden",
-      artKey: "landmark:morning-mist-town",
+      artKey: "morning-mist-town",
       title: `Frontier · ${term("morning-mist-town", LOC)} & Four Sewer Exits`,
       subtitle: "Sivi Northern Post Town · Five Districts & Underground Network",
       tag: "Frontier Town",
       accent: "#f4a460",
       unlocked: save.town?.gateOpened === true,
+      owned: !!save.town?.discoveredSpots.includes("town-explorer-done"),
       summary:
         "Playable multi-story autumn town west of x=0 featuring four shops, rooftop canopy parkour, Archon Manor infiltration, and a four-exit drainage sewer.",
       tactics:
@@ -1116,12 +1129,16 @@ export function buildCodexEntriesEn(
       id: "landmark:sivi-star-signet",
       category: "world",
       kind: "garden",
-      artKey: "landmark:sivi-star-signet",
+      artKey: "sivi-star-signet",
       title: `Relic · ${term("relic-sivi-star-signet", LOC)} & Dual-Side Intel`,
       subtitle: "Renown Tiers · Four-Path Open Investigation",
       tag: "Town Relic",
       accent: "#ffe7a4",
-      unlocked: hasSiviStarSignet(save) || (save.town?.reputation ?? 0) !== 0,
+      unlocked:
+        hasSiviStarSignet(save) ||
+        (save.town?.reputation ?? 0) >= 10 ||
+        (save.town?.intelItems.length ?? 0) + (save.town?.soldIntel.length ?? 0) > 0,
+      owned: hasSiviStarSignet(save),
       summary:
         "Earned upon reaching Northern Star Laureate renown (≥25). Grants +1 Max HP, 25% off street shops, free honey ale, and waived ★1 fines.",
       tactics:
@@ -1138,7 +1155,7 @@ export function buildCodexEntriesEn(
       id: "landmark:sivi-vanguard-duel",
       category: "world",
       kind: "garden",
-      artKey: "landmark:sivi-vanguard-duel",
+      artKey: "sivi-vanguard-duel",
       title: "Bout · Windwatch Cliff Duel & Frontier Martial Law",
       subtitle: "Roland 1v1 Duel · ★1–★3 Wanted Escalation & Zero-Softlock",
       tag: "Town Combat",
@@ -1146,7 +1163,9 @@ export function buildCodexEntriesEn(
       unlocked:
         save.town?.rolandDuelWon === true ||
         save.town?.captainRepelled === true ||
-        (save.town?.wantedPeak ?? 0) > 0,
+        (save.town?.wantedPeak ?? 0) > 0 ||
+        (save.town?.intelStance !== undefined && save.town.intelStance !== "none"),
+      owned: save.town?.rolandDuelWon === true,
       summary:
         "Test your steel in an honorable 1v1 bout against Vanguard Greatsword Roland on Windwatch Cliff, or survive ★3 lockdown against Roland, Vena, and the Siege Ballista.",
       tactics:
@@ -1175,12 +1194,13 @@ export function buildCodexEntriesEn(
       id: `monument:${idx}`,
       category: "world",
       kind: "monument",
-      artKey: `monument:${idx}`,
+      artKey: `monument-${idx}`,
       title: `Waystone · ${title}`,
       subtitle: awake ? "Awakened · Checkpoint Active" : "Slumbering Waystone",
       tag: "Courtyard Waystone",
       accent: "#ffe7a4",
-      unlocked: awake,
+      unlocked: true,
+      owned: awake,
       summary: stoneNotesEn[idx] ?? "An ancient stone lantern marker left by the Old Gardener.",
       tactics: "Press F beside a Waystone to awaken its lantern, restore full HP, and set a safe respawn anchor.",
       lore: "Its carved runes warm at the touch of a lantern-blade.",
@@ -1201,7 +1221,7 @@ export function buildCodexEntriesEn(
       id: `bgm:${id}`,
       category: "music",
       kind: "bgm",
-      artKey: `bgm:${id}`,
+      artKey: id,
       title,
       subtitle: meta.cue,
       tag: playing ? "Playing Now" : `${meta.bpm} BPM`,

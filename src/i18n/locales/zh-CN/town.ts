@@ -70,6 +70,7 @@ export const TOWN_ZH_CN: LocaleDictionary = {
   "town.err.alreadyOwned": "你已经拥有该永久器物",
   "town.err.temperActive": "「精钢淬剑」效果已在身，进门挥剑消耗后再来补淬",
   "town.err.boonFuseActive": "「{{term:item-boon-fuse}}」已在囊中，触发下次祝福抉择后再购",
+  "town.err.allBoonsOwned": "已集齐全部 12 项{{term:dew-blessing}}，无需再购置{{term:item-boon-fuse}}。",
   "town.err.flaskMax": "{{term:item-ale-flask}}已达携带上限（2 壶）",
   "town.err.notEnoughCoins": "{{term:bead-coins}}不足（需要 {price} 枚，当前 {have} 枚）",
   "town.err.noLoot": "未知赃物",
@@ -185,6 +186,10 @@ export const TOWN_ZH_CN: LocaleDictionary = {
   "town.interact.archiveTitle": "执政官二楼密档室",
   "town.interact.archiveGain":
     "趁机翻检红木档案抽屉——同时抄录了{{term:intel-manor-tariff}}与{{term:intel-vanguard-route}}！",
+  "town.interact.archiveGainLedgerOnly":
+    "趁机翻检红木档案抽屉——抄录了{{term:intel-manor-tariff}}！",
+  "town.interact.archiveGainRouteOnly":
+    "趁机翻检红木档案抽屉——补抄了{{term:intel-vanguard-route}}！",
   "town.interact.archiveDone": "红木密档柜里的关税暗账与先遣密笺已被你收齐。",
   "town.interact.archiveBlocked":
     "书记官奥尔登正紧盯书案！可待他打盹、上楼敲响铜钟引开、隔窗用 T 藤蔓束缚，或凭万能匙/通行牌/醉酒暗号/强闯打开。",
@@ -192,7 +197,11 @@ export const TOWN_ZH_CN: LocaleDictionary = {
     "顺手牵羊摸走了「{{term:loot-royal-silverware}}」！可去暗渠黑市向灰鼠高价销赃。",
   "town.interact.silverDone": "银器陈列柜已经被搬空了。",
   "town.interact.vaultGain":
-    "开启沉重铜锁铁箱——在夹层摸到了{{term:intel-dragon-edict}}与王庭调度摘录！",
+    "开启沉重铜锁铁箱——在夹层摸到了{{term:intel-dragon-edict}}与{{term:intel-vanguard-route}}！",
+  "town.interact.vaultGainEdictOnly":
+    "开启沉重铜锁铁箱——在夹层摸到了{{term:intel-dragon-edict}}！",
+  "town.interact.vaultGainRouteOnly":
+    "开启沉重铜锁铁箱——在夹层补获了{{term:intel-vanguard-route}}！",
   "town.interact.vaultDone": "铁箱中的{{term:intel-dragon-edict}}已被你收好。",
   "town.interact.vaultBlocked":
     "铁箱挂着双环王庭暗锁，需万能匙、修钟通行牌、灌醉托比拿暗号、贵客声望(≥10)或强闯镇压守卫破锁。",
@@ -229,6 +238,8 @@ export const TOWN_ZH_CN: LocaleDictionary = {
     "执政官瓦伦丁授予「修钟通行牌」：府邸二楼与钟楼区域对你免疑敞开！",
   "town.toast.innRested": "在晨雾酒馆二楼暖屋小憩片刻，生命与{{term:light-energy}}全满。",
   "town.toast.duelStart": "望风崖切磋开始！与{{term:sivi}}重剑队长罗兰点到即止一决高下！",
+  "town.toast.duelWantedBlocked":
+    "镇上戒备未解（★通缉中）！先交涉赔款或甩开追兵消星，罗兰才愿同上望风崖切磋。",
   "town.toast.stanceHonestSignet":
     "已如实呈报星穹实情（声望 +6），东坡立起{{term:sivi}}勘探旗 · ✦ 获颁「{{term:relic-sivi-star-signet}}」！",
   "town.toast.stanceHonest":
@@ -260,8 +271,26 @@ export const TOWN_ZH_CN: LocaleDictionary = {
     "不敌{{term:sivi}}守军，被押出铁门并缴付保释金 {paid} {{term:bead-coins}}（保留全部旅途进度）。",
   "town.toast.bailoutFree":
     "不敌{{term:sivi}}守军，被押出铁门暂歇（凭借星徽免缴保释金 · 保留全部进度）。",
+  "town.toast.bailoutBroke":
+    "不敌{{term:sivi}}守军，被押出铁门暂歇（身无余{{term:bead-coins}} · 保留全部旅途进度）。",
+  "town.toast.cellarRescue":
+    "在昏暗处失去意识……镇上旅人将你搀回门廊暂歇（零损失 · 保留全部旅途进度）。",
   "town.toast.duelLost":
     "望风崖切磋惜败！罗兰收剑扶你起身（零损失，随时可再战）。",
+  "town.rumor.wanted3":
+    "镇上传言：先遣队长罗兰前阵子亲自破门封街，连宫廷法师维娜都出了手。",
+  "town.rumor.bell":
+    "镇上传言：望风钟楼那口百年大铜钟日前忽然自鸣，执政官府邸正打听是谁登顶试音。",
+  "town.rumor.sewer":
+    "镇上传言：夜里总有人影从巷口铁井与东坡排洪暗口进出，灰鼠黑市的木栈台热闹得很。",
+  "town.rumor.outland":
+    "镇上传言：山门深处传来极渊锻火熄灭的余震，老铁匠乌尔夫整夜守着炉台打听门内动静。",
+  "town.rumor.mirror":
+    "镇上传言：望风崖王室马车与酒馆二楼南窗近来常掠过一缕银蓝月影，车夫以为是星穹回光。",
+  "town.rumor.vanguard":
+    "镇上传言：晨雾酒馆角落那三位西维先遣骑士只是前哨，大部队仪仗还在西维大公路上慢行。",
+  "town.rumor.kitchen":
+    "镇上传言：酒馆后厨活板门直通排水暗渠，东坡矮灌木后头其实还藏着一处无人把守的排洪暗口。",
   "town.toast.purchased": "已购置「{name}」",
   "town.toast.bountyAccepted": "已揭榜接取「{title}」",
   "town.toast.bountyClaimedSignet":

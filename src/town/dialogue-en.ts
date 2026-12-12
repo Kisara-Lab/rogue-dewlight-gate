@@ -1,6 +1,6 @@
 import type { DialogueChoice, DialogueNode } from "../dialogue.ts";
 import type { Save } from "../state.ts";
-import type { TownDialogueBundle } from "./dialogue.ts";
+import { pickTownRumorEntry, type TownDialogueBundle } from "./dialogue.ts";
 import { getFenceableLoot, townCoins } from "./economy.ts";
 import type { MoonScrySpotId } from "./level.ts";
 import { hasSiviStarSignet, townReputationTier } from "./reputation.ts";
@@ -329,14 +329,18 @@ export function buildTownNpcDialogueEn(
       const peakWanted = save.town?.wantedPeak ?? 0;
       const stance = save.town?.intelStance ?? "none";
       const choices: DialogueChoice[] = [
-        {
-          id: "action:start-duel",
-          label: wonDuel
-            ? "Rematch at Windwatch Cliff (12 Bead Coins stake)"
-            : "Accept Duel at Windwatch Cliff (+12 Bead Coins, +8 Renown)",
-          hint: "Honorable bout—first yield ends it",
-          nextId: "done",
-        },
+        ...(wantedLevel === 0
+          ? [
+              {
+                id: "action:start-duel",
+                label: wonDuel
+                  ? "Rematch at Windwatch Cliff (12 Bead Coins stake)"
+                  : "Accept Duel at Windwatch Cliff (+12 Bead Coins, +8 Renown)",
+                hint: "Honorable bout—first yield ends it",
+                nextId: "done",
+              },
+            ]
+          : []),
         ...(stance === "none"
           ? [
               {
@@ -364,15 +368,18 @@ export function buildTownNpcDialogueEn(
             speaker: "Vanguard Greatsword Roland",
             title: "Morning Mist Tavern Corner",
             mood: repelled || wonDuel || clearedCount > 0 ? "smug" : "neutral",
-            text: repelled
-              ? "That bladework of yours... rare indeed. You drove me back in the street once; next time we cross steel, let's settle it honorably on Windwatch Cliff!"
-              : wonDuel
-                ? "Fair defeat on Windwatch Cliff! Anytime you want to sharpen your edge, my greatsword is ready."
-                : peakWanted >= 2
-                  ? "Heard you tangled with the watch outside. Keep the peace—though if your sword-arm itches for a real bout, Windwatch Cliff is open."
-                  : clearedCount > 0
-                    ? "You actually felled a Guardian behind the gate? Hard to believe. Our royal orders sent us ahead of the main column just to gauge what sleeps behind Mount Rafael."
-                    : "Keep your voice low. The main royal host still marches along the Sivi Highroad; the Crown sent us three lightly armed to Morning Mist Town to scout a path toward the Celestial Realm.",
+            text:
+              wantedLevel > 0
+                ? "The alarm bells are ringing across town—now is no time for an honorable spar. Settle your bounty first, then seek me out."
+                : repelled
+                  ? "That bladework of yours... rare indeed. You drove me back in the street once; next time we cross steel, let's settle it honorably on Windwatch Cliff!"
+                  : wonDuel
+                    ? "Fair defeat on Windwatch Cliff! Anytime you want to sharpen your edge, my greatsword is ready."
+                    : peakWanted >= 2
+                      ? "Heard you tangled with the watch outside. Keep the peace—though if your sword-arm itches for a real bout, Windwatch Cliff is open."
+                      : clearedCount > 0
+                        ? "You actually felled a Guardian behind the gate? Hard to believe. Our royal orders sent us ahead of the main column just to gauge what sleeps behind Mount Rafael."
+                        : "Keep your voice low. The main royal host still marches along the Sivi Highroad; the Crown sent us three lightly armed to Morning Mist Town to scout a path toward the Celestial Realm.",
             choices,
           },
           {
@@ -901,36 +908,5 @@ export function buildMoonMirrorScryDialogueEn(
 }
 
 export function pickTownRumorEn(save: Save): string {
-  const town = save.town;
-  const candidates: string[] = [];
-  if ((town?.wantedPeak ?? 0) >= 3) {
-    candidates.push(
-      "Town Rumor: Captain Roland himself burst out of the tavern during the lockdown, and even Court Mage Vena cast spells in the street.",
-    );
-  }
-  if (town?.bellRung) {
-    candidates.push(
-      "Town Rumor: The century-old bronze bell in the clocktower rang out on its own; Archon Manor is asking who climbed up to test it.",
-    );
-  }
-  if (town?.manholeOpened || town?.sewerGrateOpened) {
-    candidates.push(
-      "Town Rumor: Shadows have been slipping through the street manhole and east floodgate at night—Grayrat's sewer dock is booming.",
-    );
-  }
-  if (save.outlandSeal) {
-    candidates.push(
-      "Town Rumor: Tremors stopped beneath Mount Rafael as an abyssal forge fell silent; Blacksmith Ulf stayed up all night asking for news.",
-    );
-  }
-  if (save.moonMirror) {
-    candidates.push(
-      "Town Rumor: A silver-blue crescent glint has been seen near the Windwatch carriage and tavern upper window—the coachman swears it's Celestial light.",
-    );
-  }
-  candidates.push(
-    "Town Rumor: The three Sivi Vanguard knights in the tavern are only outriders; the main royal column still marches down the Sivi Highroad.",
-    "Town Rumor: The tavern kitchen trapdoor drops into the drainage sewer, and an unguarded floodgate hides behind the east-slope shrubs.",
-  );
-  return candidates.find((line) => !save.logs.includes(line)) ?? candidates[0];
+  return pickTownRumorEntry(save, "en-US").text;
 }

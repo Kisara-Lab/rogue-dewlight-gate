@@ -85,6 +85,7 @@ test("月之王女塞蕾娜「月镜映照」剧本包含三连发开盒、零�
     (() => {
       const s = fresh();
       s.outlandGateUnlocked = true;
+      s.outlandVisited = true;
       s.beads = Array.from({ length: 50 }, (_, i) => `b-${i}`);
       s.bestGrades = { a: "B", b: "B" };
       return s;

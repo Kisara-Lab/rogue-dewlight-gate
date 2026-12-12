@@ -20,6 +20,8 @@ export const CODEX_EN_US: LocaleDictionary = {
   "codex.ui.tagUnrecorded": " · Unrecorded",
   "codex.ui.emptyTitle": "No Matching Entries",
   "codex.ui.emptyDesc": "Try searching 'Sivi', 'Gardener', 'Parry', 'Synergy', or turn off 'Unlocked Only'.",
+  "codex.ui.emptyDetailTitle": "No Entry Selected",
+  "codex.ui.emptyDetailDesc": "Adjust your search query or filters to inspect an archive entry in detail.",
   "codex.ui.tally": "Recorded Encounters / Defeats:",
   "codex.ui.blockSynopsis": "SYNOPSIS",
   "codex.ui.blockOverview": "MECHANICAL OVERVIEW",

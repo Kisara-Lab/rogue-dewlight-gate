@@ -93,7 +93,9 @@ export function tryDashBreakWindow(
     (plane === "exterior" && Math.abs(heroX - -3640) <= 58) ||
     (plane === "manor" && Math.abs(heroX - -3710) <= 58)
   ) {
-    ensureTownState(save).windowBroken = true;
+    const town = ensureTownState(save);
+    town.manorWindowBroken = true;
+    town.windowBroken = true;
     state.glassBreakAt = now;
     state.glassBreakX = -3665;
     state.glassBreakY = TOWN_SECOND_Y - 36;
@@ -109,7 +111,9 @@ export function tryDashBreakWindow(
     (plane === "exterior" && Math.abs(heroX - -2590) <= 58) ||
     (plane === "tavern" && Math.abs(heroX - -2625) <= 58)
   ) {
-    ensureTownState(save).windowBroken = true;
+    const town = ensureTownState(save);
+    town.tavernWindowBroken = true;
+    town.windowBroken = true;
     state.glassBreakAt = now;
     state.glassBreakX = -2590;
     state.glassBreakY = TOWN_SECOND_Y - 36;
@@ -159,7 +163,10 @@ export function stepTownStealth(
       state.clerkState === "alert" &&
       Math.abs(heroX - -3930) < 340;
     const notoriousFrontDoor =
-      notorious && heroY <= TOWN_SECOND_Y + 230 && heroX >= -4420;
+      notorious &&
+      !isClerkPacifiedForStealth(state) &&
+      heroY <= TOWN_SECOND_Y + 230 &&
+      heroX >= -4420;
 
     if (inSecondFloorExposed || notoriousFrontDoor) {
       const rate = notoriousFrontDoor ? 34 : 24;
@@ -223,6 +230,9 @@ export function stepClocktowerScry(
     return null;
   }
 
+  if (state.scrySpotId !== null && state.scrySpotId !== spot.id) {
+    state.scryProgress = 0;
+  }
   state.scrySpotId = spot.id;
   state.scryBeamActive = true;
   state.scryTargetX = spot.targetX;

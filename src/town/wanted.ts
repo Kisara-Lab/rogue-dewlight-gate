@@ -14,6 +14,7 @@ import {
   type TownPlane,
 } from "./level.ts";
 import { grantSiviStarSignetIfEligible, hasSiviStarSignet } from "./reputation.ts";
+import { getDynamicNpcOverride } from "./vanguard-schedule.ts";
 
 export type TownWantedLevel = 0 | 1 | 2 | 3;
 
@@ -59,6 +60,8 @@ export interface TownCombatant {
   lastBoundBrokenAt: number;
   anchorX: number;
   anchorY: number;
+  perchMinX?: number;
+  perchMaxX?: number;
 }
 
 export type TownProjectileKind = "arrow" | "bolt" | "ballista-bolt" | "shockwave";
@@ -194,7 +197,13 @@ function makeUnit(
   facing: 1 | -1,
   hp: number,
   now: number,
-  opts?: { lockHp?: boolean; isCaptain?: boolean; isDuel?: boolean },
+  opts?: {
+    lockHp?: boolean;
+    isCaptain?: boolean;
+    isDuel?: boolean;
+    perchMinX?: number;
+    perchMaxX?: number;
+  },
 ): TownCombatant {
   return {
     id,
@@ -233,6 +242,8 @@ function makeUnit(
     lastBoundBrokenAt: -999,
     anchorX: x,
     anchorY: y,
+    perchMinX: opts?.perchMinX,
+    perchMaxX: opts?.perchMaxX,
   };
 }
 
@@ -315,6 +326,7 @@ export function setWantedLevel(
           facing,
           6,
           now,
+          { perchMinX: p.x + 20, perchMaxX: p.x + p.w - 20 },
         ),
       );
     });
@@ -365,12 +377,17 @@ export function registerStreetAggression(
 ): TownCombatEvent[] {
   if (plane !== "exterior" || state.duelActive) return [];
   if (heroX >= -60) return [];
-  const nearFolk = TOWN_NPC_PLACEMENTS.some(
-    (n) =>
-      n.plane === "exterior" &&
-      Math.abs(heroX - n.x) < 280 &&
-      Math.abs(heroY - n.y) < 170,
-  );
+  const nearFolk = TOWN_NPC_PLACEMENTS.some((n) => {
+    const ov = getDynamicNpcOverride(n.id, save);
+    const nPlane = ov?.plane ?? n.plane;
+    const nx = ov?.x ?? n.x;
+    const ny = ov?.y ?? n.y;
+    return (
+      nPlane === "exterior" &&
+      Math.abs(heroX - nx) < 280 &&
+      Math.abs(heroY - ny) < 170
+    );
+  });
   const nearActive = state.units.some(
     (u) => u.hp > 0 && Math.abs(heroX - u.x) < 340,
   );
@@ -437,7 +454,8 @@ export function startLookoutDuel(
   state: TownWantedState,
   now: number,
   save: Save,
-): { x: number; y: number; facing: 1 | -1 } {
+): { x: number; y: number; facing: 1 | -1 } | null {
+  if (state.level > 0) return null;
   setWantedLevel(state, 0, -4740, now, save);
   state.duelActive = true;
   state.duelStake = 12;
@@ -642,12 +660,13 @@ export function applyHeroStrikeToTown(
     }
 
     hits++;
-    // Shieldbearer frontal block vs light slashes when not staggered/bound
+    // Shieldbearer frontal block vs light slashes when not staggered/bound/guard-broken
     if (
       u.role === "sivi-guard" &&
       !armorBreak &&
       u.phase !== "stagger" &&
       now >= u.boundUntil &&
+      now >= u.guardBrokenUntil &&
       facing !== u.facing
     ) {
       u.vx = facing * 65;
@@ -826,7 +845,13 @@ export function stepTownCombat(
     if (u.hp <= 0 || u.phase === "defeated") continue;
     u.vx *= Math.exp(-dt * 9);
     u.x = clampTownX(u.x + u.vx * dt, state.duelActive);
-    if (u.role === "sivi-guard" || u.role === "sivi-captain") {
+    if (u.role === "sivi-archer") {
+      if (u.perchMinX !== undefined && u.perchMaxX !== undefined) {
+        u.x = Math.max(u.perchMinX, Math.min(u.perchMaxX, u.x));
+      } else {
+        u.y = townGroundYAt(u.x);
+      }
+    } else if (u.role === "sivi-guard" || u.role === "sivi-captain") {
       u.y = townGroundYAt(u.x);
     } else if (u.role === "sivi-mage") {
       u.y = townGroundYAt(u.x) - 12;
@@ -1178,14 +1203,15 @@ export function stepTownCombat(
         if (Math.abs(p.x - u.x) < 28 && Math.abs(p.y - (u.y - 34)) < 40) {
           u.flashUntil = now + 0.16;
           hitX = u.x;
-          if (u.lockHp && u.hp - p.damage <= 1) {
+          const dmg = Math.max(2, p.damage);
+          if (u.lockHp && u.hp - dmg <= 1) {
             u.hp = 1;
             if (resolveCaptainLockWin(state, u, now, save, events)) {
               state.projectiles.splice(i, 1);
               return events;
             }
           } else {
-            u.hp = Math.max(0, u.hp - Math.max(2, p.damage));
+            u.hp = Math.max(0, u.hp - dmg);
             if (u.hp === 0) {
               u.phase = "defeated";
               state.defeatedNonCaptains += 1;
@@ -1235,6 +1261,7 @@ export function resolveTownDefeat(
   save: Save,
 ): {
   kind: "duel-loss" | "bailout";
+  reason: "duel" | "rescue" | "paid" | "signet-waived" | "no-coins";
   x: number;
   y: number;
   plane: TownPlane;
@@ -1244,6 +1271,7 @@ export function resolveTownDefeat(
     setWantedLevel(state, 0, -4860, 0, save);
     return {
       kind: "duel-loss",
+      reason: "duel",
       x: -4860,
       y: TOWN_STREET_Y,
       plane: "exterior",
@@ -1254,6 +1282,7 @@ export function resolveTownDefeat(
     setWantedLevel(state, 0, -140, 0, save);
     return {
       kind: "bailout",
+      reason: "rescue",
       x: -140,
       y: 1104,
       plane: "exterior",
@@ -1263,12 +1292,15 @@ export function resolveTownDefeat(
   const prevLevel = state.level;
   const town = ensureTownState(save);
   town.bailoutCount += 1;
-  const targetBail = hasSiviStarSignet(save) ? 0 : 3 * prevLevel;
+  const signetWaived = hasSiviStarSignet(save);
+  const targetBail = signetWaived ? 0 : 3 * prevLevel;
   const bailPaid = Math.min(townCoins(save), targetBail);
   if (bailPaid > 0) spendBeadCoins(save, bailPaid);
   setWantedLevel(state, 0, -140, 0, save);
   return {
     kind: "bailout",
+    reason:
+      bailPaid > 0 ? "paid" : signetWaived ? "signet-waived" : "no-coins",
     x: -140,
     y: 1104,
     plane: "exterior",

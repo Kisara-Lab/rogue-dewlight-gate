@@ -78,6 +78,8 @@ export const RUNTIME_EN_US: LocaleDictionary = {
   "float.dewDrop": "+1 ♥ DEW HEART",
   "float.light20": "+20 LIGHT",
   "float.light25": "+25 LIGHT",
+  "float.lightGain": "+{amount} LIGHT",
+  "float.lightFull": "LIGHT FULL",
   "float.ballistaParry": "✦ BOLT PARRIED!",
   "float.townParry": "PARRY STAGGER!",
   "float.ballistaBreak": "✦ BALLISTA WRECKED!",
@@ -224,6 +226,16 @@ export const RUNTIME_EN_US: LocaleDictionary = {
   "stone.story.0": "Remember: even a tiny drop of dew can hold up the entire morning.",
   "stone.story.1": "Light bends where glass shatters, and the journey carries on.",
   "stone.story.2": "Growth need not always climb upward—it can reach sideways toward another.",
+  "log.stone": "{name}: {story}",
+  "log.moonDeer":
+    "Sky-Gate Summit · {{term:moon-princess-serena}}: Upon first landing on the Astrolabe Lift, Serena's lunar-stag projection bound you with a crescent ring. After venting about Elenoa, she invited you to the Celestial Citadel someday, tossed down a sealed {{term:relic-moon-mirror}}, and vanished when she sensed her sister drawing near.",
+  "log.princessDefeated":
+    "{{term:elven-sovereign}}: Her dual-cast resonance shattered before your dewlight blade-dance. Sheathing her patrol rapier, she murmured: \"Bound by compact and carrying no Noble Regalia, in swordplay and twin chants tonight is yours—seek my true edge atop the Cloud Citadel someday.\"",
+  "log.tavernInnStash":
+    "Upper Inn Cipher Scrap: Vanguard Captain Roland wrote, \"Main royal column still delays along the eastern highroad; engage no lantern-bearer behind the Gate lightly.\"",
+  "log.notePrism": "{room} · {{term:dew-prism}}: {body}",
+  "log.guardianAwake":
+    "{name}: The Act Guardian has awakened. Read its crown's telegraphs and strike in recovery openings; {{term:parry}} halts charges and {{term:vine-bind}} tears open defenses.",
   "confirm.newJourney": "Starting a new journey will overwrite your saved progress. Continue?",
   "confirm.resetRun": "Restart and clear all saved journey progress?",
   "toast.webgpuDenied":

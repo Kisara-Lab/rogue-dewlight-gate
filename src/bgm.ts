@@ -551,7 +551,7 @@ export class BgmPlayer {
       }
       if (this.isAudible() && this.unlocked && this.active.audio.paused) {
         this.active.audio.volume = this.computeEffectiveVolume();
-        this.safePlay(this.active.audio, true);
+        this.safePlay(this.active.audio);
       }
       return;
     }

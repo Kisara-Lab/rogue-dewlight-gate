@@ -20,6 +20,13 @@ export function analyzePlayerDeedsEn(save: Partial<Save>): PlayerDeedInsight {
 
   const metElenora = (bestiary["boss:elf-princess"] ?? 0) > 0;
   const sealedMorga = save.outlandSeal === true;
+  const enteredOutland =
+    save.outlandVisited === true ||
+    (bestiary["elite:abyss-halberdier"] ?? 0) > 0 ||
+    (bestiary["elite:abyss-imp"] ?? 0) > 0 ||
+    (bestiary["elite:abyss-arbalest"] ?? 0) > 0 ||
+    (bestiary["elite:abyss-brute"] ?? 0) > 0 ||
+    (bestiary["elite:abyss-forgemaster"] ?? 0) > 0;
 
   let featId: PlayerDeedInsight["featId"];
   let featMood: DialogueMood;
@@ -40,7 +47,7 @@ export function analyzePlayerDeedsEn(save: Partial<Save>): PlayerDeedInsight {
     featMood = "tsundere";
     featText =
       "...Huh? That obnoxious Abyssal hammering rattling beneath Shattered Mirror Bridge just stopped—don't tell me a soggy little lantern-bearer like you was the one who shut down Forge Lord Morga?!";
-  } else if (save.outlandGateUnlocked === true) {
+  } else if (enteredOutland) {
     featId = "outland-fled";
     featMood = "mocking";
     featText =

@@ -302,8 +302,88 @@ const LEGACY_LOG_MAP: Record<string, string> = {
   "你穿过 GATE，来到晨露尚未散去的庭院。": "log.start",
   "晨星王女 · 艾蕾诺亚：你敛剑致礼退避，王女冷哼离去，高庭恢复宁静。":
     "log.princessApologize",
+  "晨星王女 · 艾蕾诺亚：双槽共鸣在晨露剑舞前崩散，王女收起巡庭细剑轻叹：「未借宝具、亦未逾界约之限，单以剑与双咏而论，今夜是你胜了——他日若登云巅王城，再见我真正之锋。」":
+    "log.princessDefeated",
   "碎镜长桥暗蚀裂隙：击败维尔与鸦影后，桥心撕开了一道通往魔王先遣外域的隐蔽裂隙门。":
     "log.outlandGate",
+  "垂星界关 · 月之鹿：首次登临星盘昇空仪时遭月之王女塞蕾娜的灵鹿投影以月环硬控。她抱怨过艾蕾诺亚后邀你他日登上精灵王庭，并掷下一片暂封的「月之镜」，随即因察觉姐姐靠近慌张退散。":
+    "log.moonDeer",
+  "酒馆二楼客栈暗号残页：先遣队长罗兰写着『主车队尚滞于大公路东段，若见门后持灯者勿轻易交锋』。":
+    "log.tavernInnStash",
+  "风的手记：跳起借蒲苇上升风登高；花信风延长顺风跳跃。按住 S / ↓ 收身下降；Tab 查看可选的风之邀约。":
+    "wind.guideToast",
+  "晨露庭院：踏着微光与露珠，重返最初的门廊。": "toast.region0",
+  "玻璃阶地：左键攻击，Shift 冲刺；留意敌人的金红色预警。": "toast.region1",
+  "藤冠高台：用T 键束缚影子，也能固定带叶片的平台。": "toast.region2",
+  "A / D 移动，空格跳跃，F 接住微光。沿右侧三个矮台前进，门廊里没有敌人，也没有深坑。":
+    "note.room0Intro",
+  "拉法瑞尔山前残笺：铁门立于西维王国拉法瑞尔山前，六重庭园隐于山后；传闻王都已遣勇者一行启程奔赴此山，意图借云上精灵国唯一通往海外龙之国的古门再寻龙蛋……他们此刻仍在来路上。":
+    "note.rafaerel",
+  "沿溪向前，四点微光会唤醒露冠守卫。它曾守护晨露碑，如今被困在荆棘梦中。用左键敲碎荆壳，Shift 避开冲锋，T 键能让它短暂停下。":
+    "note.room0Boss",
+  "浅溪让光有了方向。带刻痕的镜面可用 F 旋转；让明亮指针与浅金刻痕重合，灯环就会亮起。":
+    "note.room1",
+  "玻璃阶地出现了苔影。左键挥击，Shift 冲刺，右键招架，T 键束缚。暖红色圆环是攻击预警，光能会自动恢复。":
+    "note.room2",
+  "温室的露水镜需要安静的落脚处。站在它旁边，按T 键固定带叶片的玻璃平台，再按 F 引光。":
+    "note.room3",
+  "风铃里住着飞行的影子。守卫灯环可以在影子被T 键束缚时接通；也可以用左键将它送回苔藓里。":
+    "note.room4",
+  "最后一座花庭记得你学过的每件事：转动镜面、固定叶台、让守卫安静下来。每次成功的引光都会保存。":
+    "note.room5",
+  "极渊外域 · 渊铁前哨：碎镜长桥的暗蚀裂隙正直通此处。向东穿越钢架防线，沿「渊铁深井」垂直下潜至地下二层铸心殿。":
+    "note.outlandB1",
+  "渊铁深井：井底即地下二层极渊铸心殿。顺悬链平台逐阶下潜或直接跃入深井——先遣元帅莫尔加正在西侧铸心祭坛等候。":
+    "note.outlandShaft",
+  "极渊铸心殿：已抵达地下二层。向西突破窃光铸司防线与镇殿 Boss 莫尔加；击败他后左侧上升裂隙电梯将解锁直通出口。":
+    "note.outlandB2",
+  "镇上传言：先遣队长罗兰前阵子亲自破门封街，连宫廷法师维娜都出了手。":
+    "town.rumor.wanted3",
+  "镇上传言：望风钟楼那口百年大铜钟日前忽然自鸣，执政官府邸正打听是谁登顶试音。":
+    "town.rumor.bell",
+  "镇上传言：夜里总有人影从巷口铁井与东坡排洪暗口进出，灰鼠黑市的木栈台热闹得很。":
+    "town.rumor.sewer",
+  "镇上传言：山门深处传来极渊锻火熄灭的余震，老铁匠乌尔夫整夜守着炉台打听门内动静。":
+    "town.rumor.outland",
+  "镇上传言：望风崖王室马车与酒馆二楼南窗近来常掠过一缕银蓝月影，车夫以为是星穹回光。":
+    "town.rumor.mirror",
+  "镇上传言：晨雾酒馆角落那三位西维先遣骑士只是前哨，大部队仪仗还在西维大公路上慢行。":
+    "town.rumor.vanguard",
+  "镇上传言：酒馆后厨活板门直通排水暗渠，东坡矮灌木后头其实还藏着一处无人把守的排洪暗口。":
+    "town.rumor.kitchen",
+  "Town Rumor: Captain Roland himself burst out of the tavern during the lockdown, and even Court Mage Vena cast spells in the street.":
+    "town.rumor.wanted3",
+  "Town Rumor: The century-old bronze bell in the clocktower rang out on its own; Archon Manor is asking who climbed up to test it.":
+    "town.rumor.bell",
+  "Town Rumor: Shadows have been slipping through the street manhole and east floodgate at night—Grayrat's sewer dock is booming.":
+    "town.rumor.sewer",
+  "Town Rumor: Tremors stopped beneath Mount Rafael as an abyssal forge fell silent; Blacksmith Ulf stayed up all night asking for news.":
+    "town.rumor.outland",
+  "Town Rumor: A silver-blue crescent glint has been seen near the Windwatch carriage and tavern upper window—the coachman swears it's Celestial light.":
+    "town.rumor.mirror",
+  "Town Rumor: The three Sivi Vanguard knights in the tavern are only outriders; the main royal column still marches down the Sivi Highroad.":
+    "town.rumor.vanguard",
+  "Town Rumor: The tavern kitchen trapdoor drops into the drainage sewer, and an unguarded floodgate hides behind the east-slope shrubs.":
+    "town.rumor.kitchen",
+};
+
+const LEGACY_STONE_INDEX: Record<string, number> = {
+  "晨露碑：愿你记得，微小的露珠也能托住整个清晨。": 0,
+  "折光碑：光会在破碎的地方转弯，而旅程仍会继续。": 1,
+  "蔓生碑：生长并不总要向上，也可以是朝彼此伸出枝条。": 2,
+};
+
+const LEGACY_PRISM_BODY_KEYS: Record<string, string> = {
+  "露珠会把清晨完整地交给愿意停下来的人。": "note.prism0",
+  "破碎的玻璃，也能为远方留下一个方向。": "note.prism1",
+  "藤蔓向彼此伸展，孤独的高处也就有了归途。": "note.prism2",
+};
+
+const LEGACY_ZH_BOSS_IDS: Record<string, string> = {
+  "露冠守卫": "dew-crown",
+  "双影守卫": "twin",
+  "折镜守卫": "mirror",
+  "终幕花庭守卫": "final",
 };
 
 /** Render either a structured i18n log entry or a legacy Chinese log string in the target locale. */
@@ -340,6 +420,39 @@ export function formatLogEntry(raw: string, loc: Locale = getLocale()): string {
             loc,
           );
         }
+        if (key === "log.stone" && params && typeof params.index === "number") {
+          const idx = Math.trunc(params.index);
+          return t(
+            key,
+            {
+              name: t(`stone.${idx}`, undefined, loc),
+              story: t(`stone.story.${idx}`, undefined, loc),
+            },
+            loc,
+          );
+        }
+        if (
+          key === "log.notePrism" &&
+          params &&
+          typeof params.room === "number" &&
+          typeof params.bodyKey === "string"
+        ) {
+          return t(
+            key,
+            {
+              room: tRoomName(params.room, loc),
+              body: t(String(params.bodyKey), undefined, loc),
+            },
+            loc,
+          );
+        }
+        if (
+          key === "log.guardianAwake" &&
+          params &&
+          typeof params.bossId === "string"
+        ) {
+          return t(key, { name: tBossName(String(params.bossId), loc) }, loc);
+        }
         return t(key, params, loc);
       }
     } catch {
@@ -348,5 +461,45 @@ export function formatLogEntry(raw: string, loc: Locale = getLocale()): string {
   }
   const mappedKey = LEGACY_LOG_MAP[raw];
   if (mappedKey) return t(mappedKey, undefined, loc);
+  if (raw in LEGACY_STONE_INDEX) {
+    const idx = LEGACY_STONE_INDEX[raw];
+    return t(
+      "log.stone",
+      {
+        name: t(`stone.${idx}`, undefined, loc),
+        story: t(`stone.story.${idx}`, undefined, loc),
+      },
+      loc,
+    );
+  }
+  const prismMatch = /^(.+?) · ([^：]+)：(.+)$/.exec(raw);
+  if (prismMatch && prismMatch[3] in LEGACY_PRISM_BODY_KEYS) {
+    const roomNameZh = prismMatch[1];
+    const roomIdx = ROOM_TERM_IDS.findIndex((gid) => {
+      const zh = term(gid, "zh-CN");
+      return roomNameZh === zh || roomNameZh.startsWith(zh);
+    });
+    if (roomIdx >= 0) {
+      return t(
+        "log.notePrism",
+        {
+          room: tRoomName(roomIdx, loc),
+          body: t(LEGACY_PRISM_BODY_KEYS[prismMatch[3]], undefined, loc),
+        },
+        loc,
+      );
+    }
+  }
+  const awakeMatch =
+    /^(.+?)：守关者从沉睡中醒来。读懂冠冕的预警，在破绽时反击。招架能打断冲锋，藤蔓能撕开防御。$/.exec(
+      raw,
+    );
+  if (awakeMatch && awakeMatch[1] in LEGACY_ZH_BOSS_IDS) {
+    return t(
+      "log.guardianAwake",
+      { name: tBossName(LEGACY_ZH_BOSS_IDS[awakeMatch[1]], loc) },
+      loc,
+    );
+  }
   return raw;
 }
