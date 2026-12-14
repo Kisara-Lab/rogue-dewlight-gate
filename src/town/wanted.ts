@@ -24,6 +24,18 @@ export type TownCombatantRole =
   | "sivi-captain"
   | "sivi-mage";
 
+const TOWN_ROLE_LABEL_KEY: Record<TownCombatantRole, string> = {
+  "sivi-guard": "town.wanted.unitGuard",
+  "sivi-archer": "town.wanted.unitArcher",
+  "sivi-captain": "town.wanted.unitCaptain",
+  "sivi-mage": "town.wanted.unitMage",
+};
+
+export function townUnitLabel(u: Pick<TownCombatant, "role" | "label">): string {
+  const key = TOWN_ROLE_LABEL_KEY[u.role];
+  return key ? t(key) : u.label;
+}
+
 export interface TownCombatant {
   id: string;
   role: TownCombatantRole;
@@ -544,7 +556,7 @@ export function parryTownUnit(
     }
     u.phaseAt = now;
     u.vx = -u.facing * (u.isCaptain ? 110 : 180);
-    return { staggered: true, label: u.label, x: u.x, y: u.y };
+    return { staggered: true, label: townUnitLabel(u), x: u.x, y: u.y };
   }
   return null;
 }
@@ -556,7 +568,15 @@ export function bindTownCombatant(
   facing: 1 | -1,
   plane: TownPlane,
   now: number,
-): { label: string; x: number; y: number } | null {
+  extraDamage = 0,
+  save?: Save,
+): {
+  label: string;
+  x: number;
+  y: number;
+  extraDealt: number;
+  events: TownCombatEvent[];
+} | null {
   let best: TownCombatant | null = null;
   let bestDist = Infinity;
   for (const u of state.units) {
@@ -582,7 +602,44 @@ export function bindTownCombatant(
   }
   best.phaseAt = now;
   best.vx = 0;
-  return { label: best.label, x: best.x, y: best.y - 36 };
+  const events: TownCombatEvent[] = [];
+  let extraDealt = 0;
+  if (extraDamage > 0) {
+    best.flashUntil = now + 0.16;
+    if (best.lockHp && best.hp - extraDamage <= 1) {
+      extraDealt = Math.max(0, best.hp - 1);
+      best.hp = 1;
+      if (save && resolveCaptainLockWin(state, best, now, save, events)) {
+        return {
+          label: townUnitLabel(best),
+          x: best.x,
+          y: best.y - 36,
+          extraDealt,
+          events,
+        };
+      }
+    } else {
+      const beforeHp = best.hp;
+      best.hp = Math.max(0, best.hp - extraDamage);
+      extraDealt = beforeHp - best.hp;
+      if (best.hp === 0) {
+        best.phase = "defeated";
+        best.defeatedAt = now;
+        best.deathDir = facing;
+        state.defeatedNonCaptains += 1;
+        events.push({ type: "sfx", sfx: "heavyHit" });
+      } else {
+        events.push({ type: "sfx", sfx: "hit" });
+      }
+    }
+  }
+  return {
+    label: townUnitLabel(best),
+    x: best.x,
+    y: best.y - 36,
+    extraDealt,
+    events,
+  };
 }
 
 export function applyHeroStrikeToTown(
@@ -595,13 +652,14 @@ export function applyHeroStrikeToTown(
   save: Save,
   armorBreak = false,
   claim?: (targetId: string) => boolean,
-): { hits: number; damageHits: number; events: TownCombatEvent[] } {
+): { hits: number; damageHits: number; boundHits: number; events: TownCombatEvent[] } {
   const events: TownCombatEvent[] = [];
   if (plane !== "exterior" && !state.duelActive) {
-    return { hits: 0, damageHits: 0, events };
+    return { hits: 0, damageHits: 0, boundHits: 0, events };
   }
   let hits = 0;
   let damageHits = 0;
+  let boundHits = 0;
 
   // Allow direct melee/skill attacks to shatter the ★3 Watchtower Ballista
   if (
@@ -683,6 +741,9 @@ export function applyHeroStrikeToTown(
     }
 
     damageHits++;
+    if (now < u.boundUntil) {
+      boundHits++;
+    }
     u.flashUntil = now + 0.16;
     const canBreakPoise =
       armorBreak ||
@@ -693,7 +754,7 @@ export function applyHeroStrikeToTown(
     if (u.lockHp && u.hp - damage <= 1) {
       u.hp = 1;
       if (resolveCaptainLockWin(state, u, now, save, events)) {
-        return { hits, damageHits, events };
+        return { hits, damageHits, boundHits, events };
       }
     }
 
@@ -746,7 +807,7 @@ export function applyHeroStrikeToTown(
     }
   }
 
-  return { hits, damageHits, events };
+  return { hits, damageHits, boundHits, events };
 }
 
 export function reflectTownProjectile(
@@ -1214,6 +1275,8 @@ export function stepTownCombat(
             u.hp = Math.max(0, u.hp - dmg);
             if (u.hp === 0) {
               u.phase = "defeated";
+              u.defeatedAt = now;
+              u.deathDir = p.vx >= 0 ? 1 : -1;
               state.defeatedNonCaptains += 1;
             }
           }

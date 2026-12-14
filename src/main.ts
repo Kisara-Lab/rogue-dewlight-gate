@@ -46,6 +46,8 @@ import {
   tBossName,
   tEliteName,
   tRoomName,
+  tPrismName,
+  tScryLabel,
   tShopItem,
   tSkillName,
   tSynergyName,
@@ -323,6 +325,7 @@ import {
   grantTownIntel,
   hasTownItem,
   isBountyReady,
+  isTownDyeActive,
   purchaseTownItem,
   sellTownIntel,
   TOWN_BOUNTIES,
@@ -930,8 +933,10 @@ function buildCurrentTownPanel(): import("./game/hud.ts").TownPanelView | null {
         const alreadyFull =
           (item.id === "forge-temper" && !!save.town?.pendingTemper) ||
           (item.id === "boon-fuse" &&
-            (!!save.town?.boonFuse || save.boons.length >= BOON_IDS.length)) ||
-          (item.id === "ale-flask" && (save.town?.portableAleFlask ?? 0) >= 2);
+            (!!save.town?.boonFuse ||
+              BOON_IDS.length - save.boons.length <= 3)) ||
+          (item.id === "ale-flask" && (save.town?.portableAleFlask ?? 0) >= 2) ||
+          isTownDyeActive(save, item.id);
         return {
           ...item,
           name: locItem.name,
@@ -1172,6 +1177,7 @@ function sound(freq = 520) {
   sfx.play("tone", freq);
 }
 let pendingBoonFuse = false;
+let activeBoonSeed: number | null = null;
 function computeBoonSeed(seedOffset = 0): number {
   return (
     save.clearedBosses.length * 31 +
@@ -1187,6 +1193,7 @@ function offerBoon(
   pendingBoonFuse = false;
   const resolvedSeed =
     opts?.exactSeed !== undefined ? opts.exactSeed : computeBoonSeed(seedOffset);
+  activeBoonSeed = resolvedSeed;
   const choices = pickBoonChoices(save.boons, resolvedSeed, 3);
   if (save.town?.boonFuse && choices.length > 0) {
     const owned = new Set(save.boons);
@@ -1210,8 +1217,14 @@ function offerBoon(
     }
     pendingBoonFuse = false;
     if (save.pendingBoonSeeds?.length) {
-      save.pendingBoonSeeds.shift();
+      const idx =
+        activeBoonSeed !== null
+          ? save.pendingBoonSeeds.indexOf(activeBoonSeed)
+          : -1;
+      if (idx >= 0) save.pendingBoonSeeds.splice(idx, 1);
+      else save.pendingBoonSeeds.shift();
     }
+    activeBoonSeed = null;
     persist();
     if (scene) {
       scene.hp = scene.maxHp;
@@ -1237,7 +1250,15 @@ function chooseBoon(id: BoonId) {
     save.town.boonFuse = false;
   }
   pendingBoonFuse = false;
-  if (save.pendingBoonSeeds?.length) save.pendingBoonSeeds.shift();
+  if (save.pendingBoonSeeds?.length) {
+    const idx =
+      activeBoonSeed !== null
+        ? save.pendingBoonSeeds.indexOf(activeBoonSeed)
+        : -1;
+    if (idx >= 0) save.pendingBoonSeeds.splice(idx, 1);
+    else save.pendingBoonSeeds.shift();
+  }
+  activeBoonSeed = null;
   boonChoices = null;
   scene?.clearInput();
   if (id === "dew-vitality" && scene) {
@@ -1293,8 +1314,10 @@ function chooseBoon(id: BoonId) {
     summary: def.summary,
   });
   if (!save.logs.includes(logEntry)) save.logs.push(logEntry);
-  if (gradeBanner) {
+  if (gradeBanner && gradeBanner.until > performance.now()) {
     gradeBanner.until = Math.max(gradeBanner.until, performance.now() + 2600);
+  } else {
+    gradeBanner = null;
   }
   persist();
   syncBgm(0);
@@ -1340,6 +1363,7 @@ function resume() {
 }
 function start(load: boolean) {
   boonChoices = null;
+  activeBoonSeed = null;
   princessChoice = null;
   townDialog = null;
   townPanel = null;
@@ -1387,10 +1411,11 @@ function codexDataSource() {
   return scene?.started ? save : (stored ?? save);
 }
 function currentCodexEntries() {
-  return buildCodexEntries(codexDataSource(), {
+  const src = codexDataSource();
+  return buildCodexEntries(src, {
     started: scene?.started ?? false,
     previewTrack: codexPreviewTrack,
-    maxAirJumps: scene?.stats.maxAirJumps ?? 1,
+    maxAirJumps: computeBoonStats(src.boons).maxAirJumps,
   });
 }
 function refreshCodexBody() {
@@ -1404,6 +1429,13 @@ function refreshCodexBody() {
   const detail = shell.querySelector(".codex-detail");
   const meta = shell.querySelector(".codex-list-meta");
   const wasNavFocused = !!nav?.contains(document.activeElement);
+  const focusedBgm = detail?.contains(document.activeElement)
+    ? (document.activeElement as HTMLElement | null)?.closest<HTMLElement>(
+        "[data-codex-bgm]",
+      )?.dataset.codexBgm
+    : undefined;
+  const detailScroll = detail?.scrollTop ?? 0;
+  const prevSelected = codexSelectedId;
   const toggleBtn = shell.querySelector<HTMLElement>(
     '[data-codex-toggle="unlocked"]',
   );
@@ -1416,7 +1448,14 @@ function refreshCodexBody() {
   }
   if (detail) {
     detail.innerHTML = body.detailHtml;
-    detail.scrollTop = 0;
+    detail.scrollTop = prevSelected === codexSelectedId ? detailScroll : 0;
+    if (focusedBgm) {
+      detail
+        .querySelector<HTMLButtonElement>(
+          `button[data-codex-bgm="${focusedBgm}"]`,
+        )
+        ?.focus({ preventScroll: true });
+    }
   }
   if (meta) meta.textContent = body.countText;
   if (toggleBtn) {
@@ -1511,7 +1550,7 @@ function render() {
   const { panel, markup } = buildHudMarkup({
     mode,
     tab,
-    save,
+    save: scene?.started ? save : (stored ?? save),
     stored,
     storageOK,
     saveCorrupted,
@@ -1727,6 +1766,7 @@ function render() {
       ".encounter-hud",
       ".room-banner",
       ".grade-banner",
+      ".save-stale-banner",
       ".progress-rail",
       ".location",
       ".keys",
@@ -1758,6 +1798,17 @@ function render() {
     const el = ui.querySelector<HTMLElement>(sel);
     if (el) el.inert = modalBlocking;
   }
+}
+function restoreTownPanelFocus(preferredSelector?: string) {
+  if (!townPanel) return;
+  const nextBtn =
+    (preferredSelector
+      ? ui.querySelector<HTMLButtonElement>(preferredSelector)
+      : null) ??
+    ui.querySelector<HTMLButtonElement>(
+      ".town-modal-card .town-action-btn:not([disabled]), .town-modal-card .town-close-btn",
+    );
+  nextBtn?.focus();
 }
 ui.addEventListener("click", (e) => {
   const el = (e.target as HTMLElement).closest<HTMLElement>(
@@ -1797,14 +1848,7 @@ ui.addEventListener("click", (e) => {
     const boughtId = el.dataset.townBuy;
     const restoreShopFocus = () => {
       if (!townPanel || townPanel.kind !== "shop") return;
-      const nextBtn =
-        ui.querySelector<HTMLButtonElement>(
-          `[data-town-buy="${boughtId}"]:not([disabled])`,
-        ) ??
-        ui.querySelector<HTMLButtonElement>(
-          ".town-modal .town-action-btn:not([disabled]), .town-modal .town-close-btn",
-        );
-      nextBtn?.focus();
+      restoreTownPanelFocus(`[data-town-buy="${boughtId}"]:not([disabled])`);
     };
     const res = purchaseTownItem(save, boughtId);
     if (res.ok && res.item) {
@@ -1874,21 +1918,24 @@ ui.addEventListener("click", (e) => {
     return;
   }
   if (el.dataset.bountyAccept) {
-    if (acceptBounty(save, el.dataset.bountyAccept)) {
+    const bountyId = el.dataset.bountyAccept;
+    if (acceptBounty(save, bountyId)) {
       sfx.play("ui", 560);
-      const b = TOWN_BOUNTIES.find((x) => x.id === el.dataset.bountyAccept);
+      const b = TOWN_BOUNTIES.find((x) => x.id === bountyId);
       toast(
         t("town.toast.bountyAccepted", {
-          title: b ? tTownBounty(b).title : el.dataset.bountyAccept,
+          title: b ? tTownBounty(b).title : bountyId,
         }),
       );
       persist();
     }
     render();
+    restoreTownPanelFocus(`[data-bounty-claim="${bountyId}"]`);
     return;
   }
   if (el.dataset.bountyClaim) {
-    const res = claimBounty(save, el.dataset.bountyClaim);
+    const bountyId = el.dataset.bountyClaim;
+    const res = claimBounty(save, bountyId);
     if (res.ok && res.bounty) {
       const locB = tTownBounty(res.bounty);
       sfx.play("boon");
@@ -1911,10 +1958,12 @@ ui.addEventListener("click", (e) => {
       toast(res.reason ?? t("town.err.bountyNotReady"));
     }
     render();
+    restoreTownPanelFocus(`[data-bounty-accept]`);
     return;
   }
   if (el.dataset.townFence) {
-    const res = fenceStolenLoot(save, el.dataset.townFence);
+    const lootId = el.dataset.townFence;
+    const res = fenceStolenLoot(save, lootId);
     if (res.ok && res.loot) {
       const locLoot = tTownLoot(res.loot);
       sfx.play("bead");
@@ -1930,11 +1979,13 @@ ui.addEventListener("click", (e) => {
       toast(res.reason ?? t("town.err.missingLoot"));
     }
     render();
+    restoreTownPanelFocus(`[data-town-fence]:not([disabled])`);
     return;
   }
   if (el.dataset.townSell && townPanel?.kind === "intel") {
+    const intelId = el.dataset.townSell;
     const buyer = townPanel.buyer ?? "blackmarket";
-    const res = sellTownIntel(save, el.dataset.townSell, buyer);
+    const res = sellTownIntel(save, intelId, buyer);
     if (res.ok && res.intel) {
       const locIntel = tTownIntel(res.intel);
       sfx.play("bead");
@@ -1958,6 +2009,7 @@ ui.addEventListener("click", (e) => {
       persist();
     }
     render();
+    restoreTownPanelFocus(`[data-town-sell]:not([disabled])`);
     return;
   }
   if (el.dataset.dialogSkip) {
@@ -2062,9 +2114,12 @@ ui.addEventListener("click", (e) => {
       return;
     }
     if (el.dataset.rematch === "elf-princess") {
+      if ((save.bestiary["boss:elf-princess"] ?? 0) <= 0) return;
       scene.rematchPrincess();
     } else {
-      scene.rematchBoss(el.dataset.rematch as BossId);
+      const bId = el.dataset.rematch as BossId;
+      if (!save.clearedBosses.includes(bId)) return;
+      scene.rematchBoss(bId);
     }
     if (mode === "codex") closeCodex(true);
     else resume();
@@ -2099,6 +2154,7 @@ ui.addEventListener("click", (e) => {
   if (el.dataset.tab) {
     tab = el.dataset.tab;
     render();
+    ui.querySelector<HTMLButtonElement>(`button[data-tab="${tab}"]`)?.focus();
     return;
   }
   switch (el.dataset.action) {
@@ -2147,6 +2203,7 @@ ui.addEventListener("click", (e) => {
       break;
     case "title":
       boonChoices = null;
+      activeBoonSeed = null;
       princessChoice = null;
       townDialog = null;
       townPanel = null;
@@ -2155,10 +2212,19 @@ ui.addEventListener("click", (e) => {
       moonDeerMirrorBannerUntil = -999;
       gradeBanner = null;
       pendingPrincessBoonSeed = null;
-      if (scene?.started) scene.statusPreview = undefined;
-      if (scene.started) persist();
-      scene.started = false;
-      selectedDifficulty = stored?.difficulty ?? selectedDifficulty;
+      {
+        const wasStarted = scene.started;
+        if (wasStarted) {
+          scene.statusPreview = undefined;
+          persist();
+        }
+        scene.started = false;
+        if (wasStarted) {
+          selectedDifficulty = stored?.difficulty ?? selectedDifficulty;
+        }
+      }
+      scene.training = true;
+      titleTrainingSkipped = null;
       scene.region = 0;
       scene.clearFloats();
       scene.resetTitleVisuals();
@@ -2259,6 +2325,7 @@ document.addEventListener("keydown", (e) => {
       return;
     }
     if (
+      plainDigit &&
       activeNode?.choices?.length &&
       isLineFullyRevealed(moonDeerDialog) &&
       (e.code === "Digit1" || e.code === "Digit2")
@@ -2311,6 +2378,7 @@ document.addEventListener("keydown", (e) => {
       return;
     }
     if (
+      plainDigit &&
       activeNode?.choices?.length &&
       isLineFullyRevealed(townDialog.state) &&
       (e.code === "Digit1" || e.code === "Digit2" || e.code === "Digit3")
@@ -2571,6 +2639,12 @@ class Journey extends Phaser.Scene {
     const list = (save.visitedRooms ??= [0]);
     if (!list.includes(roomIndex)) list.push(roomIndex);
   }
+  private collectBead(id: string) {
+    const beforeTier = Math.floor(save.beads.length / 20);
+    if (!collect(save, id)) return false;
+    this.checkBeadResonance(beforeTier);
+    return true;
+  }
   private checkBeadResonance(beforeTier: number) {
     if (Math.floor(save.beads.length / 20) <= beforeTier) return false;
     this.energy = 100;
@@ -2707,6 +2781,7 @@ class Journey extends Phaser.Scene {
     closeTownModals();
     this.activeRematch = undefined;
     this.lockedEncounter = undefined;
+    this.encounterMetrics = undefined;
     this.clearTransientCombat();
     this.purgeMirageClones();
     this.town?.clearTransientCombat(save, this.clock);
@@ -2726,6 +2801,9 @@ class Journey extends Phaser.Scene {
     // Out-of-combat fast travel acts as a full rest, matching monument recovery.
     this.hp = this.maxHp;
     this.energy = 100;
+    this.dashAt = -999;
+    this.attackAt = -999;
+    this.bindAt = -999;
     this.applyOutlandBounds(true);
     this.clearInput();
     this.effects.reset();
@@ -2743,6 +2821,7 @@ class Journey extends Phaser.Scene {
     const bounds = encounterBounds(a);
     this.activeRematch = undefined;
     this.lockedEncounter = undefined;
+    this.encounterMetrics = undefined;
     this.clearTransientCombat();
     this.purgeMirageClones();
     this.town?.clearTransientCombat(save, this.clock);
@@ -2750,6 +2829,7 @@ class Journey extends Phaser.Scene {
     this.encountered.delete(a.id);
     this.secondWave.delete(a.id);
     this.encounterCleared.delete(a.id);
+    this.princessTriggered.delete(a.id);
     for (const e of this.enemies) {
       if (e.arena !== a.id) continue;
       reviveCreature(e, this.clock);
@@ -2801,8 +2881,10 @@ class Journey extends Phaser.Scene {
       ) ??
       encounters[encounters.length - 1];
     const bounds = encounterBounds(a);
+    gradeBanner = null;
     this.activeRematch = undefined;
     this.lockedEncounter = undefined;
+    this.encounterMetrics = undefined;
     this.clearTransientCombat();
     this.purgeMirageClones();
     this.town?.clearTransientCombat(save, this.clock);
@@ -2938,6 +3020,8 @@ class Journey extends Phaser.Scene {
     const profile = BOSSES[bossId];
     if (!profile) return;
     closeTownModals();
+    gradeBanner = null;
+    this.encounterMetrics = undefined;
     this.activeRematch = bossId;
     this.lockedEncounter = undefined;
     this.clearTransientCombat();
@@ -3127,7 +3211,11 @@ class Journey extends Phaser.Scene {
       energy: this.energy / this.skillCostScaleNow(),
       grounded: this.onGround,
       facing: held || this.facing,
-      blocked: this.doll.state.active,
+      blocked:
+        this.doll.state.active ||
+        this.stunned ||
+        this.frozen ||
+        this.clock < this.deflectedUntil,
     };
   }
   finishBoss(b: DewGuardian, bySword = false) {
@@ -3147,13 +3235,18 @@ class Journey extends Phaser.Scene {
       return;
     }
     save.clearedBosses.push(b.bossId);
-    collect(save, `boss-${b.bossId}`);
+    this.collectBead(`boss-${b.bossId}`);
     const profile = BOSSES[b.bossId];
-    save.logs.push(
-      bySword
-        ? `${profile.name}：剑锋击碎了守关的壳，庭院重新听见了晨光。`
-        : `${profile.name}：冠冕认出了你的灯，战斗庭院安静下来。`,
+    const encodedClear = encodeLog(
+      bySword ? "log.guardianClearedSword" : "log.guardianClearedLight",
+      { bossId: b.bossId },
     );
+    const legacyClear = bySword
+      ? `${profile.name}：剑锋击碎了守关的壳，庭院重新听见了晨光。`
+      : `${profile.name}：冠冕认出了你的灯，战斗庭院安静下来。`;
+    if (!save.logs.includes(encodedClear) && !save.logs.includes(legacyClear)) {
+      save.logs.push(encodedClear);
+    }
     save.checkpointAt = { x: profile.right + 80, y: profile.y };
     this.hp = this.maxHp;
     this.energy = 100;
@@ -3174,6 +3267,7 @@ class Journey extends Phaser.Scene {
     const pendingSeed =
       b.bossId === "final" ? null : computeBoonSeed(b.bossId.length * 13);
     if (pendingSeed !== null) {
+      gradeBanner = null;
       save.pendingBoonSeeds = [...(save.pendingBoonSeeds ?? []), pendingSeed];
     }
     persist();
@@ -3392,8 +3486,7 @@ class Journey extends Phaser.Scene {
         sfx.play("shieldBreak");
         if (
           this.stats.reflectBonusDamage > 0 &&
-          b.hp > 0 &&
-          !(b.shield && b.shield > 0)
+          b.hp > 0
         ) {
           b.hp = Math.max(0, b.hp - this.stats.reflectBonusDamage);
           b.lastDamage += this.stats.reflectBonusDamage;
@@ -3448,6 +3541,7 @@ class Journey extends Phaser.Scene {
       this.freezeStruggleCount = 0;
       this.chilledUntil = -999;
       this.skills.cancel();
+      this.skills.clearBuffer();
       this.dashAt = -999;
       this.vx = 0;
       this.effects.burst(this.x, this.y - 28, now, "hit", reduced);
@@ -3654,11 +3748,12 @@ class Journey extends Phaser.Scene {
     }
     const freshKill = now - this.lastKillAt >= stats.streakDuration;
     this.killStreak = freshKill ? 1 : this.killStreak + 1;
+    const myStreak = this.killStreak;
     this.lastKillAt = now;
     if (this.encounterMetrics) {
       this.encounterMetrics.maxStreak = Math.max(
         this.encounterMetrics.maxStreak,
-        this.killStreak,
+        myStreak,
       );
     }
     if (freshKill) this.streakToasted = 0;
@@ -3669,7 +3764,7 @@ class Journey extends Phaser.Scene {
     const elite = !e.mirageOf && e.elite ? ELITES[e.elite] : undefined;
     if (elite) {
       this.energy = Math.min(100, this.energy + elite.dropEnergy);
-      if (elite.dropBead && collect(save, `elite-${e.id}`)) persist();
+      if (elite.dropBead && this.collectBead(`elite-${e.id}`)) persist();
       if (e.elite === "warden")
         for (const other of this.enemies)
           if (other.wardedBy === e.id) {
@@ -3738,7 +3833,7 @@ class Journey extends Phaser.Scene {
           e.hitDirection ?? 1,
         ),
       );
-    } else if (this.killStreak % 4 === 0) {
+    } else if (myStreak % 4 === 0) {
       this.drops.push(
         createDrop("sun-orb", e.x, e.y - 20, e.floor, now, e.hitDirection ?? 1),
       );
@@ -3746,7 +3841,7 @@ class Journey extends Phaser.Scene {
     if (
       stats.sporeExplosionRadius > 0 &&
       !e.mirageOf &&
-      (!stats.synergyPetalStorm || this.killStreak >= 4 || e.hp <= 0)
+      (!stats.synergyPetalStorm || myStreak >= 4 || e.hp <= 0)
     ) {
       this.skillArt.wave(e.x, e.y - 24, now, 0.85, false);
       this.damageEnemiesInRadius(
@@ -3761,7 +3856,7 @@ class Journey extends Phaser.Scene {
     }
     if (
       stats.healOnEliteOrStreak &&
-      (elite || this.killStreak % 5 === 0) &&
+      (elite || myStreak % 5 === 0) &&
       this.hp < this.maxHp
     ) {
       this.hp = Math.min(this.maxHp, this.hp + 1);
@@ -3772,10 +3867,10 @@ class Journey extends Phaser.Scene {
       // Ambient foes feed the fight, never the collection list.
       this.energy = Math.min(100, this.energy + 6);
       if (e.ambient) e.respawnAt = now + 40;
-    } else if (collect(save, e.id)) persist();
-    if (this.killStreak >= 3 && this.killStreak > this.streakToasted) {
-      this.streakToasted = this.killStreak;
-      toast(t("toast.killStreak", { count: this.killStreak }));
+    } else if (this.collectBead(e.id)) persist();
+    if (myStreak >= 3 && myStreak > this.streakToasted) {
+      this.streakToasted = myStreak;
+      toast(t("toast.killStreak", { count: myStreak }));
     }
   }
 
@@ -3854,15 +3949,44 @@ class Journey extends Phaser.Scene {
       Math.abs(this.morga.y - y) <= 135 &&
       hitMorgaBoss(this.morga, 2, now)
     ) {
-      this.effects.burst(
-        this.morga.x,
-        this.morga.y - 72,
-        now,
-        "hit",
-        reduced,
-        Math.sign(this.morga.x - x) || this.facing,
+      if (hitMorgaBoss(this.morga, 2, now)) {
+        this.effects.burst(
+          this.morga.x,
+          this.morga.y - 72,
+          now,
+          "hit",
+          reduced,
+          Math.sign(this.morga.x - x) || this.facing,
+        );
+        if (this.morga.hp <= 0) this.onMorgaDefeated(this.morga, now);
+      }
+    }
+    if (
+      isInTown(this.x) &&
+      this.town &&
+      (this.town.hasActiveCombat() || this.town.plane === "sewer")
+    ) {
+      const townPulse = this.town.applyHeroAttackHit(
+        {
+          left: x - radius,
+          right: x + radius,
+          top: y - 130,
+          bottom: y + 40,
+        },
+        2,
+        this.facing >= 0 ? 1 : -1,
+        save,
+        true,
       );
-      if (this.morga.hp <= 0) this.onMorgaDefeated(this.morga, now);
+      if (townPulse.hits > 0) {
+        this.applyTownCombatEvents(townPulse.events);
+        if (townPulse.cellarEvents.length > 0) {
+          this.applyTownCellarEvents(townPulse.cellarEvents);
+        }
+        if (townPulse.assistEvents.length > 0) {
+          this.applyTownAssistEvents(townPulse.assistEvents);
+        }
+      }
     }
   }
 
@@ -3923,6 +4047,7 @@ class Journey extends Phaser.Scene {
     };
     for (const b of this.bosses) {
       if (b.hp <= 0) continue;
+      const wasBossBound = b.phase === "bound";
       if (
         inRange(b.x, b.y, true) &&
         (attack || !["sleep", "intro", "defeated"].includes(b.phase)) &&
@@ -3969,7 +4094,7 @@ class Journey extends Phaser.Scene {
               b.nextCombo = undefined;
             }
           }
-          if (b.phase === "bound" && stats.bindHitEnergy > 0) {
+          if (wasBossBound && stats.bindHitEnergy > 0) {
             this.energy = Math.min(100, this.energy + stats.bindHitEnergy);
           }
         }
@@ -4349,16 +4474,23 @@ class Journey extends Phaser.Scene {
           top: this.y - hit.height - 32,
           bottom: this.y + 32,
         }
-      : {
-          left: hit.bothSides
-            ? this.x - hit.reach - 28
-            : this.x + (hit.facing > 0 ? -24 : -hit.reach - 28),
-          right: hit.bothSides
-            ? this.x + hit.reach + 28
-            : this.x + (hit.facing > 0 ? hit.reach + 28 : 24),
-          top: this.y - hit.height - 32,
-          bottom: this.y + 32,
-        };
+      : pogo
+        ? {
+            left: this.x - hit.reach - 18,
+            right: this.x + hit.reach + 18,
+            top: this.y - 36,
+            bottom: this.y + hit.height + 16,
+          }
+        : {
+            left: hit.bothSides
+              ? this.x - hit.reach - 28
+              : this.x + (hit.facing > 0 ? -24 : -hit.reach - 28),
+            right: hit.bothSides
+              ? this.x + hit.reach + 28
+              : this.x + (hit.facing > 0 ? hit.reach + 28 : 24),
+            top: this.y - hit.height - 32,
+            bottom: this.y + 32,
+          };
     if (
       isInTown(this.x) &&
       this.town?.tryStrikeBell(
@@ -4375,7 +4507,27 @@ class Journey extends Phaser.Scene {
       toast(t("town.toast.bellSwing"));
       persist();
     }
+    const heavyForManhole =
+      !attack ||
+      hit.skill === "slash3" ||
+      hit.skill === "pogo" ||
+      hit.skill === "rise2";
+    const nearManhole =
+      isInTown(this.x) &&
+      this.town?.plane === "exterior" &&
+      !save.town?.manholeOpened &&
+      Math.hypot(this.x - -3350, this.y - TOWN_STREET_Y) <= 105 &&
+      (hit.bothSides || (-3350 - this.x) * hit.facing >= -28);
     if (
+      nearManhole &&
+      !heavyForManhole &&
+      !hasTownItem(save, "manhole-crowbar")
+    ) {
+      if (this.skills.claim(hit, "manhole-need-heavy")) {
+        sfx.play("shieldBreak");
+        toast(t("town.toast.manholeNeedHeavy"));
+      }
+    } else if (
       isInTown(this.x) &&
       this.town?.trySmashManhole(
         this.x,
@@ -4407,7 +4559,7 @@ class Journey extends Phaser.Scene {
     const townStrike = isInTown(this.x)
       ? this.town?.applyHeroAttackHit(
           prismHitBox,
-          townBaseDmg + shardBonus,
+          townBaseDmg + shardBonus + aerialBonus,
           hit.facing >= 0 ? 1 : -1,
           save,
           townArmorBreak,
@@ -4417,6 +4569,12 @@ class Journey extends Phaser.Scene {
     if (townStrike && townStrike.hits > 0) {
       landed += townStrike.hits;
       if (shardBonus > 0 && townStrike.damageHits > 0) shardApplied = true;
+      if (townStrike.boundHits > 0 && stats.bindHitEnergy > 0) {
+        this.energy = Math.min(100, this.energy + stats.bindHitEnergy);
+      }
+      if (townStrike.damageHits > 0 && stats.synergySkyDancer && !this.onGround) {
+        this.dashAt = -999;
+      }
       spark(this.x + hit.facing * 42, this.y - 30);
       this.applyTownCombatEvents(townStrike.events);
     }
@@ -4561,7 +4719,10 @@ class Journey extends Phaser.Scene {
     if (!landed) return;
     // Everything a hit feels like hangs off real contact, never the timeline.
     this.skills.confirm(hit.instance);
-    if (isSkill(hit.skill) && stats.skillHitCooldownRefund > 0) {
+    if (
+      (isSkill(hit.skill) || hit.skill === "branch2" || hit.skill === "rise2") &&
+      stats.skillHitCooldownRefund > 0
+    ) {
       for (const id of SKILL_IDS) {
         this.skills.cooldowns[id] = Math.max(
           0,
@@ -4831,9 +4992,15 @@ class Journey extends Phaser.Scene {
     save.outlandSeal = true;
     this.hp = this.maxHp;
     this.energy = 100;
-    const logLine =
+    const legacyMorgaLog =
       "极渊铸主 · 莫尔加：铸心铁链断裂，魔王先遣锻炉陷入沉寂，旅者获赐「极渊锻印」。";
-    if (!save.logs.includes(logLine)) save.logs.push(logLine);
+    const encodedMorgaLog = encodeLog("log.morgaDefeated");
+    if (
+      !save.logs.includes(legacyMorgaLog) &&
+      !save.logs.includes(encodedMorgaLog)
+    ) {
+      save.logs.push(encodedMorgaLog);
+    }
     persist();
     syncBgm(0);
     toast(
@@ -5028,10 +5195,11 @@ class Journey extends Phaser.Scene {
     if (room < 0 || room >= rooms.length) return;
     const before = save.trials.length;
     if (recordWindTrial(save.trials, room, step)) {
-      const entry = `风之邀约 · ${rooms[room].name}：已学会乘风与转向，获得一枚风语玻璃签。`;
-      save.logs.push(entry);
+      const encoded = encodeLog("log.windTrial", { room });
+      const count = save.trials.filter((x) => x.startsWith("seal-")).length;
+      save.logs.push(encoded);
       this.effects.burst(this.x, this.y - 35, this.clock, "collect", reduced);
-      toast(entry);
+      toast(t("toast.windTrialDone", { room: tRoomName(room), count }));
       sound(920);
     }
     if (before !== save.trials.length) persist();
@@ -5039,6 +5207,17 @@ class Journey extends Phaser.Scene {
   get guideObjective(): GuideObjective {
     if (isInOutland(this.x)) {
       if (!save.outlandSeal) {
+        if (outlandZoneAt(this.x, this.y) === "shaft") {
+          return {
+            id: "outland-shaft",
+            x: (OUTLAND_SHAFT.left + OUTLAND_SHAFT.right) / 2,
+            y: OUTLAND_B2_Y,
+            room: 6,
+            order: 0,
+            title: t("guide.outlandShaftTitle"),
+            detail: t("guide.outlandShaftDetail"),
+          };
+        }
         if (this.y < 1520) {
           return {
             id: "outland-shaft",
@@ -5929,6 +6108,9 @@ class Journey extends Phaser.Scene {
     this.clock = 0;
     this.launchAt = -999;
     this.hitPause = 0;
+    this.punchAt = -999;
+    this.punchPower = 0;
+    this.blockedToastAt = -999;
     this.attackStyle = 0;
     this.stride = 0;
     this.turnAt = -999;
@@ -6426,6 +6608,20 @@ class Journey extends Phaser.Scene {
       }
     }
     const dashing = now - this.dashAt < 0.19;
+    if (this.wasDashing && !dashing) {
+      this.postDashUntil = Math.max(this.postDashUntil, now + 1.2);
+    }
+    if (snared) {
+      const queuedSkill = this.skills.snapshot().queued;
+      if (
+        queuedSkill === "branch" ||
+        queuedSkill === "branch2" ||
+        queuedSkill === "rise" ||
+        queuedSkill === "rise2"
+      ) {
+        this.skills.clearBuffer();
+      }
+    }
     // Every press is handed to the runtime, which holds it until it can start:
     // through a swing, a dash or the tail of a stagger.
     for (const id of SKILL_IDS) {
@@ -6665,10 +6861,15 @@ class Journey extends Phaser.Scene {
     const canJump =
       !moving || moving.kind === "attack" || this.skills.allows("jump");
     const inTownDrop = isInTown(this.x) || this.town?.plane !== "exterior";
+    const groundPlat = stepPlatforms[this.groundIndex];
     const canDropThrough = inTownDrop
-      ? !!(stepPlatforms[this.groundIndex] as TownPlatform | undefined)?.oneWay
-      : this.y <
-        (isInOutland(this.x) ? outlandFloorAt(this.x, this.y) : GROUND_Y) - 10;
+      ? !!(groundPlat as TownPlatform | undefined)?.oneWay
+      : isInOutland(this.x)
+        ? groundPlat?.y === OUTLAND_B1_Y &&
+          !(this.x >= OUTLAND_SHAFT.left && this.x <= OUTLAND_SHAFT.right)
+          ? false
+          : this.y < outlandFloorAt(this.x, this.y) - 10
+        : this.y < GROUND_Y - 10;
     if (
       !locked &&
       !snared &&
@@ -6798,10 +6999,18 @@ class Journey extends Phaser.Scene {
         save.town = { ...(save.town ?? defaultTownSave()), plane: winEv.targetPlane };
         this.safe = { x: winEv.x, y: winEv.y };
         this.applyOutlandBounds(true);
-        this.effects.burst(-3665, TOWN_SECOND_Y - 36, now, "hit", reduced);
+        this.effects.burst(winEv.windowX, winEv.y - 36, now, "hit", reduced);
         if (!reduced && preferences.shake) this.cameras.main.shake(160, 0.008);
         sfx.play("shieldBreak");
-        toast(t("toast.windowBreak"));
+        const breakKey =
+          winEv.building === "tavern"
+            ? winEv.targetPlane === "tavern"
+              ? "toast.windowBreakTavernIn"
+              : "toast.windowBreakTavernOut"
+            : winEv.targetPlane === "manor"
+              ? "toast.windowBreak"
+              : "toast.windowBreakManorOut";
+        toast(t(breakKey));
         persist();
         render();
       }
@@ -7011,14 +7220,33 @@ class Journey extends Phaser.Scene {
         this.bindTarget = { x: pr.x, y: pr.y - pr.lift - 45 };
         this.effects.burst(pr.x, pr.y - pr.lift - 45, now, "bind", reduced);
         cleanseVenomPools(this.venomPools, this.x, this.y, 260);
+        const wasPrincessChanting = pr.phase === "chant";
         const bindEvents = bindElvenPrincess(pr, now, 1.8);
-        const br = hitElvenPrincess(pr, 2, this.facing, now, { heavy: true });
+        const rootQuakeDmg = stats.synergyRootQuake ? 1 : 0;
+        const br = hitElvenPrincess(pr, 2 + rootQuakeDmg, this.facing, now, {
+          heavy: true,
+        });
         this.handlePrincessEvents(pr, [...bindEvents, ...br.events], now);
-        sfx.play(
-          br.shieldBroken || br.chantInterrupted ? "shieldBreak" : "bind",
-        );
+        if (rootQuakeDmg > 0 && br.dealt > 0) {
+          this.spawnFloatText(
+            t("float.rootQuake"),
+            pr.x,
+            pr.y - pr.lift - 96,
+            "#d0f0a8",
+          );
+        }
+        const chantBroken = wasPrincessChanting || br.chantInterrupted;
+        if (wasPrincessChanting) {
+          this.spawnFloatText(
+            t("float.chantBreak"),
+            pr.x,
+            pr.y - pr.lift - 76,
+            "#ffe494",
+          );
+        }
+        sfx.play(br.shieldBroken || chantBroken ? "shieldBreak" : "bind");
         toast(
-          br.chantInterrupted
+          chantBroken
             ? t("toast.bindPrincessCast")
             : br.shieldBroken
               ? t("toast.bindPrincessShield")
@@ -7059,6 +7287,8 @@ class Journey extends Phaser.Scene {
           this.x,
           this.y,
           this.facing >= 0 ? 1 : -1,
+          stats.synergyRootQuake ? 1 : 0,
+          save,
         );
         if (boundWanted) {
           this.energy -= stats.bindCost;
@@ -7067,6 +7297,12 @@ class Journey extends Phaser.Scene {
           this.effects.burst(boundWanted.x, boundWanted.y, now, "bind", reduced);
           sfx.play("bind");
           this.spawnFloatText(t("float.vineBreak"), boundWanted.x, boundWanted.y - 42, "#d0f0a8");
+          if (boundWanted.extraDealt > 0) {
+            this.spawnFloatText(t("float.rootQuake"), boundWanted.x, boundWanted.y - 68, "#d0f0a8");
+          }
+          if (boundWanted.events.length > 0) {
+            this.applyTownCombatEvents(boundWanted.events);
+          }
           toast(t("toast.bindWanted", { label: boundWanted.label }));
         }
       } else if (
@@ -7510,6 +7746,13 @@ class Journey extends Phaser.Scene {
     if (inOutNow) {
       for (const slab of outlandDividerSlabs) {
         if (this.x + 12 > slab.left && this.x - 12 < slab.right) {
+          if (this.vy >= 0 && oldY <= slab.top + 9 && this.y >= slab.top) {
+            this.y = slab.top;
+            this.vy = 0;
+            this.onGround = true;
+            this.lastGround = now;
+            this.airJumps = stats.maxAirJumps;
+          }
           if (this.vy < 0 && oldY - 54 >= slab.bottom && this.y - 54 < slab.bottom) {
             this.y = slab.bottom + 54;
             this.vy = 20;
@@ -7664,7 +7907,13 @@ class Journey extends Phaser.Scene {
     view.facing = this.facing;
     this.tickEncounters(now);
     this.tickRespawns(now);
-    if (this.town && (isInTown(this.x) || this.town.hasActiveCombat())) {
+    if (
+      this.town &&
+      (isInTown(this.x) ||
+        this.town.hasActiveCombat() ||
+        this.town.etiquette.swordDrawn ||
+        this.town.etiquette.leftHeldSec > 0)
+    ) {
       const heroParryWhiffing =
         this.skills.active?.skill === "parry" &&
         this.skills.active.age >= WEST_ASSASSIN_PARRY_WINDOW;
@@ -7875,8 +8124,10 @@ class Journey extends Phaser.Scene {
         sfx.play("bossSlam");
         if (!reduced && preferences.shake) this.cameras.main.shake(150, 0.008);
       } else if (ev.kind === "explode") {
-        if (!ev.enemy.mirageOf)
+        if (!ev.enemy.mirageOf) {
           recordBestiary(save, creatureKind(ev.enemy.type));
+          if (ev.enemy.elite) recordBestiary(save, `elite:${ev.enemy.elite}`);
+        }
         if (ev.enemy.ambient) ev.enemy.respawnAt = now + 40;
         this.explodeAt(ev.x, ev.y, ev.radius, now, ev.enemy.id, true);
       } else if (ev.kind === "venom") {
@@ -8617,6 +8868,8 @@ class Journey extends Phaser.Scene {
     );
     const nearSurfaceRiftGate =
       !!save.outlandGateUnlocked &&
+      !this.lockedEncounter &&
+      !this.arena &&
       Math.abs(this.x - RIFT_GATE_SURFACE.x) < 95 &&
       Math.abs(this.y - RIFT_GATE_SURFACE.y) < 90;
     const nearOutlandReturn =
@@ -8717,6 +8970,7 @@ class Journey extends Phaser.Scene {
     const nearOutlandScoutOrb =
       inOutNow &&
       save.town?.intelStance === "misdirect" &&
+      !save.town?.outlandOrbShattered &&
       Math.abs(this.x - 40380) < 85 &&
       Math.abs(this.y - OUTLAND_B1_Y) < 90;
     if (!this.label.visible && nearRoom0Banner) {
@@ -8790,6 +9044,7 @@ class Journey extends Phaser.Scene {
         }
         if (townInteract.type === "portal") {
           this.lockedEncounter = undefined;
+          this.encounterMetrics = undefined;
           this.clearTransientCombat();
           this.x = townInteract.x;
           this.y = townInteract.y;
@@ -8832,6 +9087,7 @@ class Journey extends Phaser.Scene {
         }
       } else if (nearSurfaceRiftGate) {
         this.lockedEncounter = undefined;
+        this.encounterMetrics = undefined;
         this.clearTransientCombat();
         this.x = OUTLAND_ENTRY.x;
         this.y = OUTLAND_ENTRY.y;
@@ -8851,6 +9107,7 @@ class Journey extends Phaser.Scene {
       }
       if (nearOutlandReturn) {
         this.lockedEncounter = undefined;
+        this.encounterMetrics = undefined;
         this.clearTransientCombat();
         this.x = RIFT_GATE_SURFACE.x;
         this.y = RIFT_GATE_SURFACE.y;
@@ -8992,10 +9249,17 @@ class Journey extends Phaser.Scene {
               const bodyKey = `note.prism${Math.floor(prismMatch.room / 2)}`;
               logEntry = encodeLog("log.notePrism", {
                 room: prismMatch.room,
+                prismId: prismMatch.id,
+                prismOrder: prismMatch.order,
                 bodyKey,
               });
               locMemory = t("log.notePrism", {
                 room: tRoomName(prismMatch.room),
+                prism: tPrismName(
+                  prismMatch.id,
+                  prismMatch.room,
+                  prismMatch.order,
+                ),
                 body: t(bodyKey),
               });
             }
@@ -9017,7 +9281,17 @@ class Journey extends Phaser.Scene {
           info.royalResonance ? "awaken" : "collect",
           reduced,
         );
-        if (!save.logs.includes(info.log)) save.logs.push(info.log);
+        const encSummit = encodeLog(info.logKey);
+        const zhSummit = t(info.logKey, undefined, "zh-CN");
+        const enSummit = t(info.logKey, undefined, "en-US");
+        if (
+          !save.logs.includes(encSummit) &&
+          !save.logs.includes(zhSummit) &&
+          !save.logs.includes(enSummit) &&
+          !save.logs.includes(info.log)
+        ) {
+          save.logs.push(encSummit);
+        }
         toast(info.body);
         persist();
       } else if (nearElvenGround) {
@@ -9032,7 +9306,17 @@ class Journey extends Phaser.Scene {
           reduced,
         );
         const gaze = elvenGroundGazeText();
-        if (!save.logs.includes(gaze.log)) save.logs.push(gaze.log);
+        const encGround = encodeLog("elvenGate.groundLog");
+        const zhGround = t("elvenGate.groundLog", undefined, "zh-CN");
+        const enGround = t("elvenGate.groundLog", undefined, "en-US");
+        if (
+          !save.logs.includes(encGround) &&
+          !save.logs.includes(zhGround) &&
+          !save.logs.includes(enGround) &&
+          !save.logs.includes(ELVEN_GROUND_GAZE_TEXT.log)
+        ) {
+          save.logs.push(encGround);
+        }
         toast(gaze.toast);
         persist();
       } else if (nearRoom0Banner) {
@@ -9044,12 +9328,20 @@ class Journey extends Phaser.Scene {
         this.effects.burst(40380, OUTLAND_B1_Y - 64, now, "awaken", reduced);
         this.energy = Math.min(100, this.energy + 20);
         this.dewShield = Math.max(this.dewShield, 1);
+        save.town = {
+          ...(save.town ?? defaultTownSave()),
+          outlandOrbShattered: true,
+        };
+        persist();
         toast(
           t("town.toast.warningOrb"),
         );
       }
     }
-    if (!isInOutland(this.x) && !isInTown(this.x)) {
+    if (isInTown(this.x)) {
+      this.roomBannerAt = -999;
+      this.lastRoom = -1;
+    } else if (!isInOutland(this.x) && !isInTown(this.x)) {
       const roomIndex = Math.min(
         rooms.length - 1,
         Math.max(0, Math.floor(this.x / ROOM_WIDTH)),
@@ -9146,9 +9438,15 @@ class Journey extends Phaser.Scene {
   returnToCheckpoint() {
     closeTownModals();
     this.lockedEncounter = undefined;
+    this.encounterMetrics = undefined;
     this.activeRematch = undefined;
     this.town?.clearTransientCombat(save, this.clock);
     for (const a of allEncounters) {
+      if (save.clearedEncounters?.includes(a.id)) {
+        this.encountered.add(a.id);
+        this.encounterCleared.add(a.id);
+        continue;
+      }
       if (this.encounterCleared.has(a.id)) continue;
       this.encountered.delete(a.id);
       this.secondWave.delete(a.id);
@@ -9560,6 +9858,7 @@ class Journey extends Phaser.Scene {
 
   private onPrincessDefeated(p: ElvenPrincess, now: number) {
     if (this.princessDefeatOfferAt > 0) return;
+    gradeBanner = null;
     recordBestiary(save, "boss:elf-princess");
     const beforeTier = Math.floor(save.beads.length / 20);
     let addedBeads = 0;
@@ -9922,7 +10221,23 @@ class Journey extends Phaser.Scene {
       bounds = { left: 20, right: WORLD_WIDTH - 20 };
     }
     const targets = this.enemies.filter((e) => !e.dormant && e.hp > 0);
-    stepProjectiles(this.projectiles, dt, now, bounds, targets, {
+    const homingTargets = [
+      ...targets,
+      ...this.bosses
+        .filter((b) => b.hp > 0 && !["sleep", "intro", "defeated"].includes(b.phase))
+        .map((b) => ({ x: b.x, y: b.y - 25, hp: b.hp })),
+      ...(this.princess &&
+      this.princess.hp > 0 &&
+      !["dialog", "defeated", "awaken", "blink"].includes(this.princess.phase)
+        ? [{ x: this.princess.x, y: this.princess.y - this.princess.lift, hp: this.princess.hp }]
+        : []),
+      ...(this.morga &&
+      this.morga.hp > 0 &&
+      !["sleep", "defeated"].includes(this.morga.phase)
+        ? [{ x: this.morga.x, y: this.morga.y - 36, hp: this.morga.hp }]
+        : []),
+    ];
+    stepProjectiles(this.projectiles, dt, now, bounds, homingTargets, {
       x: this.x,
       y: this.y,
     });
@@ -10120,7 +10435,12 @@ class Journey extends Phaser.Scene {
           }
           if (!p.pierce) hitSomething = true;
         }
-        if (!hitSomething && isInTown(p.x) && this.town?.hasActiveCombat()) {
+        if (
+          !hitSomething &&
+          isInTown(p.x) &&
+          this.town &&
+          (this.town.hasActiveCombat() || this.town.plane === "sewer")
+        ) {
           const townProjRes = this.town.applyHeroAttackHit(
             {
               left: p.x - p.radius - 20,
@@ -10219,7 +10539,7 @@ class Journey extends Phaser.Scene {
           },
           false,
         );
-        if (w.frostWave && this.hurtAt !== prevHurtAt) {
+        if (w.frostWave && this.hurtAt > prevHurtAt && this.hurtAt === now) {
           this.applyHeroFrost(now);
         }
       }
@@ -10287,6 +10607,15 @@ class Journey extends Phaser.Scene {
         Math.abs(this.y - s.y) < 78
       ) {
         this.snaredUntil = now + 1.75;
+        const queuedMob = this.skills.snapshot().queued;
+        if (
+          queuedMob === "branch" ||
+          queuedMob === "branch2" ||
+          queuedMob === "rise" ||
+          queuedMob === "rise2"
+        ) {
+          this.skills.clearBuffer();
+        }
         this.vx = 0;
         this.effects.burst(this.x, this.y - 26, now, "hit", reduced);
         this.spawnFloatText(t("float.voidChains"), this.x, this.y - 80, "#e5b8ff");
@@ -10396,6 +10725,7 @@ class Journey extends Phaser.Scene {
     );
     for (const ph of pillarStep.hits) {
       const e = ph.enemy;
+      if (e.hp <= 0) continue;
       for (let k = 0; k < 2 && e.hp > 0; k++) {
         hurtCreature(e, now, ph.dir, k === 0 ? 65 : 14, true);
       }
@@ -10640,14 +10970,20 @@ class Journey extends Phaser.Scene {
         toast(t("toast.riftOpened"));
       }
       const isLegion = a.wave2.some((w) => w.elite?.startsWith("elf-"));
+      const princessMissing = (save.bestiary["boss:elf-princess"] ?? 0) <= 0;
       if (
-        !wasAlreadyCleared &&
+        (!wasAlreadyCleared || princessMissing) &&
         isLegion &&
         !this.princessTriggered.has(a.id) &&
-        shouldTriggerPrincess()
+        (wasAlreadyCleared || shouldTriggerPrincess())
       ) {
-        const princessSeed = computeBoonSeed(allEncounters.indexOf(a) * 19 + 7);
-        if (!save.pendingBoonSeeds?.includes(princessSeed)) {
+        const princessSeed = !wasAlreadyCleared
+          ? computeBoonSeed(allEncounters.indexOf(a) * 19 + 7)
+          : null;
+        if (
+          princessSeed !== null &&
+          !save.pendingBoonSeeds?.includes(princessSeed)
+        ) {
           save.pendingBoonSeeds = [...(save.pendingBoonSeeds ?? []), princessSeed];
         }
         persist();
@@ -10833,7 +11169,20 @@ class Journey extends Phaser.Scene {
             dirty = true;
           }
         } else {
-          if (now - this.assassinHurtAt >= 0.08) {
+          if (!ev.lethal && this.dewShield > 0) {
+            this.dewShield -= 1;
+            this.assassinHurtAt = now;
+            this.skills.cancel();
+            this.attackAt = -999;
+            this.effects.burst(this.x, this.y - 30, now, "hit", reduced);
+            sfx.play("shieldBreak");
+            this.spawnFloatText(
+              t("float.dewShieldBlock"),
+              this.x,
+              this.y - 80,
+              "#a6f4e4",
+            );
+          } else if (now - this.assassinHurtAt >= 0.08) {
             this.skills.cancel();
             this.attackAt = -999;
             this.hp = Math.max(0, this.hp - ev.damage);
@@ -10960,7 +11309,7 @@ class Journey extends Phaser.Scene {
         openTownScryDialog(ev.spot, ev.intelAdded);
         dirty = true;
       } else if (ev.type === "missingMirrorHint") {
-        toast(t("town.toast.missingMirror"));
+        toast(t("town.toast.missingMirror", { spot: tScryLabel(ev.spot.id, ev.spot.label) }));
       }
     }
     if (dirty) {

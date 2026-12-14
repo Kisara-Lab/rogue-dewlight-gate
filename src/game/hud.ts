@@ -102,7 +102,11 @@ export function continueLocationName(
     stored.position?.x ??
     (stored.checkpoint ? stones[stored.checkpoint - 1].x : 130);
   const posY = stored.position?.y ?? GROUND_Y;
-  if (isInTown(posX)) {
+  if (isInTown(posX) || (stored.town?.plane && stored.town.plane !== "exterior")) {
+    const plane = stored.town?.plane ?? (posY >= 1480 ? "sewer" : "exterior");
+    if (plane !== "exterior") {
+      return `${term("morning-mist-town", loc)} · ${t(`hud.plane.${plane}`, undefined, loc)}`;
+    }
     const dist = townDistrictAt(posX);
     return `${term("morning-mist-town", loc)} · ${tTownDistrictName(dist.id, dist.name, loc)}`;
   }
@@ -454,19 +458,45 @@ export function buildHudMarkup(input: HudRenderInput): {
       : inTownNow
         ? `<section class="trial-card"><div><small>${escapeHtml(tr("pause.townCardEyebrow"))}</small><strong>${escapeHtml(term("morning-mist-town", loc))} · ${escapeHtml(townDistLabel)}</strong></div><p>${escapeHtml(tr("pause.townCardBody"))}</p><small>${escapeHtml(tr("pause.townWarpHint"))}</small></section>`
         : trialCardHtml(roomIdx, save.trials, loc);
-    const nonSEncounters = [...encounters, ...outlandEncounters].filter(
-      (a) => save.bestGrades[a.id] && save.bestGrades[a.id] !== "S",
+    const allEncountersList = [...encounters, ...outlandEncounters];
+    const roomCounts = new Map<number, number>();
+    const roomIndexMap = new Map<string, number>();
+    for (const enc of allEncountersList) {
+      const next = (roomCounts.get(enc.room) ?? 0) + 1;
+      roomCounts.set(enc.room, next);
+      roomIndexMap.set(enc.id, next);
+    }
+    const princessMissing =
+      save.clearedEncounters?.includes("room-5-ambush-1") &&
+      (save.bestiary["boss:elf-princess"] ?? 0) === 0;
+    const nonSEncounters = allEncountersList.filter(
+      (a) =>
+        (save.bestGrades[a.id] && save.bestGrades[a.id] !== "S") ||
+        (princessMissing && a.id === "room-5-ambush-1"),
     );
     const encounterRematchBlock = nonSEncounters.length
       ? `<h3>${escapeHtml(tr("pause.encounterSectionTitle"))}</h3><div class="cards">${nonSEncounters
           .map((a) => {
-            const roomTitle =
+            const baseTitle =
               a.room === 6
                 ? term("abyssal-outpost", loc)
                 : a.room === 7
                   ? term("abyssal-foundry", loc)
                   : tRoomName(a.room, loc);
-            return `<div class="card"><div class="eyebrow">${escapeHtml(tr("pause.encounterGradeLabel", { grade: save.bestGrades[a.id] }))}</div><strong>${escapeHtml(roomTitle)}</strong><button class="btn rematch-btn" data-rematch-encounter="${a.id}" ${canWarp ? "" : "disabled"}>${escapeHtml(tr("pause.encounterRematch"))}</button></div>`;
+            const countInRoom = roomCounts.get(a.room) ?? 1;
+            const partSuffix =
+              countInRoom > 1
+                ? tr("pause.encounterClashSuffix", {
+                    n: roomIndexMap.get(a.id) ?? 1,
+                  })
+                : "";
+            const roomTitle = `${baseTitle}${partSuffix}`;
+            const needsPrincess = princessMissing && a.id === "room-5-ambush-1";
+            const btnText =
+              save.bestGrades[a.id] === "S" && needsPrincess
+                ? tr("pause.encounterPrincessRematch")
+                : tr("pause.encounterRematch");
+            return `<div class="card"><div class="eyebrow">${escapeHtml(tr("pause.encounterGradeLabel", { grade: save.bestGrades[a.id] }))}</div><strong>${escapeHtml(roomTitle)}</strong><button class="btn rematch-btn" data-rematch-encounter="${a.id}" ${canWarp ? "" : "disabled"}>${escapeHtml(btnText)}</button></div>`;
           })
           .join("")}</div>`
       : "";
@@ -529,6 +559,7 @@ export function buildHudMarkup(input: HudRenderInput): {
             region: tr("pause.outlandB2"),
           }
         : null;
+  const isTownHere = !!scene?.started && isInTown(scene.x);
   const showRoomBanner = !!(
     scene?.started &&
     mode === "play" &&
@@ -536,6 +567,7 @@ export function buildHudMarkup(input: HudRenderInput): {
     !princessChoice &&
     !scene.arena &&
     !scene.inEncounter &&
+    !isTownHere &&
     (outlandBannerMeta || bannerRoom) &&
     scene.clock - scene.roomBannerAt < 3.2
   );
@@ -550,7 +582,6 @@ export function buildHudMarkup(input: HudRenderInput): {
     scene?.princess && scene.princess.phase !== "dialog"
       ? scene.princess
       : null;
-  const isTownHere = !!scene?.started && isInTown(scene.x);
   const tw = isTownHere && mode === "play" ? scene?.townWanted : null;
   const wa = isTownHere && mode === "play" ? scene?.westAssassin : null;
   const td = isTownHere && mode === "play" ? scene?.townDuel : null;
@@ -558,11 +589,13 @@ export function buildHudMarkup(input: HudRenderInput): {
   const te = scene?.started && mode === "play" ? scene?.townEtiquette : null;
   const guide = scene?.guideObjective;
   const guidePlace = guide
-    ? guide.room === 6 || guide.room === 7
-      ? term("abyssal-outland", loc)
-      : rooms[guide.room]
-        ? tRoomName(guide.room, loc)
-        : term("morning-mist-town", loc)
+    ? guide.id === "town-free" || isTownHere
+      ? term("morning-mist-town", loc)
+      : guide.room === 6 || guide.room === 7
+        ? term("abyssal-outland", loc)
+        : rooms[guide.room]
+          ? tRoomName(guide.room, loc)
+          : term("morning-mist-town", loc)
     : "";
   const guidance =
     guide &&
@@ -583,7 +616,7 @@ export function buildHudMarkup(input: HudRenderInput): {
     : td
       ? `<aside class="town-duel-hud" aria-label="Duel"><div class="town-duel-head"><strong>⚔ ${escapeHtml(td.name)}</strong><span>${escapeHtml(tr("townHud.duelSub", { stake: td.stake, hp: td.hp, maxHp: td.maxHp }))}</span></div><div class="boss-hp town-duel-hp"><i style="width:${Math.max(0, Math.min(100, (td.hp / Math.max(1, td.maxHp)) * 100))}%"></i></div></aside>`
     : tw && tw.level > 0
-      ? `<aside class="town-wanted-hud level-${tw.level}" aria-label="Wanted"><div class="town-wanted-stars">${"★".repeat(tw.level)}${"☆".repeat(3 - tw.level)}</div><div class="town-wanted-meta"><strong>${escapeHtml(tr(tw.level === 1 ? "townHud.wanted1Title" : tw.level === 2 ? "townHud.wanted2Title" : "townHud.wanted3Title"))}</strong><span>${tw.sewerEscapePct > 0 ? escapeHtml(tr("townHud.wantedSewer", { pct: Math.round(tw.sewerEscapePct) })) : escapeHtml(tr(tw.level === 1 ? "townHud.wanted1Hint" : "townHud.wantedHighHint"))}</span></div>${tw.level === 1 ? `<button class="town-fine-btn" data-town-pay-fine="1" type="button">${escapeHtml(tw.fineCost === 0 ? tr("townHud.fineFree") : tr("townHud.finePay", { cost: tw.fineCost }))}</button>` : ""}</aside>`
+      ? `<aside class="town-wanted-hud level-${tw.level}" aria-label="Wanted"><div class="town-wanted-stars">${"★".repeat(tw.level)}${"☆".repeat(3 - tw.level)}</div><div class="town-wanted-meta"><strong>${escapeHtml(tr(tw.level === 1 ? "townHud.wanted1Title" : tw.level === 2 ? "townHud.wanted2Title" : "townHud.wanted3Title"))}</strong><span>${tw.sewerEscapePct > 0 ? escapeHtml(tr("townHud.wantedSewer", { pct: Math.round(tw.sewerEscapePct) })) : escapeHtml(tr(tw.level === 1 ? "townHud.wanted1Hint" : tw.level === 2 ? "townHud.wanted2Hint" : "townHud.wantedHighHint"))}</span></div>${tw.level === 1 ? `<button class="town-fine-btn" data-town-pay-fine="1" type="button">${escapeHtml(tw.fineCost === 0 ? tr("townHud.fineFree") : tr("townHud.finePay", { cost: tw.fineCost }))}</button>` : ""}</aside>`
       : ts?.scryBeamActive
         ? `<aside class="town-scry-bar" aria-label="Scry"><strong>${escapeHtml(tr("townHud.scryTitle"))}</strong><div class="boss-hp"><i style="width:${ts.scryProgress}%"></i></div><span>${escapeHtml(save.moonMirror ? tr("townHud.scryActive", { pct: ts.scryProgress }) : tr("townHud.scryNoMirror"))}</span></aside>`
         : ts && (scene?.townPlane === "manor" || ts.suspicion > 1)

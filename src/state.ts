@@ -48,6 +48,7 @@ export interface TownSaveState {
   westAssassinDefeated: boolean;
   westAssassinBestParries: number;
   assassinContractShard: boolean;
+  outlandOrbShattered?: boolean;
 }
 
 export const defaultTownSave = (): TownSaveState => ({
@@ -89,6 +90,7 @@ export const defaultTownSave = (): TownSaveState => ({
   westAssassinDefeated: false,
   westAssassinBestParries: 0,
   assassinContractShard: false,
+  outlandOrbShattered: false,
 });
 
 export interface Save {
@@ -342,6 +344,7 @@ export function parseSave(raw: string | null): Save | null {
           ? Math.max(0, Math.min(20, Math.floor(rawTown.westAssassinBestParries)))
           : 0,
       assassinContractShard: rawTown?.assassinContractShard === true,
+      outlandOrbShattered: rawTown?.outlandOrbShattered === true,
     };
     const legacyLenses = [...new Set<string>(s.lenses ?? [])];
     const inferredVisited = new Set<number>([0]);

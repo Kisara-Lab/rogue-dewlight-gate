@@ -287,7 +287,7 @@ test("源码防回归断言覆盖全部关键状态机修复 (#22–#29)", () =>
   assert.match(mainSrc, /save\.checkpointAt = \{\s*x: stones\[interact\]\.x - 65,\s*y: stones\[interact\]\.y,\s*\};\s*this\.safe = \{ \.\.\.save\.checkpointAt \};/);
 
   // #27.1 回标题清 scene.started 且难度回调仅在 mode === "pause" && scene?.started 写存档
-  assert.match(mainSrc, /if \(scene\.started\) persist\(\);\s*scene\.started = false;/);
+  assert.match(mainSrc, /const wasStarted = scene\.started;\s*if \(wasStarted\) \{\s*scene\.statusPreview = undefined;\s*persist\(\);\s*\}\s*scene\.started = false;/);
   assert.match(mainSrc, /if \(mode === "pause" && scene\?\.started\) \{\s*save\.difficulty = selectedDifficulty;/);
 
   // #23.6 新开局重置 boonOfferCount，保证 pickBoonChoices 同种子稳定

@@ -1027,7 +1027,7 @@ export function buildCodexEntries(
         accent: "#ff5c7a",
         unlocked: assassinEncountered,
         owned: assassinDefeated,
-        count: save.town?.westAssassinBestParries ?? 0,
+        count: save.bestiary["boss:west-assassin"] ?? (assassinDefeated ? 1 : 0),
         summary: assassinEncountered
           ? "潜伏于「西维古驿断道」西侧浓雾中的无面高速刺客。大概……是被本源大陆某位不知姓名的大人物雇来拦截西行者的境界清道夫，出招极快且专克贪刀与逃避。"
           : "越过晨雾驿镇望风崖西侧那块「断截旧界碑」继续往深雾试探……传闻那儿禁止任何外客再向西多走半步。",
@@ -1751,7 +1751,10 @@ export function buildCodexEntries(
       subtitle: "SIVI FRONTIER · 门外山麓红枫与五段三层立体边镇",
       tag: "TOWN",
       accent: "#f2a964",
-      unlocked: !!save.town?.gateOpened,
+      unlocked:
+        !!save.town?.gateOpened ||
+        (save.town?.discoveredSpots?.length ?? 0) > 0 ||
+        (save.town?.gateSlams ?? 0) > 0,
       owned: !!save.town?.discoveredSpots.includes("town-explorer-done"),
       summary:
         "推开第 1 关生锈铁门踏入 x = 0 → -5,600 px 的西维北境边镇：上层飞檐钟楼、中层市集酒馆与执政官府邸纵剖面、下层酒窖排水暗渠共 4 处双向连通口交织而成。",
@@ -2120,7 +2123,11 @@ export function filterCodexEntries(
   const cat = opts.category ?? "all";
   return entries.filter((entry) => {
     if (opts.unlockedOnly && !entry.unlocked) return false;
-    if (q) return entry.searchText.includes(q);
+    if (q) {
+      return (
+        entry.searchText.includes(q) || entry.title.toLowerCase().includes(q)
+      );
+    }
     return cat === "all" || entry.category === cat;
   });
 }

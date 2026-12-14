@@ -24,7 +24,7 @@ export interface ChronicleSpecEn {
 export const CHRONICLE_SPECS_EN: readonly ChronicleSpecEn[] = [
   {
     id: "dewlight-gate",
-    artKey: "chronicle:gate",
+    artKey: "gate",
     title: "Dewlight Gate & the Wild Orchard",
     subtitle: "Era Archive I · Threshold Between Frost and Dawn",
     tag: "World Origin",
@@ -48,7 +48,7 @@ export const CHRONICLE_SPECS_EN: readonly ChronicleSpecEn[] = [
   },
   {
     id: "old-gardener",
-    artKey: "chronicle:gardener",
+    artKey: "gardener",
     title: "The Old Gardener & the Prism Era",
     subtitle: "Era Archive II · Architect of the Six Terraces",
     tag: "Lost Figure",
@@ -72,7 +72,7 @@ export const CHRONICLE_SPECS_EN: readonly ChronicleSpecEn[] = [
   },
   {
     id: "traveler",
-    artKey: "chronicle:traveler",
+    artKey: "traveler",
     title: "The Dewbound Wayfarer & the Blade-Dance Oath",
     subtitle: "Era Archive III · Bearer of the Lantern-Blade",
     tag: "Protagonist",
@@ -96,7 +96,7 @@ export const CHRONICLE_SPECS_EN: readonly ChronicleSpecEn[] = [
   },
   {
     id: "six-gardens",
-    artKey: "chronicle:gardens",
+    artKey: "gardens",
     title: "The Six Terraced Gardens · Atlas of Dawn",
     subtitle: "Geography Archive · From Porch to Canopy",
     tag: "Geography",
@@ -120,7 +120,7 @@ export const CHRONICLE_SPECS_EN: readonly ChronicleSpecEn[] = [
   },
   {
     id: "flora-mutations",
-    artKey: "chronicle:flora",
+    artKey: "ecology",
     title: "Courtyard Ecology & Dew-Blight Mutations",
     subtitle: "Natural History · Six Courtyard Denizens",
     tag: "Ecology",
@@ -144,7 +144,7 @@ export const CHRONICLE_SPECS_EN: readonly ChronicleSpecEn[] = [
   },
   {
     id: "crown-wardens",
-    artKey: "chronicle:wardens",
+    artKey: "wardens",
     title: "Chronicle of the Four Crown Guardians",
     subtitle: "Guardian Archive · Trials of the Four Acts",
     tag: "Guardians",
@@ -168,7 +168,7 @@ export const CHRONICLE_SPECS_EN: readonly ChronicleSpecEn[] = [
   },
   {
     id: "elven-sovereign",
-    artKey: "chronicle:elven",
+    artKey: "elven",
     title: "The Celestial Elven Realm & the High Court Compact",
     subtitle: "Faction Archive I · Sovereign Above the Clouds",
     tag: "Faction",
@@ -192,7 +192,7 @@ export const CHRONICLE_SPECS_EN: readonly ChronicleSpecEn[] = [
   },
   {
     id: "morning-star-etiquette",
-    artKey: "chronicle:princess",
+    artKey: "princess",
     title: "Morningstar Princess Elenoa & the Restraint of the Compact",
     subtitle: "Character Archive · Duelist of Twin Starlight",
     tag: "Royal Figure",
@@ -216,7 +216,7 @@ export const CHRONICLE_SPECS_EN: readonly ChronicleSpecEn[] = [
   },
   {
     id: "rift-hunters",
-    artKey: "chronicle:hunters",
+    artKey: "rift",
     title: "Three Rift Hunters · Strangers from the Tear",
     subtitle: "Faction Archive II · Stormflash, Crimson-Lotus & Runeblade",
     tag: "Rift Elites",
@@ -240,7 +240,7 @@ export const CHRONICLE_SPECS_EN: readonly ChronicleSpecEn[] = [
   },
   {
     id: "prisms-and-beads",
-    artKey: "chronicle:prisms",
+    artKey: "prisms",
     title: "Dewlight Prisms, Glass Beads & Bead Coins",
     subtitle: "Relic Archive · Currency of Light and Trade",
     tag: "Relics",
@@ -264,7 +264,7 @@ export const CHRONICLE_SPECS_EN: readonly ChronicleSpecEn[] = [
   },
   {
     id: "vines-and-winds",
-    artKey: "chronicle:vines",
+    artKey: "winds",
     title: "Obedient Vines & the Blossom-Wind Current",
     subtitle: "Mechanics Archive · Living Tools of the Terrace",
     tag: "Mechanics",
@@ -288,7 +288,7 @@ export const CHRONICLE_SPECS_EN: readonly ChronicleSpecEn[] = [
   },
   {
     id: "dawn-chronology",
-    artKey: "chronicle:timeline",
+    artKey: "chronology",
     title: "Brief Chronology of the Dewlight Era",
     subtitle: "Timeline Archive · From Frost-Slumber to Morning",
     tag: "Timeline",
@@ -312,7 +312,7 @@ export const CHRONICLE_SPECS_EN: readonly ChronicleSpecEn[] = [
   },
   {
     id: "demon-scouts",
-    artKey: "chronicle:scouts",
+    artKey: "demon-scouts",
     title: "Rift Swordsman Veil & Eclipse Saber Crowshade",
     subtitle: "Abyssal Dossier I · Twin Blades on the Mirror Bridge",
     tag: "Abyssal Scouts",
@@ -336,7 +336,7 @@ export const CHRONICLE_SPECS_EN: readonly ChronicleSpecEn[] = [
   },
   {
     id: "witch-codex",
-    artKey: "chronicle:witch",
+    artKey: "witch-codex",
     title: "Star-Abyss Grimoire & Shamu's Rigid Sequence",
     subtitle: "Abyssal Dossier II · Rift Witch Shamu",
     tag: "Abyssal Caster",
@@ -360,7 +360,7 @@ export const CHRONICLE_SPECS_EN: readonly ChronicleSpecEn[] = [
   },
   {
     id: "frost-automatons",
-    artKey: "chronicle:frost",
+    artKey: "frost-automatons",
     title: "The Frost-Slumber & Thermal Constructs",
     subtitle: "Relic Construct I · Frost-Slumber Warden",
     tag: "Ancient Construct",
@@ -384,7 +384,7 @@ export const CHRONICLE_SPECS_EN: readonly ChronicleSpecEn[] = [
   },
   {
     id: "windchime-canopy",
-    artKey: "chronicle:chime",
+    artKey: "windchime-canopy",
     title: "Windchime Canopy & Acoustic Constructs",
     subtitle: "Relic Construct II · Chime Sylph",
     tag: "Ancient Construct",
@@ -408,7 +408,7 @@ export const CHRONICLE_SPECS_EN: readonly ChronicleSpecEn[] = [
   },
   {
     id: "prism-optics",
-    artKey: "chronicle:optics",
+    artKey: "prism-optics",
     title: "Shattered Mirror Bridge & Optical Constructs",
     subtitle: "Relic Construct III · Prism Weaver",
     tag: "Ancient Construct",
@@ -432,7 +432,7 @@ export const CHRONICLE_SPECS_EN: readonly ChronicleSpecEn[] = [
   },
   {
     id: "abyssal-vanguard",
-    artKey: "chronicle:abyss",
+    artKey: "abyssal-forge",
     title: "Abyssal Outland & Forge Lord Morga's Stronghold",
     subtitle: "Outland Archive · Subterranean B1 & B2",
     tag: "Abyssal Outland",
@@ -456,7 +456,7 @@ export const CHRONICLE_SPECS_EN: readonly ChronicleSpecEn[] = [
   },
   {
     id: "elven-sky-gate",
-    artKey: "chronicle:sky-gate",
+    artKey: "elven-sky-gate",
     title: "Elven Sky-Gate & the Halted Astrolabe Lift",
     subtitle: "Celestial Archive · Gateway to the Cloud Citadel",
     tag: "Sky-Gate",
@@ -480,7 +480,7 @@ export const CHRONICLE_SPECS_EN: readonly ChronicleSpecEn[] = [
   },
   {
     id: "origin-continent-sivi",
-    artKey: "chronicle:sivi",
+    artKey: "sivi-mountain",
     title: "Origin Continent, Sivi Kingdom & Mount Rafael",
     subtitle: "World Archive I · Mortal Realm Beyond the Gate",
     tag: "Mortal Empire",
@@ -504,7 +504,7 @@ export const CHRONICLE_SPECS_EN: readonly ChronicleSpecEn[] = [
   },
   {
     id: "dragon-realm-flame",
-    artKey: "chronicle:dragon",
+    artKey: "dragon-realm",
     title: "The Overseas Dragon Realm & the Fire-Dragon of Old",
     subtitle: "World Archive II · Thirty-Five Years Without Flame",
     tag: "Ancient Lore",
@@ -528,7 +528,7 @@ export const CHRONICLE_SPECS_EN: readonly ChronicleSpecEn[] = [
   },
   {
     id: "sivi-heroes-dispatch",
-    artKey: "chronicle:vanguard",
+    artKey: "sivi-heroes",
     title: "The Sivi Royal Decree & the Vanguard Trio",
     subtitle: "Faction Archive III · Roland, Vena & Toby",
     tag: "Vanguard Trio",
@@ -552,7 +552,7 @@ export const CHRONICLE_SPECS_EN: readonly ChronicleSpecEn[] = [
   },
   {
     id: "moon-princess-serena",
-    artKey: "chronicle:serena",
+    artKey: "moon-deer",
     title: "Moon-Stag Serena & the Smuggled Moon Mirror",
     subtitle: "Character Archive · Second Princess of the Celestial Court",
     tag: "Royal Figure",
@@ -576,7 +576,7 @@ export const CHRONICLE_SPECS_EN: readonly ChronicleSpecEn[] = [
   },
   {
     id: "sivi-frontier-town",
-    artKey: "chronicle:town",
+    artKey: "morning-mist-town",
     title: "35th Year Without Dragons · Morning Mist Town",
     subtitle: "Frontier Archive · Four Shops, Four Paths, One Town",
     tag: "Frontier Town",
@@ -600,7 +600,7 @@ export const CHRONICLE_SPECS_EN: readonly ChronicleSpecEn[] = [
   },
   {
     id: "sivi-wanted-chaos",
-    artKey: "chronicle:wanted",
+    artKey: "sivi-vanguard-duel",
     title: "Curfew Bells, ★3 Lockdown & Windwatch Duels",
     subtitle: "Frontier Martial Law · Zero-Softlock Escapes",
     tag: "Martial Law",

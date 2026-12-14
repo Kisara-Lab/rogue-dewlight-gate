@@ -1021,7 +1021,7 @@ export class ArtDirector {
     windDir = 1,
     outlandState?: { elevatorActive: boolean; bossPhase2: boolean },
     elvenGateState?: { pulseAge: number; royalResonance: boolean },
-    townButterfly?: { intelStance?: string },
+    townButterfly?: { intelStance?: string; outlandOrbShattered?: boolean },
   ) {
     const inOutland = !title && isInOutland(pose.x);
     const theme: VisualTheme = title
@@ -1234,8 +1234,10 @@ export class ArtDirector {
       prop.fillRect(sx - 26, sy - 70, 52, 24);
       prop.fillStyle(0xff785a, 0.98);
       prop.fillCircle(sx, sy - 58, 5.5);
-      prop.fillStyle(0x88e8ff, 0.52);
-      prop.fillCircle(sx + 28, sy - 24, 11 + Math.sin(pose.clock * 3) * 2);
+      if (!townButterfly?.outlandOrbShattered) {
+        prop.fillStyle(0x88e8ff, 0.52);
+        prop.fillCircle(sx + 28, sy - 24, 11 + Math.sin(pose.clock * 3) * 2);
+      }
     }
     if (!title && !inOutland && theme === 3) {
       drawElvenSkyGateBack(

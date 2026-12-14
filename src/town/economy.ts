@@ -345,6 +345,21 @@ export function townCoins(save: Save): number {
     : save.beads.length;
 }
 
+export function isTownDyeActive(save: Save, itemId: string): boolean {
+  const cloak = save.town?.cloakDye ?? "default";
+  const blade = save.town?.bladeDye ?? "default";
+  if (itemId === "dye-crimson") {
+    return cloak === "crimson" && blade === "amber-flame";
+  }
+  if (itemId === "dye-sivi") {
+    return cloak === "sivi-blue" && blade === "frost-azure";
+  }
+  if (itemId === "dye-default") {
+    return cloak === "default" && blade === "default";
+  }
+  return false;
+}
+
 export function purchaseTownItem(
   save: Save,
   itemId: string,
@@ -363,6 +378,12 @@ export function purchaseTownItem(
   }
   if (item.id === "boon-fuse" && save.boons.length >= BOON_IDS.length) {
     return { ok: false, reason: t("town.err.allBoonsOwned"), item };
+  }
+  if (item.id === "boon-fuse" && BOON_IDS.length - save.boons.length <= 3) {
+    return { ok: false, reason: t("town.err.boonFuseNoPool"), item };
+  }
+  if (isTownDyeActive(save, item.id)) {
+    return { ok: false, reason: t("town.err.dyeAlreadyActive"), item };
   }
   if (item.id === "ale-flask" && (town.portableAleFlask ?? 0) >= 2) {
     return { ok: false, reason: t("town.err.flaskMax"), item };

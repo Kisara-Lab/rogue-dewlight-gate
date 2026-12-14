@@ -590,7 +590,7 @@ export function isInTown(x: number): boolean {
 }
 
 export function isNearTownGate(x: number, y: number): boolean {
-  return x >= -90 && x <= 190 && Math.abs(y - TOWN_GATE_Y) <= 130;
+  return x >= -90 && x < 145 && Math.abs(y - TOWN_GATE_Y) <= 130;
 }
 
 export function townDistrictAt(x: number): TownDistrictInfo {

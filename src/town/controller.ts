@@ -110,6 +110,7 @@ import {
   setWantedLevel,
   startLookoutDuel,
   stepTownCombat,
+  townUnitLabel,
   wantedFineCost,
   type TownCombatEvent,
   type TownWantedLevel,
@@ -312,7 +313,7 @@ export class TownController {
     const boss = this.wanted.units.find((u) => u.isDuel);
     if (!boss) return null;
     return {
-      name: boss.label,
+      name: townUnitLabel(boss),
       hp: boss.hp,
       maxHp: boss.maxHp,
       stake: this.wanted.duelStake,
@@ -321,6 +322,12 @@ export class TownController {
 
   registerAttackSwing(heroX: number, heroY: number, save: Save): TownCombatEvent[] {
     forceDrawSword(this.etiquette, this.clockSec);
+    const eastAssistAlive =
+      this.eastAssist.phase === "east-assist" &&
+      this.eastAssist.mobs.some((m) => m.hp > 0);
+    if (eastAssistAlive && heroX >= -1180) {
+      return [];
+    }
     return registerStreetAggression(
       this.wanted,
       heroX,
@@ -341,6 +348,7 @@ export class TownController {
   ): {
     hits: number;
     damageHits: number;
+    boundHits: number;
     events: TownCombatEvent[];
     cellarEvents: CellarEvent[];
     assistEvents: AssistEvent[];
@@ -379,6 +387,7 @@ export class TownController {
     return {
       hits: wantedRes.hits + cellarRes.hits + assistRes.hits,
       damageHits: wantedRes.damageHits + cellarRes.hits + assistRes.hits,
+      boundHits: wantedRes.boundHits,
       events: wantedRes.events,
       cellarEvents: cellarRes.events,
       assistEvents: assistRes.events,
@@ -397,8 +406,23 @@ export class TownController {
     return parryTownUnit(this.wanted, instanceId, this.clockSec);
   }
 
-  bindWantedUnit(heroX: number, heroY: number, facing: 1 | -1) {
-    return bindTownCombatant(this.wanted, heroX, heroY, facing, this.plane, this.clockSec);
+  bindWantedUnit(
+    heroX: number,
+    heroY: number,
+    facing: 1 | -1,
+    extraDamage = 0,
+    save?: Save,
+  ) {
+    return bindTownCombatant(
+      this.wanted,
+      heroX,
+      heroY,
+      facing,
+      this.plane,
+      this.clockSec,
+      extraDamage,
+      save,
+    );
   }
 
   payFine(save: Save, heroX?: number, heroY?: number) {
@@ -592,7 +616,8 @@ export class TownController {
       this.wanted.level,
       this.wanted.duelActive,
       slowWalk,
-      cellarAlive || isWestAssassinActive(this.westAssassin),
+      (this.plane === "sewer" && cellarAlive) ||
+        isWestAssassinActive(this.westAssassin),
     );
     if (autoSheath.sheathedNow && !etiquetteToast) {
       etiquetteToast = t("town.etiquette.sheathedCalm");
@@ -861,11 +886,10 @@ export class TownController {
       });
     }
     if (best.kind === "scry") {
+      const spotLabel = tScryLabel(best.scry.id, best.scry.label);
       return save.moonMirror
-        ? t("town.prompt.scry", {
-            label: tScryLabel(best.scry.id, best.scry.label),
-          })
-        : t("town.prompt.scryNoMirror");
+        ? t("town.prompt.scry", { label: spotLabel })
+        : t("town.prompt.scryNoMirror", { spot: spotLabel });
     }
     if (best.kind === "portal") {
       if (this.wanted.duelActive) return null;
@@ -966,6 +990,12 @@ export class TownController {
           message: t("town.interact.overlookNoMirror"),
         };
       }
+      const spotLabel = tScryLabel(scry.id, scry.label);
+      return {
+        type: "landmark",
+        title: spotLabel,
+        message: t("town.toast.missingMirror", { spot: spotLabel }),
+      };
     }
     if (best.kind === "portal") {
       const { portal } = best;
@@ -1168,6 +1198,7 @@ export class TownController {
     bothSides = false,
   ): boolean {
     if (this.plane !== "exterior") return false;
+    if (this.clockSec - this.bellRingAt < 0.35) return false;
     if (facing !== undefined && !bothSides && (-4230 - heroX) * facing < -28) {
       return false;
     }
