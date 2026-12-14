@@ -56,6 +56,7 @@ export {
   tEliteName,
   tEliteSummary,
   tEliteWeakness,
+  tPrismName,
   tRegionName,
   tRepTierLabel,
   tRoomName,

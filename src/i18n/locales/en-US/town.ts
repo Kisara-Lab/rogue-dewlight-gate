@@ -72,6 +72,9 @@ export const TOWN_EN_US: LocaleDictionary = {
   "town.err.boonFuseActive": "{{term:item-boon-fuse}} is already primed for your next blessing choice",
   "town.err.allBoonsOwned":
     "All 12 {{term:dew-blessing}}s are already owned—{{term:item-boon-fuse}} has no remaining target.",
+  "town.err.boonFuseNoPool":
+    "Too few unowned {{term:dew-blessing}}s remain for the fuse to swap—no purchase needed.",
+  "town.err.dyeAlreadyActive": "This dye is already active on your cloak and blade.",
   "town.err.flaskMax": "{{term:item-ale-flask}} capacity full (max 2 flasks)",
   "town.err.notEnoughCoins": "Not enough {{term:bead-coins}} (need {price}, have {have})",
   "town.err.noLoot": "Unknown stolen item",
@@ -155,7 +158,7 @@ export const TOWN_EN_US: LocaleDictionary = {
   "town.prompt.payFine": "Press F · Pay fine to clear ★1 ({cost} {{term:bead-coins}})",
   "town.prompt.talkNpc": "Press F · Talk to {name}",
   "town.prompt.scry": "Press F · {label}",
-  "town.prompt.scryNoMirror": "Press S / F · Belfry Overlook (missing mirror to refract starlight)",
+  "town.prompt.scryNoMirror": "Press S / F · {spot} (missing {{term:relic-moon-mirror}} to refract)",
   "town.prompt.manholeExt": "Press F · Cast-Iron Manhole (heavy-cleave open or pry with crowbar)",
   "town.prompt.manholeSewer": "Press F · Cast-Iron Manhole (locked from above; needs crowbar)",
   "town.prompt.grate": "Press F · Rusted Manor Grate (yank with T {{term:vine-bind}} or pry with crowbar)",
@@ -259,6 +262,8 @@ export const TOWN_EN_US: LocaleDictionary = {
   "town.toast.bellWave": "\"BONG—!\" Your sword-arc rings the Windwatch bronze bell from afar!",
   "town.toast.manholeSmash":
     "Shattered the street manhole latch! Press F or drop through to enter the sewer.",
+  "town.toast.manholeNeedHeavy":
+    "The cast-iron grate won't budge—use a heavy cleave, downward plunge, or Iron Crowbar!",
   "town.toast.grateYank":
     "{{term:vine-bind}} tears open the rusted Manor grate! Press F to pass into the drainage sewer.",
   "town.toast.manholeJump": "Leapt down the open street manhole into the drainage sewer!",
@@ -271,7 +276,7 @@ export const TOWN_EN_US: LocaleDictionary = {
   "town.toast.warningOrb":
     "Shattered the Twin Warning Ward! Severed {{term:sivi}} scout alerts and reclaimed 20 {{term:light-energy}} + 1 {{term:dew-shield}}!",
   "town.toast.missingMirror":
-    "From the belfry rail, the {{term:relic-moon-mirror}} could eavesdrop on the tavern courtyard... (obtain the {{term:relic-moon-mirror}} first)",
+    "{spot}: the {{term:relic-moon-mirror}} could refract lingering echoes here... (obtain the {{term:relic-moon-mirror}} first)",
   "town.toast.eastAssistSignet":
     "East Slope rift-beasts cleared! +{coins} {{term:bead-coins}} · +{rep} Renown · ✦ Awarded {{term:relic-sivi-star-signet}} (+1 Max HP)!",
   "town.toast.eastAssist":

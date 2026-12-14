@@ -328,7 +328,7 @@ function chronicleSpecimenGraphic(artKey: string, accent: string): string {
 
 export function codexSpecimenSvg(entry: CodexEntry): string {
   const accent = entry.accent;
-  const artKey = entry.artKey.replace(/^(boss|elite|boon):/, "");
+  const artKey = entry.artKey.replace(/^(boss|elite|boon|chronicle):/, "");
   const frame = `<defs>
     <radialGradient id="spec-glow" cx="50%" cy="46%" r="54%">
       <stop offset="0%" stop-color="${accent}" stop-opacity=".28" />
@@ -484,12 +484,12 @@ export function codexSpecimenSvg(entry: CodexEntry): string {
       <path d="M74 116H146" stroke="${accent}" stroke-width="2" />`;
   } else if (
     entry.kind === "chronicle" ||
-    entry.artKey === "elven-sky-gate" ||
-    entry.artKey === "morning-mist-town" ||
-    entry.artKey === "sivi-star-signet" ||
-    entry.artKey === "sivi-vanguard-duel"
+    artKey === "elven-sky-gate" ||
+    artKey === "morning-mist-town" ||
+    artKey === "sivi-star-signet" ||
+    artKey === "sivi-vanguard-duel"
   ) {
-    body = chronicleSpecimenGraphic(entry.artKey, accent);
+    body = chronicleSpecimenGraphic(artKey, accent);
   } else {
     body = `<path d="M58 114V66Q58 32 110 32Q162 32 162 66V114" fill="${accent}14" stroke="${accent}" stroke-width="2" />
       <path d="M44 114H176M82 114V76Q82 54 110 54Q138 54 138 76V114" fill="none" stroke="${accent}88" stroke-width="1.3" />

@@ -33,9 +33,16 @@ export type StealthEvent =
   | { type: "sfx"; sfx: SfxKind }
   | { type: "toast"; message: string }
   | { type: "suspicionAlarm" }
-  | { type: "windowShatter"; targetPlane: TownPlane; x: number; y: number }
+  | {
+      type: "windowShatter";
+      building: "manor" | "tavern";
+      windowX: number;
+      targetPlane: TownPlane;
+      x: number;
+      y: number;
+    }
   | { type: "scryComplete"; spot: TownScrySpot; intelAdded: boolean }
-  | { type: "missingMirrorHint" };
+  | { type: "missingMirrorHint"; spot: TownScrySpot };
 
 export function createTownStealthState(): TownStealthState {
   return {
@@ -102,6 +109,8 @@ export function tryDashBreakWindow(
     const targetPlane: TownPlane = plane === "exterior" ? "manor" : "exterior";
     return {
       type: "windowShatter",
+      building: "manor",
+      windowX: -3665,
       targetPlane,
       x: targetPlane === "manor" ? -3735 : -3640,
       y: TOWN_SECOND_Y,
@@ -120,6 +129,8 @@ export function tryDashBreakWindow(
     const targetPlane: TownPlane = plane === "exterior" ? "tavern" : "exterior";
     return {
       type: "windowShatter",
+      building: "tavern",
+      windowX: -2590,
       targetPlane,
       x: targetPlane === "tavern" ? -2645 : -2590,
       y: TOWN_SECOND_Y,
@@ -225,7 +236,7 @@ export function stepClocktowerScry(
     state.scryTargetY = spot.targetY;
     if (now - state.missingMirrorNotifiedAt >= 4.0) {
       state.missingMirrorNotifiedAt = now;
-      return { type: "missingMirrorHint" };
+      return { type: "missingMirrorHint", spot };
     }
     return null;
   }

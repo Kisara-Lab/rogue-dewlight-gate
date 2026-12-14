@@ -132,6 +132,9 @@ export const RUNTIME_EN_US: LocaleDictionary = {
     "Drank {{term:item-ale-flask}}: restored +1 Heart and 100 {{term:light-energy}}!",
   "toast.healNeedEnergy": "{{term:boon-dew-vitality}} requires 45 {{term:light-energy}}",
   "toast.windowBreak": "Crashed straight through the stained window into Archon Manor 2F!",
+  "toast.windowBreakManorOut": "Crashed through the Archon Manor 2F stained window back onto the autumn street!",
+  "toast.windowBreakTavernIn": "Crashed straight through the Tavern 2F south window into the Upper Inn!",
+  "toast.windowBreakTavernOut": "Burst out through the Tavern 2F window onto the Mistveil eaves above the street!",
   "toast.bindClerk": "{{term:vine-bind}} slips through the window and binds dozing Clerk Alden!",
   "toast.bindWanted": "{{term:vine-bind}} tangled and shattered {label}'s poise!",
   "toast.roofDone": "\"Not a bad view from up here, right?\" Rooftop side-job objective complete!",
@@ -233,9 +236,39 @@ export const RUNTIME_EN_US: LocaleDictionary = {
     "{{term:elven-sovereign}}: Her dual-cast resonance shattered before your dewlight blade-dance. Sheathing her patrol rapier, she murmured: \"Bound by compact and carrying no Noble Regalia, in swordplay and twin chants tonight is yours—seek my true edge atop the Cloud Citadel someday.\"",
   "log.tavernInnStash":
     "Upper Inn Cipher Scrap: Vanguard Captain Roland wrote, \"Main royal column still delays along the eastern highroad; engage no lantern-bearer behind the Gate lightly.\"",
-  "log.notePrism": "{room} · {{term:dew-prism}}: {body}",
+  "log.notePrism": "{room} · {prism}: {body}",
+  "note.prismName.0.0": "Porch Glimmer",
+  "note.prismName.0.1": "Fern Dew",
+  "note.prismName.0.2": "Brook Echo",
+  "note.prismName.0.3": "Warden's Seed",
+  "note.prismName.std.0": "Dawn Gold Mirror",
+  "note.prismName.std.1": "Echo Cyan Mirror",
+  "note.prismName.std.2": "Dewlight Prism",
+  "note.prismName.std.3": "Root Sconce",
   "log.guardianAwake":
     "{name}: The Act Guardian has awakened. Read its crown's telegraphs and strike in recovery openings; {{term:parry}} halts charges and {{term:vine-bind}} tears open defenses.",
+  "log.guardianClearedSword": "{name} fell at last between dawnlight and blade-dance; the gate to the next act stands open.",
+  "log.guardianClearedLight": "{name} was left behind in the quiet glow of morning.",
+  "log.morgaDefeated":
+    "{{term:abyssal-foundry}} · {{term:boss-morga}}: Shattered the dark-gold warhammer and claimed the {{term:relic-outland-seal}} (+1 Max HP & armor-breaking flame on skills).",
+  "log.westAssassinClear":
+    "Broken Highroad · {{term:west-assassin}}: Weathered the nameless contractor's twenty-slash tempo barrage! The assassin sheathes and vanishes into the mist, leaving behind the {{term:relic-assassin-shard}}.",
+  "log.westAssassinSlain":
+    "Broken Highroad · {{term:west-assassin}}: Fog thickened along the western road as a silent blade cut you down... Waking on Windwatch Cliff, even the {{term:relic-moon-mirror}} reflects only a fate-erased grey haze.",
+  "toast.windTrialDone":
+    "{room} · Wind Invitation Complete: Earned {{term:wind-seal}} ({count}/6)",
+  "log.windTrial":
+    "Wind Invitation · {room}: Mastered updrafts and glass windflowers, earning a {{term:wind-seal}}.",
+  "elvenGate.summitLog.mirror":
+    "{{term:elven-sky-gate}} · Lunar Echo: Your {{term:relic-moon-mirror}} resonated with the Astrolabe Lift, yet the remaining tokens and High Court decree are still required.",
+  "elvenGate.summitLog.all":
+    "{{term:elven-sky-gate}} · Twin Resonance: Both Elenoa's mark and the {{term:relic-outland-seal}} lit the astrolabe, awaiting a new High Court decree.",
+  "elvenGate.summitLog.princess":
+    "{{term:elven-sky-gate}} · Morningstar Echo: The astrolabe recalled your bout with Elenoa, though the Seal Edict still holds it dormant.",
+  "elvenGate.summitLog.morga":
+    "{{term:elven-sky-gate}} · Stilled Foundry: Subterranean tremors have faded, but the High Court star-locks remain asleep.",
+  "elvenGate.summitLog.noMirror":
+    "{{term:elven-sky-gate}} · Celestial Edict: Subterranean rifts and mortal schemes compelled the High Court to seal the Astrolabe Lift.",
   "confirm.newJourney": "Starting a new journey will overwrite your saved progress. Continue?",
   "confirm.resetRun": "Restart and clear all saved journey progress?",
   "toast.webgpuDenied":

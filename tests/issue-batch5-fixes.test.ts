@@ -79,7 +79,7 @@ test("#89-1: title-screen training toggle must not overwrite legacy disk save", 
 test("#89-2: princess arrival branch persists pending boon seed before persist()", () => {
   assert.match(
     mainSrc,
-    /const princessSeed = computeBoonSeed\(allEncounters\.indexOf\(a\) \* 19 \+ 7\);\s*if\s*\(!save\.pendingBoonSeeds\?\.includes\(princessSeed\)\)\s*\{\s*save\.pendingBoonSeeds = \[\.\.\.\(save\.pendingBoonSeeds \?\? \[\]\), princessSeed\];\s*\}\s*persist\(\);/,
+    /const princessSeed = !wasAlreadyCleared\s*\?\s*computeBoonSeed\(allEncounters\.indexOf\(a\) \* 19 \+ 7\)\s*:\s*null;\s*if\s*\(\s*princessSeed !== null &&\s*!save\.pendingBoonSeeds\?\.includes\(princessSeed\)\s*\)\s*\{\s*save\.pendingBoonSeeds = \[\.\.\.\(save\.pendingBoonSeeds \?\? \[\]\), princessSeed\];\s*\}\s*persist\(\);/,
   );
   // Downstream apologize / lethal respawn paths must deduplicate pendingBoonSeeds.
   assert.match(
@@ -225,7 +225,7 @@ test("#89-4: frost-pulse chills on valid non-lethal hp loss, never after lethal 
 test("#89-5: returning to title clears encounter/arena lock and keeps title difficulty selectable", () => {
   assert.match(
     mainSrc,
-    /case "title":[\s\S]{0,420}scene\.started = false;[\s\S]{0,180}scene\.resetTitleVisuals\(\);/,
+    /case "title":[\s\S]{0,650}scene\.started = false;[\s\S]{0,420}scene\.resetTitleVisuals\(\);/,
   );
   assert.match(
     mainSrc,

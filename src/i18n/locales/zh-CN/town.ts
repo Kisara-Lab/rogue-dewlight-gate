@@ -71,6 +71,8 @@ export const TOWN_ZH_CN: LocaleDictionary = {
   "town.err.temperActive": "「精钢淬剑」效果已在身，进门挥剑消耗后再来补淬",
   "town.err.boonFuseActive": "「{{term:item-boon-fuse}}」已在囊中，触发下次祝福抉择后再购",
   "town.err.allBoonsOwned": "已集齐全部 12 项{{term:dew-blessing}}，无需再购置{{term:item-boon-fuse}}。",
+  "town.err.boonFuseNoPool": "剩余未拥有祝福已不足以替换，无需再购置{{term:item-boon-fuse}}。",
+  "town.err.dyeAlreadyActive": "当前已是该配色，无需重复染色。",
   "town.err.flaskMax": "{{term:item-ale-flask}}已达携带上限（2 壶）",
   "town.err.notEnoughCoins": "{{term:bead-coins}}不足（需要 {price} 枚，当前 {have} 枚）",
   "town.err.noLoot": "未知赃物",
@@ -153,7 +155,7 @@ export const TOWN_ZH_CN: LocaleDictionary = {
   "town.prompt.payFine": "按 F 交涉赔款消星（{cost} {{term:bead-coins}}）",
   "town.prompt.talkNpc": "按 F 对话 · {name}",
   "town.prompt.scry": "按 F · {label}",
-  "town.prompt.scryNoMirror": "按 S / F · 望风钟楼俯瞰庭院（尚缺宝镜折射）",
+  "town.prompt.scryNoMirror": "按 S / F · {spot}（尚缺{{term:relic-moon-mirror}}折射）",
   "town.prompt.manholeExt": "按 F 检视 · 巷口铸铁井盖（挥剑重劈砸开或用铁梃撬开）",
   "town.prompt.manholeSewer": "按 F 检视 · 巷口铸铁井盖（上方井盖锁死，需铁梃撬开）",
   "town.prompt.grate": "按 F 检视 · 府邸锈铁栅（T 藤蔓扯开或用铁梃撬开）",
@@ -251,6 +253,7 @@ export const TOWN_ZH_CN: LocaleDictionary = {
   "town.toast.bellSwing": "「咚——！」望风钟楼大铜钟鸣响，音波震荡全镇。",
   "town.toast.bellWave": "「咚——！」剑气遥击望风钟楼大铜钟，音波震荡全镇。",
   "town.toast.manholeSmash": "一剑劈开巷口铸铁井盖！按 F 或跨入井口可直接跃入地下暗渠。",
+  "town.toast.manholeNeedHeavy": "铸铁井盖纹丝不动——需用重斩/下劈或撬铁梃！",
   "town.toast.grateYank": "微光藤蔓扯断府邸地底锈铁栅！按 F 可跃入排水暗渠。",
   "town.toast.manholeJump": "纵身跃入开启的巷口井洞 · 落入排水暗渠！",
   "town.toast.exploreAllSignet":
@@ -262,7 +265,7 @@ export const TOWN_ZH_CN: LocaleDictionary = {
   "town.toast.warningOrb":
     "震碎「双倍预警结界法球」：截断{{term:sivi}}先遣警讯并夺回 20 {{term:light-energy}}与一层露盾！",
   "town.toast.missingMirror":
-    "钟楼栏杆处可借「{{term:relic-moon-mirror}}」远眺偷听酒馆庭院动静……（需先取得{{term:relic-moon-mirror}}）",
+    "{spot}：可借「{{term:relic-moon-mirror}}」捕捉此处残影密谈……（需先取得{{term:relic-moon-mirror}}）",
   "town.toast.eastAssistSignet":
     "东坡外溢裂隙虫肃清！获赏 {coins} {{term:bead-coins}} · {{term:sivi}}声望 +{rep} · ✦ 获颁「{{term:relic-sivi-star-signet}}」：最大生命 +1！",
   "town.toast.eastAssist":

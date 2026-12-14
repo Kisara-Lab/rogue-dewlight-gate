@@ -289,6 +289,22 @@ export function tRepTierLabel(tier: string, fallbackZh: string, loc: Locale = ge
   return fallbackZh;
 }
 
+export function tPrismName(
+  prismId: string | undefined,
+  room: number,
+  order: number | undefined,
+  loc: Locale = getLocale(),
+): string {
+  const m = typeof prismId === "string" ? /^lens-(\d+)-(\d+)$/.exec(prismId) : null;
+  const r = m ? Number(m[1]) : room;
+  const o = m ? Number(m[2]) : typeof order === "number" ? order : -1;
+  if (o >= 0 && o <= 3) {
+    const key = r === 0 ? `note.prismName.0.${o}` : `note.prismName.std.${o}`;
+    return t(key, undefined, loc);
+  }
+  return term("dew-prism", loc);
+}
+
 const LOG_PREFIX = "i18n:";
 
 /** Encode a structured i18n log entry into Save.logs while staying a plain string. */
@@ -365,6 +381,36 @@ const LEGACY_LOG_MAP: Record<string, string> = {
     "town.rumor.vanguard",
   "Town Rumor: The tavern kitchen trapdoor drops into the drainage sewer, and an unguarded floodgate hides behind the east-slope shrubs.":
     "town.rumor.kitchen",
+  "极渊铸主 · 莫尔加：铸心铁链断裂，魔王先遣锻炉陷入沉寂，旅者获赐「极渊锻印」。":
+    "log.morgaDefeated",
+  "西维古驿断道：硬生生接下雾隙无影客的二十连变速穿身斩，迫使不知受谁雇佣的清道夫遁入西雾。":
+    "log.westAssassinClear",
+  "西维古驿断道：越过断截旧界碑后遭雾中无名刺客高速二十连穿身斩伏击，冷汗涔涔地在望风崖惊醒。":
+    "log.westAssassinSlain",
+  "垂星界关 · 底层界碑：风铃以下归晨露，风铃以上归星穹。循双柱星轨乘风而上，可抵停摆的星盘昇空仪。":
+    "elvenGate.groundLog",
+  "Elven Sky-Gate · Ground Waystone: Below the windchimes belongs to morning dew; above belongs to the stars. Ride the starlight updraft to reach the halted Astrolabe Lift.":
+    "elvenGate.groundLog",
+  "垂星界关 · 月镜回响：你怀中的「月之镜」与星盘昇空仪产生银蓝共鸣，但星盘仍缺其余信物与高庭解封，暂不可用。":
+    "elvenGate.summitLog.mirror",
+  "Elven Sky-Gate · Lunar Echo: Your Moon Mirror resonated with the Astrolabe Lift, yet the remaining tokens and High Court decree are still required.":
+    "elvenGate.summitLog.mirror",
+  "垂星界关 · 双印共鸣：艾蕾诺亚之认可与极渊平息之证同照星盘，唯有星穹高庭新敕方可重启通天之阶。":
+    "elvenGate.summitLog.all",
+  "Elven Sky-Gate · Twin Resonance: Both Elenoa's mark and the Abyssal Forge Seal lit the astrolabe, awaiting a new High Court decree.":
+    "elvenGate.summitLog.all",
+  "垂星界关 · 晨星回响：星盘记住了你与艾蕾诺亚的交锋，仍因高庭封关敕令而静默封停。":
+    "elvenGate.summitLog.princess",
+  "Elven Sky-Gate · Morningstar Echo: The astrolabe recalled your bout with Elenoa, though the Seal Edict still holds it dormant.":
+    "elvenGate.summitLog.princess",
+  "垂星界关 · 异动息止：地底极渊震颤消散，但精灵高庭封关星锁依旧沉睡。":
+    "elvenGate.summitLog.morga",
+  "Elven Sky-Gate · Stilled Foundry: Subterranean tremors have faded, but the High Court star-locks remain asleep.":
+    "elvenGate.summitLog.morga",
+  "垂星界关 · 星穹敕令：地底裂隙与凡界窥伺迫使精灵高庭依古约封停昇空仪，严守云上星龙古门，仅余巡卫留守风铃树冠。":
+    "elvenGate.summitLog.noMirror",
+  "Elven Sky-Gate · Celestial Edict: Subterranean rifts and mortal schemes compelled the High Court to seal the Astrolabe Lift.":
+    "elvenGate.summitLog.noMirror",
 };
 
 const LEGACY_STONE_INDEX: Record<string, number> = {
@@ -377,6 +423,17 @@ const LEGACY_PRISM_BODY_KEYS: Record<string, string> = {
   "露珠会把清晨完整地交给愿意停下来的人。": "note.prism0",
   "破碎的玻璃，也能为远方留下一个方向。": "note.prism1",
   "藤蔓向彼此伸展，孤独的高处也就有了归途。": "note.prism2",
+};
+
+const LEGACY_ZH_PRISM_ORDER_BY_NAME: Record<string, { room0?: number; std?: number }> = {
+  门廊微光: { room0: 0 },
+  蕨叶露珠: { room0: 1 },
+  溪畔回声: { room0: 2 },
+  守卫的灯种: { room0: 3 },
+  晨光金镜: { std: 0 },
+  回声青镜: { std: 1 },
+  露水棱镜: { std: 2 },
+  根脉灯座: { std: 3 },
 };
 
 const LEGACY_ZH_BOSS_IDS: Record<string, string> = {
@@ -437,21 +494,39 @@ export function formatLogEntry(raw: string, loc: Locale = getLocale()): string {
           typeof params.room === "number" &&
           typeof params.bodyKey === "string"
         ) {
+          const prismId =
+            typeof params.prismId === "string" ? String(params.prismId) : undefined;
+          const order =
+            typeof params.order === "number" ? Number(params.order) : undefined;
+          const prism =
+            prismId !== undefined || order !== undefined
+              ? tPrismName(prismId, params.room, order, loc)
+              : term("dew-prism", loc);
           return t(
             key,
             {
               room: tRoomName(params.room, loc),
+              prism,
               body: t(String(params.bodyKey), undefined, loc),
             },
             loc,
           );
         }
         if (
-          key === "log.guardianAwake" &&
+          (key === "log.guardianAwake" ||
+            key === "log.guardianClearedSword" ||
+            key === "log.guardianClearedLight") &&
           params &&
           typeof params.bossId === "string"
         ) {
           return t(key, { name: tBossName(String(params.bossId), loc) }, loc);
+        }
+        if (
+          key === "log.windTrial" &&
+          params &&
+          typeof params.room === "number"
+        ) {
+          return t(key, { room: tRoomName(params.room, loc) }, loc);
         }
         return t(key, params, loc);
       }
@@ -480,10 +555,18 @@ export function formatLogEntry(raw: string, loc: Locale = getLocale()): string {
       return roomNameZh === zh || roomNameZh.startsWith(zh);
     });
     if (roomIdx >= 0) {
+      const prismMeta = LEGACY_ZH_PRISM_ORDER_BY_NAME[prismMatch[2]];
+      const order =
+        roomIdx === 0 ? prismMeta?.room0 : prismMeta?.std;
+      const prism =
+        order !== undefined
+          ? tPrismName(undefined, roomIdx, order, loc)
+          : term("dew-prism", loc);
       return t(
         "log.notePrism",
         {
           room: tRoomName(roomIdx, loc),
+          prism,
           body: t(LEGACY_PRISM_BODY_KEYS[prismMatch[3]], undefined, loc),
         },
         loc,
@@ -500,6 +583,39 @@ export function formatLogEntry(raw: string, loc: Locale = getLocale()): string {
       { name: tBossName(LEGACY_ZH_BOSS_IDS[awakeMatch[1]], loc) },
       loc,
     );
+  }
+  const clearSwordMatch =
+    /^(.+?)(?:：剑锋击碎了守关的壳，庭院重新听见了晨光。| 在露光与剑舞之间安息，前往下一幕的门敞开了。)$/.exec(
+      raw,
+    );
+  if (clearSwordMatch && clearSwordMatch[1] in LEGACY_ZH_BOSS_IDS) {
+    return t(
+      "log.guardianClearedSword",
+      { name: tBossName(LEGACY_ZH_BOSS_IDS[clearSwordMatch[1]], loc) },
+      loc,
+    );
+  }
+  const clearLightMatch =
+    /^(.+?)(?:：冠冕认出了你的灯，战斗庭院安静下来。| 被清晨的微光留在门后。)$/.exec(
+      raw,
+    );
+  if (clearLightMatch && clearLightMatch[1] in LEGACY_ZH_BOSS_IDS) {
+    return t(
+      "log.guardianClearedLight",
+      { name: tBossName(LEGACY_ZH_BOSS_IDS[clearLightMatch[1]], loc) },
+      loc,
+    );
+  }
+  const trialMatch =
+    /^(?:风之邀约 · (.+?)：已学会乘风与转向，获得一枚风语玻璃签。|风之邀约：在(.+?)完成乘风与转风花，获得风语玻璃签（\d+\/6）。)$/.exec(
+      raw,
+    );
+  if (trialMatch) {
+    const rName = trialMatch[1] ?? trialMatch[2];
+    const rIdx = ROOM_TERM_IDS.findIndex((gid) => term(gid, "zh-CN") === rName);
+    if (rIdx >= 0) {
+      return t("log.windTrial", { room: tRoomName(rIdx, loc) }, loc);
+    }
   }
   return raw;
 }

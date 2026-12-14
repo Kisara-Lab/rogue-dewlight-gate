@@ -593,8 +593,8 @@ export function buildCodexEntriesEn(
     const def = BOSSES[id];
     const meta = BOSS_EN[id];
     const name = tBossName(id, LOC);
-    const count = save.bestiary[`boss:${id}`] ?? 0;
     const cleared = save.clearedBosses.includes(id);
+    const count = save.bestiary[`boss:${id}`] ?? (cleared ? 1 : 0);
     const open = gateOpenForSave(save, def.room);
     entries.push({
       id: `boss:${id}`,
@@ -618,7 +618,7 @@ export function buildCodexEntriesEn(
       ],
       relatedIds: [`bgm:${meta.trackId}`, "chronicle:crown-wardens"],
       action:
-        started && (cleared || open)
+        started && cleared
           ? { kind: "rematch", target: id, label: `Challenge ${name}` }
           : undefined,
       searchText: buildSearchText([name, meta.titleSub, meta.summary, meta.tactics, meta.lore]),
@@ -670,7 +670,7 @@ export function buildCodexEntriesEn(
   });
 
   // Hidden Boss 2: Forge Lord Morga
-  const morgaCount = save.bestiary["boss:morga"] ?? 0;
+  const morgaCount = save.bestiary["boss:morga"] ?? (save.outlandSeal ? 1 : 0);
   entries.push({
     id: "boss:morga",
     category: "bosses",
@@ -1111,7 +1111,10 @@ export function buildCodexEntriesEn(
       subtitle: "Sivi Northern Post Town · Five Districts & Underground Network",
       tag: "Frontier Town",
       accent: "#f4a460",
-      unlocked: save.town?.gateOpened === true,
+      unlocked:
+        save.town?.gateOpened === true ||
+        (save.town?.discoveredSpots?.length ?? 0) > 0 ||
+        (save.town?.gateSlams ?? 0) > 0,
       owned: !!save.town?.discoveredSpots.includes("town-explorer-done"),
       summary:
         "Playable multi-story autumn town west of x=0 featuring four shops, rooftop canopy parkour, Archon Manor infiltration, and a four-exit drainage sewer.",

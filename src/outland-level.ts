@@ -73,7 +73,7 @@ export function outlandZoneAt(x: number, y: number): OutlandZone | null {
 
 export function outlandFloorAt(x: number, y: number): number {
   if (!isInOutland(x)) return OUTLAND_B1_Y;
-  if (x >= OUTLAND_SHAFT.left - 30) return OUTLAND_B2_Y;
+  if (x >= OUTLAND_SHAFT.left && x <= OUTLAND_SHAFT.right) return OUTLAND_B2_Y;
   return y >= 1520 ? OUTLAND_B2_Y : OUTLAND_B1_Y;
 }
 

@@ -121,6 +121,9 @@ export const RUNTIME_ZH_CN: LocaleDictionary = {
   "toast.aleFlaskUsed": "饮下{{term:item-ale-flask}}：恢复 1 点生命与 100 点{{term:light-energy}}！",
   "toast.healNeedEnergy": "{{term:boon-dew-vitality}}需要 45 {{term:light-energy}}",
   "toast.windowBreak": "纵身冲破雕花彩窗！彩窗碎裂四溅，直入二楼密档间！",
+  "toast.windowBreakManorOut": "冲破执政官府邸二楼彩窗！玻璃碎裂四溅，跃出红枫外街！",
+  "toast.windowBreakTavernIn": "纵身冲破酒馆二楼南窗！彩窗碎裂四溅，直入二楼客栈！",
+  "toast.windowBreakTavernOut": "冲破酒馆二楼南窗！木窗碎裂四溅，跃落镇内高檐外街！",
   "toast.bindClerk": "微光藤蔓穿过雕花彩窗，无伤束缚了打盹书记官奥尔登！",
   "toast.bindWanted": "微光藤蔓缠住并瓦解了「{label}」的霸体架势！",
   "toast.roofDone": "「高处风景确实不错吧？」屋檐跑酷私活条件已达成！",
@@ -218,9 +221,39 @@ export const RUNTIME_ZH_CN: LocaleDictionary = {
     "{{term:elven-sovereign}}：双槽共鸣在晨露剑舞前崩散，王女收起巡庭细剑轻叹：「未借宝具、亦未逾界约之限，单以剑与双咏而论，今夜是你胜了——他日若登云巅王城，再见我真正之锋。」",
   "log.tavernInnStash":
     "酒馆二楼客栈暗号残页：先遣队长罗兰写着『主车队尚滞于大公路东段，若见门后持灯者勿轻易交锋』。",
-  "log.notePrism": "{room} · {{term:dew-prism}}：{body}",
+  "log.notePrism": "{room} · {prism}：{body}",
+  "note.prismName.0.0": "门廊微光",
+  "note.prismName.0.1": "蕨叶露珠",
+  "note.prismName.0.2": "溪畔回声",
+  "note.prismName.0.3": "守卫的灯种",
+  "note.prismName.std.0": "晨光金镜",
+  "note.prismName.std.1": "回声青镜",
+  "note.prismName.std.2": "露水棱镜",
+  "note.prismName.std.3": "根脉灯座",
   "log.guardianAwake":
     "{name}：守关者从沉睡中醒来。读懂冠冕的预警，在破绽时反击。招架能打断冲锋，藤蔓能撕开防御。",
+  "log.guardianClearedSword": "{name} 在露光与剑舞之间安息，前往下一幕的门敞开了。",
+  "log.guardianClearedLight": "{name} 被清晨的微光留在门后。",
+  "log.morgaDefeated":
+    "{{term:abyssal-foundry}} · {{term:boss-morga}}：挥断黑金锻锤后取得「{{term:relic-outland-seal}}」（生命上限 +1、战技暗蚀火光破甲）。",
+  "log.westAssassinClear":
+    "西维断道 · {{term:west-assassin}}：迎下不明暗契刺客的二十连变速穿身斩！对方收刃遁入浓雾，留下「{{term:relic-assassin-shard}}」。",
+  "log.westAssassinSlain":
+    "西维断道 · {{term:west-assassin}}：西边古道雾气骤浓，未知暗契刺客的无声快刀将你斩退……在望风崖惊醒时，连王室{{term:relic-moon-mirror}}也只映出一片因果抹除的灰雾。",
+  "toast.windTrialDone":
+    "{room} · 风之邀约完成：获得{{term:wind-seal}}（已收集 {count}/6）",
+  "log.windTrial":
+    "风之邀约 · {room}：已学会乘风与转向，获得一枚{{term:wind-seal}}。",
+  "elvenGate.summitLog.mirror":
+    "{{term:elven-sky-gate}} · 月镜回响：你怀中的「{{term:relic-moon-mirror}}」与星盘昇空仪产生银蓝共鸣，但星盘仍缺其余信物与高庭解封，暂不可用。",
+  "elvenGate.summitLog.all":
+    "{{term:elven-sky-gate}} · 双印共鸣：艾蕾诺亚之认可与极渊平息之证同照星盘，唯有星穹高庭新敕方可重启通天之阶。",
+  "elvenGate.summitLog.princess":
+    "{{term:elven-sky-gate}} · 晨星回响：星盘记住了你与艾蕾诺亚的交锋，仍因高庭封关敕令而静默封停。",
+  "elvenGate.summitLog.morga":
+    "{{term:elven-sky-gate}} · 异动息止：地底极渊震颤消散，但精灵高庭封关星锁依旧沉睡。",
+  "elvenGate.summitLog.noMirror":
+    "{{term:elven-sky-gate}} · 星穹敕令：地底裂隙与凡界窥伺迫使精灵高庭依古约封停昇空仪，严守云上星龙古门，仅余巡卫留守风铃树冠。",
   "confirm.newJourney": "开启新旅程会覆盖已有进度，确定吗？",
   "confirm.resetRun": "重新开始并清空旅程进度？",
   "toast.webgpuDenied":

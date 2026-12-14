@@ -1787,9 +1787,10 @@ export function bindElvenPrincess(
   }
   p.parryOpen = false;
   p.parryStagger = false;
+  const keepLonger = p.phase === "recover" || p.phase === "bound";
   p.phase = "bound";
   p.phaseAt = time;
-  p.until = time + duration;
+  p.until = keepLonger ? Math.max(p.until, time + duration) : time + duration;
   p.vx = 0;
   return events;
 }

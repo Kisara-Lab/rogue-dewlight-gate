@@ -1,4 +1,4 @@
-import { t } from "../i18n/index.ts";
+import { encodeLog, t } from "../i18n/index.ts";
 import { grantBeadCoins, type Save } from "../state.ts";
 import { ensureTownState } from "./economy.ts";
 import {
@@ -547,10 +547,11 @@ export function recordWestAssassinSlashResult(
     ? t("town.assassin.retreatPerfect")
     : t("town.assassin.retreatClear");
 
-  const logLine =
+  const legacyLogLine =
     "西维古驿断道：硬生生接下雾隙无影客的二十连变速穿身斩，迫使不知受谁雇佣的清道夫遁入西雾。";
-  if (!save.logs.includes(logLine)) {
-    save.logs.push(logLine);
+  const encodedLogLine = encodeLog("log.westAssassinClear");
+  if (!save.logs.includes(legacyLogLine) && !save.logs.includes(encodedLogLine)) {
+    save.logs.push(encodedLogLine);
   }
 
   const message = firstClear
@@ -575,12 +576,13 @@ export function resolveWestAssassinHeroSlain(
   now: number,
   save: Save,
 ): { x: number; y: number; message: string } {
-  s.slainFlashUntil = now + 0.55;
   resetWestAssassin(s, now, 2.5);
-  const logLine =
+  s.slainFlashUntil = now + 0.55;
+  const legacyLogLine =
     "西维古驿断道：越过断截旧界碑后遭雾中无名刺客高速二十连穿身斩伏击，冷汗涔涔地在望风崖惊醒。";
-  if (!save.logs.includes(logLine)) {
-    save.logs.push(logLine);
+  const encodedLogLine = encodeLog("log.westAssassinSlain");
+  if (!save.logs.includes(legacyLogLine) && !save.logs.includes(encodedLogLine)) {
+    save.logs.push(encodedLogLine);
   }
   return {
     x: TOWN_WEST_WAKEUP_POS.x,

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { formatLogEntry, setLocale } from "../src/i18n/index.ts";
 import { buildMoonDeerScript } from "../src/content/moon-deer-cutscene.ts";
 import { fresh, parseSave } from "../src/state.ts";
 import {
@@ -245,7 +246,13 @@ test("被无名刺客斩杀在望风崖惊醒、零扣币不涨通缉，且存�
   assert.equal(save.beadCoins, 14);
   assert.equal(save.town?.wantedPeak, 1);
   assert.equal(s.phase, "idle");
-  assert.ok(save.logs.some((l) => l.includes("雾中无名刺客")));
+  assert.ok(
+    save.logs.some((l) => formatLogEntry(l, "zh-CN").includes("雾隙无影客")),
+  );
+  const enEntry = save.logs.find((l) =>
+    formatLogEntry(l, "zh-CN").includes("雾隙无影客"),
+  );
+  assert.ok(enEntry && formatLogEntry(enEntry, "en-US").includes("Mistveil Shadow"));
 
   save.town!.westAssassinDefeated = true;
   save.town!.westAssassinBestParries = 18;

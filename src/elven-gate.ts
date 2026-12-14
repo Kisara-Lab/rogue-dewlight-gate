@@ -91,6 +91,7 @@ export interface ElvenGateInspection {
   title: string;
   body: string;
   log: string;
+  logKey: string;
   royalResonance: boolean;
 }
 
@@ -114,6 +115,7 @@ export function elvenGateInspectionText(
         title: "Astrolabe Lift · Moon Mirror Resonance",
         body: `The Moon Mirror at your side shimmers silver-blue in sympathy with the lunar socket—${extra}the remaining Celestial tokens and repeal of the Seal Edict are still missing, so the lift remains locked!`,
         log: "Elven Sky-Gate · Lunar Echo: Your Moon Mirror resonated with the Astrolabe Lift, yet the remaining tokens and High Court decree are still required.",
+        logKey: "elvenGate.summitLog.mirror",
         royalResonance: true,
       };
     }
@@ -122,6 +124,7 @@ export function elvenGateInspectionText(
         title: "Astrolabe Lift · Twin Royal Resonance",
         body: "Both Morningstar Princess Elenoa's trial and the Abyssal Forge Seal shimmer upon the dial as four light-locks hum—yet the Celestial Seal Edict still holds the upper gate closed.",
         log: "Elven Sky-Gate · Twin Resonance: Both Elenoa's mark and the Abyssal Forge Seal lit the astrolabe, awaiting a new High Court decree.",
+        logKey: "elvenGate.summitLog.all",
         royalResonance: true,
       };
     }
@@ -130,6 +133,7 @@ export function elvenGateInspectionText(
         title: "Astrolabe Lift · Morningstar Resonance",
         body: "The astrolabe recognizes Morningstar Princess Elenoa's blade salute, bathing its outer ring in rose-gold starlight—yet the Celestial Seal Edict keeps the lift dormant.",
         log: "Elven Sky-Gate · Morningstar Echo: The astrolabe recalled your bout with Elenoa, though the Seal Edict still holds it dormant.",
+        logKey: "elvenGate.summitLog.princess",
         royalResonance: true,
       };
     }
@@ -138,6 +142,7 @@ export function elvenGateInspectionText(
         title: "Astrolabe Lift · Earth-Tremors Stilled",
         body: "The plinth senses that the Abyssal Foundry beneath Shattered Mirror Bridge has fallen silent and its chains quiver—yet the royal key-seal is still missing.",
         log: "Elven Sky-Gate · Stilled Foundry: Subterranean tremors have faded, but the High Court star-locks remain asleep.",
+        logKey: "elvenGate.summitLog.morga",
         royalResonance: true,
       };
     }
@@ -145,6 +150,7 @@ export function elvenGateInspectionText(
       title: "Elven Sky-Gate · Sealed",
       body: "The celestial vertical lift stands halted under the Celestial Seal Edict—barring both the subterranean rift and mortal ambition seeking the ancient Star-Dragon Gate above.",
       log: "Elven Sky-Gate · Celestial Edict: Subterranean rifts and mortal schemes compelled the High Court to seal the Astrolabe Lift.",
+      logKey: "elvenGate.summitLog.noMirror",
       royalResonance: false,
     };
   }
@@ -161,6 +167,7 @@ export function elvenGateInspectionText(
       title: "星盘昇空仪 · 月之镜共鸣",
       body: `怀中「月之镜」泛起银蓝微光与星盘月槽隐约共鸣——然${extra}尚缺其余启关信物与星穹解封，暂时仍无法启用！`,
       log: "垂星界关 · 月镜回响：你怀中的「月之镜」与星盘昇空仪产生银蓝共鸣，但星盘仍缺其余信物与高庭解封，暂不可用。",
+      logKey: "elvenGate.summitLog.mirror",
       royalResonance: true,
     };
   }
@@ -169,6 +176,7 @@ export function elvenGateInspectionText(
       title: "星盘昇空仪 · 王庭双印共鸣",
       body: "星盘同映晨星王女试炼与极渊封铸之证，四道光锁低鸣——然《星穹封关律》尚未解除，上方关口仍静候来日重开。",
       log: "垂星界关 · 双印共鸣：艾蕾诺亚之认可与极渊平息之证同照星盘，唯有星穹高庭新敕方可重启通天之阶。",
+      logKey: "elvenGate.summitLog.all",
       royalResonance: true,
     };
   }
@@ -177,6 +185,7 @@ export function elvenGateInspectionText(
       title: "星盘昇空仪 · 晨星印记微鸣",
       body: "星盘识别出晨星王女艾蕾诺亚的剑礼认可，外环泛起玫金星辉；但《星穹封关律》敕印仍在，昇空仪暂维持封停。",
       log: "垂星界关 · 晨星回响：星盘记住了你与艾蕾诺亚的交锋，仍因高庭封关敕令而静默封停。",
+      logKey: "elvenGate.summitLog.princess",
       royalResonance: true,
     };
   }
@@ -185,6 +194,7 @@ export function elvenGateInspectionText(
       title: "星盘昇空仪 · 地脉震颤已歇",
       body: "底座感应到碎镜长桥地底的极渊锻炉已陷入沉寂，锁链轻震三分；仍缺精灵王庭启关秘印，上方底门暂未开启。",
       log: "垂星界关 · 异动息止：地底极渊震颤消散，但精灵高庭封关星锁依旧沉睡。",
+      logKey: "elvenGate.summitLog.morga",
       royalResonance: true,
     };
   }
@@ -192,6 +202,7 @@ export function elvenGateInspectionText(
     title: "垂星界关 · 封停中",
     body: "精灵国垂直升降仪已依《星穹敕令 · 封关律》全面停摆：既隔绝碎镜地底异界裂隙，亦阻凡界借道染指精灵王城深处唯一通往龙之国的星龙古门。",
     log: "垂星界关 · 星穹敕令：地底裂隙与凡界窥伺迫使精灵高庭依古约封停昇空仪，严守云上星龙古门，仅余巡卫留守风铃树冠。",
+    logKey: "elvenGate.summitLog.noMirror",
     royalResonance: false,
   };
 }
