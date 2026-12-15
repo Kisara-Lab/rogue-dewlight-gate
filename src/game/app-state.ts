@@ -533,6 +533,7 @@ export function closeTownModals() {
 }
 
 export function pause() {
+  if (!app.scene) return;
   if (
     app.mode === "play" &&
     !app.boonChoices &&
@@ -551,7 +552,7 @@ export function pause() {
 }
 
 export function resume() {
-  if ((hasDom && document.hidden) || !app.scene.started) return;
+  if ((hasDom && document.hidden) || !app.scene?.started) return;
   if (app.mode === "end") app.scene.effects.reset();
   app.mode = "play";
   app.scene.clearInput();
@@ -560,6 +561,7 @@ export function resume() {
 }
 
 export function start(load: boolean) {
+  if (!app.scene) return;
   app.boonChoices = null;
   app.activeBoonSeed = null;
   app.princessChoice = null;

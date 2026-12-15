@@ -57,12 +57,12 @@ test("modular architecture: src/main.ts is strictly under 2,000 lines and leaf m
 
 test("codex rules & EN/ZH parity across fresh, mid-run, and legacy saves", () => {
   const midSave = fresh();
-  midSave.clearedBosses = ["dew-crown", "twin-iris"];
+  midSave.clearedBosses = ["dew-crown", "twin"];
   midSave.beads = ["b1", "b2", "b3"];
   midSave.lenses = ["lens-0-0", "lens-1-0"];
   midSave.bestiary = {
     moss: 4,
-    "elite:lotus-ranger": 2,
+    "elite:lotus": 2,
     "boss:dew-crown": 2,
     "boss:elf-princess": 1,
     "boss:west-assassin": 1,
@@ -130,8 +130,8 @@ test("codex rules & EN/ZH parity across fresh, mid-run, and legacy saves", () =>
       for (let i = 0; i < zh.length; i++) {
         assert.equal(en[i].unlocked, zh[i].unlocked, `${label}:${zh[i].id} unlocked`);
         assert.equal(Boolean(en[i].owned), Boolean(zh[i].owned), `${label}:${zh[i].id} owned`);
-        assert.equal(en[i].canWarp, zh[i].canWarp, `${label}:${zh[i].id} canWarp`);
-        assert.equal(en[i].canRematch, zh[i].canRematch, `${label}:${zh[i].id} canRematch`);
+        assert.equal(en[i].action?.kind, zh[i].action?.kind, `${label}:${zh[i].id} action.kind`);
+        assert.equal(en[i].action?.target, zh[i].action?.target, `${label}:${zh[i].id} action.target`);
         assert.equal(en[i].count, zh[i].count, `${label}:${zh[i].id} count`);
         assert.equal(
           normalizeCodexArtKey(en[i].artKey),

@@ -1,6 +1,7 @@
 import type { DialogueChoice, DialogueNode } from "../dialogue.ts";
 import type { Save } from "../state.ts";
-import { pickTownRumorEntry, type TownDialogueBundle } from "./dialogue.ts";
+import type { TownDialogueBundle } from "./dialogue.ts";
+import { pickTownRumorEntry } from "./rumors.ts";
 import { getFenceableLoot, townCoins } from "./economy.ts";
 import type { MoonScrySpotId } from "./level.ts";
 import { hasSiviStarSignet, townReputationTier } from "./reputation.ts";

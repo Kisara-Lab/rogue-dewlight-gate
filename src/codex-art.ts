@@ -85,7 +85,7 @@ function creatureSpecimenGraphic(entry: CodexEntry): string {
   const fill = locked ? "#1a423d55" : `${accent}24`;
 
   let body = "";
-  switch (entry.artKey) {
+  switch (normalizeCodexArtKey(entry.artKey)) {
     case "spitter":
       body = `<path d="M88 110C88 70 98 46 110 34C122 46 132 70 132 110Z" fill="${fill}" stroke="${stroke}" stroke-width="2" />
         <path d="M112 72H172M158 63L174 72L158 81" stroke="${stroke}" stroke-width="2" stroke-linecap="round" />
@@ -388,32 +388,32 @@ export function codexSpecimenSvg(entry: CodexEntry): string {
       body = `<path d="M110 26L148 42V82Q148 112 110 124Q72 112 72 82V42Z" fill="${accent}22" stroke="${accent}" stroke-width="2.2" />
         <path d="M110 38V110M86 64H134" stroke="#f3d67a" stroke-width="1.6" />
         <circle cx="110" cy="64" r="7" fill="#fff4c4" />`;
-    } else if (entry.artKey === "elf-archer") {
+    } else if (artKey === "elf-archer") {
       body = `<path d="M132 30Q78 74 132 118" fill="none" stroke="${accent}" stroke-width="2.6" />
         <line x1="132" y1="30" x2="132" y2="118" stroke="#f3d67a" stroke-width="1.2" />
         <line x1="68" y1="74" x2="152" y2="74" stroke="#fff6d4" stroke-width="2" />
         <polygon points="158,74 146,68 146,80" fill="#f3d67a" />`;
-    } else if (entry.artKey === "elf-chanter") {
+    } else if (artKey === "elf-chanter") {
       body = `<circle cx="110" cy="74" r="36" fill="${accent}1a" stroke="${accent}" stroke-width="1.8" stroke-dasharray="6 4" />
         <line x1="110" y1="34" x2="110" y2="122" stroke="#d8efe2" stroke-width="2.2" />
         <polygon points="110,22 122,40 110,56 98,40" fill="${accent}55" stroke="#fff8d6" stroke-width="1.5" />`;
-    } else if (entry.artKey === "elf-blade") {
+    } else if (artKey === "elf-blade") {
       body = `<line x1="72" y1="112" x2="148" y2="36" stroke="#fff6d4" stroke-width="3" stroke-linecap="round" />
         <path d="M90 94L104 108M98 84Q126 56 146 38" fill="none" stroke="${accent}" stroke-width="2.2" />
         <circle cx="76" cy="54" r="7" fill="#ff7b4288" stroke="#ff7b42" />
         <circle cx="146" cy="96" r="7" fill="#78dcff88" stroke="#78dcff" />
         <circle cx="110" cy="34" r="6" fill="#f3d67a99" stroke="#fff4c4" />`;
-    } else if (entry.artKey === "rift-sword") {
+    } else if (artKey === "rift-sword") {
       body = `<line x1="74" y1="114" x2="148" y2="34" stroke="#e9d5ff" stroke-width="3.2" stroke-linecap="round" />
         <line x1="82" y1="92" x2="104" y2="112" stroke="${accent}" stroke-width="2.6" stroke-linecap="round" />
         <path d="M124 38A34 34 0 0 1 156 88" fill="none" stroke="${accent}" stroke-width="2.2" stroke-dasharray="4 3" />
         <circle cx="93" cy="102" r="4.5" fill="${accent}" stroke="#fff" stroke-width="1" />`;
-    } else if (entry.artKey === "rift-saber") {
+    } else if (artKey === "rift-saber") {
       body = `<path d="M68 106Q118 86 154 36" fill="none" stroke="#ffe4ea" stroke-width="3" stroke-linecap="round" />
         <path d="M64 114Q126 98 164 46" fill="none" stroke="${accent}" stroke-width="1.8" opacity=".8" />
         <path d="M84 96L94 112" stroke="#c084fc" stroke-width="2.4" stroke-linecap="round" />
         <circle cx="148" cy="48" r="5" fill="${accent}" />`;
-    } else if (entry.artKey === "rift-witch") {
+    } else if (artKey === "rift-witch") {
       body = `<polygon points="110,22 136,54 84,54" fill="#1f1235" stroke="${accent}" stroke-width="2" />
         <ellipse cx="110" cy="54" rx="34" ry="7" fill="${accent}26" stroke="#ffd280" stroke-width="1.6" />
         <polygon points="74,78 86,62 98,78 98,98 86,112 74,98" fill="${accent}24" stroke="#f5d0fe" stroke-width="1.8" />
@@ -422,50 +422,50 @@ export function codexSpecimenSvg(entry: CodexEntry): string {
         <circle cx="96" cy="30" r="3.5" fill="#ff8c42" />
         <circle cx="110" cy="20" r="3.5" fill="#c084fc" />
         <circle cx="124" cy="30" r="3.5" fill="#ff4d7a" />`;
-    } else if (entry.artKey === "frost-warden") {
+    } else if (artKey === "frost-warden") {
       body = `<polygon points="110,24 128,48 122,102 98,102 92,48" fill="${accent}20" stroke="#e8fbff" stroke-width="2" />
         <line x1="66" y1="118" x2="152" y2="30" stroke="#d8f9ff" stroke-width="2.8" stroke-linecap="round" />
         <polygon points="154,26 164,46 138,54 134,34" fill="${accent}55" stroke="#ffffff" stroke-width="1.6" />
         <polygon points="74,78 86,62 96,78 92,118 78,118" fill="#4cc9f036" stroke="${accent}" stroke-width="1.6" />`;
-    } else if (entry.artKey === "chime-sylph") {
+    } else if (artKey === "chime-sylph") {
       body = `<path d="M110 36Q72 44 66 78Q90 70 110 82Q130 70 154 78Q148 44 110 36Z" fill="${accent}24" stroke="${accent}" stroke-width="1.9" />
         <line x1="68" y1="114" x2="150" y2="34" stroke="#ffe89c" stroke-width="2.4" stroke-linecap="round" />
         <polygon points="152,26 160,44 140,42" fill="#9efad466" stroke="#ffffff" stroke-width="1.4" />
         <polygon points="74,76 64,100 84,100" fill="#e8be6638" stroke="#ffe89c" stroke-width="1.6" />
         <circle cx="74" cy="105" r="3" fill="#b8ffe6" />`;
-    } else if (entry.artKey === "prism-weaver") {
+    } else if (artKey === "prism-weaver") {
       body = `<circle cx="110" cy="74" r="34" fill="none" stroke="${accent}88" stroke-dasharray="5 3" stroke-width="1.4" />
         <polygon points="110,24 126,56 110,88 94,56" fill="#9ef2ff33" stroke="#ffffff" stroke-width="1.8" />
         <polygon points="72,88 86,70 100,88 86,106" fill="${accent}36" stroke="${accent}" stroke-width="1.6" />
         <polygon points="148,88 162,70 176,88 162,106" fill="#9ef2ff2a" stroke="#9ef2ff" stroke-width="1.6" />
         <line x1="86" y1="88" x2="162" y2="88" stroke="#ffffff" stroke-width="2" />`;
-    } else if (entry.artKey === "abyss-halberdier") {
+    } else if (artKey === "abyss-halberdier") {
       body = `<line x1="68" y1="118" x2="152" y2="30" stroke="#e2c8ff" stroke-width="2.8" stroke-linecap="round" />
         <polygon points="154,24 166,44 140,54 134,34" fill="${accent}44" stroke="#ffb8e6" stroke-width="1.6" />
         <polygon points="94,52 110,36 126,52 120,104 100,104" fill="#1e102b" stroke="${accent}" stroke-width="1.9" />
         <circle cx="110" cy="68" r="5" fill="#ff78ba" />`;
-    } else if (entry.artKey === "abyss-imp") {
+    } else if (artKey === "abyss-imp") {
       body = `<path d="M110 68L68 38L78 78L110 76L142 78L152 38Z" fill="#230e2c" stroke="${accent}" stroke-width="2" />
         <polygon points="110,48 122,74 110,104 98,74" fill="${accent}38" stroke="#ffb8d2" stroke-width="1.6" />
         <circle cx="102" cy="62" r="2.8" fill="#ff9472" />
         <circle cx="118" cy="62" r="2.8" fill="#ff9472" />`;
-    } else if (entry.artKey === "abyss-arbalest") {
+    } else if (artKey === "abyss-arbalest") {
       body = `<path d="M84 42Q144 74 84 106" fill="none" stroke="${accent}" stroke-width="2.8" />
         <line x1="84" y1="42" x2="84" y2="106" stroke="#d8a8ff" stroke-width="1.4" />
         <line x1="68" y1="74" x2="156" y2="74" stroke="#ffd2ee" stroke-width="2.4" />
         <polygon points="164,74 148,66 148,82" fill="#ff70a8" />`;
-    } else if (entry.artKey === "abyss-brute") {
+    } else if (artKey === "abyss-brute") {
       body = `<rect x="82" y="42" width="56" height="62" rx="10" fill="#210e24" stroke="${accent}" stroke-width="2.2" />
         <path d="M138 66Q160 54 166 78" fill="none" stroke="#a480c4" stroke-width="2" stroke-dasharray="4 3" />
         <circle cx="166" cy="88" r="14" fill="#2b1230" stroke="#ff7a5c" stroke-width="2" />
         <circle cx="110" cy="70" r="7" fill="#ff6b4a88" stroke="#ffd2b8" />`;
-    } else if (entry.artKey === "abyss-forgemaster") {
+    } else if (artKey === "abyss-forgemaster") {
       body = `<polygon points="110,24 128,60 110,96 92,60" fill="#1a0b26" stroke="${accent}" stroke-width="2.1" />
         <polygon points="154,48 168,68 154,88 140,68" fill="#140820" stroke="#ff82d6" stroke-width="1.8" />
         <circle cx="154" cy="68" r="4" fill="#ffe6f7" />
         <line x1="72" y1="36" x2="72" y2="118" stroke="#d8b4fe" stroke-width="2.2" stroke-linecap="round" />
         <polygon points="72,24 80,36 72,48 64,36" fill="${accent}66" stroke="#ffd8f5" />`;
-    } else if (entry.artKey === "west-assassin") {
+    } else if (artKey === "west-assassin") {
       body = `<path d="M88 112L104 42L124 46L138 112Z" fill="#0d0a14" stroke="${accent}" stroke-width="1.8" />
         <ellipse cx="112" cy="36" rx="11" ry="14" fill="#dde2ec" stroke="${accent}" stroke-width="1.6" />
         <rect x="106" y="34" width="12" height="3.2" rx="1" fill="#ff2e58" />
@@ -501,7 +501,7 @@ export function codexSpecimenSvg(entry: CodexEntry): string {
     <svg class="codex-specimen-svg" viewBox="0 0 220 148" aria-hidden="true">${frame}${body}</svg>
     ${
       entry.kind === "creature" && entry.unlocked
-        ? `<div class="codex-specimen-corner">${creatureIconSvg(entry.artKey as never)}</div>`
+        ? `<div class="codex-specimen-corner">${creatureIconSvg(artKey as never)}</div>`
         : ""
     }
   </div>`;

@@ -267,7 +267,7 @@ test("源码防回归断言覆盖全部关键状态机修复 (#22–#29)", () =>
 
   // #23.5 & #26.1 & #28.2：retryGuardian 支持莫尔加与原战区+祝福种子保留的王女重试
   assert.match(mainSrc, /this\.rematchPrincess\(this\.princess\.encounterId, (?:app\.)?pendingPrincessBoonSeed\)/);
-  assert.match(mainSrc, /spawnMorga\((?:this: JourneySceneContext,\s*)?phase2 = false, force = false\)[\s\S]*!force[\s\S]*retryGuardian\((?:this: JourneySceneContext)?\)[\s\S]*this\.spawnMorga\(false, true\)/);
+  assert.match(mainSrc, /export function spawnMorga\(this: JourneySceneContext,\s*phase2 = false, force = false\)[\s\S]{0,600}!force[\s\S]*export function retryGuardian\(this: JourneySceneContext\)[\s\S]{0,1800}this\.spawnMorga\(false, true\)/);
 
   // #24.4 KeyB 排除 Ctrl/Meta/Alt 组合键
   assert.match(mainSrc, /e\.code === "KeyB" &&\s*!e\.ctrlKey &&\s*!e\.metaKey &&\s*!e\.altKey/);

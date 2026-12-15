@@ -957,11 +957,15 @@ class Journey extends Phaser.Scene {
     syncBgm(0);
     if (app.quality === "webgpu") void applyGraphics("webgpu");
     render();
-    if (import.meta.env.DEV) {
+    if (import.meta.env.DEV || import.meta.env.MODE === "verification") {
       const preview = new URLSearchParams(window.location.search).get("scene");
       if (preview) {
-        void import("./game/preview-scenes.ts").then(({ applyPreviewScene }) => {
-          applyPreviewScene(preview, this, {
+        void import("./game/preview-scenes.ts")
+          .then(({ applyPreviewScene }) => {
+            if (app.mode !== "title" || this.started || !this.sys.isActive()) {
+              return;
+            }
+            applyPreviewScene(preview, this, {
         difficulty: app.save.difficulty ?? app.selectedDifficulty,
         startFresh: () => start(false),
         clearToast: () => {
@@ -1355,8 +1359,11 @@ class Journey extends Phaser.Scene {
         },
         resetFraming: () => this.framing.reset(),
         renderHud: () => render(),
+            });
+          })
+          .catch((err) => {
+            console.warn("Preview scene load failed:", err);
           });
-        });
       }
     }
   }

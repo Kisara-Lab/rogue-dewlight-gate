@@ -155,7 +155,7 @@ test("#92-1 & #92-2 & #92-4 & #92-5 & #92-6 & #92-8 & #92-补充: batch 6 regres
   // #92-1 returnToCheckpoint restores save.clearedEncounters
   assert.match(
     mainSrc,
-    /returnToCheckpoint\(\)\s*\{[\s\S]*(?:app\.)?save\.clearedEncounters\?\.includes\(a\.id\)\)\s*\{\s*this\.encountered\.add\(a\.id\);\s*this\.encounterCleared\.add\(a\.id\);\s*continue;/,
+    /export function returnToCheckpoint\(this: JourneySceneContext\)\s*\{[\s\S]{0,600}(?:app\.)?save\.clearedEncounters\?\.includes\(a\.id\)\)\s*\{\s*this\.encountered\.add\(a\.id\);\s*this\.encounterCleared\.add\(a\.id\);\s*continue;/,
   );
   // #92-2 activeBoonSeed tracked and removed from pendingBoonSeeds
   assert.match(mainSrc, /(?:app\.)?activeBoonSeed = resolvedSeed;/);
@@ -339,7 +339,11 @@ test("#93 & #94 & #95 & #96 & #97 & #98: town, outland, codex, HUD & combat", ()
     withLocale(loc, () => {
       const all = buildCodexEntries(fresh(), { started: false, previewTrack: null, maxAirJumps: 1 });
       for (const e of all) {
-        const hits = filterCodexEntries(all, e.category, e.title, false);
+        const hits = filterCodexEntries(all, {
+          category: e.category,
+          query: e.title,
+          unlockedOnly: false,
+        });
         assert.ok(hits.some((h) => h.id === e.id), `Missing ${e.id} in ${loc} search "${e.title}"`);
       }
     });
