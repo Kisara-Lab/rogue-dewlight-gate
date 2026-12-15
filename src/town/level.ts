@@ -215,7 +215,7 @@ export const TOWN_PLATFORMS: readonly TownPlatform[] = [
   // ---- Archon Manor & Clocktower interior cross-section (x = -4440 .. -3620) ----
   { x: -4440, y: TOWN_MANOR_BASEMENT_Y, w: 820, room: -1, plane: "manor", kind: "sewer-stone" },
   { x: -4140, y: 1360, w: 160, room: -1, plane: "manor", kind: "wood-deck", oneWay: true },
-  { x: -4440, y: TOWN_STREET_Y, w: 820, room: -1, plane: "manor", kind: "interior-floor" },
+  { x: -4440, y: TOWN_STREET_Y, w: 820, room: -1, plane: "manor", kind: "interior-floor", oneWay: true },
   { x: -3840, y: 1160, w: 160, room: -1, plane: "manor", kind: "wood-deck", oneWay: true },
   { x: -4410, y: TOWN_SECOND_Y, w: 740, room: -1, plane: "manor", kind: "interior-floor", oneWay: true },
   { x: -4120, y: 930, w: 130, room: -1, plane: "manor", kind: "wood-deck", oneWay: true },

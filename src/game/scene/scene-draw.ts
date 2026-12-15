@@ -2,6 +2,7 @@ import type { JourneySceneContext } from "./scene-context.ts";
 import { isChimeSylph } from "../../ai/chime-sylph.ts";
 import { isPrismWeaver, PRISM_BEAM_WINDUP } from "../../ai/prism-weaver.ts";
 import type { DewGuardian } from "../../boss";
+import { getLocale } from "../../i18n/index.ts";
 import { worldXVisualTheme } from "../../canopy-theme";
 import { ELVEN_SKY_GATE, isInElvenGateSummitZone } from "../../elven-gate.ts";
 import { encounterBounds, GROUND_Y, rooms, samplePlatformHeight, WORLD_WIDTH } from "../../level";
@@ -360,6 +361,12 @@ export function stepPreviewPrincessPose(this: JourneySceneContext, now: number) 
   }
 
 export function draw(this: JourneySceneContext, frameDt = 0) {
+    const curLocale = getLocale();
+    if (this.lastTextLocale && this.lastTextLocale !== curLocale) {
+      for (const txt of this.texts.values()) txt.destroy();
+      this.texts.clear();
+    }
+    this.lastTextLocale = curLocale;
     const inOutDraw = isInOutland(this.x);
     const inTownDraw =
       !!this.town && (isInTown(this.x) || this.town.plane !== "exterior");
@@ -522,6 +529,7 @@ export function draw(this: JourneySceneContext, frameDt = 0) {
       },
       {
         intelStance: app.save.town?.intelStance,
+        outlandOrbShattered: app.save.town?.outlandOrbShattered,
       },
     );
     if (!this.started || app.mode === "title") {

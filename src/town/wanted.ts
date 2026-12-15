@@ -499,16 +499,17 @@ function resolveCaptainLockWin(
     state.units.length = 0;
     state.projectiles.length = 0;
     const town = ensureTownState(save);
+    const firstWin = !town.rolandDuelWon;
     town.rolandDuelWon = true;
-    town.reputation += 8;
+    if (firstWin) town.reputation += 8;
     grantBeadCoins(save, state.duelStake);
-    const signetGranted = grantSiviStarSignetIfEligible(save);
+    const signetGranted = firstWin ? grantSiviStarSignetIfEligible(save) : false;
     events.push(
       { type: "sfx", sfx: "victory" },
       {
         type: "duelWon",
         coins: state.duelStake,
-        rep: 8,
+        rep: firstWin ? 8 : 0,
         signetGranted,
       },
       {
@@ -559,6 +560,37 @@ export function parryTownUnit(
     return { staggered: true, label: townUnitLabel(u), x: u.x, y: u.y };
   }
   return null;
+}
+
+function escalateWantedOnHitOrKill(
+  state: TownWantedState,
+  triggerX: number,
+  now: number,
+  save: Save,
+  events: TownCombatEvent[],
+): void {
+  if (state.duelActive) return;
+  if (state.level === 1) {
+    setWantedLevel(state, 2, triggerX, now, save);
+    events.push(
+      { type: "sfx", sfx: "bellToll" },
+      { type: "wantedEscalated", level: 2 },
+      {
+        type: "toast",
+        message: t("town.wanted.lv2Guard"),
+      },
+    );
+  } else if (state.level === 2 && state.defeatedNonCaptains >= 2) {
+    setWantedLevel(state, 3, triggerX, now, save);
+    events.push(
+      { type: "sfx", sfx: "bossRoar" },
+      { type: "wantedEscalated", level: 3 },
+      {
+        type: "toast",
+        message: t("town.wanted.lv3"),
+      },
+    );
+  }
 }
 
 export function bindTownCombatant(
@@ -631,6 +663,9 @@ export function bindTownCombatant(
       } else {
         events.push({ type: "sfx", sfx: "hit" });
       }
+    }
+    if (save && extraDealt > 0) {
+      escalateWantedOnHitOrKill(state, best.x, now, save, events);
     }
   }
   return {
@@ -783,28 +818,14 @@ export function applyHeroStrikeToTown(
     }
   }
 
-  if (damageHits > 0 && !state.duelActive) {
-    if (state.level === 1) {
-      setWantedLevel(state, 2, (hitRect.left + hitRect.right) * 0.5, now, save);
-      events.push(
-        { type: "sfx", sfx: "bellToll" },
-        { type: "wantedEscalated", level: 2 },
-        {
-          type: "toast",
-          message: t("town.wanted.lv2Guard"),
-        },
-      );
-    } else if (state.level === 2 && state.defeatedNonCaptains >= 2) {
-      setWantedLevel(state, 3, (hitRect.left + hitRect.right) * 0.5, now, save);
-      events.push(
-        { type: "sfx", sfx: "bossRoar" },
-        { type: "wantedEscalated", level: 3 },
-        {
-          type: "toast",
-          message: t("town.wanted.lv3"),
-        },
-      );
-    }
+  if (damageHits > 0) {
+    escalateWantedOnHitOrKill(
+      state,
+      (hitRect.left + hitRect.right) * 0.5,
+      now,
+      save,
+      events,
+    );
   }
 
   return { hits, damageHits, boundHits, events };

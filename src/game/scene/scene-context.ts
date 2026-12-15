@@ -315,6 +315,9 @@ export interface JourneySceneContext extends Phaser.Scene {
   };
   previewPrincessPose?: string;
   princessCycleAt: number;
+  heavyWaveFor: number;
+  cooldownRefundFor: number;
+  lastTextLocale: string;
   texts: Map<string, Phaser.GameObjects.Text>;
 
   // Methods invoked across scene modules

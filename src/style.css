@@ -1042,6 +1042,9 @@ input[type="checkbox"]:checked::after {
   writing-mode: vertical-rl;
   letter-spacing: 2px;
 }
+html[lang="en-US"] .map-node.current::before {
+  content: "HERE";
+}
 .journey-map {
   background:
     radial-gradient(ellipse at 30% 15%, #83bba011, transparent 65%),

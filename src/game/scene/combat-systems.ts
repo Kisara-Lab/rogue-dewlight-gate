@@ -339,6 +339,15 @@ export function stepCombatSystems(this: JourneySceneContext, now: number, dt: nu
               }
               continue;
             }
+            if (blocked) {
+              app.sfx.play("shieldBreak");
+              this.spawnFloatText(t("combat.blocked"), e.x, e.y - 68, "#d4ecff");
+              if (!p.pierce) {
+                hitSomething = true;
+                break;
+              }
+              continue;
+            }
             if (wasChanting && !blocked) {
               this.onChantInterrupted(e, now, dir);
             }
@@ -623,6 +632,7 @@ export function stepCombatSystems(this: JourneySceneContext, now: number, dt: nu
         Math.abs(this.y - s.y) < 78
       ) {
         this.snaredUntil = now + 1.75;
+        this.jumpAt = -999;
         const queuedMob = this.skills.snapshot().queued;
         if (
           queuedMob === "branch" ||

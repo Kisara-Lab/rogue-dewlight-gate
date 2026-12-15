@@ -185,7 +185,14 @@ export function analyzePlayerDeedsEn(save: Partial<Save>): PlayerDeedInsight {
     habitMood = "mocking";
     habitText =
       "...Wait, why are crimson maple leaves stuck to your boots? Snuck out the rusted iron gate to ring bells and tavern-hop in Morning Mist Town while nobody was looking? You certainly know how to amuse yourself!";
-  } else if (logs.some((l) => l.includes("拉法瑞尔山前残笺"))) {
+  } else if (
+    logs.some(
+      (l) =>
+        l.includes("拉法瑞尔山前残笺") ||
+        l.includes("note.rafaerel") ||
+        l.includes("Mount Rafael"),
+    )
+  ) {
     habitId = "rafaerel-note";
     habitMood = "smug";
     habitText =

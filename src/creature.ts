@@ -1142,7 +1142,9 @@ export function stepCreature(
             t.pass!.rise
           : 0;
   if (!(isChimeSylph(e) && e.phase === "strike" && e.chimeSkill === "dive")) {
-    e.y = e.floor - float + dive - rise;
+    const scoutLift =
+      e.elite === "rift-saber" && e.liftVy === undefined ? (e.liftOffset ?? 0) : 0;
+    e.y = e.floor - float + dive - rise + scoutLift;
   }
   e.vx = dt > 1e-4 ? (e.x - before) / dt : 0;
   e.vy = dt > 1e-4 ? (e.y - beforeY) / dt : 0;

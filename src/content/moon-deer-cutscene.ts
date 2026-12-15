@@ -262,7 +262,14 @@ export function analyzePlayerDeeds(save: Partial<Save>): PlayerDeedInsight {
     habitMood = "mocking";
     habitText =
       "……慢着，你鞋底沾的红枫叶碎片是怎么回事？趁着门外没人注意，偷摸推开山脚那扇生锈铁门溜去西维边镇撞钟逛酒馆啦？倒挺会找乐子嘛！";
-  } else if (logs.some((l) => l.includes("拉法瑞尔山前残笺"))) {
+  } else if (
+    logs.some(
+      (l) =>
+        l.includes("拉法瑞尔山前残笺") ||
+        l.includes("note.rafaerel") ||
+        l.includes("Mount Rafael"),
+    )
+  ) {
     habitId = "rafaerel-note";
     habitMood = "smug";
     habitText =
