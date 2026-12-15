@@ -23,6 +23,7 @@ import { skillFootOffset } from "../src/content/skill-body.ts";
 import type { Enemy } from "../src/creature.ts";
 import { journeyMapHtml } from "../src/game/hud.ts";
 import { GROUND_Y } from "../src/level.ts";
+import { readRuntimeSources } from "./_runtime-sources.ts";
 import { OUTLAND_B2_Y } from "../src/outland-level.ts";
 import { fresh, parseSave } from "../src/state.ts";
 import { TownController } from "../src/town/controller.ts";
@@ -452,20 +453,20 @@ test("#28 & #33 BgmPlayer preserves outgoing gain across duck switch and throttl
 
 test("main/renderer source invariants for #1, #2, #3, #4, #5, #6, #12, #20, #23, #27, #30", () => {
   const root = path.resolve(import.meta.dirname, "..");
-  const mainTs = fs.readFileSync(path.join(root, "src/main.ts"), "utf8");
+  const mainTs = readRuntimeSources(root);
   const css = fs.readFileSync(path.join(root, "src/style.css"), "utf8");
 
   // #1 applyEliteAuras preserves elf-chanter wardShield
   assert.ok(mainTs.includes("if (now >= (e.elfBuffUntil ?? -999)) e.wardShield = undefined;"));
   // #3 & #4 town modal guards & while(!boonChoices)
-  assert.ok(mainTs.includes("!townDialog &&\r\n    !townPanel") || mainTs.includes("!townDialog &&\n    !townPanel"));
-  assert.ok(mainTs.includes("!boonChoices &&\r\n        !princessChoice") || mainTs.includes("!boonChoices &&\n        !princessChoice"));
+  assert.match(mainTs, /!(?:app\.)?townDialog &&\s*!(?:app\.)?townPanel/);
+  assert.match(mainTs, /!(?:app\.)?boonChoices &&\s*!(?:app\.)?princessChoice/);
   // #6 pulseWaveDamage includes Morga
   assert.ok(mainTs.includes("hitMorgaBoss(this.morga, 2, now)"));
   // #12 resetEliteCombatState in leash reset
   assert.ok(mainTs.includes("resetEliteCombatState(e);"));
   // #20 Tab toggle only in play
-  assert.ok(mainTs.includes("const canTogglePauseWithTab =\r\n    e.code === \"Tab\" &&\r\n    mode === \"play\"") || mainTs.includes("const canTogglePauseWithTab =\n    e.code === \"Tab\" &&\n    mode === \"play\""));
+  assert.match(mainTs, /const canTogglePauseWithTab =\s*e\.code === "Tab" &&\s*(?:app\.)?mode === "play"/);
   // #23 dialog skip & inert
   assert.ok(mainTs.includes('[data-dialog-skip]'));
   assert.ok(mainTs.includes("el.inert = modalBlocking"));

@@ -12,6 +12,7 @@ import {
 import { buildHudMarkup, type HudRenderInput } from "../src/game/hud.ts";
 import { setLocale, t, tBoonName, tSkillName } from "../src/i18n/index.ts";
 import { BOONS } from "../src/boons.ts";
+import { readRuntimeSources } from "./_runtime-sources.ts";
 import {
   canWriteSaveRevision,
   fresh,
@@ -19,7 +20,7 @@ import {
 } from "../src/state.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-const mainSrc = fs.readFileSync(path.join(ROOT, "src", "main.ts"), "utf8");
+const mainSrc = readRuntimeSources(ROOT);
 const styleCss = fs.readFileSync(path.join(ROOT, "src", "style.css"), "utf8");
 
 function makeHudInput(overrides: Partial<HudRenderInput> = {}): HudRenderInput {
@@ -57,7 +58,7 @@ test("#89-1: title-screen training toggle must not overwrite legacy disk save", 
   // Training toggle only persists when scene.started is true; on title screen it buffers titleTrainingSkipped.
   assert.match(
     mainSrc,
-    /case "training":[\s\S]{0,180}if\s*\(scene\.started\)\s*\{\s*save\.trainingSkipped = !scene\.training;\s*persist\(\);[\s\S]{0,80}\}\s*else\s*\{\s*titleTrainingSkipped = !scene\.training;/,
+    /case "training":[\s\S]{0,180}if\s*\(scene\.started\)\s*\{\s*save\.trainingSkipped = !scene\.training;\s*persist\(\);[\s\S]{0,80}\}\s*else\s*\{\s*(?:app\.)?titleTrainingSkipped = !scene\.training;/,
   );
   // persist() refuses non-forced writes when scene is not started and a save exists on disk.
   assert.match(
@@ -70,25 +71,22 @@ test("#89-1: title-screen training toggle must not overwrite legacy disk save", 
     elapsedMs: 120000,
   });
   assert.equal(canWriteSaveRevision(fresh(), legacyDisk), true);
-  assert.equal(
-    mainSrc.includes("if (titleTrainingSkipped !== null)"),
-    true,
-  );
+  assert.match(mainSrc, /if \((?:app\.)?titleTrainingSkipped !== null\)/);
 });
 
 test("#89-2: princess arrival branch persists pending boon seed before persist()", () => {
   assert.match(
     mainSrc,
-    /const princessSeed = !wasAlreadyCleared\s*\?\s*computeBoonSeed\(allEncounters\.indexOf\(a\) \* 19 \+ 7\)\s*:\s*null;\s*if\s*\(\s*princessSeed !== null &&\s*!save\.pendingBoonSeeds\?\.includes\(princessSeed\)\s*\)\s*\{\s*save\.pendingBoonSeeds = \[\.\.\.\(save\.pendingBoonSeeds \?\? \[\]\), princessSeed\];\s*\}\s*persist\(\);/,
+    /const princessSeed = !wasAlreadyCleared\s*\?\s*computeBoonSeed\(allEncounters\.indexOf\(a\) \* 19 \+ 7\)\s*:\s*null;\s*if\s*\(\s*princessSeed !== null &&\s*!(?:app\.)?save\.pendingBoonSeeds\?\.includes\(princessSeed\)\s*\)\s*\{\s*(?:app\.)?save\.pendingBoonSeeds = \[\.\.\.\((?:app\.)?save\.pendingBoonSeeds \?\? \[\]\), princessSeed\];\s*\}\s*persist\(\);/,
   );
   // Downstream apologize / lethal respawn paths must deduplicate pendingBoonSeeds.
   assert.match(
     mainSrc,
-    /if\s*\(seed !== null && !save\.pendingBoonSeeds\?\.includes\(seed\)\)/,
+    /if\s*\(seed !== null && !(?:app\.)?save\.pendingBoonSeeds\?\.includes\(seed\)\)/,
   );
   assert.match(
     mainSrc,
-    /lostPrincessBoonSeed !== null &&\s*!save\.pendingBoonSeeds\?\.includes\(lostPrincessBoonSeed\)/,
+    /lostPrincessBoonSeed !== null &&\s*!(?:app\.)?save\.pendingBoonSeeds\?\.includes\(lostPrincessBoonSeed\)/,
   );
 });
 
@@ -229,7 +227,7 @@ test("#89-5: returning to title clears encounter/arena lock and keeps title diff
   );
   assert.match(
     mainSrc,
-    /resetTitleVisuals\(\)\s*\{\s*this\.lockedEncounter = undefined;\s*this\.encounterMetrics = undefined;\s*this\.activeRematch = undefined;\s*this\.princess = null;/,
+    /resetTitleVisuals\((?:this: JourneySceneContext)?\)\s*\{\s*this\.lockedEncounter = undefined;\s*this\.encounterMetrics = undefined;\s*this\.activeRematch = undefined;\s*this\.princess = null;/,
   );
   const hud = buildHudMarkup(
     makeHudInput({
@@ -287,14 +285,14 @@ test("#89-5: returning to title clears encounter/arena lock and keeps title diff
 test("#89-6: Phaser keyboard listener ignores Ctrl/Meta/Alt chords such as Ctrl+F", () => {
   assert.match(
     mainSrc,
-    /event\.repeat \|\|\s*event\.ctrlKey \|\|\s*event\.metaKey \|\|\s*event\.altKey \|\|\s*mode !== "play"/,
+    /event\.repeat \|\|\s*event\.ctrlKey \|\|\s*event\.metaKey \|\|\s*event\.altKey \|\|\s*(?:app\.)?mode !== "play"/,
   );
 });
 
 test("#89-7: Q and E skill slots display snared status when Void-Chained", () => {
   assert.match(
     mainSrc,
-    /snaredSkill\s*=\s*scene\.snared && \(id === "branch" \|\| id === "rise"\),\s*reason\s*=\s*snaredSkill\s*\?\s*t\("skill\.block\.snared"\)/,
+    /snaredSkill\s*=\s*scene\.snared && \(id === "branch" \|\| id === "rise"\)[,;]\s*(?:const\s+)?reason\s*=\s*snaredSkill\s*\?\s*t\("skill\.block\.snared"\)/,
   );
   const prev = setLocale("en-US");
   try {

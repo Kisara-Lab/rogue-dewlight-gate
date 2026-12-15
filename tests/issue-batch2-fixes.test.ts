@@ -17,6 +17,7 @@ import {
   stepElvenPrincess,
 } from "../src/princess.ts";
 import { fresh, grantBeadCoins, parseSave } from "../src/state.ts";
+import { readRuntimeSources } from "./_runtime-sources.ts";
 import { TownController } from "../src/town/controller.ts";
 import {
   fenceStolenLoot,
@@ -364,14 +365,14 @@ test("#47, #35, #53 挂起祝福种子序列化、博物志挑战咏唱时长、
 
 test("源码结构回归：#36, #39, #42/#61, #43, #46, #48, #52, #54, #55, #56/#57, #60, #62, #67, #68", () => {
   const root = path.resolve(import.meta.dirname, "..");
-  const mainTs = fs.readFileSync(path.join(root, "src/main.ts"), "utf8");
+  const mainTs = readRuntimeSources(root);
   const auraTs = fs.readFileSync(path.join(root, "src/hero-aura.ts"), "utf8");
 
   // #36 manhole updates safe before persist
   assert.ok(mainTs.includes("this.safe = { x: -3350, y: TOWN_SEWER_Y };"));
   // #39 / #22 boonFuse checks synergyCandidate before marking pending and consumes only in chooseBoon
-  assert.ok(mainTs.includes("if (synergyCandidate) {\r\n      pendingBoonFuse = true;") || mainTs.includes("if (synergyCandidate) {\n      pendingBoonFuse = true;"));
-  assert.ok(mainTs.includes("if (pendingBoonFuse && save.town) {\r\n    save.town.boonFuse = false;") || mainTs.includes("if (pendingBoonFuse && save.town) {\n    save.town.boonFuse = false;"));
+  assert.match(mainTs, /if \(synergyCandidate\) \{\s*(?:app\.)?pendingBoonFuse = true;/);
+  assert.match(mainTs, /if \((?:app\.)?pendingBoonFuse && (?:app\.)?save\.town\) \{\s*(?:app\.)?save\.town\.boonFuse = false;/);
   // #42 / #61 storm-bolt & arrow-rain carry damage and pass to this.damage
   assert.ok(mainTs.includes("p.damage ?? 1"));
   assert.ok(mainTs.includes("bolt.damage ?? 1"));
@@ -384,7 +385,7 @@ test("源码结构回归：#36, #39, #42/#61, #43, #46, #48, #52, #54, #55, #56/
   // #52 Tab only prevents default for in-game pause toggle
   assert.equal(mainTs.includes('if (["Tab", "Escape"].includes(e.code))'), false);
   // #54 KeyY rejects ctrl/meta/alt
-  assert.ok(mainTs.includes('e.code === "KeyY" &&\r\n    mode === "play" &&\r\n    !e.ctrlKey') || mainTs.includes('e.code === "KeyY" &&\n    mode === "play" &&\n    !e.ctrlKey'));
+  assert.match(mainTs, /e\.code === "KeyY" &&\s*(?:app\.)?mode === "play" &&\s*!e\.ctrlKey/);
   // #62 groundWaves lower bound
   assert.ok(mainTs.includes("this.y <= w.y + 36"));
   // #67 Outland guideObjective & outlandPlatforms

@@ -6,6 +6,7 @@ import { BgmPlayer } from "../src/bgm.ts";
 import { BOONS, BOON_IDS } from "../src/boons.ts";
 import { buildCodexEntries } from "../src/codex-data.ts";
 import { renderCodexBody } from "../src/codex-ui.ts";
+import { readRuntimeSources } from "./_runtime-sources.ts";
 import {
   analyzePlayerDeeds,
   MOON_DEER_LOG_ENTRY,
@@ -337,12 +338,12 @@ test("#85 visitedRooms map tracking and Sky Dancer / Vine Siphon / Root Quake / 
   assert.equal(nodes[0]?.includes("visited"), true);
   assert.equal(nodes[1]?.includes("visited"), false);
 
-  const mainTs = fs.readFileSync(path.join(rootDir, "src/main.ts"), "utf8");
+  const mainTs = readRuntimeSources(rootDir);
   assert.ok(mainTs.includes("if (hitCombatTarget && stats.synergySkyDancer && !this.onGround)"));
   assert.ok(mainTs.includes("const wasPrincessBound = pr.phase === \"bound\""));
   assert.ok(mainTs.includes("const wasMorgaBound = m.phase === \"bound\""));
   assert.ok(mainTs.includes("stats.synergyRootQuake &&"));
-  assert.ok(mainTs.includes("(!reduced || pogo)"));
+  assert.match(mainTs, /\(!(?:app\.)?reduced \|\| pogo\)/);
   assert.ok(mainTs.includes("rematchEncounter(arenaId: string)"));
 });
 

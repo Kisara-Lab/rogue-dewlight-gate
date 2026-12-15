@@ -34,9 +34,10 @@ import {
   createWestAssassinState,
   resolveWestAssassinHeroSlain,
 } from "../src/town/west-assassin.ts";
+import { readRuntimeSources } from "./_runtime-sources.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
-const mainSrc = fs.readFileSync(path.join(root, "src/main.ts"), "utf8");
+const mainSrc = readRuntimeSources(root);
 
 function withLocale<T>(loc: "zh-CN" | "en-US", fn: () => T): T {
   const prev = setLocale(loc);
@@ -154,14 +155,14 @@ test("#92-1 & #92-2 & #92-4 & #92-5 & #92-6 & #92-8 & #92-补充: batch 6 regres
   // #92-1 returnToCheckpoint restores save.clearedEncounters
   assert.match(
     mainSrc,
-    /returnToCheckpoint\(\)\s*\{[\s\S]*save\.clearedEncounters\?\.includes\(a\.id\)\)\s*\{\s*this\.encountered\.add\(a\.id\);\s*this\.encounterCleared\.add\(a\.id\);\s*continue;/,
+    /returnToCheckpoint\(\)\s*\{[\s\S]*(?:app\.)?save\.clearedEncounters\?\.includes\(a\.id\)\)\s*\{\s*this\.encountered\.add\(a\.id\);\s*this\.encounterCleared\.add\(a\.id\);\s*continue;/,
   );
   // #92-2 activeBoonSeed tracked and removed from pendingBoonSeeds
-  assert.match(mainSrc, /activeBoonSeed = resolvedSeed;/);
-  assert.match(mainSrc, /save\.pendingBoonSeeds\.indexOf\(activeBoonSeed\)/);
+  assert.match(mainSrc, /(?:app\.)?activeBoonSeed = resolvedSeed;/);
+  assert.match(mainSrc, /save\.pendingBoonSeeds\.indexOf\((?:app\.)?activeBoonSeed\)/);
   // #92-3 plainDigit on both moonDeerDialog and townDialog
-  assert.match(mainSrc, /if\s*\(\s*plainDigit\s*&&\s*activeNode\?\.choices\?\.length[\s\S]{0,120}moonDeerDialog/);
-  assert.match(mainSrc, /if\s*\(\s*plainDigit\s*&&\s*activeNode\?\.choices\?\.length[\s\S]{0,120}townDialog\.state/);
+  assert.match(mainSrc, /if\s*\(\s*plainDigit\s*&&\s*activeNode\?\.choices\?\.length[\s\S]{0,120}(?:app\.)?moonDeerDialog/);
+  assert.match(mainSrc, /if\s*\(\s*plainDigit\s*&&\s*activeNode\?\.choices\?\.length[\s\S]{0,120}(?:app\.)?townDialog\.state/);
   // #92-4 .save-stale-banner included in incremental patch list
   assert.match(mainSrc, /"\.grade-banner",\s*"\.save-stale-banner",/);
 
@@ -279,7 +280,7 @@ test("#91-1..10 & #99-1..3: combat, bestiary, logs, scry spot params", () => {
   });
 
   // #99-2 explode records elite bestiary
-  assert.match(mainSrc, /else if \(ev\.kind === "explode"\)\s*\{[\s\S]*if \(ev\.enemy\.elite\) recordBestiary\(save, `elite:\$\{ev\.enemy\.elite\}`\);/);
+  assert.match(mainSrc, /else if \(ev\.kind === "explode"\)\s*\{[\s\S]*if \(ev\.enemy\.elite\) recordBestiary\((?:app\.)?save, `elite:\$\{ev\.enemy\.elite\}`\);/);
 
   // #99-3 scry missing mirror identifies carriage spot vs clocktower
   const st = createTownStealthState();

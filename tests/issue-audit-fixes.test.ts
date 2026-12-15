@@ -12,6 +12,7 @@ import {
 } from "../src/game/hud.ts";
 import { SfxEngine } from "../src/sfx.ts";
 import { fresh, type Save } from "../src/state.ts";
+import { readRuntimeSources } from "./_runtime-sources.ts";
 
 function makeHudInput(overrides: Partial<HudRenderInput> = {}): HudRenderInput {
   const save = fresh();
@@ -245,7 +246,7 @@ test("SfxEngine 在 AudioContext.resume() 异步拒绝时吞掉拒绝且不触�
 
 test("源码防回归断言覆盖全部关键状态机修复 (#22–#29)", () => {
   const root = path.resolve(import.meta.dirname, "..");
-  const mainSrc = fs.readFileSync(path.join(root, "src/main.ts"), "utf8");
+  const mainSrc = readRuntimeSources(root);
   const bootSrc = fs.readFileSync(path.join(root, "src/bootstrap.ts"), "utf8");
 
   // #24.8 入口动态导入带降级错误处理
@@ -254,7 +255,7 @@ test("源码防回归断言覆盖全部关键状态机修复 (#22–#29)", () =>
   // #29.1 persist 成功时恢复 storageOK = true 并清除 saveCorrupted
   assert.match(
     mainSrc,
-    /localStorage\.setItem\(KEY, JSON\.stringify\(save\)\);\s*stored = structuredClone\(save\);\s*storageOK = true;\s*saveCorrupted = false;/,
+    /localStorage\.setItem\(KEY, JSON\.stringify\(save\)\);\s*(?:app\.)?stored = structuredClone\(save\);\s*(?:app\.)?storageOK = true;\s*(?:app\.)?saveCorrupted = false;/,
   );
 
   // #24.1 & 同源 parryAt：resetWorld 重置 blinkAt / parryAt / strikeAt 并检查 allPlatforms
@@ -265,8 +266,8 @@ test("源码防回归断言覆盖全部关键状态机修复 (#22–#29)", () =>
   assert.match(mainSrc, /isValidTownPosition\(position\.x, position\.y, savedPlane\)\s*:\s*allPlatforms\.some/);
 
   // #23.5 & #26.1 & #28.2：retryGuardian 支持莫尔加与原战区+祝福种子保留的王女重试
-  assert.match(mainSrc, /this\.rematchPrincess\(this\.princess\.encounterId, pendingPrincessBoonSeed\)/);
-  assert.match(mainSrc, /spawnMorga\(phase2 = false, force = false\)[\s\S]*!force[\s\S]*retryGuardian\(\)[\s\S]*this\.spawnMorga\(false, true\)/);
+  assert.match(mainSrc, /this\.rematchPrincess\(this\.princess\.encounterId, (?:app\.)?pendingPrincessBoonSeed\)/);
+  assert.match(mainSrc, /spawnMorga\((?:this: JourneySceneContext,\s*)?phase2 = false, force = false\)[\s\S]*!force[\s\S]*retryGuardian\((?:this: JourneySceneContext)?\)[\s\S]*this\.spawnMorga\(false, true\)/);
 
   // #24.4 KeyB 排除 Ctrl/Meta/Alt 组合键
   assert.match(mainSrc, /e\.code === "KeyB" &&\s*!e\.ctrlKey &&\s*!e\.metaKey &&\s*!e\.altKey/);
@@ -278,20 +279,20 @@ test("源码防回归断言覆盖全部关键状态机修复 (#22–#29)", () =>
   );
 
   // #29.2 主线守关者 intro 咆哮不依赖 !reduced
-  assert.match(mainSrc, /if \(b\.phase === "intro"\) \{\s*sfx\.play\("bossRoar"\);/);
+  assert.match(mainSrc, /if \(b\.phase === "intro"\) \{\s*(?:app\.)?sfx\.play\("bossRoar"\);/);
 
   // #23.9 后台标签页直接停步 update
   assert.match(mainSrc, /update\(_t: number, delta: number\) \{\s*if \(document\.hidden\) \{\s*syncBgm\(0\);\s*return;\s*\}/);
 
   // #27.2 首次唤醒石碑同步 this.safe
-  assert.match(mainSrc, /save\.checkpointAt = \{\s*x: stones\[interact\]\.x - 65,\s*y: stones\[interact\]\.y,\s*\};\s*this\.safe = \{ \.\.\.save\.checkpointAt \};/);
+  assert.match(mainSrc, /(?:app\.)?save\.checkpointAt = \{\s*x: stones\[interact\]\.x - 65,\s*y: stones\[interact\]\.y,\s*\};\s*this\.safe = \{ \.\.\.(?:app\.)?save\.checkpointAt \};/);
 
   // #27.1 回标题清 scene.started 且难度回调仅在 mode === "pause" && scene?.started 写存档
   assert.match(mainSrc, /const wasStarted = scene\.started;\s*if \(wasStarted\) \{\s*scene\.statusPreview = undefined;\s*persist\(\);\s*\}\s*scene\.started = false;/);
-  assert.match(mainSrc, /if \(mode === "pause" && scene\?\.started\) \{\s*save\.difficulty = selectedDifficulty;/);
+  assert.match(mainSrc, /if \((?:app\.)?mode === "pause" && (?:app\.)?scene\?\.started\) \{\s*(?:app\.)?save\.difficulty = (?:app\.)?selectedDifficulty;/);
 
   // #23.6 新开局重置 boonOfferCount，保证 pickBoonChoices 同种子稳定
-  assert.match(mainSrc, /if \(!load\) \{\s*boonOfferCount = 0;/);
+  assert.match(mainSrc, /if \(!load\) \{\s*(?:app\.)?boonOfferCount = 0;/);
   assert.deepEqual(
     pickBoonChoices([], 31, 3).map((b) => b.id),
     pickBoonChoices([], 31, 3).map((b) => b.id),
