@@ -42,6 +42,20 @@ import {
   SWORD_ATTACKS,
 } from "./content/skills.ts";
 import { buildCodexEntriesEn } from "./codex-data-en.ts";
+import {
+  codexBossRule,
+  codexCreatureRule,
+  codexDuelLandmarkRule,
+  codexEliteRule,
+  codexGardenRule,
+  codexMorgaRule,
+  codexOutlandRule,
+  codexPrincessRule,
+  codexSignetLandmarkRule,
+  codexSkyGateOwned,
+  codexTownLandmarkUnlocked,
+  codexWestAssassinRule,
+} from "./codex/rules.ts";
 import { getLocale, t } from "./i18n/index.ts";
 import {
   combatProps,
@@ -668,9 +682,8 @@ export function buildCodexEntries(
   CREATURE_KINDS.forEach((kind, idx) => {
     const spec = CREATURES[kind];
     const meta = CREATURE_LORE[kind];
-    const count = save.bestiary[kind] ?? 0;
+    const { count, unlocked } = codexCreatureRule(save, kind);
     const habitats = creatureGardens(idx);
-    const unlocked = count > 0;
     const related = [
       ...meta.related,
       ...rooms
@@ -751,8 +764,7 @@ export function buildCodexEntries(
   ELITE_KINDS.forEach((ek) => {
     const el = ELITES[ek];
     const em = ELITE_META[ek];
-    const count = save.bestiary[`elite:${ek}`] ?? 0;
-    const unlocked = count > 0;
+    const { count, unlocked } = codexEliteRule(save, ek);
     entries.push(
       enrichEntry(
         {
@@ -815,9 +827,7 @@ export function buildCodexEntries(
   BOSS_ORDER.forEach((id, idx) => {
     const boss = BOSSES[id];
     const bm = BOSS_META[id];
-    const cleared = save.clearedBosses.includes(id);
-    const count = save.bestiary[`boss:${id}`] ?? (cleared ? 1 : 0);
-    const unlocked = cleared || count > 0;
+    const { cleared, count, unlocked, canRematch } = codexBossRule(save, id, started);
     entries.push(
       enrichEntry(
         {
@@ -875,10 +885,9 @@ export function buildCodexEntries(
             "skill:parry",
             "skill:bind",
           ],
-          action:
-            started && cleared
-              ? { kind: "rematch", target: id, label: "立刻再次挑战" }
-              : undefined,
+          action: canRematch
+            ? { kind: "rematch", target: id, label: "立刻再次挑战" }
+            : undefined,
           searchText: buildSearchText([
             boss.name,
             bm.titleSub,
@@ -894,8 +903,11 @@ export function buildCodexEntries(
     );
   });
 
-  const princessCount = save.bestiary["boss:elf-princess"] ?? 0;
-  const princessUnlocked = princessCount > 0;
+  const {
+    count: princessCount,
+    unlocked: princessUnlocked,
+    canRematch: princessCanRematch,
+  } = codexPrincessRule(save, started);
   entries.push(
     enrichEntry(
       {
@@ -953,10 +965,9 @@ export function buildCodexEntries(
           "skill:parry",
           "skill:bind",
         ],
-        action:
-          started && princessUnlocked
-            ? { kind: "rematch", target: "elf-princess", label: "再次挑衅王女" }
-            : undefined,
+        action: princessCanRematch
+          ? { kind: "rematch", target: "elf-princess", label: "再次挑衅王女" }
+          : undefined,
         searchText: buildSearchText([
           "晨星王女 艾蕾诺亚 精灵公主 隐藏首领 双重咏唱 双槽 力速双A",
           "超位级魔法 宝具 巡庭细剑 星冠战术",
@@ -968,6 +979,7 @@ export function buildCodexEntries(
     ),
   );
 
+  const morgaRule = codexMorgaRule(save);
   entries.push(
     enrichEntry(
       {
@@ -979,9 +991,9 @@ export function buildCodexEntries(
         subtitle: "FORGE LORD MORGA · 极渊外域地下二层镇殿 Boss",
         tag: "OUTLAND BOSS",
         accent: "#ff704d",
-        unlocked: (save.bestiary["boss:morga"] ?? 0) > 0 || save.outlandSeal === true,
-        owned: save.outlandSeal === true,
-        count: save.bestiary["boss:morga"] ?? (save.outlandSeal ? 1 : 0),
+        unlocked: morgaRule.unlocked,
+        owned: morgaRule.cleared,
+        count: morgaRule.count,
         summary:
           "坐镇地下二层「极渊铸心殿」的魔王先遣元帅与维尔/鸦影之父。双肩悬链连接岩顶，以渊铁链锤砸地熔脉火浪、大范围断链横扫与二阶段「裂隙熔核暴走」压迫全殿。",
         tactics:
@@ -1007,13 +1019,12 @@ export function buildCodexEntries(
     ),
   );
 
-  const assassinEncountered =
-    (save.town?.westAssassinEncounters ?? 0) > 0 ||
-    save.town?.westAssassinDefeated === true ||
-    (save.bestiary["boss:west-assassin"] ?? 0) > 0;
-  const assassinDefeated =
-    save.town?.westAssassinDefeated === true ||
-    (save.bestiary["boss:west-assassin"] ?? 0) > 0;
+  const {
+    encountered: assassinEncountered,
+    defeated: assassinDefeated,
+    bestParries: assassinBestParries,
+    count: assassinCount,
+  } = codexWestAssassinRule(save);
   entries.push(
     enrichEntry(
       {
@@ -1027,7 +1038,7 @@ export function buildCodexEntries(
         accent: "#ff5c7a",
         unlocked: assassinEncountered,
         owned: assassinDefeated,
-        count: save.bestiary["boss:west-assassin"] ?? (assassinDefeated ? 1 : 0),
+        count: assassinCount,
         summary: assassinEncountered
           ? "潜伏于「西维古驿断道」西侧浓雾中的无面高速刺客。大概……是被本源大陆某位不知姓名的大人物雇来拦截西行者的境界清道夫，出招极快且专克贪刀与逃避。"
           : "越过晨雾驿镇望风崖西侧那块「断截旧界碑」继续往深雾试探……传闻那儿禁止任何外客再向西多走半步。",
@@ -1051,12 +1062,12 @@ export function buildCodexEntries(
           {
             label: "最高连弹记录",
             value: assassinDefeated
-              ? `${save.town?.westAssassinBestParries ?? 0} / 20 弹反`
+              ? `${assassinBestParries} / 20 弹反`
               : assassinEncountered
                 ? "曾遭斩醒于望风崖"
                 : "尚未踏足断道雾线",
             pct: assassinDefeated
-              ? Math.max(15, Math.round(((save.town?.westAssassinBestParries ?? 0) / 20) * 100))
+              ? Math.max(15, Math.round((assassinBestParries / 20) * 100))
               : 10,
             tone: "gold",
           },
@@ -1540,7 +1551,7 @@ export function buildCodexEntries(
         .filter(Boolean)
         .join(" / ") || "未评级";
     const roomBoss = BOSS_ORDER.find((id) => BOSSES[id].room === i);
-    const canWarp = started && (i === 0 || gateOpenForSave(save, i - 1));
+    const { canWarp, warpTarget } = codexGardenRule(save, i, started);
     const typesHere = [
       ...new Set([
         ...wildSpawns.filter((w) => w.room === i).map((w) => w.type),
@@ -1596,7 +1607,7 @@ export function buildCodexEntries(
           ],
           relatedIds: related,
           action: canWarp
-            ? { kind: "warp", target: String(i), label: `传送至 ${r.name}` }
+            ? { kind: "warp", target: warpTarget, label: `传送至 ${r.name}` }
             : undefined,
           searchText: buildSearchText([
             r.name,
@@ -1614,6 +1625,10 @@ export function buildCodexEntries(
   const townDiscoveredCount = TOWN_DISCOVERY_KEYS.filter((k) =>
     save.town?.discoveredSpots.includes(k),
   ).length;
+  const outlandRule = codexOutlandRule(save);
+  const skyGateRule = codexSkyGateOwned(save);
+  const signetRule = codexSignetLandmarkRule(save);
+  const duelRule = codexDuelLandmarkRule(save);
   entries.push(
     {
       id: "outland:b1",
@@ -1624,8 +1639,8 @@ export function buildCodexEntries(
       subtitle: "OUTLAND LEVEL 1 · 魔王先遣外域上层要塞",
       tag: "OUTLAND B1",
       accent: "#d984ff",
-      unlocked: save.outlandGateUnlocked === true || save.outlandSeal === true,
-      owned: save.outlandGateUnlocked === true,
+      unlocked: outlandRule.unlocked,
+      owned: outlandRule.entered,
       summary:
         "于「碎镜长桥」击败暗渊双斥候后撕开裂隙门踏入的地下一层魔工要塞，铺设多层铆钉钢架、黑化窃光镜塔，右侧连通千尺垂直「渊铁深井」。",
       tactics:
@@ -1661,8 +1676,8 @@ export function buildCodexEntries(
       subtitle: "OUTLAND LEVEL 2 · 垂落铁链的千尺熔炉 Boss 殿",
       tag: "OUTLAND B2",
       accent: "#ff704d",
-      unlocked: save.outlandGateUnlocked === true || save.outlandSeal === true,
-      owned: save.outlandSeal === true,
+      unlocked: outlandRule.unlocked,
+      owned: outlandRule.sealed,
       summary:
         "自渊铁深井无黑屏垂直下潜 1200px 抵达的地下二层核心铸造巨窟，向左深入高炉防线并在主祭坛迎战「烬渊铸主 · 莫尔加」；击败他后左侧上升裂隙电梯启动直通 B1 出口。",
       tactics:
@@ -1693,9 +1708,7 @@ export function buildCodexEntries(
       tag: "SKY GATE",
       accent: "#9ef6e0",
       unlocked: true,
-      owned:
-        (save.bestiary["boss:elf-princess"] ?? 0) > 0 &&
-        save.outlandSeal === true,
+      owned: skyGateRule.owned,
       summary:
         "矗立于第 5 关「风铃树冠」东侧边界的垂直巨构：地面「垂星锚座」与双柱星轨直贯云霄，中段为四链锁死的「星盘昇空仪」，正上方云雾之上即是「星穹精灵国 · 底部关口」。",
       tactics:
@@ -1713,16 +1726,12 @@ export function buildCodexEntries(
         { label: "垂直结构", value: "地面锚座 → 星盘仪 → 底部关口", pct: 100, tone: "dew" },
         {
           label: "共鸣印记",
-          value:
-            (save.bestiary["boss:elf-princess"] ?? 0) > 0 && save.outlandSeal
-              ? "✧ 双印已共鸣"
-              : (save.bestiary["boss:elf-princess"] ?? 0) > 0 || save.outlandSeal
-                ? "◇ 单印微鸣"
-                : "封停沉睡中",
-          pct:
-            (save.bestiary["boss:elf-princess"] ?? 0) > 0 && save.outlandSeal
-              ? 100
-              : 45,
+          value: skyGateRule.owned
+            ? "✧ 双印已共鸣"
+            : skyGateRule.anyMark
+              ? "◇ 单印微鸣"
+              : "封停沉睡中",
+          pct: skyGateRule.owned ? 100 : 45,
           tone: "gold",
         },
       ],
@@ -1751,10 +1760,7 @@ export function buildCodexEntries(
       subtitle: "SIVI FRONTIER · 门外山麓红枫与五段三层立体边镇",
       tag: "TOWN",
       accent: "#f2a964",
-      unlocked:
-        !!save.town?.gateOpened ||
-        (save.town?.discoveredSpots?.length ?? 0) > 0 ||
-        (save.town?.gateSlams ?? 0) > 0,
+      unlocked: codexTownLandmarkUnlocked(save),
       owned: !!save.town?.discoveredSpots.includes("town-explorer-done"),
       summary:
         "推开第 1 关生锈铁门踏入 x = 0 → -5,600 px 的西维北境边镇：上层飞檐钟楼、中层市集酒馆与执政官府邸纵剖面、下层酒窖排水暗渠共 4 处双向连通口交织而成。",
@@ -1804,12 +1810,8 @@ export function buildCodexEntries(
       subtitle: "STAR SIGNET · 声望蝴蝶效应、双面密报与最高礼遇",
       tag: "RELIC",
       accent: "#8ec6f8",
-      unlocked:
-        hasSiviStarSignet(save) ||
-        (save.town?.reputation ?? 0) >= 10 ||
-        (save.town?.intelItems.length ?? 0) + (save.town?.soldIntel.length ?? 0) >
-          0,
-      owned: hasSiviStarSignet(save),
+      unlocked: signetRule.unlocked,
+      owned: signetRule.owned,
       summary:
         "在晨雾驿镇收集密档或借《月之镜》刺探所得的双面情报，可卖往暗渠黑市谋取高额珠币与黑市折价，也可上交执政官累积北境声望；声望达至「北境星勋」时获授「西维北境星徽」(+1 生命上限)。",
       tactics:
@@ -1855,12 +1857,8 @@ export function buildCodexEntries(
       subtitle: "FRONTIER DUEL · 三星追逃、望风崖切磋与三向表态",
       tag: "DUEL",
       accent: "#7ec0ff",
-      unlocked:
-        !!save.town?.rolandDuelWon ||
-        !!save.town?.captainRepelled ||
-        (save.town?.wantedPeak ?? 0) > 0 ||
-        (save.town?.intelStance !== undefined && save.town.intelStance !== "none"),
-      owned: !!save.town?.rolandDuelWon,
+      unlocked: duelRule.unlocked,
+      owned: duelRule.owned,
       summary:
         "晨雾驿镇街面设有 ★1~★3 递进戒严与三向情报立场；玩家亦可于晨雾酒馆应邀重剑士罗兰，前往望风崖上演一场点到即止的公平单挑切磋。",
       tactics:

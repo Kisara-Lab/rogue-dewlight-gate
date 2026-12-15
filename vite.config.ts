@@ -10,7 +10,39 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes("node_modules/phaser")) return "vendor-phaser";
+          const norm = id.replace(/\\/g, "/");
+          if (norm.includes("node_modules/phaser")) return "vendor-phaser";
+          if (norm.includes("/src/i18n/")) return "locales";
+          if (
+            norm.includes("/src/content/skins/") ||
+            norm.includes("/src/content/rigs.ts") ||
+            norm.includes("/src/content/skin-registry.ts") ||
+            norm.includes("/src/content/civic-")
+          ) {
+            return "content-skins";
+          }
+          if (norm.includes("/src/codex") || norm.includes("/src/content/codex-lore")) {
+            return "codex";
+          }
+          if (norm.includes("/src/town/")) return "town";
+          if (
+            norm.includes("/src/state.ts") ||
+            norm.includes("/src/boons.ts") ||
+            norm.includes("/src/level.ts") ||
+            norm.includes("/src/bgm.ts") ||
+            norm.includes("/src/sfx.ts") ||
+            norm.includes("/src/dialogue.ts") ||
+            norm.includes("/src/elven-gate.ts") ||
+            norm.includes("/src/princess-portrait.ts") ||
+            norm.includes("/src/ui-icons.ts") ||
+            norm.includes("/src/content/bosses.ts") ||
+            norm.includes("/src/content/creatures.ts") ||
+            norm.includes("/src/content/elites.ts") ||
+            norm.includes("/src/content/skills.ts") ||
+            norm.includes("/src/content/moon-deer-cutscene")
+          ) {
+            return "game-core";
+          }
         },
       },
     },

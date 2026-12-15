@@ -11,6 +11,7 @@ import { buildHudMarkup, journeyMapHtml } from "../src/game/hud.ts";
 import { createGuardian } from "../src/boss.ts";
 import { SfxEngine } from "../src/sfx.ts";
 import { fresh } from "../src/state.ts";
+import { readRuntimeSources } from "./_runtime-sources.ts";
 import { TownController } from "../src/town/controller.ts";
 import {
   buildMoonMirrorScryDialogue,
@@ -431,7 +432,7 @@ test("#73.1, #73.2, #73.4, #73.6, #73.7 城镇去重/盾挡不耗影痕/守护�
 
 test("源码结构回归：#70, #71.1, #71.12, #71.13, #72.1-#72.9, #73.3, #73.5, #73.8-#73.10", () => {
   const root = path.resolve(import.meta.dirname, "..");
-  const mainTs = fs.readFileSync(path.join(root, "src/main.ts"), "utf8");
+  const mainTs = readRuntimeSources(root);
 
   assert.ok(mainTs.includes("chooseTownOption(focusedChoice.dataset.dialogChoice)"));
   assert.ok(mainTs.includes("this.shoveUntil = -999;"));

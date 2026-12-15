@@ -1,5 +1,6 @@
 import type { BoonId } from "./boons.ts";
 import type { CodexEntry } from "./codex-data.ts";
+import { normalizeCodexArtKey } from "./codex/rules.ts";
 import { princessPortraitSvg } from "./princess-portrait.ts";
 import { boonIconSvg, creatureIconSvg, musicBarsMarkup } from "./ui-icons.ts";
 
@@ -328,7 +329,7 @@ function chronicleSpecimenGraphic(artKey: string, accent: string): string {
 
 export function codexSpecimenSvg(entry: CodexEntry): string {
   const accent = entry.accent;
-  const artKey = entry.artKey.replace(/^(boss|elite|boon|chronicle):/, "");
+  const artKey = normalizeCodexArtKey(entry.artKey);
   const frame = `<defs>
     <radialGradient id="spec-glow" cx="50%" cy="46%" r="54%">
       <stop offset="0%" stop-color="${accent}" stop-opacity=".28" />

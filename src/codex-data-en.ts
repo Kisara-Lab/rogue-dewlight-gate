@@ -26,6 +26,20 @@ import {
   SKILLS,
   SWORD_ATTACKS,
 } from "./content/skills.ts";
+import {
+  codexBossRule,
+  codexCreatureRule,
+  codexDuelLandmarkRule,
+  codexEliteRule,
+  codexGardenRule,
+  codexMorgaRule,
+  codexOutlandRule,
+  codexPrincessRule,
+  codexSignetLandmarkRule,
+  codexSkyGateOwned,
+  codexTownLandmarkUnlocked,
+  codexWestAssassinRule,
+} from "./codex/rules.ts";
 import type { CodexEntry } from "./codex-data.ts";
 import {
   t,
@@ -520,7 +534,7 @@ export function buildCodexEntriesEn(
     const name = tCreatureName(kind, LOC);
     const role = tCreatureRole(kind, LOC);
     const weakness = tCreatureWeakness(kind, LOC);
-    const count = save.bestiary[kind] ?? 0;
+    const { count, unlocked } = codexCreatureRule(save, kind);
     const habitats = creatureGardensEn(typeIdx);
     entries.push({
       id: `creature:${kind}`,
@@ -540,7 +554,7 @@ export function buildCodexEntriesEn(
               : kind === "spore"
                 ? "#d6ff9e"
                 : "#b8e6d2",
-      unlocked: count > 0,
+      unlocked: unlocked,
       count,
       summary: meta.summary,
       tactics: weakness,
@@ -563,7 +577,7 @@ export function buildCodexEntriesEn(
     const name = tEliteName(kind, LOC);
     const summary = tEliteSummary(kind, LOC);
     const weakness = tEliteWeakness(kind, LOC);
-    const count = save.bestiary[`elite:${kind}`] ?? 0;
+    const { count, unlocked } = codexEliteRule(save, kind);
     entries.push({
       id: `elite:${kind}`,
       category: "bosses",
@@ -573,7 +587,7 @@ export function buildCodexEntriesEn(
       subtitle: summary,
       tag: "Elite Variant",
       accent: meta.accent,
-      unlocked: count > 0,
+      unlocked: unlocked,
       count,
       summary: `${summary} Grants +${def.dropEnergy} Light Energy when defeated.`,
       tactics: weakness,
@@ -593,9 +607,7 @@ export function buildCodexEntriesEn(
     const def = BOSSES[id];
     const meta = BOSS_EN[id];
     const name = tBossName(id, LOC);
-    const cleared = save.clearedBosses.includes(id);
-    const count = save.bestiary[`boss:${id}`] ?? (cleared ? 1 : 0);
-    const open = gateOpenForSave(save, def.room);
+    const { cleared, count, unlocked, canRematch } = codexBossRule(save, id, started);
     entries.push({
       id: `boss:${id}`,
       category: "bosses",
@@ -605,7 +617,8 @@ export function buildCodexEntriesEn(
       subtitle: meta.titleSub,
       tag: cleared ? "Guardian · Cleared" : "Act Guardian",
       accent: meta.accent,
-      unlocked: cleared || count > 0,
+      unlocked,
+      owned: cleared,
       count,
       summary: meta.summary,
       tactics: meta.tactics,
@@ -617,16 +630,19 @@ export function buildCodexEntriesEn(
         { label: "Victories", value: `${count}`, pct: Math.min(100, count * 35), tone: "gold" },
       ],
       relatedIds: [`bgm:${meta.trackId}`, "chronicle:crown-wardens"],
-      action:
-        started && cleared
-          ? { kind: "rematch", target: id, label: `Challenge ${name}` }
-          : undefined,
+      action: canRematch
+        ? { kind: "rematch", target: id, label: `Challenge ${name}` }
+        : undefined,
       searchText: buildSearchText([name, meta.titleSub, meta.summary, meta.tactics, meta.lore]),
     });
   }
 
   // Hidden Boss 1: Morningstar Princess Elenoa
-  const princessCount = save.bestiary["boss:elf-princess"] ?? 0;
+  const {
+    count: princessCount,
+    unlocked: princessUnlocked,
+    canRematch: princessCanRematch,
+  } = codexPrincessRule(save, started);
   entries.push({
     id: "boss:elf-princess",
     category: "bosses",
@@ -634,10 +650,11 @@ export function buildCodexEntriesEn(
     artKey: "elf-princess",
     title: term("elven-sovereign", LOC),
     subtitle: "Hidden Sovereign · Dual-Cast Spellblade of Windchime Canopy",
-    tag: princessCount > 0 ? "Hidden Boss · Recorded" : "Hidden Boss",
+    tag: princessUnlocked ? "Hidden Boss · Recorded" : "Hidden Boss",
     faction: "Celestial High Court · First Princess",
     accent: "#f5b4e0",
-    unlocked: princessCount > 0,
+    unlocked: princessUnlocked,
+    owned: princessUnlocked,
     count: princessCount,
     summary:
       "First Princess of the Celestial Court patrolling Windchime Canopy. Even in Challenge difficulty, she fights strictly with a standard rapier and dual-cast arts—leaving her Noble Regalia in the citadel and withholding Super-Tier Magic to protect the gardens.",
@@ -651,14 +668,13 @@ export function buildCodexEntriesEn(
       { label: "Encounters", value: `${princessCount}`, pct: Math.min(100, princessCount * 50), tone: "gold" },
     ],
     relatedIds: ["bgm:p1", "bgm:p2", "chronicle:morning-star-etiquette", "landmark:elven-sky-gate"],
-    action:
-      started && princessCount > 0
-        ? {
-            kind: "rematch",
-            target: "elf-princess",
-            label: "Challenge Princess Again",
-          }
-        : undefined,
+    action: princessCanRematch
+      ? {
+          kind: "rematch",
+          target: "elf-princess",
+          label: "Challenge Princess Again",
+        }
+      : undefined,
     searchText: buildSearchText([
       term("elven-sovereign", LOC),
       "hidden boss",
@@ -670,7 +686,11 @@ export function buildCodexEntriesEn(
   });
 
   // Hidden Boss 2: Forge Lord Morga
-  const morgaCount = save.bestiary["boss:morga"] ?? (save.outlandSeal ? 1 : 0);
+  const {
+    cleared: morgaCleared,
+    count: morgaCount,
+    unlocked: morgaUnlocked,
+  } = codexMorgaRule(save);
   entries.push({
     id: "boss:morga",
     category: "bosses",
@@ -678,10 +698,11 @@ export function buildCodexEntriesEn(
     artKey: "morga",
     title: term("boss-morga", LOC),
     subtitle: "Abyssal Outland B2 Boss · Chained Foundry Titan",
-    tag: save.outlandSeal ? "Abyssal Boss · Sealed" : "Abyssal Boss",
+    tag: morgaCleared ? "Abyssal Boss · Sealed" : "Abyssal Boss",
     faction: "Abyssal Outland · Forge Lord",
     accent: "#ff6848",
-    unlocked: save.outlandSeal === true || morgaCount > 0,
+    unlocked: morgaUnlocked,
+    owned: morgaCleared,
     count: morgaCount,
     summary:
       "Master of the subterranean Abyssal Foundry beneath Shattered Mirror Bridge. Wields a molten chain-cleaver and corrupted prism cores, entering Core Meltdown at half HP.",
@@ -704,8 +725,12 @@ export function buildCodexEntriesEn(
   });
 
   // Hidden Boss 3: Mistveil Shadow (West Assassin)
-  const westCount = save.bestiary["boss:west-assassin"] ?? 0;
-  const westDefeated = save.town?.westAssassinDefeated === true || westCount > 0;
+  const {
+    defeated: westDefeated,
+    bestParries: westBestParries,
+    count: westCount,
+    unlocked: westUnlocked,
+  } = codexWestAssassinRule(save);
   entries.push({
     id: "boss:west-assassin",
     category: "bosses",
@@ -716,7 +741,8 @@ export function buildCodexEntriesEn(
     tag: westDefeated ? "Nameless Pact · Weathered" : "Mysterious Ambush",
     faction: "Origin Continent · Causality-Veiled Contract",
     accent: "#d6dce8",
-    unlocked: westDefeated || (save.town?.westAssassinEncounters ?? 0) > 0,
+    unlocked: westUnlocked,
+    owned: westDefeated,
     count: westCount,
     summary:
       "A faceless high-speed assassin guarding the western mist beyond the Sheared Stele, unleashing a dynamic 20-slash cadence mixing rapid snaps, deceptive delayed holds, and crimson side-swap feints.",
@@ -725,7 +751,7 @@ export function buildCodexEntriesEn(
     lore: "Even Moon-Stag Serena's royal Moon Mirror sees only causality-erased gray fog along that road (probably...?).",
     stats: [
       { label: "Barrage", value: "20 Slashes", pct: 100, tone: "ember" },
-      { label: "Best Parries", value: `${save.town?.westAssassinBestParries ?? 0}/20`, pct: ((save.town?.westAssassinBestParries ?? 0) / 20) * 100, tone: "gold" },
+      { label: "Best Parries", value: `${westBestParries}/20`, pct: (westBestParries / 20) * 100, tone: "gold" },
       { label: "True Flash", value: "0.12s", pct: 95, tone: "violet" },
       { label: "Reward", value: "Pact Shard", pct: westDefeated ? 100 : 25, tone: "dew" },
     ],
@@ -997,7 +1023,7 @@ export function buildCodexEntriesEn(
     const roomName = tRoomName(idx, LOC);
     const roomPrisms = prisms.filter((p) => p.room === idx);
     const litPrisms = roomPrisms.filter((p) => save.lenses.includes(p.id)).length;
-    const canWarp = started && (idx === 0 || gateOpenForSave(save, idx - 1));
+    const { canWarp, warpTarget } = codexGardenRule(save, idx, started);
     entries.push({
       id: `garden:${idx}`,
       category: "world",
@@ -1018,13 +1044,14 @@ export function buildCodexEntriesEn(
       ],
       relatedIds: ["chronicle:six-gardens"],
       action: canWarp
-        ? { kind: "warp", target: String(idx), label: `Warp to ${roomName}` }
+        ? { kind: "warp", target: warpTarget, label: `Warp to ${roomName}` }
         : undefined,
       searchText: buildSearchText([roomName, meta.sub, meta.summary, meta.lore]),
     });
   });
 
   // Outland B1 & B2
+  const outlandRule = codexOutlandRule(save);
   entries.push(
     {
       id: "outland:b1",
@@ -1035,7 +1062,8 @@ export function buildCodexEntriesEn(
       subtitle: "Subterranean Rift Upper Tier · Iron Bastion",
       tag: "Abyssal Outland",
       accent: "#e94fa8",
-      unlocked: save.outlandGateUnlocked === true || save.outlandSeal === true,
+      unlocked: outlandRule.unlocked,
+      owned: outlandRule.entered,
       summary:
         "Upper subterranean fortress carved beneath Shattered Mirror Bridge, garrisoned by Abyss-Iron Halberdiers, Rift Lantern Imps, and Light-Thief Arbalests.",
       tactics:
@@ -1057,7 +1085,8 @@ export function buildCodexEntriesEn(
       subtitle: "Subterranean Rift Core · Forge Lord Morga's Anvil",
       tag: "Abyssal Outland",
       accent: "#ff6848",
-      unlocked: save.outlandGateUnlocked === true || save.outlandSeal === true,
+      unlocked: outlandRule.unlocked,
+      owned: outlandRule.sealed,
       summary:
         "Deep molten smelting chamber housing Foundry Flail Juggernauts and Forge Lord Morga himself.",
       tactics:
@@ -1076,6 +1105,9 @@ export function buildCodexEntriesEn(
   const townSpotsFound = TOWN_DISCOVERY_KEYS.filter((k) =>
     save.town?.discoveredSpots.includes(k),
   ).length;
+  const skyGateRule = codexSkyGateOwned(save);
+  const signetRule = codexSignetLandmarkRule(save);
+  const duelRule = codexDuelLandmarkRule(save);
   entries.push(
     {
       id: "landmark:elven-sky-gate",
@@ -1087,9 +1119,7 @@ export function buildCodexEntriesEn(
       tag: "Celestial Landmark",
       accent: "#aef6e2",
       unlocked: true,
-      owned:
-        (save.bestiary["boss:elf-princess"] ?? 0) > 0 &&
-        save.outlandSeal === true,
+      owned: skyGateRule.owned,
       summary:
         "Twin silver-marble guide pylons and a triple-ring Astrolabe Lift standing above Windchime Canopy, currently halted under the Celestial Seal Edict.",
       tactics:
@@ -1111,10 +1141,7 @@ export function buildCodexEntriesEn(
       subtitle: "Sivi Northern Post Town · Five Districts & Underground Network",
       tag: "Frontier Town",
       accent: "#f4a460",
-      unlocked:
-        save.town?.gateOpened === true ||
-        (save.town?.discoveredSpots?.length ?? 0) > 0 ||
-        (save.town?.gateSlams ?? 0) > 0,
+      unlocked: codexTownLandmarkUnlocked(save),
       owned: !!save.town?.discoveredSpots.includes("town-explorer-done"),
       summary:
         "Playable multi-story autumn town west of x=0 featuring four shops, rooftop canopy parkour, Archon Manor infiltration, and a four-exit drainage sewer.",
@@ -1137,11 +1164,8 @@ export function buildCodexEntriesEn(
       subtitle: "Renown Tiers · Four-Path Open Investigation",
       tag: "Town Relic",
       accent: "#ffe7a4",
-      unlocked:
-        hasSiviStarSignet(save) ||
-        (save.town?.reputation ?? 0) >= 10 ||
-        (save.town?.intelItems.length ?? 0) + (save.town?.soldIntel.length ?? 0) > 0,
-      owned: hasSiviStarSignet(save),
+      unlocked: signetRule.unlocked,
+      owned: signetRule.owned,
       summary:
         "Earned upon reaching Northern Star Laureate renown (≥25). Grants +1 Max HP, 25% off street shops, free honey ale, and waived ★1 fines.",
       tactics:
@@ -1163,12 +1187,8 @@ export function buildCodexEntriesEn(
       subtitle: "Roland 1v1 Duel · ★1–★3 Wanted Escalation & Zero-Softlock",
       tag: "Town Combat",
       accent: "#ff6b6b",
-      unlocked:
-        save.town?.rolandDuelWon === true ||
-        save.town?.captainRepelled === true ||
-        (save.town?.wantedPeak ?? 0) > 0 ||
-        (save.town?.intelStance !== undefined && save.town.intelStance !== "none"),
-      owned: save.town?.rolandDuelWon === true,
+      unlocked: duelRule.unlocked,
+      owned: duelRule.owned,
       summary:
         "Test your steel in an honorable 1v1 bout against Vanguard Greatsword Roland on Windwatch Cliff, or survive ★3 lockdown against Roland, Vena, and the Siege Ballista.",
       tactics:
