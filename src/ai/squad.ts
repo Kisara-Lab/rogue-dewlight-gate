@@ -101,9 +101,15 @@ export function coordinateCreatures(
       e.elite === "elf-archer" ||
       e.elite === "elf-chanter" ||
       e.elite === "rift-witch";
+    const refY = tune.flying ? e.y : e.floor;
+    const heightLimit = Math.max(
+      FIGHT_HEIGHT,
+      tune.sightHeight ?? FIGHT_HEIGHT,
+      tune.strikeHeight ?? FIGHT_HEIGHT,
+    );
     const near =
       Math.abs(e.x - player.x) < FIGHT_RANGE &&
-      Math.abs(e.floor - player.y) < FIGHT_HEIGHT;
+      Math.abs(refY - player.y) < heightLimit;
     if (near) {
       active.push(e);
       if (e.elite === "warden") wardens.push(e);

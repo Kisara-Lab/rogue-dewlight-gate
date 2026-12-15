@@ -785,9 +785,9 @@ export function buildCodexEntriesEn(
   // === Vol. III: Boons (12) & Synergies (6) ===
   for (const id of BOON_IDS) {
     const def = BOONS[id];
-    const name = tBoonName(id, LOC);
-    const tag = tBoonTag(id, LOC);
-    const summary = tBoonSummary(id, LOC);
+    const name = tBoonName(id, def.name, LOC);
+    const tag = tBoonTag(id, def.tag, LOC);
+    const summary = tBoonSummary(id, def.summary, LOC);
     const owned = save.boons.includes(id);
     const relatedSyn = SYNERGY_IDS.filter((sid) =>
       SYNERGIES[sid].requires.includes(id),
@@ -806,7 +806,7 @@ export function buildCodexEntriesEn(
       summary,
       tactics:
         relatedSyn.length > 0
-          ? `Pairs with partner blessings to awaken ${relatedSyn.map((r) => tSynergyName(r.slice("synergy:".length), LOC)).join(" / ")}.`
+          ? `Pairs with partner blessings to awaken ${relatedSyn.map((r) => { const sid = r.slice("synergy:".length); return tSynergyName(sid, SYNERGIES[sid as keyof typeof SYNERGIES]?.name ?? sid, LOC); }).join(" / ")}.`
           : "Standalone Dewlight Blessing effective across every garden and boss arena.",
       lore: "Condensed from pure morning dew at cleared encounter altars; every blessing subtly reshapes your blade-dance.",
       stats: [
@@ -821,10 +821,10 @@ export function buildCodexEntriesEn(
   const activeSynIds = new Set(activeSynergies(save.boons).map((s) => s.id));
   for (const id of SYNERGY_IDS) {
     const def = SYNERGIES[id];
-    const name = tSynergyName(id, LOC);
-    const summary = tSynergySummary(id, LOC);
+    const name = tSynergyName(id, def.name, LOC);
+    const summary = tSynergySummary(id, def.summary, LOC);
     const owned = activeSynIds.has(id);
-    const reqNames = def.requires.map((b) => tBoonName(b, LOC));
+    const reqNames = def.requires.map((b) => tBoonName(b, BOONS[b].name, LOC));
     entries.push({
       id: `synergy:${id}`,
       category: "boons",
@@ -1247,7 +1247,7 @@ export function buildCodexEntriesEn(
       stats: [
         { label: "State", value: awake ? "Awakened" : "Dormant", pct: awake ? 100 : 15, tone: "gold" },
       ],
-      relatedIds: ["chronicle:old-gardener", `garden:${idx * 2 === 0 ? 0 : idx * 2 - 1}`],
+      relatedIds: ["chronicle:old-gardener", `garden:${[0, 3, 5][idx] ?? 0}`],
       searchText: buildSearchText([title, stoneNotesEn[idx], "waystone"]),
     });
   });

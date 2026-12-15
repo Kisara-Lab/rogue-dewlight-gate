@@ -237,6 +237,7 @@ export const RUNTIME_EN_US: LocaleDictionary = {
   "log.tavernInnStash":
     "Upper Inn Cipher Scrap: Vanguard Captain Roland wrote, \"Main royal column still delays along the eastern highroad; engage no lantern-bearer behind the Gate lightly.\"",
   "log.notePrism": "{room} · {prism}: {body}",
+  "log.prismLit": "{room} · {prism} lit.",
   "note.prismName.0.0": "Porch Glimmer",
   "note.prismName.0.1": "Fern Dew",
   "note.prismName.0.2": "Brook Echo",

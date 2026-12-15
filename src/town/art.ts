@@ -36,6 +36,7 @@ import {
   type TownWantedState,
 } from "./wanted.ts";
 import type { Save, TownIntelStance } from "../state.ts";
+import { getLocale, tNpcName } from "../i18n/index.ts";
 import type { TownCellarState } from "./cellar.ts";
 import { getNpcEtiquetteReaction, type TownEtiquetteState } from "./etiquette.ts";
 import type { TownStealthState } from "./stealth.ts";
@@ -146,6 +147,7 @@ export class TownArt {
   private staticBuilt = false;
   private visible = true;
   private lastPlane: TownPlane = "exterior";
+  private lastLocale = getLocale();
   private tavernFacadeAlpha = 1;
   private manorFacadeAlpha = 1;
   private scryFx: {
@@ -196,7 +198,7 @@ export class TownArt {
       const actor = createCivicActor(scene, p.kind, 4.9);
       actor.setVisible(false);
       const badge = scene.add
-        .text(p.x, p.y - 102, p.name, {
+        .text(p.x, p.y - 102, tNpcName(p.id, p.name), {
           fontFamily: '"Noto Sans SC", "Microsoft YaHei", sans-serif',
           fontSize: "12px",
           color: "#f8ead2",
@@ -1011,6 +1013,13 @@ export class TownArt {
 
     this.lastPlane = plane;
     this.applyPlaneLayerVisibility(plane);
+    const curLocale = getLocale();
+    if (curLocale !== this.lastLocale) {
+      this.lastLocale = curLocale;
+      for (const npc of this.npcs) {
+        npc.badge.setText(tNpcName(npc.id, npc.name, curLocale));
+      }
+    }
     if (!this.visible) return;
 
     // Smoothly blend in town autumn sky/midground across x = 180 -> -220 in world space

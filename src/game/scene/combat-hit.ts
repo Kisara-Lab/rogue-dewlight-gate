@@ -458,7 +458,8 @@ export function resolveSkillHit(this: JourneySceneContext, hit: SkillHit<MoveId>
       const wasBossBound = b.phase === "bound";
       if (
         inRange(b.x, b.y, true) &&
-        (attack || !["sleep", "intro", "defeated"].includes(b.phase)) &&
+        !["sleep", "intro", "defeated"].includes(b.phase) &&
+        (!attack || now >= b.hurtUntil) &&
         this.skills.claim(hit, `boss:${b.id}`) &&
         hitGuardian(b, now, !attack)
       ) {
@@ -1076,8 +1077,10 @@ export function resolveSkillHit(this: JourneySceneContext, hit: SkillHit<MoveId>
     if (
       stats.heavyWaveRadius > 0 &&
       (hit.skill === "slash3" || hit.skill === "rise2") &&
-      landed > 0
+      landed > 0 &&
+      this.heavyWaveFor !== hit.instance
     ) {
+      this.heavyWaveFor = hit.instance;
       this.pulseWaveDamage(
         this.x + this.facing * 40,
         this.y,
@@ -1129,8 +1132,10 @@ export function resolveSkillHit(this: JourneySceneContext, hit: SkillHit<MoveId>
     this.skills.confirm(hit.instance);
     if (
       (isSkill(hit.skill) || hit.skill === "branch2" || hit.skill === "rise2") &&
-      stats.skillHitCooldownRefund > 0
+      stats.skillHitCooldownRefund > 0 &&
+      this.cooldownRefundFor !== hit.instance
     ) {
+      this.cooldownRefundFor = hit.instance;
       for (const id of SKILL_IDS) {
         this.skills.cooldowns[id] = Math.max(
           0,

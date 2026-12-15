@@ -824,6 +824,7 @@ export function bindAppEvents() {
         if (confirm(t("confirm.resetRun"))) start(false);
         break;
       case "title":
+        app.saveStale = false;
         app.boonChoices = null;
         app.activeBoonSeed = null;
         app.princessChoice = null;

@@ -753,7 +753,7 @@ export function step(this: JourneySceneContext, dt: number) {
               ? this.facing * 760
               : this.vx +
                 Phaser.Math.Clamp(targetSpeed - this.vx, -3200 * dt, 3200 * dt);
-    if (!locked && !stunned && !frozen && now - this.jumpAt < 0.16) {
+    if (!locked && !stunned && !frozen && !snared && now - this.jumpAt < 0.16) {
       if (this.onGround || now - this.lastGround < 0.15) {
         this.effects.burst(this.x, this.y, now, "jump", app.reduced);
         this.launchAt = now;

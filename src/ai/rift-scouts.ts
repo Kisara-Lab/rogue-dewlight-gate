@@ -18,6 +18,7 @@ export function resetRiftScoutState(e: Enemy) {
   e.riftGuardUntil = undefined;
   e.riftGuardCounterPending = false;
   e.riftLeapArc = false;
+  if (e.liftVy === undefined) e.liftOffset = undefined;
 }
 
 export function riftScoutWindupDuration(e: Enemy): number | undefined {

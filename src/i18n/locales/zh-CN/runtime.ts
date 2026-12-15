@@ -222,6 +222,7 @@ export const RUNTIME_ZH_CN: LocaleDictionary = {
   "log.tavernInnStash":
     "酒馆二楼客栈暗号残页：先遣队长罗兰写着『主车队尚滞于大公路东段，若见门后持灯者勿轻易交锋』。",
   "log.notePrism": "{room} · {prism}：{body}",
+  "log.prismLit": "{room} · {prism}已点亮。",
   "note.prismName.0.0": "门廊微光",
   "note.prismName.0.1": "蕨叶露珠",
   "note.prismName.0.2": "溪畔回声",

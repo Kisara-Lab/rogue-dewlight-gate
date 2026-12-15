@@ -39,6 +39,8 @@ export function clearTransientCombat(this: JourneySceneContext) {
     this.snareBreakUntil = -999;
     this.snareStruggleAt = -999;
     this.snareBreakAt = -999;
+    this.heavyWaveFor = -1;
+    this.cooldownRefundFor = -1;
     this.chilledUntil = -999;
     this.deflectedUntil = -999;
     this.deflectedAt = -999;
@@ -109,6 +111,9 @@ export function warpToRoom(this: JourneySceneContext, roomIndex: number) {
     this.effects.reset();
     this.resetAnimations();
     this.framing.reset();
+    if (!isInOutland(this.x) && !isInTown(this.x)) {
+      this.region = Math.min(2, Math.max(0, Math.floor(this.x / (ROOM_WIDTH * ROOMS_PER_REGION))));
+    }
     persist();
     syncBgm(0);
     app.sfx.play("boon");
@@ -164,6 +169,9 @@ export function rematchEncounter(this: JourneySceneContext, arenaId: string) {
     this.effects.reset();
     this.resetAnimations();
     this.framing.reset();
+    if (!isInOutland(this.x) && !isInTown(this.x)) {
+      this.region = Math.min(2, Math.max(0, Math.floor(this.x / (ROOM_WIDTH * ROOMS_PER_REGION))));
+    }
     persist();
     syncBgm(0);
     app.sfx.play("boon");
@@ -247,6 +255,9 @@ export function rematchBoss(this: JourneySceneContext, bossId: BossId) {
     this.effects.reset();
     this.resetAnimations();
     this.framing.reset();
+    if (!isInOutland(this.x) && !isInTown(this.x)) {
+      this.region = Math.min(2, Math.max(0, Math.floor(this.x / (ROOM_WIDTH * ROOMS_PER_REGION))));
+    }
     syncBgm(0);
     app.sfx.play("boon");
     toast(t("toast.rematchBoss", { name: tBossName(bossId) }));
@@ -329,6 +340,8 @@ export function resetWorld(this: JourneySceneContext) {
     this.dashAt = -999;
     this.bindAt = -999;
     this.jumpAt = -999;
+    this.heavyWaveFor = -1;
+    this.cooldownRefundFor = -1;
     this.groundIndex = -1;
     this.onGround = false;
     const cp =
@@ -555,6 +568,15 @@ export function returnToCheckpoint(this: JourneySceneContext) {
         e.dormant = true;
       }
     }
+    for (const a of allEncounters) {
+      if (!app.save.clearedEncounters?.includes(a.id)) continue;
+      this.secondWave.add(a.id);
+      for (const e of this.enemies) {
+        if (e.arena !== a.id) continue;
+        reviveCreature(e, this.clock);
+        e.dormant = true;
+      }
+    }
     this.spawnBosses();
     const cp =
       app.save.checkpointAt ??
@@ -568,6 +590,9 @@ export function returnToCheckpoint(this: JourneySceneContext) {
     this.safe = { x: this.x, y: this.y };
     if (!isInTown(this.x)) {
       this.applyOutlandBounds(true);
+      if (!isInOutland(this.x)) {
+        this.region = Math.min(2, Math.max(0, Math.floor(this.x / (ROOM_WIDTH * ROOMS_PER_REGION))));
+      }
       syncBgm(0);
     }
     this.hp = this.maxHp;

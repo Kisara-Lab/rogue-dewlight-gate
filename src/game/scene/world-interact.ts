@@ -133,8 +133,18 @@ export function activatePrism(this: JourneySceneContext, p: Prism) {
     this.effects.burst(p.x, p.y - 67, this.clock, "collect", app.reduced);
     this.spawnFloatText(t("float.fullLightHeart"), p.x, p.y - 95, "#b8f7d4");
     app.sfx.play("boon");
-    const entry = `${rooms[p.room].name} · ${p.name}已点亮。`;
-    if (!app.save.logs.includes(entry)) app.save.logs.push(entry);
+    const encoded = encodeLog("log.prismLit", {
+      room: p.room,
+      prismId: p.id,
+      order: p.order,
+    });
+    const legacyEntry = `${rooms[p.room].name} · ${p.name}已点亮。`;
+    if (
+      !app.save.logs.includes(encoded) &&
+      !app.save.logs.includes(legacyEntry)
+    ) {
+      app.save.logs.push(encoded);
+    }
     toast(
       p.room === 0
         ? [
@@ -209,15 +219,29 @@ export function stepWorldInteractions(this: JourneySceneContext, now: number, dt
         Math.abs(this.x - z.x - z.w / 2) < 85 &&
         Math.abs(this.y - z.y - z.h) < 110,
     );
-    this.label.setVisible(interact >= 0 || !!memory || !!prism || !!vaneNearby);
+    const nearRoom0Banner =
+      !inOutNow &&
+      !isInTown(this.x) &&
+      app.save.town?.intelStance === "honest" &&
+      Math.abs(this.x - 500) < 105 &&
+      Math.abs(this.y - GROUND_Y) < 90;
+    const nearOutlandScoutOrb =
+      inOutNow &&
+      app.save.town?.intelStance === "misdirect" &&
+      !app.save.town?.outlandOrbShattered &&
+      Math.abs(this.x - 40380) < 85 &&
+      Math.abs(this.y - OUTLAND_B1_Y) < 90;
+    this.label.setVisible(
+      interact >= 0 || !!memory || !!prism || !!vaneNearby || nearOutlandScoutOrb,
+    );
     if (interact >= 0) {
       const s = stones[interact];
       this.label
         .setPosition(s.x, s.y - 165)
         .setText(
           app.save.stones.includes(interact)
-            ? t("stone.rest", { name: t(`stone.${interact}`) })
-            : t("stone.awaken", { name: t(`stone.${interact}`) }),
+            ? t("stone.rest", { name: t(`monument.${interact}.name`) })
+            : t("stone.awaken", { name: t(`monument.${interact}.name`) }),
         );
     } else if (prism) {
       this.label
@@ -235,6 +259,10 @@ export function stepWorldInteractions(this: JourneySceneContext, now: number, dt
               : 110),
         )
         .setText(this.prismHint(prism));
+    } else if (nearOutlandScoutOrb) {
+      this.label
+        .setPosition(40380, OUTLAND_B1_Y - 122)
+        .setText(t("prompt.outlandOrb"));
     } else if (memory)
       this.label
         .setPosition(memory.x, memory.y - 96)
@@ -287,28 +315,11 @@ export function stepWorldInteractions(this: JourneySceneContext, now: number, dt
         .setPosition(ELVEN_SKY_GATE.waystoneX, ELVEN_SKY_GATE.groundY - 126)
         .setText(t("elvenGate.promptWaystone"));
     }
-    const nearRoom0Banner =
-      !inOutNow &&
-      !isInTown(this.x) &&
-      app.save.town?.intelStance === "honest" &&
-      Math.abs(this.x - 500) < 105 &&
-      Math.abs(this.y - GROUND_Y) < 90;
-    const nearOutlandScoutOrb =
-      inOutNow &&
-      app.save.town?.intelStance === "misdirect" &&
-      !app.save.town?.outlandOrbShattered &&
-      Math.abs(this.x - 40380) < 85 &&
-      Math.abs(this.y - OUTLAND_B1_Y) < 90;
     if (!this.label.visible && nearRoom0Banner) {
       this.label
         .setVisible(true)
         .setPosition(500, GROUND_Y - 122)
         .setText(t("elvenGate.promptSurveyFlag"));
-    } else if (!this.label.visible && nearOutlandScoutOrb) {
-      this.label
-        .setVisible(true)
-        .setPosition(40380, OUTLAND_B1_Y - 122)
-        .setText(t("prompt.outlandOrb"));
     }
     const discovery = isInTown(this.x) ? this.town?.trackDiscovery(this.x, app.save) : null;
     if (discovery?.completedAll) {
@@ -546,11 +557,24 @@ export function stepWorldInteractions(this: JourneySceneContext, now: number, dt
           persist();
           app.sfx.play("heal");
           toast(
-            t("stone.healed", { name: t(`stone.${interact}`), story: t(`stone.story.${interact}`) }),
+            t("stone.healed", { name: t(`monument.${interact}.name`), story: t(`stone.story.${interact}`) }),
           );
         }
       } else if (prism) {
         this.activatePrism(prism);
+      } else if (nearOutlandScoutOrb) {
+        app.sfx.play("shieldBreak");
+        this.effects.burst(40380, OUTLAND_B1_Y - 64, now, "awaken", app.reduced);
+        this.energy = Math.min(100, this.energy + 20);
+        this.dewShield = Math.max(this.dewShield, 1);
+        app.save.town = {
+          ...(app.save.town ?? defaultTownSave()),
+          outlandOrbShattered: true,
+        };
+        persist();
+        toast(
+          t("town.toast.warningOrb"),
+        );
       } else if (memory) {
         let logEntry = memory.text;
         let locMemory = memory.text;
@@ -649,19 +673,6 @@ export function stepWorldInteractions(this: JourneySceneContext, now: number, dt
         app.sfx.play("boon");
         this.effects.burst(500, GROUND_Y - 64, now, "collect", app.reduced);
         toast(t("town.toast.surveyFlag"));
-      } else if (nearOutlandScoutOrb) {
-        app.sfx.play("shieldBreak");
-        this.effects.burst(40380, OUTLAND_B1_Y - 64, now, "awaken", app.reduced);
-        this.energy = Math.min(100, this.energy + 20);
-        this.dewShield = Math.max(this.dewShield, 1);
-        app.save.town = {
-          ...(app.save.town ?? defaultTownSave()),
-          outlandOrbShattered: true,
-        };
-        persist();
-        toast(
-          t("town.toast.warningOrb"),
-        );
       }
     }
     if (isInTown(this.x)) {
@@ -691,6 +702,7 @@ export function stepWorldInteractions(this: JourneySceneContext, now: number, dt
       }
       if (
         app.save.town?.intelStance === "misdirect" &&
+        !app.save.town?.outlandOrbShattered &&
         !this.outlandMisdirectTriggered &&
         Math.abs(this.x - 40380) < 160 &&
         this.y < 1520

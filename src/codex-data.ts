@@ -1918,7 +1918,7 @@ export function buildCodexEntries(
           accent: "#f1dfa2",
           unlocked: true,
           owned: awake,
-          summary: `位于第 ${idx === 0 ? 1 : idx * 2} 花园末端的古老石碑，按 F 唤醒或休憩可立即回复全部生命与光能，并将当前位置写入安全检查点。`,
+          summary: `位于第 ${[1, 4, 6][idx] ?? 1} 花园末端的古老石碑，按 F 唤醒或休憩可立即回复全部生命与光能，并将当前位置写入安全检查点。`,
           tactics:
             "战败时会自动在最近唤醒的石碑苏醒，玻璃珠、祝福、图鉴与已击败守关者全部完整保留。",
           lore: stories[idx],
@@ -1937,7 +1937,7 @@ export function buildCodexEntries(
             },
           ],
           relatedIds: [
-            `garden:${idx * 2 === 0 ? 0 : idx * 2 - 1}`,
+            `garden:${[0, 3, 5][idx] ?? 0}`,
             "skill:heal",
           ],
           searchText: buildSearchText([name, stories[idx], "石碑", "检查点"]),

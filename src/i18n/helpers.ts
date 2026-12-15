@@ -482,8 +482,26 @@ export function formatLogEntry(raw: string, loc: Locale = getLocale()): string {
           return t(
             key,
             {
-              name: t(`stone.${idx}`, undefined, loc),
+              name: t(`monument.${idx}.name`, undefined, loc),
               story: t(`stone.story.${idx}`, undefined, loc),
+            },
+            loc,
+          );
+        }
+        if (key === "log.prismLit" && params && typeof params.room === "number") {
+          const prismId =
+            typeof params.prismId === "string" ? String(params.prismId) : undefined;
+          const order =
+            typeof params.order === "number" ? Number(params.order) : undefined;
+          const prism =
+            prismId !== undefined || order !== undefined
+              ? tPrismName(prismId, params.room, order, loc)
+              : term("dew-prism", loc);
+          return t(
+            key,
+            {
+              room: tRoomName(params.room, loc),
+              prism,
             },
             loc,
           );
@@ -541,11 +559,35 @@ export function formatLogEntry(raw: string, loc: Locale = getLocale()): string {
     return t(
       "log.stone",
       {
-        name: t(`stone.${idx}`, undefined, loc),
+        name: t(`monument.${idx}.name`, undefined, loc),
         story: t(`stone.story.${idx}`, undefined, loc),
       },
       loc,
     );
+  }
+  const litMatch = /^(.+?) · (.+)已点亮。$/.exec(raw);
+  if (litMatch) {
+    const roomNameZh = litMatch[1];
+    const roomIdx = ROOM_TERM_IDS.findIndex((gid) => {
+      const zh = term(gid, "zh-CN");
+      return roomNameZh === zh || roomNameZh.startsWith(zh);
+    });
+    if (roomIdx >= 0) {
+      const prismMeta = LEGACY_ZH_PRISM_ORDER_BY_NAME[litMatch[2]];
+      const order = roomIdx === 0 ? prismMeta?.room0 : prismMeta?.std;
+      const prism =
+        order !== undefined
+          ? tPrismName(undefined, roomIdx, order, loc)
+          : term("dew-prism", loc);
+      return t(
+        "log.prismLit",
+        {
+          room: tRoomName(roomIdx, loc),
+          prism,
+        },
+        loc,
+      );
+    }
   }
   const prismMatch = /^(.+?) · ([^：]+)：(.+)$/.exec(raw);
   if (prismMatch && prismMatch[3] in LEGACY_PRISM_BODY_KEYS) {

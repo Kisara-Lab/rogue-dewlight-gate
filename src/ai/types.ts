@@ -672,6 +672,8 @@ export function creatureTuning(e: {
           attackMode: "ranged" as const,
           sight: Math.max(base.sight, 600),
           sightHeight: 280,
+          strikeRange: 440,
+          strikeHeight: 260,
           band: [200, 390] as const,
         }
       : {}),

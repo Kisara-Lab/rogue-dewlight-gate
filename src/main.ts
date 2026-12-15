@@ -1506,6 +1506,9 @@ class Journey extends Phaser.Scene {
 
   previewPrincessPose?: string;
   princessCycleAt = -999;
+  heavyWaveFor = -1;
+  cooldownRefundFor = -1;
+  lastTextLocale = "";
 
   stepPreviewLotusPose(now: number) {
     return stepPreviewLotusPose.call(this, now);

@@ -542,6 +542,7 @@ export class TownController {
     heroY: number,
     save: Save,
   ): StealthEvent | null {
+    if (this.wanted.duelActive) return null;
     const ev = tryDashBreakWindow(
       this.stealth,
       heroX,
@@ -577,17 +578,21 @@ export class TownController {
     etiquetteToast?: string;
   } {
     this.clockSec = now;
-    const westAssassinEvents = stepWestAssassin(
-      this.westAssassin,
-      dt,
-      now,
-      heroX,
-      heroY,
-      this.plane,
-      save,
-      freezeAi,
-      heroParryWhiffing,
-    );
+    const westAssassinEvents =
+      isWestAssassinActive(this.westAssassin) ||
+      (this.wanted.level === 0 && !this.wanted.duelActive)
+        ? stepWestAssassin(
+            this.westAssassin,
+            dt,
+            now,
+            heroX,
+            heroY,
+            this.plane,
+            save,
+            freezeAi,
+            heroParryWhiffing,
+          )
+        : [];
     if (isWestAssassinActive(this.westAssassin)) {
       forceDrawSword(this.etiquette, now);
     }
@@ -1351,6 +1356,9 @@ export class TownController {
 
   handleWestAssassinDefeat(save: Save) {
     this.plane = "exterior";
+    this.wanted.escapeTimer = 0;
+    this.wanted.duelStake = 0;
+    setWantedLevel(this.wanted, 0, -1400, this.clockSec, save);
     return resolveWestAssassinHeroSlain(this.westAssassin, this.clockSec, save);
   }
 
