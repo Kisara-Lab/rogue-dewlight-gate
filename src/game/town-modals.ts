@@ -375,7 +375,7 @@ export function buildCurrentTownPanel(): TownPanelView | null {
 }
 
 export function restoreTownPanelFocus(preferredSelector?: string) {
-  if (!app.townPanel) return;
+  if (!app.townPanel || !app.ui) return;
   const nextBtn =
     (preferredSelector
       ? app.ui.querySelector<HTMLButtonElement>(preferredSelector)

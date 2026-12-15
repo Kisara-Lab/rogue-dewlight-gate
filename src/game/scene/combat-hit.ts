@@ -355,8 +355,7 @@ export function pulseWaveDamage(this: JourneySceneContext, x: number, y: number,
       this.morga.hp > 0 &&
       !["sleep", "defeated"].includes(this.morga.phase) &&
       Math.abs(this.morga.x - x) <= radius + 36 &&
-      Math.abs(this.morga.y - y) <= 135 &&
-      hitMorgaBoss(this.morga, 2, now)
+      Math.abs(this.morga.y - y) <= 135
     ) {
       if (hitMorgaBoss(this.morga, 2, now)) {
         this.effects.burst(

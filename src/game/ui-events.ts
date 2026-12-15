@@ -77,6 +77,7 @@ import {
 export function render() {
   const scene = app.scene;
   const ui = app.ui;
+  if (!ui) return;
   const mode = app.mode;
   const maxHp = scene?.maxHp ?? 5;
   const hp = Math.min(maxHp, scene?.hp ?? maxHp);
@@ -384,7 +385,14 @@ let eventsBound = false;
 export function bindAppEvents() {
   app.onRender = render;
   app.onOfferBoon = offerBoon;
-  if (eventsBound) return;
+  if (
+    typeof window === "undefined" ||
+    typeof document === "undefined" ||
+    !app.ui ||
+    eventsBound
+  ) {
+    return;
+  }
   eventsBound = true;
 
   window.addEventListener("storage", (ev) => {
@@ -713,6 +721,7 @@ export function bindAppEvents() {
       return;
     }
     if (el.dataset.rematch) {
+      if (!scene) return;
       if (scene.arena || scene.inEncounter || scene.town?.hasActiveCombat()) {
         toast(t("toast.rematchBlocked"));
         return;
@@ -730,6 +739,7 @@ export function bindAppEvents() {
       return;
     }
     if (el.dataset.rematchEncounter) {
+      if (!scene) return;
       if (scene.arena || scene.inEncounter || scene.town?.hasActiveCombat()) {
         toast(t("toast.rematchBlocked"));
         return;
@@ -740,6 +750,7 @@ export function bindAppEvents() {
       return;
     }
     if (el.dataset.warp) {
+      if (!scene) return;
       const idx = Number(el.dataset.warp.replace(/^room:/, ""));
       if (!Number.isInteger(idx) || idx < 0 || idx >= rooms.length) return;
       if (scene.arena || scene.inEncounter || scene.town?.hasActiveCombat()) {
@@ -771,6 +782,7 @@ export function bindAppEvents() {
         closeCodex();
         break;
       case "training":
+        if (!scene) break;
         scene.training = !scene.training;
         scene.trainingHits.clear();
         if (scene.started) {
@@ -782,15 +794,18 @@ export function bindAppEvents() {
         render();
         break;
       case "new":
+        if (!scene) break;
         if (!app.stored || confirm(t("confirm.newJourney"))) start(false);
         break;
       case "continue":
+        if (!scene) break;
         start(true);
         break;
       case "resume":
         resume();
         break;
       case "checkpoint":
+        if (!scene) break;
         scene.returnToCheckpoint();
         resume();
         break;
@@ -798,12 +813,14 @@ export function bindAppEvents() {
         pause();
         break;
       case "help":
+        if (!scene) break;
         app.mode = "pause";
         app.tab = "操作";
         syncBgm(0);
         render();
         break;
       case "restart":
+        if (!scene) break;
         if (confirm(t("confirm.resetRun"))) start(false);
         break;
       case "title":
@@ -817,6 +834,7 @@ export function bindAppEvents() {
         app.moonDeerMirrorBannerUntil = -999;
         app.gradeBanner = null;
         app.pendingPrincessBoonSeed = null;
+        if (!scene) break;
         {
           const wasStarted = scene.started;
           if (wasStarted) {
@@ -863,7 +881,7 @@ export function bindAppEvents() {
       app.preferences.contrast = input.checked;
       app.ui.dataset.contrast = input.checked ? "high" : "normal";
     }
-    if (input.id === "guidance") app.scene.guideEnabled = input.checked;
+    if (input.id === "guidance" && app.scene) app.scene.guideEnabled = input.checked;
     if (input.id === "mute" || input.id === "volume") {
       app.sfx.setMix({ muted: app.muted, volume: app.volume });
     }
@@ -1088,7 +1106,7 @@ export function bindAppEvents() {
       !app.moonDeerDialog &&
       !app.townDialog &&
       !app.townPanel &&
-      scene.arena
+      scene?.arena
     )
       scene.retryGuardian();
     if (
@@ -1102,7 +1120,8 @@ export function bindAppEvents() {
       !app.princessChoice &&
       !app.moonDeerDialog &&
       !app.townDialog &&
-      !app.townPanel
+      !app.townPanel &&
+      scene
     ) {
       scene.guideEnabled = !scene.guideEnabled;
       storePreferences();
@@ -1128,14 +1147,14 @@ export function bindAppEvents() {
     ) {
       if (e.code === "Tab") e.preventDefault();
       if (app.mode === "play") pause();
-      else if (app.mode === "pause" && scene.started) resume();
+      else if (app.mode === "pause" && scene?.started) resume();
       else if (app.mode === "pause") {
         app.townDialog = null;
         app.townPanel = null;
         app.princessChoice = null;
-        scene.clearInput();
-        scene.effects.reset();
-        scene.label.setVisible(false);
+        scene?.clearInput();
+        scene?.effects.reset();
+        scene?.label.setVisible(false);
         app.mode = "title";
         syncBgm(0);
         render();

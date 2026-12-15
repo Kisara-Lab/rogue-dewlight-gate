@@ -34,10 +34,11 @@ export function currentCodexEntries() {
 }
 
 export function refreshCodexBody() {
-  const shell = app.ui.querySelector(".codex-shell");
+  const shell = app.ui?.querySelector(".codex-shell");
   if (app.mode !== "codex" || !shell) return;
   const entries = currentCodexEntries();
   const state = codexState();
+  const prevSelected = app.codexSelectedId;
   const body = renderCodexBody(entries, state, escapeHtml);
   app.codexSelectedId = body.activeId;
   const nav = shell.querySelector(".codex-nav-list");
@@ -50,7 +51,6 @@ export function refreshCodexBody() {
       )?.dataset.codexBgm
     : undefined;
   const detailScroll = detail?.scrollTop ?? 0;
-  const prevSelected = app.codexSelectedId;
   const toggleBtn = shell.querySelector<HTMLElement>(
     '[data-codex-toggle="unlocked"]',
   );
@@ -123,7 +123,7 @@ export function stepCodexSelection(delta: number) {
     (Math.max(0, idx) + delta + filtered.length) % filtered.length;
   app.codexSelectedId = filtered[nextIdx].id;
   refreshCodexBody();
-  app.ui.querySelector<HTMLElement>(".codex-item.selected")?.scrollIntoView({
+  app.ui?.querySelector<HTMLElement>(".codex-item.selected")?.scrollIntoView({
     block: "nearest",
   });
 }

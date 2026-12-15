@@ -344,7 +344,7 @@ test("#85 visitedRooms map tracking and Sky Dancer / Vine Siphon / Root Quake / 
   assert.ok(mainTs.includes("const wasMorgaBound = m.phase === \"bound\""));
   assert.ok(mainTs.includes("stats.synergyRootQuake &&"));
   assert.match(mainTs, /\(!(?:app\.)?reduced \|\| pogo\)/);
-  assert.ok(mainTs.includes("rematchEncounter(arenaId: string)"));
+  assert.ok(mainTs.includes("rematchEncounter(this: JourneySceneContext, arenaId: string)"));
 });
 
 test("#86 duel wanted guard, guardBrokenUntil, reflected shockwave win, archer perch, scry reset, stealth & codex empty", () => {

@@ -668,9 +668,11 @@ export function buildCodexEntries(
     started?: boolean;
     previewTrack?: BgmTrackId | null;
     maxAirJumps?: number;
+    locale?: import("./i18n/types.ts").Locale;
   } = {},
 ): CodexEntry[] {
-  if (getLocale() === "en-US") return buildCodexEntriesEn(save, options);
+  const loc = options.locale ?? getLocale();
+  if (loc === "en-US") return buildCodexEntriesEn(save, options);
   const entries: CodexEntry[] = [];
   const unlockedSynergies = new Set(
     activeSynergies(save.boons).map((s) => s.id),

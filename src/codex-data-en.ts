@@ -104,9 +104,16 @@ const THEME_LYRICS: readonly (readonly string[])[] = [
     "I thought loss would leave the hillside bare",
     "Thought the winter took it all",
     "Funny how a seed remembers light",
-    "Quiet underneath the garden wall",
+    "Even buried by a fallen wall",
   ],
   THEME_CHORUS_LINES,
+  [
+    "One crisp apple in my coat",
+    "Salt and rain upon my sleeve",
+    "Morning clears across the ridge",
+    "I am whole enough to leave",
+    "(Oooooh, mmm)",
+  ],
 ];
 
 const CREATURE_EN: Record<
@@ -557,7 +564,9 @@ export function buildCodexEntriesEn(
       unlocked: unlocked,
       count,
       summary: meta.summary,
-      tactics: weakness,
+      tactics: unlocked
+        ? weakness
+        : `Unrecorded specimen: defeat 1 in ${habitats.slice(0, 2).join(" or ")} to unlock weakness analysis.`,
       lore: meta.lore,
       stats: [
         { label: "Base HP", value: `${def.baseHp} HP`, pct: Math.round((def.baseHp / 5) * 100), tone: "dew" },
@@ -590,7 +599,9 @@ export function buildCodexEntriesEn(
       unlocked: unlocked,
       count,
       summary: `${summary} Grants +${def.dropEnergy} Light Energy when defeated.`,
-      tactics: weakness,
+      tactics: unlocked
+        ? weakness
+        : `Slay 1 Elite ${name} in the gardens or Abyssal Outland to unlock full tactical dossier.`,
       lore: meta.lore,
       stats: [
         { label: "Bonus HP", value: `+${def.hp} HP`, pct: Math.min(100, Math.round((def.hp / 27) * 100)), tone: "gold" },
@@ -621,7 +632,9 @@ export function buildCodexEntriesEn(
       owned: cleared,
       count,
       summary: meta.summary,
-      tactics: meta.tactics,
+      tactics: unlocked
+        ? meta.tactics
+        : `Sealed dossier: face ${name} at their sanctuary gate to record tactical countermeasures.`,
       lore: meta.lore,
       stats: [
         { label: "Normal HP", value: `${def.normalHp}`, pct: Math.min(100, (def.normalHp / 150) * 100), tone: "ember" },
@@ -658,8 +671,9 @@ export function buildCodexEntriesEn(
     count: princessCount,
     summary:
       "First Princess of the Celestial Court patrolling Windchime Canopy. Even in Challenge difficulty, she fights strictly with a standard rapier and dual-cast arts—leaving her Noble Regalia in the citadel and withholding Super-Tier Magic to protect the gardens.",
-    tactics:
-      "Read her twin chant slots: Parry (RMB) her starlight thrusts and arcane waves, leap over rose-gold ground flares, and interrupt Phase 2 Morningstar Awakening with well-timed Vine Bind or bursts.",
+    tactics: princessUnlocked
+      ? "Read her twin chant slots: Parry (RMB) her starlight thrusts and arcane waves, leap over rose-gold ground flares, and interrupt Phase 2 Morningstar Awakening with well-timed Vine Bind or bursts."
+      : "Sealed sovereign dossier: stand against the Celestial High Court ambush on Windchime Canopy to record her combat archive.",
     lore: "She bows before drawing steel, and holds back the sky-shattering storm in her palm out of respect for the Old Gardener's terraces.",
     stats: [
       { label: "Combat Style", value: "Dual-Cast", pct: 95, tone: "violet" },
@@ -706,8 +720,9 @@ export function buildCodexEntriesEn(
     count: morgaCount,
     summary:
       "Master of the subterranean Abyssal Foundry beneath Shattered Mirror Bridge. Wields a molten chain-cleaver and corrupted prism cores, entering Core Meltdown at half HP.",
-    tactics:
-      "Parry his horizontal chain cleaves, leap over molten floor shockwaves, shatter corrupted prisms to stun his furnace, and duck beneath or leap past the sweeping Meltdown Laser.",
+    tactics: morgaUnlocked
+      ? "Parry his horizontal chain cleaves, leap over molten floor shockwaves, shatter corrupted prisms to stun his furnace, and duck beneath or leap past the sweeping Meltdown Laser."
+      : "Sealed dossier: descend into the Abyssal Foundry bottom tier beneath Shattered Mirror Bridge to record his forge tactics.",
     lore: "When Morga's anvil falls silent, both the Elven Sky-Gate above and Blacksmith Ulf's forge outside Mount Rafael feel the calm.",
     stats: [
       { label: "Domain", value: "Outland B2", pct: 90, tone: "ember" },
@@ -744,10 +759,12 @@ export function buildCodexEntriesEn(
     unlocked: westUnlocked,
     owned: westDefeated,
     count: westCount,
-    summary:
-      "A faceless high-speed assassin guarding the western mist beyond the Sheared Stele, unleashing a dynamic 20-slash cadence mixing rapid snaps, deceptive delayed holds, and crimson side-swap feints.",
-    tactics:
-      "Never mash Parry on the red feint glint or raised-blade hold—wait for the final 0.12s pure-white true flash! Surviving all 20 slashes awards the Nameless Pact Shard and 20 Bead Coins.",
+    summary: westUnlocked
+      ? "A faceless high-speed assassin guarding the western mist beyond the Sheared Stele, unleashing a dynamic 20-slash cadence mixing rapid snaps, deceptive delayed holds, and crimson side-swap feints."
+      : "Sealed rumor: even the royal Moon Mirror sees only gray causality-erased fog beyond the Sheared Stele at the western edge of Morning Mist Town.",
+    tactics: westUnlocked
+      ? "Never mash Parry on the red feint glint or raised-blade hold—wait for the final 0.12s pure-white true flash! Surviving all 20 slashes awards the Nameless Pact Shard and 20 Bead Coins."
+      : "Head west past Morning Mist Town's Lookout Slope to the Sheared Stele on the Broken Sivi Post Road to trigger and record this anomaly.",
     lore: "Even Moon-Stag Serena's royal Moon Mirror sees only causality-erased gray fog along that road (probably...?).",
     stats: [
       { label: "Barrage", value: "20 Slashes", pct: 100, tone: "ember" },
@@ -879,7 +896,7 @@ export function buildCodexEntriesEn(
     },
     {
       id: "skill:branch",
-      artKey: "skill:branch",
+      artKey: "branch",
       title: `Q · ${tSkillName("branch", SKILLS.branch.name, LOC)}`,
       subtitle: `Cost ${SKILLS.branch.cost} Light Energy · Blink-Slash & Free 2nd Stage`,
       tag: "Blade Art",
@@ -895,7 +912,7 @@ export function buildCodexEntriesEn(
     },
     {
       id: "skill:rise",
-      artKey: "skill:rise",
+      artKey: "rise",
       title: `E · ${tSkillName("rise", SKILLS.rise.name, LOC)}`,
       subtitle: `Cost ${SKILLS.rise.cost} Light Energy · Rising Uppercut Launcher`,
       tag: "Blade Art",
@@ -927,7 +944,7 @@ export function buildCodexEntriesEn(
     },
     {
       id: "skill:parry",
-      artKey: "skill:parry",
+      artKey: "parry",
       title: `RMB · ${term("parry", LOC)}`,
       subtitle: `Window ${(PARRY_WINDOW * 1000).toFixed(0)}ms · +${PARRY_ENERGY} Light Energy & Riposte`,
       tag: "Core Defense",
@@ -943,13 +960,13 @@ export function buildCodexEntriesEn(
     },
     {
       id: "skill:bind",
-      artKey: "skill:bind",
+      artKey: "bind",
       title: `T · ${term("vine-bind", LOC)} & Cleanse`,
       subtitle: "Snare Foes · Anchor Platforms · Strip Shields · Yank Grates",
       tag: "Utility Art",
       accent: "#7ef5b4",
       summary: "Whips living dew-vines forward to immobilize elites, lock sliding Conservatory leaves, cleanse venom pools, strip glass shields, and tear open rusted grates in Morning Mist Town.",
-      tactics: "Hold 30 Light Energy in reserve to interrupt charging bosses or yank open the Archon Manor basement grate.",
+      tactics: "Hold 25 Light Energy in reserve to interrupt charging bosses or yank open the Archon Manor basement grate.",
       lore: "The Old Gardener's vines still recognize a lantern-bearer's voice.",
       stats: [
         { label: "Control", value: "Hard Snare", pct: 95, tone: "dew" },
@@ -959,7 +976,7 @@ export function buildCodexEntriesEn(
     },
     {
       id: "skill:heal",
-      artKey: "skill:heal",
+      artKey: "heal",
       title: `V · ${term("boon-dew-vitality", LOC)}`,
       subtitle: "45 Light Energy (or Free Warm Ale Flask) · Restore +1 Heart",
       tag: "Recovery",
@@ -975,7 +992,7 @@ export function buildCodexEntriesEn(
     },
     {
       id: "skill:aerial",
-      artKey: "skill:aerial",
+      artKey: "aerial",
       title: "Jump, Double-Jump & Spring Buds",
       subtitle: `Space · Shift Dash · ${springPads.length} Courtyard Spring Buds`,
       tag: "Mobility",
@@ -991,7 +1008,7 @@ export function buildCodexEntriesEn(
     },
     {
       id: "skill:props",
-      artKey: "skill:props",
+      artKey: "props",
       title: "Dew Crystals, Drops & Arena Ranks",
       subtitle: `${combatProps.length} Explosive Crystals · S / A / B Grading`,
       tag: "Arena Craft",
@@ -1230,7 +1247,7 @@ export function buildCodexEntriesEn(
       stats: [
         { label: "State", value: awake ? "Awakened" : "Dormant", pct: awake ? 100 : 15, tone: "gold" },
       ],
-      relatedIds: ["chronicle:old-gardener", `garden:${idx * 2}`],
+      relatedIds: ["chronicle:old-gardener", `garden:${idx * 2 === 0 ? 0 : idx * 2 - 1}`],
       searchText: buildSearchText([title, stoneNotesEn[idx], "waystone"]),
     });
   });

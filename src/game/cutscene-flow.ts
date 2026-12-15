@@ -14,7 +14,7 @@ import { app, persist, render, syncBgm, toast, type AppSceneRef } from "./app-st
 
 export function choosePrincessOption(choice: "apologize" | "provoke") {
   if (!app.princessChoice) return;
-  app.scene.resolvePrincessChoice(choice);
+  app.scene?.resolvePrincessChoice(choice);
 }
 
 export function applyMoonDeerNodeCue(cue?: DialogueCue) {
