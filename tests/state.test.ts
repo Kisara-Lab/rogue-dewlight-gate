@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   fresh,
   parseSave,
+  canWriteSaveRevision,
+  writeSaveSnapshot,
   collect,
   recordBestiary,
   recordGrade,
@@ -16,6 +18,47 @@ test("存档校验与损坏恢复", () => {
   s.checkpoint = 8;
   assert.equal(parseSave(JSON.stringify(s)), null);
 });
+
+function failWrite() {
+  throw new Error("quota exceeded");
+}
+
+test("#106 写入失败后，旧标签页不能在退出时覆盖另一标签页的进度", () => {
+  const a = { ...fresh(), revision: 4 };
+  const b = structuredClone(a);
+  let disk = JSON.stringify(a);
+  assert.throws(() => writeSaveSnapshot(a, disk, failWrite), /quota exceeded/);
+  assert.equal(a.revision, 4);
+
+  b.elapsed = 12345;
+  writeSaveSnapshot(b, disk, (raw) => {
+    disk = raw;
+  });
+  assert.equal(b.revision, 5);
+  assert.equal(parseSave(disk)?.revision, 5);
+  assert.equal(canWriteSaveRevision(a, disk), false);
+  assert.equal(parseSave(disk)?.elapsed, b.elapsed);
+});
+
+test("旧存档失败后重试只递增一次，强制覆盖仍以较高版本为准", () => {
+  const save = fresh();
+  delete save.revision;
+  assert.throws(
+    () => writeSaveSnapshot(save, null, failWrite),
+    /quota exceeded/,
+  );
+  assert.equal(save.revision, undefined);
+  writeSaveSnapshot(save, null, (raw) => {
+    assert.equal(parseSave(raw)?.revision, 1);
+  });
+  assert.equal(save.revision, 1);
+  const newer = JSON.stringify({ ...fresh(), revision: 9 });
+  writeSaveSnapshot(save, newer, (raw) => {
+    assert.equal(parseSave(raw)?.revision, 10);
+  });
+  assert.equal(save.revision, 10);
+});
+
 test("旧存档把石碑进度迁移为已击败守关者", () => {
   const old: any = fresh();
   delete old.clearedBosses;

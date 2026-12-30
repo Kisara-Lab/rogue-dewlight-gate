@@ -505,6 +505,19 @@ export function canWriteSaveRevision(
   if (!disk) return true;
   return (incoming.revision ?? 0) >= (disk.revision ?? 0);
 }
+
+/** Call after the stale-save check. A failed write must not advance the live revision. */
+export function writeSaveSnapshot(
+  save: Save,
+  diskRaw: string | null,
+  write: (raw: string) => void,
+) {
+  const disk = parseSave(diskRaw);
+  const revision = Math.max(save.revision ?? 0, disk?.revision ?? 0) + 1;
+  write(JSON.stringify({ ...save, revision }));
+  save.revision = revision;
+}
+
 export function collect(s: Save, id: string): boolean {
   if (s.beads.includes(id)) return false;
   const baseCoins =
