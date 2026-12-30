@@ -3,13 +3,16 @@ import assert from "node:assert/strict";
 import {
   fresh,
   parseSave,
-  canWriteSaveRevision,
+  KEY,
   writeSaveSnapshot,
   collect,
   recordBestiary,
   recordGrade,
   formatTime,
 } from "../src/state.ts";
+import { app, persist } from "../src/game/app-state.ts";
+import { bindAppEvents } from "../src/game/ui-events.ts";
+
 test("存档校验与损坏恢复", () => {
   assert.equal(parseSave("{"), null);
   assert.equal(parseSave('{"version":1}'), null);
@@ -23,21 +26,66 @@ function failWrite() {
   throw new Error("quota exceeded");
 }
 
-test("#106 写入失败后，旧标签页不能在退出时覆盖另一标签页的进度", () => {
+test("#106 旧标签页写入失败后退出，不能覆盖另一页成功保存的进度", (t) => {
+  const previous = { ...app };
+  t.after(() => Object.assign(app, previous));
+  const tab = new EventTarget();
   const a = { ...fresh(), revision: 4 };
   const b = structuredClone(a);
   let disk = JSON.stringify(a);
-  assert.throws(() => writeSaveSnapshot(a, disk, failWrite), /quota exceeded/);
-  assert.equal(a.revision, 4);
+  let writes = 0;
+  const storage = {
+    getItem: (key: string) => (key === KEY ? disk : null),
+    setItem(key: string, value: string) {
+      assert.equal(key, KEY);
+      if (++writes === 1) failWrite();
+      disk = value;
+    },
+  };
+  for (const [name, value] of Object.entries({
+    window: tab,
+    document: new EventTarget(),
+    localStorage: storage,
+  })) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => {
+      if (original) Object.defineProperty(globalThis, name, original);
+      else Reflect.deleteProperty(globalThis, name);
+    });
+  }
+  app.ui = new EventTarget() as HTMLDivElement;
+  app.scene = { started: true, safe: { x: 100, y: 200 } } as typeof app.scene;
+  bindAppEvents();
 
+  app.save = a;
+  persist();
+  assert.equal(app.storageOK, false);
+  assert.equal(a.revision, 4);
+  assert.equal(parseSave(disk)?.revision, 4);
+
+  // #29.1 成功写入恢复存储状态，并保存独立的快照。
+  app.save = b;
+  app.saveCorrupted = true;
   b.elapsed = 12345;
-  writeSaveSnapshot(b, disk, (raw) => {
-    disk = raw;
-  });
+  persist();
+  assert.equal(app.storageOK, true);
+  assert.equal(app.saveCorrupted, false);
+  assert.notEqual(app.stored, b);
+  assert.deepEqual(app.stored, b);
   assert.equal(b.revision, 5);
   assert.equal(parseSave(disk)?.revision, 5);
-  assert.equal(canWriteSaveRevision(a, disk), false);
   assert.equal(parseSave(disk)?.elapsed, b.elapsed);
+
+  // 即使 storage 事件尚未送达，退出入口也必须重新检查磁盘版本。
+  const newer = disk;
+  app.save = a;
+  app.saveStale = false;
+  tab.dispatchEvent(new Event("beforeunload"));
+  assert.equal(app.saveStale, true);
+  assert.equal(a.revision, 4);
+  assert.equal(writes, 2);
+  assert.equal(disk, newer);
 });
 
 test("旧存档失败后重试只递增一次，强制覆盖仍以较高版本为准", () => {

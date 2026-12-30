@@ -252,11 +252,7 @@ test("源码防回归断言覆盖全部关键状态机修复 (#22–#29)", () =>
   // #24.8 入口动态导入带降级错误处理
   assert.match(bootSrc, /loadEntry[\s\S]*catch \(err\)[\s\S]*游戏模块加载失败/);
 
-  // #29.1 persist 成功时恢复 storageOK = true 并清除 saveCorrupted
-  assert.match(
-    mainSrc,
-    /localStorage\.setItem\(KEY, JSON\.stringify\(save\)\);\s*(?:app\.)?stored = structuredClone\(save\);\s*(?:app\.)?storageOK = true;\s*(?:app\.)?saveCorrupted = false;/,
-  );
+  // #29.1 写入成功后的状态恢复由 state.test.ts 的 #106 用例直接验证。
 
   // #24.1 & 同源 parryAt：resetWorld 重置 blinkAt / parryAt / strikeAt 并检查 allPlatforms
   assert.match(
