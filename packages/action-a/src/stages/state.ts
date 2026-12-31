@@ -41,7 +41,7 @@ export interface OffhandCastInput {
   target?: Point;
 }
 
-/** Dual-channel / royal spellblade ritual & release VFX telemetry. */
+/** Dual-channel spellblade ritual & release VFX telemetry. */
 export interface DualCastInput {
   /** Primary & secondary spell/enchantment ring colors (0xRRGGBB). */
   colors: [number, number];
@@ -127,7 +127,7 @@ export interface ActorInput {
   dualCast?: DualCastInput;
   /** Up to 2 enchanted elemental energy strands swirling along the weapon blade (0xRRGGBB). */
   bladeEnchants?: [number?, number?];
-  /** Autonomous floating arcane parry shield (e.g. Rift Witch Aegis). */
+  /** Autonomous floating arcane parry shield. */
   floatingShield?: FloatingShieldInput;
 }
 export interface Point {
@@ -203,7 +203,10 @@ export class ActorState {
   /** Actor-local point to scene coordinates, using the last drawn frame. */
   toWorld(p: Point): Point {
     const a = this.last!;
-    return { x: a.x + p.x * a.facing, y: a.y + p.y };
+    return {
+      x: a.x + p.x * a.facing * (a.scaleX ?? 1),
+      y: a.y + p.y * (a.scaleY ?? 1),
+    };
   }
   reset() {
     this.contact.reset();

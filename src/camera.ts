@@ -55,7 +55,7 @@ export class JourneyCamera {
     reduced: boolean,
     minX = 0,
   ) {
-    const dt = Math.min(0.05, Math.max(0, p.clock - this.clock));
+    const dt = Math.max(0, p.clock - this.clock);
     const viewport = `${width}/${height}/${baseZoom}`;
     const snap =
       this.viewport !== viewport ||
