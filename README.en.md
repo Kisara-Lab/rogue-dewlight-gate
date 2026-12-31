@@ -8,7 +8,7 @@
 > Combines responsive parry-focused blade combat, interconnected multi-realm maps (gardens, subterranean Abyssal Outland, Elven Sky-Gate, and Sivi border town), non-linear stealth & 3-star wanted sandbox play, a bilingual Dewlight Compendium, and 20 original dynamic soundtrack cues.
 
 [![Live Play](https://img.shields.io/badge/Play-GitHub%20Pages-2ea44f?logo=github)](https://kisara-lab.github.io/rogue-dewlight-gate/)
-[![Action-A](https://img.shields.io/badge/Engine-Action--A%200.2.0-5c6ac4)](https://github.com/Kisara-Lab/action-a)
+[![Action-A](https://img.shields.io/badge/Engine-Action--A%200.2.1-5c6ac4)](https://github.com/Kisara-Lab/action-a)
 ![Codex](https://img.shields.io/badge/Compendium-7%20Vols%20%C2%B7%20124%20Entries-d9a05b)
 ![BGM](https://img.shields.io/badge/Original%20BGM-20%20Tracks-3a86a8)
 ![Skeleton](https://img.shields.io/badge/Procedural%20Rig-261%20Parts-6f42c1)
@@ -148,7 +148,7 @@ npm run preview
 
 ## Architecture & Verification
 
-The layered animation engine, skill runtime, and side-scrolling action camera are published separately on npm from [Kisara-Lab/action-a](https://github.com/Kisara-Lab/action-a) (**`@kisara-lab/action-a`**, **`@kisara-lab/action-skill`**, and **`@kisara-lab/action-camera`** `^0.2.0`):
+The layered animation engine, skill runtime, and side-scrolling action camera are published separately on npm from [Kisara-Lab/action-a](https://github.com/Kisara-Lab/action-a) (**`@kisara-lab/action-a`**, **`@kisara-lab/action-skill`**, and **`@kisara-lab/action-camera`** `^0.2.1`):
 
 ```text
 rogue-dewlight-gate/

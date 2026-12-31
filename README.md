@@ -8,7 +8,7 @@
 > 融合高机动弹反剑舞、多域立体地图（庭院 / 极渊地下 / 垂星界关 / 西维边镇）、无序潜入与三星通缉沙盒、中英双语博物志与 20 首原创动态原声。
 
 [![Live Play](https://img.shields.io/badge/Play-GitHub%20Pages-2ea44f?logo=github)](https://kisara-lab.github.io/rogue-dewlight-gate/)
-[![Action-A](https://img.shields.io/badge/Engine-Action--A%200.2.0-5c6ac4)](https://github.com/Kisara-Lab/action-a)
+[![Action-A](https://img.shields.io/badge/Engine-Action--A%200.2.1-5c6ac4)](https://github.com/Kisara-Lab/action-a)
 ![Codex](https://img.shields.io/badge/晨露博物志-7%20卷%20124%20篇-d9a05b)
 ![BGM](https://img.shields.io/badge/原创%20BGM-20%20首-3a86a8)
 ![Skeleton](https://img.shields.io/badge/程序化骨骼-261%20部件-6f42c1)
@@ -148,7 +148,7 @@ npm run preview
 
 ## 模块化架构与验证
 
-动作骨骼引擎、技能运行时与横版相机已独立发布至 npm（[Kisara-Lab/action-a](https://github.com/Kisara-Lab/action-a)，当前依赖 **`@kisara-lab/action-a`**、**`@kisara-lab/action-skill`**、**`@kisara-lab/action-camera`** `^0.2.0`）：
+动作骨骼引擎、技能运行时与横版相机已独立发布至 npm（[Kisara-Lab/action-a](https://github.com/Kisara-Lab/action-a)，当前依赖 **`@kisara-lab/action-a`**、**`@kisara-lab/action-skill`**、**`@kisara-lab/action-camera`** `^0.2.1`）：
 
 ```text
 rogue-dewlight-gate/

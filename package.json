@@ -12,9 +12,9 @@
     "format:check": "prettier --check src e2e tests playwright.config.ts"
   },
   "dependencies": {
-    "@kisara-lab/action-a": "^0.2.0",
-    "@kisara-lab/action-camera": "^0.2.0",
-    "@kisara-lab/action-skill": "^0.2.0",
+    "@kisara-lab/action-a": "^0.2.1",
+    "@kisara-lab/action-camera": "^0.2.1",
+    "@kisara-lab/action-skill": "^0.2.1",
     "phaser": "^3.90.0"
   },
   "devDependencies": {
