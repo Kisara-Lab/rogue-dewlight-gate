@@ -1,4 +1,4 @@
-import type { DollHitProfile, HitContext } from "@dewlight/action-a";
+import type { DollHitProfile, HitContext } from "@kisara-lab/action-a";
 
 export type HitKind = "ground" | "flying" | "charge" | "wave" | "defeat";
 export type Hit = HitContext<HitKind>;

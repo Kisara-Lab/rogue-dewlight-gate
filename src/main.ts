@@ -1,16 +1,16 @@
 import { allPlatforms } from "./game/scene/scene-context.ts";
-import { SkillRuntime } from "@dewlight/action-skill";
+import { SkillRuntime } from "@kisara-lab/action-skill";
 import { MOVES, PARRY_WINDOW, isSkill, type MoveId, type SkillId, type SkillPose } from "./content/skills.ts";
-import type { SkillHit } from "@dewlight/action-skill";
+import type { SkillHit } from "@kisara-lab/action-skill";
 import type { DewGuardian } from "./boss";
 import { SkillArt } from "./skill-art";
-import { IntentSelector, type IntentTarget } from "@dewlight/action-a";
+import { IntentSelector, type IntentTarget } from "@kisara-lab/action-a";
 import Phaser from "phaser";
 import "./style.css";
 import { WebGPUCompositor } from "./webgpu";
 import { ArtDirector } from "./art";
 import { worldXVisualTheme } from "./canopy-theme";
-import { JourneyCamera } from "./camera";
+import { ActionCamera } from "@kisara-lab/action-camera";
 import { WindArt } from "./wind-art";
 import { sampleWind } from "./wind";
 import { guideLanding, type GuideObjective } from "./navigation";
@@ -22,7 +22,7 @@ import { PrincessArt } from "./princess-art";
 import { type ElvenPrincess, type PrincessEvent } from "./princess";
 import { createGuardian } from "./boss";
 import { Effects } from "./effects";
-import { DollHitController } from "@dewlight/action-a";
+import { DollHitController } from "@kisara-lab/action-a";
 import { HIT_PROFILES, type Hit as HitContext } from "./content/hits.ts";
 import { BOSSES, BOSS_ORDER, type BossId } from "./content/bosses.ts";
 import { CreatureDirector } from "./creature-art";
@@ -401,7 +401,7 @@ class Journey extends Phaser.Scene {
     return updateAttention.call(this);
   }
 
-  framing = new JourneyCamera();
+  framing = new ActionCamera();
   art!: ArtDirector;
   creatures!: CreatureDirector;
   hitPause = 0;

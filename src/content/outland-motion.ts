@@ -1,4 +1,4 @@
-import type { Pose } from "@dewlight/action-a";
+import type { Pose } from "@kisara-lab/action-a";
 import {
   clamp,
   type ActorInput,
@@ -9,7 +9,7 @@ import {
   type MovePose,
   type Track,
   type WeightedMask,
-} from "@dewlight/action-a";
+} from "@kisara-lab/action-a";
 
 /** Zero-Phaser Action-A combat IK paths, keyframe clips, body motion, and footwork
  *  for all 5 Outland Demon Vanguard variants (`abyss-*`). */

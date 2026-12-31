@@ -13,13 +13,9 @@
       "@webgpu/types"
     ],
     "noEmit": true,
-    "allowImportingTsExtensions": true,
-    "customConditions": [
-      "source"
-    ]
+    "allowImportingTsExtensions": true
   },
   "include": [
-    "src",
-    "packages/*/src"
+    "src"
   ]
 }

@@ -4,7 +4,7 @@ import {
   type DollHitProfile,
   type StatusInput,
   type SupportSurface,
-} from "@dewlight/action-a";
+} from "@kisara-lab/action-a";
 import { createCivicActor } from "../content/civic-actors.ts";
 import type { CivicActorKind } from "../content/civic-registry.ts";
 import { ensureCivicSkin } from "../content/civic-skin.ts";

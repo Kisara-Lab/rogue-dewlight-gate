@@ -6,7 +6,7 @@ import {
   type ActorState,
   type ActorView,
   type RigDefinition,
-} from "@dewlight/action-a";
+} from "@kisara-lab/action-a";
 import { creatureAction, morgaAction } from "../src/action-drivers.ts";
 import type { OutlandVanguardKind } from "../src/ai/outland-vanguard.ts";
 import type { Enemy } from "../src/ai/types.ts";

@@ -1,6 +1,6 @@
 import Phaser from "phaser";
-import type { PhaserActor as ActionActor } from "@dewlight/action-a/phaser";
-import type { IntentTarget } from "@dewlight/action-a";
+import type { PhaserActor as ActionActor } from "@kisara-lab/action-a/phaser";
+import type { IntentTarget } from "@kisara-lab/action-a";
 import { getLocale, term } from "./i18n/index.ts";
 import { princessAction } from "./action-drivers.ts";
 import { createActor } from "./content/actors.ts";

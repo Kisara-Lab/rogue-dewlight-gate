@@ -1,12 +1,12 @@
 import Phaser from "phaser";
-import type { DollHitState } from "@dewlight/action-a";
+import type { DollHitState } from "@kisara-lab/action-a";
 import { PARRY_WINDOW } from "./content/skills.ts";
 
 export interface HeroPose {
   skillPose?: import("./content/skills.ts").SkillPose;
   movePose?: import("./content/skills.ts").MovePose;
   strikeAt?: number;
-  intentTarget?: import("@dewlight/action-a").IntentTarget;
+  intentTarget?: import("@kisara-lab/action-a").IntentTarget;
   dollPose?: Readonly<DollHitState> | null;
   dollFloor?: number;
   support?: {
@@ -66,7 +66,7 @@ export interface HeroPose {
   deflectedAt?: number;
   stunned?: boolean;
   stunRemaining?: number;
-  statusPreview?: import("@dewlight/action-a").StatusInput;
+  statusPreview?: import("@kisara-lab/action-a").StatusInput;
   cloakDye?: "default" | "crimson" | "sivi-blue" | "gold-dawn";
   bladeDye?: "default" | "frost-azure" | "amber-flame" | "moon-silver";
   townSheathed?: boolean;

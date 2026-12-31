@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { JourneyCamera } from "../src/camera.ts";
+import { ActionCamera } from "@kisara-lab/action-camera";
 import { canopyPlatformKind } from "../src/canopy-theme.ts";
 import { BOSSES } from "../src/content/bosses.ts";
 import {
@@ -148,8 +148,8 @@ test("垂星界关四态动态铭文、区域判定与负 Y 抬头相机行为�
   assert.match(mirrorText.body, /月之镜/);
   assert.match(mirrorText.body, /无法启用|暂/);
 
-  // JourneyCamera: 未传 minY 时维持原有 y >= -120 夹紧；传入 minY=-460 & lookUp=115 时可抬升同框
-  const defaultCam = new JourneyCamera();
+  // ActionCamera: 未传 minY 时维持原有 y >= -120 夹紧；传入 minY=-460 & lookUp=115 时可抬升同框
+  const defaultCam = new ActionCamera();
   const normalFrame = defaultCam.update(
     {
       x: ELVEN_SKY_GATE.x,
@@ -159,8 +159,6 @@ test("垂星界关四态动态铭文、区域判定与负 Y 抬头相机行为�
       clock: 0,
       onGround: true,
       groundY: ELVEN_SKY_GATE.platformY,
-      dashAt: -999,
-      attackAt: -999,
     },
     1280,
     720,
@@ -171,7 +169,7 @@ test("垂星界关四态动态铭文、区域判定与负 Y 抬头相机行为�
   );
   assert.equal(normalFrame.y, -120);
 
-  const elvenCam = new JourneyCamera();
+  const elvenCam = new ActionCamera();
   const skyFrame = elvenCam.update(
     {
       x: ELVEN_SKY_GATE.x,
@@ -181,8 +179,6 @@ test("垂星界关四态动态铭文、区域判定与负 Y 抬头相机行为�
       clock: 0,
       onGround: true,
       groundY: ELVEN_SKY_GATE.platformY,
-      dashAt: -999,
-      attackAt: -999,
       lookUp: 78,
       minY: -440,
     },

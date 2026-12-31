@@ -1,4 +1,4 @@
-import type { PhaserActor as ActionActor } from "@dewlight/action-a/phaser";
+import type { PhaserActor as ActionActor } from "@kisara-lab/action-a/phaser";
 import { createActor } from "./content/actors.ts";
 import type { SkinVariant } from "./content/rigs.ts";
 import { getLocale, t, tBossName } from "./i18n/index.ts";
@@ -76,7 +76,7 @@ export class GuardianArt {
     time: number,
     visible: boolean,
     reduced: boolean,
-    target?: import("@dewlight/action-a").IntentTarget,
+    target?: import("@kisara-lab/action-a").IntentTarget,
   ) {
     const wanted = bossVariantOf(b);
     if (this.variant !== wanted) {

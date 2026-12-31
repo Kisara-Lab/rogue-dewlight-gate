@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ActionActor, RigPart } from "@dewlight/action-a";
+import { ActionActor, RigPart } from "@kisara-lab/action-a";
 import { ACTION_TRAITS } from "../src/content/actions.ts";
 import { createRig, getClip } from "../src/content/rigs.ts";
 import { fresh } from "../src/state.ts";

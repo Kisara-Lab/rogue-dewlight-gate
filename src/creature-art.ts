@@ -1,4 +1,4 @@
-import type { PhaserActor as ActionActor } from "@dewlight/action-a/phaser";
+import type { PhaserActor as ActionActor } from "@kisara-lab/action-a/phaser";
 import { createActor } from "./content/actors.ts";
 import { creatureAction } from "./action-drivers";
 import Phaser from "phaser";

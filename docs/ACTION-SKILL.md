@@ -32,10 +32,10 @@ npm.cmd run dev
 
 | 文件／模块 | 职责 |
 | --- | --- |
-| `packages/action-skill/src/types.ts` | 定义、实例、输入、事件、命中请求、快照和动画姿态类型（难度类型在 `src/boss.ts`） |
+| `@kisara-lab/action-skill` (`Kisara-Lab/action-a`: `packages/action-skill/src/types.ts`) | 定义、实例、输入、事件、命中请求、快照和动画姿态类型（难度类型在 `src/boss.ts`） |
 | `src/content/skills.ts` | 技能资源、阶段、运动、伤害窗口（难度参数在 `boss.ts`） |
-| `packages/action-skill/src/runtime.ts` | 纯 TypeScript 120 Hz 技能运行与仲裁；阶段跨越、输入缓冲、冷却与命中去重 |
-| `packages/action-skill/src/query.ts` | 独立于 Phaser 和动画的根部空间命中范围查询 |
+| `@kisara-lab/action-skill` (`Kisara-Lab/action-a`: `packages/action-skill/src/runtime.ts`) | 纯 TypeScript 120 Hz 技能运行与仲裁；阶段跨越、输入缓冲、冷却与命中去重 |
+| `@kisara-lab/action-skill` (`Kisara-Lab/action-a`: `packages/action-skill/src/query.ts`) | 独立于 Phaser 和动画的根部空间命中范围查询 |
 | `src/skill-art.ts` | 单 Graphics 对象与 18 槽固定事件环；折射拖带、升锋藤线、回旋花瓣 |
 | `src/preview-action-skill.ts` | 仅开发模式加载的技能实验室 |
 | `src/content/skill-clips.ts` | 三种主控技能及三种守卫新招的专用分层动作 |

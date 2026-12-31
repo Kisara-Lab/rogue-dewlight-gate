@@ -63,10 +63,10 @@ import {
   paintPorchSky,
   paintRustedIronGateOverlay,
 } from "./early-gardens-theme";
-import type { PhaserActor as ActionActor } from "@dewlight/action-a/phaser";
+import type { PhaserActor as ActionActor } from "@kisara-lab/action-a/phaser";
 import { createActor } from "./content/actors.ts";
 import { heroAction } from "./action-drivers";
-import type { DollHitState } from "@dewlight/action-a";
+import type { DollHitState } from "@kisara-lab/action-a";
 import type { Platform } from "./level";
 import { stones, samplePlatformHeight } from "./level";
 import { sanctuaryTexture } from "./sanctuary";

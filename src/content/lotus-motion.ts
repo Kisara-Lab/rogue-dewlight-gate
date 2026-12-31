@@ -6,7 +6,7 @@ import {
   type MovePose,
   type Track,
   type WeightedMask,
-} from "@dewlight/action-a";
+} from "@kisara-lab/action-a";
 
 /** Shoulder-relative Hermite recurve-bow IK paths for Crimson-Lotus Ranger (`lotus`). */
 function makeMotion(

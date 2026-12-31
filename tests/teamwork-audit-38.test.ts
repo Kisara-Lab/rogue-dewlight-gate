@@ -8,8 +8,7 @@ import {
   type ActorState,
   type ActorView,
   type RigDefinition,
-} from "@dewlight/action-a";
-import { RecoveryController } from "../packages/action-a/src/recovery/controller.ts";
+} from "@kisara-lab/action-a";
 import { heroAction } from "../src/action-drivers.ts";
 import { tryStartOutlandWindup } from "../src/ai/outland-vanguard.ts";
 import { tryStartRiftWitchWindup } from "../src/ai/rift-witch.ts";
@@ -121,13 +120,44 @@ test("#35 shield guardRecoil decays smoothly across frames instead of freezing a
   assert.ok(after < peak * 0.5, `expected guardRecoil to decay smoothly, peak=${peak}, after=${after}`);
 });
 
-test("#36 RecoveryController.update caps large clock gaps instead of stalling", () => {
-  const rc = new RecoveryController();
-  rc.update({ clock: 0, landed: true, grounded: true, vy: 0, hp: 5 });
+test("#36 ActionActor.draw caps large clock gaps instead of stalling", () => {
+  const { actor } = makeActorFixture("hero");
+  actor.draw({
+    x: 100,
+    y: GROUND_Y,
+    facing: 1,
+    action: "idle",
+    age: 0,
+    clock: 0,
+    vx: 0,
+    vy: 0,
+    grounded: true,
+  });
   const t0 = performance.now();
-  rc.update({ clock: 5000, landed: true, grounded: true, vy: 0, hp: 5 });
+  actor.draw({
+    x: 100,
+    y: GROUND_Y,
+    facing: 1,
+    action: "idle",
+    age: 0,
+    clock: 5000,
+    vx: 0,
+    vy: 0,
+    grounded: true,
+  });
   const elapsed = performance.now() - t0;
-  assert.ok(elapsed < 50, `expected capped recovery catch-up < 50ms, got ${elapsed}ms`);
+  assert.ok(
+    elapsed < 50,
+    `expected capped recovery catch-up < 50ms, got ${elapsed}ms`,
+  );
+  for (const [name, bone] of Object.entries(actor.snapshot().bones)) {
+    assert.ok(Number.isFinite(bone.x), `bone ${name}.x must be finite`);
+    assert.ok(Number.isFinite(bone.y), `bone ${name}.y must be finite`);
+    assert.ok(
+      Number.isFinite(bone.rotation),
+      `bone ${name}.rotation must be finite`,
+    );
+  }
 });
 
 test("#37 ActionActor.destroy() invokes underlying view.destroy()", () => {

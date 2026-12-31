@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
-import { createPhaserActor } from "@dewlight/action-a/phaser";
-import type { Clip, RigDefinition } from "@dewlight/action-a";
+import { createPhaserActor } from "@kisara-lab/action-a/phaser";
+import type { Clip, RigDefinition } from "@kisara-lab/action-a";
 import { ACTION_TRAITS, type SkillPose } from "./actions.ts";
 import {
   chanterBody,

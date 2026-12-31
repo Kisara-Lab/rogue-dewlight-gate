@@ -19,7 +19,7 @@ import { app, persist, toast } from "../app-state.ts";
 import { ringChimeBell } from "../chime-bells.ts";
 import { hitFrostPillar } from "../frost-pillars.ts";
 import { flipPrismMirror } from "../prism-mirrors.ts";
-import { skillContains, type SkillHit } from "@dewlight/action-skill";
+import { skillContains, type SkillHit } from "@kisara-lab/action-skill";
 import Phaser from "phaser";
 
 export function parried(this: JourneySceneContext, fastChain = false) {

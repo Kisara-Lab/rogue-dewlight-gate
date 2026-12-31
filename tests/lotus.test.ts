@@ -5,7 +5,7 @@ import {
   RigPart,
   type ActorView,
   type RigDefinition,
-} from "@dewlight/action-a";
+} from "@kisara-lab/action-a";
 import { creatureAction } from "../src/action-drivers.ts";
 import { emitEliteWindupEvents } from "../src/ai/elites.ts";
 import type { Enemy } from "../src/ai/types.ts";

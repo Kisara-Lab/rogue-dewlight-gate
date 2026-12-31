@@ -1,10 +1,10 @@
 import Phaser from "phaser";
-import type { PhaserActor as ActionActor } from "@dewlight/action-a/phaser";
-import { DollHitController } from "@dewlight/action-a";
+import type { PhaserActor as ActionActor } from "@kisara-lab/action-a/phaser";
+import { DollHitController } from "@kisara-lab/action-a";
 import { HIT_PROFILES, type HitKind } from "./content/hits.ts";
 import { ACTIONS, type Action } from "./content/actions.ts";
 import { createActor } from "./content/actors.ts";
-import type { ActorInput, StatusKind } from "@dewlight/action-a";
+import type { ActorInput, StatusKind } from "@kisara-lab/action-a";
 import type { ActorKind, SkinVariant } from "./content/rigs.ts";
 document.body.innerHTML = `<main id="studio"><header><strong>ACTION-A · 动作预览</strong><a href="/">返回游戏</a></header><nav>
 <label>角色 <select id="actor"><option value="hero">灯剑旅者 (hero)</option><option value="elf-chanter">星辉咏唱师 (staff)</option><option value="knight">魔剑骑士 (2H greatsword)</option><option value="elf-shield">银壁盾卫 (tower shield)</option><option value="lotus">红莲魔弓 (bow)</option><option value="elf-princess">晨星王女</option><option value="moss">苔影</option><option value="moth">玻璃蛾</option><option value="guardian">露冠守卫</option></select></label>

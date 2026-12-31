@@ -5,8 +5,8 @@ import {
   RigPart,
   type ActorView,
   type RigDefinition,
-} from "@dewlight/action-a";
-import { SkillRuntime } from "@dewlight/action-skill";
+} from "@kisara-lab/action-a";
+import { SkillRuntime } from "@kisara-lab/action-skill";
 import {
   creatureAction,
   guardianAction,

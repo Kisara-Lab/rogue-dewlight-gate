@@ -6,7 +6,7 @@ import type { CodexCategoryId } from "../codex-data.ts";
 import type { BossId } from "../content/bosses.ts";
 import { BOSSES } from "../content/bosses.ts";
 import type { Effects } from "../effects.ts";
-import type { SkillBlock, SkillInput } from "@dewlight/action-skill";
+import type { SkillBlock, SkillInput } from "@kisara-lab/action-skill";
 import type { MoveId, SkillId, SkillPose } from "../content/skills.ts";
 import type { DialogueState } from "../dialogue.ts";
 import type { HeroPose } from "../hero-aura.ts";

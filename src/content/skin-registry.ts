@@ -1,4 +1,4 @@
-import type { RigDefinition } from "@dewlight/action-a";
+import type { RigDefinition } from "@kisara-lab/action-a";
 
 export type RigData = Omit<RigDefinition, "actions" | "clip">;
 export type Rig = RigData;

@@ -1,4 +1,4 @@
-import type { Bone } from "@dewlight/action-a";
+import type { Bone } from "@kisara-lab/action-a";
 import { TIMING } from "./actions.ts";
 import type { ActorKind, Rig, RigData } from "./skin-registry.ts";
 

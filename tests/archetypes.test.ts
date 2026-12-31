@@ -6,7 +6,7 @@ import {
   type ActorState,
   type ActorView,
   type RigDefinition,
-} from "@dewlight/action-a";
+} from "@kisara-lab/action-a";
 import { creatureAction } from "../src/action-drivers.ts";
 import type { Enemy } from "../src/ai/types.ts";
 import { ACTION_TRAITS, ACTIONS } from "../src/content/actions.ts";
