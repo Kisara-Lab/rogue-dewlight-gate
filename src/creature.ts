@@ -1,4 +1,4 @@
-import { DollHitController } from "@dewlight/action-a";
+import { DollHitController } from "@kisara-lab/action-a";
 import { isMajorOrLegionElite } from "./content/elites.ts";
 import { HIT_PROFILES } from "./content/hits.ts";
 import {

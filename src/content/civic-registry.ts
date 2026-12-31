@@ -1,4 +1,4 @@
-import type { Bone, RigDefinition } from "@dewlight/action-a";
+import type { Bone, RigDefinition } from "@kisara-lab/action-a";
 import { TIMING } from "./actions.ts";
 
 /** Independent skeleton texture parts packed into the second atlas ("action-a-civic"). */

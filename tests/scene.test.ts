@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { JourneyCamera } from "../src/camera.ts";
+import { ActionCamera } from "@kisara-lab/action-camera";
 import {
   platforms,
   encounters,
@@ -58,8 +58,8 @@ test("all wind zones rest on continuous ground and avoid pits, encounters, bosse
   }
 });
 
-test("JourneyCamera holds rock-steady Y on jumps, curbs, and moving platforms while tracking climbs and long falls smoothly", () => {
-  const cam = new JourneyCamera();
+test("ActionCamera holds rock-steady Y on jumps, curbs, and moving platforms while tracking climbs and long falls smoothly", () => {
+  const cam = new ActionCamera();
   const baseInput = {
     x: 2000,
     y: GROUND_Y,
@@ -68,8 +68,6 @@ test("JourneyCamera holds rock-steady Y on jumps, curbs, and moving platforms wh
     clock: 1,
     onGround: true,
     groundY: GROUND_Y,
-    dashAt: -10,
-    attackAt: -10,
   };
   const restFrame = cam.update(
     baseInput,
@@ -83,9 +81,9 @@ test("JourneyCamera holds rock-steady Y on jumps, curbs, and moving platforms wh
   const restZoom = restFrame.zoom;
   const restY = restFrame.y;
 
-  // Normal slashes and dashes must not zoom-pump.
-  const slashFrame = cam.update(
-    { ...baseInput, clock: 1.04, attackAt: 1.02 },
+  // Normal resting/moving frames without arena, encounter, or focusOn must not zoom-pump.
+  const idleFrame = cam.update(
+    { ...baseInput, clock: 1.04 },
     1280,
     720,
     1,
@@ -93,9 +91,9 @@ test("JourneyCamera holds rock-steady Y on jumps, curbs, and moving platforms wh
     GROUND_Y,
     false,
   );
-  assert.ok(Math.abs(slashFrame.zoom - restZoom) < 1e-4);
-  const dashFrame = cam.update(
-    { ...baseInput, clock: 1.08, dashAt: 1.06 },
+  assert.ok(Math.abs(idleFrame.zoom - restZoom) < 1e-4);
+  const moveFrame = cam.update(
+    { ...baseInput, clock: 1.08, x: 2012, vx: 300 },
     1280,
     720,
     1,
@@ -103,7 +101,7 @@ test("JourneyCamera holds rock-steady Y on jumps, curbs, and moving platforms wh
     GROUND_Y,
     false,
   );
-  assert.ok(Math.abs(dashFrame.zoom - restZoom) < 1e-4);
+  assert.ok(Math.abs(moveFrame.zoom - restZoom) < 1e-4);
 
   // Full normal jump & double-jump arc should produce 0px vertical camera drift.
   let t = 1.1;
@@ -149,7 +147,7 @@ test("JourneyCamera holds rock-steady Y on jumps, curbs, and moving platforms wh
       `80px curb to ${curbY} should not jerk camera`,
     );
   }
-  const platCam = new JourneyCamera();
+  const platCam = new ActionCamera();
   const basePlat = platCam.update(
     { ...baseInput, y: 650, groundY: 650, clock: 1 },
     1280,
@@ -194,7 +192,7 @@ test("JourneyCamera holds rock-steady Y on jumps, curbs, and moving platforms wh
   assert.ok(climbedY < restY - 40, "multi-tier climb should track upward");
 
   // Sealed encounter framing keeps walls in view.
-  const encCam = new JourneyCamera();
+  const encCam = new ActionCamera();
   const enc = { left: 1482, right: 2318, floor: GROUND_Y };
   const encFrame = encCam.update(
     {
@@ -217,7 +215,7 @@ test("JourneyCamera holds rock-steady Y on jumps, curbs, and moving platforms wh
   );
 
   // Grounded lookDown peeks smoothly downward.
-  const peekCam = new JourneyCamera();
+  const peekCam = new ActionCamera();
   const standing = peekCam.update(
     { ...baseInput, x: 2000, y: 300, groundY: 300, clock: 1 },
     1280,
@@ -250,7 +248,7 @@ test("JourneyCamera holds rock-steady Y on jumps, curbs, and moving platforms wh
   assert.ok(peekedY > standingY + 45, "lookDown should pan camera downward");
 
   // True long fall (>110px below anchor with vy > 520) tracks smoothly downward with a bounded target.
-  const fallCam = new JourneyCamera();
+  const fallCam = new ActionCamera();
   const topAnchorY = fallCam.update(
     {
       ...baseInput,

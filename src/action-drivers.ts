@@ -8,7 +8,7 @@ import {
   PRINCESS_ELEMENTS,
   type ElvenPrincess,
 } from "./princess.ts";
-import { clamp, type ActorInput, type StatusInput } from "@dewlight/action-a";
+import { clamp, type ActorInput, type StatusInput } from "@kisara-lab/action-a";
 import { TIMING, type Action } from "./content/actions.ts";
 import type { BossId } from "./content/bosses.ts";
 import { creatureKind, type CreatureKind } from "./content/creatures.ts";
@@ -213,7 +213,7 @@ function chanterAction(
   e: Enemy,
   clock: number,
   reduced = false,
-  target?: import("@dewlight/action-a").IntentTarget,
+  target?: import("@kisara-lab/action-a").IntentTarget,
 ): ActorInput {
   const vx = e.vx ?? 0;
   const vy = e.vy ?? 0;
@@ -295,7 +295,7 @@ function knightAction(
   e: Enemy,
   clock: number,
   reduced = false,
-  target?: import("@dewlight/action-a").IntentTarget,
+  target?: import("@kisara-lab/action-a").IntentTarget,
 ): ActorInput {
   const left = e.edgeMin ?? e.minX,
     right = e.edgeMax ?? e.maxX;
@@ -399,7 +399,7 @@ function shieldAction(
   e: Enemy,
   clock: number,
   reduced = false,
-  target?: import("@dewlight/action-a").IntentTarget,
+  target?: import("@kisara-lab/action-a").IntentTarget,
 ): ActorInput {
   const left = e.edgeMin ?? e.minX,
     right = e.edgeMax ?? e.maxX;
@@ -503,7 +503,7 @@ function lotusAction(
   e: Enemy,
   clock: number,
   reduced = false,
-  target?: import("@dewlight/action-a").IntentTarget,
+  target?: import("@kisara-lab/action-a").IntentTarget,
 ): ActorInput {
   const left = e.edgeMin ?? e.minX,
     right = e.edgeMax ?? e.maxX;
@@ -651,7 +651,7 @@ function riftScoutAction(
   e: Enemy,
   clock: number,
   reduced = false,
-  target?: import("@dewlight/action-a").IntentTarget,
+  target?: import("@kisara-lab/action-a").IntentTarget,
 ): ActorInput {
   const left = e.edgeMin ?? e.minX,
     right = e.edgeMax ?? e.maxX;
@@ -777,7 +777,7 @@ function witchAction(
   e: Enemy,
   clock: number,
   reduced = false,
-  target?: import("@dewlight/action-a").IntentTarget,
+  target?: import("@kisara-lab/action-a").IntentTarget,
 ): ActorInput {
   const vx = e.vx ?? 0;
   const vy = e.vy ?? 0;
@@ -915,7 +915,7 @@ function frostWardenAction(
   e: Enemy,
   clock: number,
   reduced = false,
-  target?: import("@dewlight/action-a").IntentTarget,
+  target?: import("@kisara-lab/action-a").IntentTarget,
 ): ActorInput {
   const left = e.edgeMin ?? e.minX,
     right = e.edgeMax ?? e.maxX;
@@ -1011,7 +1011,7 @@ function chimeSylphAction(
   e: Enemy,
   clock: number,
   reduced = false,
-  target?: import("@dewlight/action-a").IntentTarget,
+  target?: import("@kisara-lab/action-a").IntentTarget,
 ): ActorInput {
   const left = e.edgeMin ?? e.minX,
     right = e.edgeMax ?? e.maxX;
@@ -1103,7 +1103,7 @@ function prismWeaverAction(
   e: Enemy,
   clock: number,
   reduced = false,
-  target?: import("@dewlight/action-a").IntentTarget,
+  target?: import("@kisara-lab/action-a").IntentTarget,
 ): ActorInput {
   const left = e.edgeMin ?? e.minX,
     right = e.edgeMax ?? e.maxX;
@@ -1193,7 +1193,7 @@ function outlandVanguardAction(
   e: Enemy,
   clock: number,
   reduced = false,
-  target?: import("@dewlight/action-a").IntentTarget,
+  target?: import("@kisara-lab/action-a").IntentTarget,
 ): ActorInput {
   const left = e.edgeMin ?? e.minX,
     right = e.edgeMax ?? e.maxX;
@@ -1402,7 +1402,7 @@ export function creatureAction(
   e: Enemy,
   clock: number,
   reduced = false,
-  target?: import("@dewlight/action-a").IntentTarget,
+  target?: import("@kisara-lab/action-a").IntentTarget,
 ): ActorInput {
   const kind = creatureKind(e.type);
   const vis = CREATURE_VISUALS[kind];
@@ -1643,7 +1643,7 @@ export function guardianAction(
   clock: number,
   reduced = false,
   visible = true,
-  target?: import("@dewlight/action-a").IntentTarget,
+  target?: import("@kisara-lab/action-a").IntentTarget,
 ): ActorInput {
   const vis = BOSS_VISUALS[b.bossId];
   const isRightTwin = b.bossId === "twin" && b.id.endsWith("-right");
@@ -1744,7 +1744,7 @@ export function princessAction(
   clock: number,
   reduced = false,
   visible = true,
-  target?: import("@dewlight/action-a").IntentTarget,
+  target?: import("@kisara-lab/action-a").IntentTarget,
 ): ActorInput {
   const vulnerableFlinch =
     clock - p.flinchAt >= 0 &&
@@ -1928,8 +1928,8 @@ export function princessAction(
     }
   }
 
-  let offhandCast: import("@dewlight/action-a").OffhandCastInput | undefined;
-  let dualCast: import("@dewlight/action-a").DualCastInput | undefined;
+  let offhandCast: import("@kisara-lab/action-a").OffhandCastInput | undefined;
+  let dualCast: import("@kisara-lab/action-a").DualCastInput | undefined;
   if (p.phase === "chant" && p.pendingChant) {
     const mode = p.pendingChant.mode;
     const variant =
@@ -1995,7 +1995,7 @@ export function princessAction(
     };
   }
 
-  let status: import("@dewlight/action-a").StatusInput | undefined;
+  let status: import("@kisara-lab/action-a").StatusInput | undefined;
   if (p.phase === "bound") {
     const rem = Math.max(0, p.until - clock);
     status = {
@@ -2088,7 +2088,7 @@ export function morgaAction(
   clock: number,
   reduced = false,
   visible = true,
-  target?: import("@dewlight/action-a").IntentTarget,
+  target?: import("@kisara-lab/action-a").IntentTarget,
 ): ActorInput {
   const action: string =
     b.hp <= 0 || b.phase === "defeated"

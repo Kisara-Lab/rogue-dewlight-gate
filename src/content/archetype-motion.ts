@@ -7,7 +7,7 @@ import {
   type Point,
   type Track,
   type WeightedMask,
-} from "@dewlight/action-a";
+} from "@kisara-lab/action-a";
 
 /** Shoulder-relative Hermite weapon IK paths for the three archetype classes. */
 function makeMotion(

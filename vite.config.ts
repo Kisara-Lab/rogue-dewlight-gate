@@ -1,10 +1,6 @@
 import { defineConfig } from "vite";
 export default defineConfig({
   base: "./",
-  resolve: {
-    // Workspace packages are consumed from their TypeScript source.
-    conditions: ["source", "module", "browser", "development|production"],
-  },
   build: {
     chunkSizeWarningLimit: 1600,
     rollupOptions: {

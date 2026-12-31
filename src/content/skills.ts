@@ -2,7 +2,7 @@ import type {
   SkillBlock,
   SkillDefinition,
   SkillPose as Pose,
-} from "@dewlight/action-skill";
+} from "@kisara-lab/action-skill";
 
 export type AttackId = "slash1" | "slash2" | "slash3" | "air" | "pogo";
 export type SkillId = "branch" | "rise" | "bloom";

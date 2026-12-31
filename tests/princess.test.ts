@@ -6,7 +6,7 @@ import {
   RigPart,
   type ActorView,
   type RigDefinition,
-} from "@dewlight/action-a";
+} from "@kisara-lab/action-a";
 import { princessAction } from "../src/action-drivers.ts";
 import { ACTION_TRAITS } from "../src/content/actions.ts";
 import { princessBody } from "../src/content/body-motion.ts";

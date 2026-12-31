@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import type { SkillEvent } from "@dewlight/action-skill";
+import type { SkillEvent } from "@kisara-lab/action-skill";
 import { SKILLS, type SkillId, type SkillPose } from "./content/skills.ts";
 import { createPresentation, samplePresentation } from "./skill-presentation";
 /** One Graphics object with fixed pools of release rings and impact marks;

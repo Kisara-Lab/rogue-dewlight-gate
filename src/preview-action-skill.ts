@@ -1,10 +1,10 @@
 import Phaser from "phaser";
-import type { PhaserActor as ActionActor } from "@dewlight/action-a/phaser";
+import type { PhaserActor as ActionActor } from "@kisara-lab/action-a/phaser";
 import { createActor } from "./content/actors.ts";
 import { guardianAction } from "./action-drivers";
 import { GuardianArt } from "./boss-art";
 import { createGuardian, stepGuardian } from "./boss";
-import { SkillRuntime } from "@dewlight/action-skill";
+import { SkillRuntime } from "@kisara-lab/action-skill";
 import {
   MOVES,
   SKILLS,
@@ -16,7 +16,7 @@ import {
 } from "./content/skills.ts";
 import { SkillArt } from "./skill-art";
 import { createPresentation, samplePresentation } from "./skill-presentation";
-import type { SkillEvent } from "@dewlight/action-skill";
+import type { SkillEvent } from "@kisara-lab/action-skill";
 import type { Difficulty } from "./boss";
 document.body.innerHTML = `<main><header><h1>Action-skill · 剑舞实验室</h1><a href="./">返回游戏</a> · <a href="?action-a">ACTION-A 骨骼预览</a></header><nav>
 <label>回放 <select id="scenario"><option value="combo">Q → E → R 连携</option><option value="sword">左键 × 3 连斩</option>${SKILL_IDS.map((id) => `<option value="${id}">${SKILLS[id].key} · ${SKILLS[id].name}</option>`).join("")}<option value="charge">Boss 冲锋</option><option value="slam">Boss 根浪</option><option value="crystal">Boss 折冠散晶</option><option value="garden">Boss 根庭绽刺</option><option value="radiance">Boss 露冠辉落</option></select></label>

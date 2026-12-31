@@ -1,4 +1,4 @@
-import type { ActionTraits } from "@dewlight/action-a";
+import type { ActionTraits } from "@kisara-lab/action-a";
 import { SKILLS, type SkillPose } from "./skills.ts";
 
 export type { SkillPose };

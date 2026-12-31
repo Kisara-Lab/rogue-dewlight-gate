@@ -1,4 +1,4 @@
-import type { DollHitController } from "@dewlight/action-a";
+import type { DollHitController } from "@kisara-lab/action-a";
 import {
   CREATURES,
   creatureKind,

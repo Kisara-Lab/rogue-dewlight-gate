@@ -148,13 +148,10 @@ npm run preview
 
 ## 模块化架构与验证
 
-动作骨骼引擎与技能运行时已同步为独立子仓库 [Kisara-Lab/action-a](https://github.com/Kisara-Lab/action-a)（当前工作区同步至 **`0.2.0`**）：
+动作骨骼引擎、技能运行时与横版相机已独立发布至 npm（[Kisara-Lab/action-a](https://github.com/Kisara-Lab/action-a)，当前依赖 **`@kisara-lab/action-a`**、**`@kisara-lab/action-skill`**、**`@kisara-lab/action-camera`** `^0.2.0`）：
 
 ```text
 rogue-dewlight-gate/
-├── packages/
-│   ├── action-a/                  # @dewlight/action-a 0.2.0 分层骨骼动画、IK 与布娃娃受击引擎
-│   └── action-skill/              # @dewlight/action-skill 0.2.0 帧率无关技能运行时
 ├── public/audio/bgm/              # 20 首原创动态 BGM 资源
 ├── src/
 │   ├── ai/                        # 纯 TS 敌人 AI（精英、精灵军团、裂隙、旧园丁、极渊先遣）
@@ -167,7 +164,7 @@ rogue-dewlight-gate/
 │   ├── town/                      # 晨雾驿镇全系统（地形、礼仪、四店经济、潜入、声望、通缉、无影客）
 │   ├── princess*.ts / morga*.ts   # 晨星王女与烬渊铸主莫尔加独立 AI、表现与立绘
 │   ├── codex-*.ts / boons.ts      # 7 卷 124 篇博物志与 12 祝福 × 6 羁绊
-│   ├── bgm.ts / sfx.ts / camera.ts# 动态音轨调度、音效与仿真时钟相机
+│   ├── bgm.ts / sfx.ts            # 动态音轨调度与音效
 │   └── main.ts                    # Phaser 场景编排与主循环入口
 ├── tests/                         # 50 个测试文件，共 298 项 Node 原生单测
 ├── e2e/                           # Playwright 端到端冒烟测试

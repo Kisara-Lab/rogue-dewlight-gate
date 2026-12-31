@@ -520,7 +520,7 @@ export function stepWorldInteractions(this: JourneySceneContext, now: number, dt
         }
         if (!app.save.stones.includes(interact)) {
           app.save.stones.push(interact);
-          this.framing.awaken(stones[interact].x, stones[interact].y, now);
+          this.framing.focusOn(stones[interact].x, stones[interact].y, now);
           this.effects.burst(
             stones[interact].x,
             stones[interact].y - 87,

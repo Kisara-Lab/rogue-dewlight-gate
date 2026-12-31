@@ -18,7 +18,7 @@ import { app, bossCleared, gateOpen, pixelRatio } from "../app-state.ts";
 import { drawCombatHazards } from "../hazards.ts";
 import { computePrismBeamPath, type PrismPreviewBeam } from "../prism-mirrors.ts";
 import { drawWorldInteractables } from "../world-draw.ts";
-import type { IntentTarget } from "@dewlight/action-a";
+import type { IntentTarget } from "@kisara-lab/action-a";
 import Phaser from "phaser";
 
 export function princessTrailPct(this: JourneySceneContext): number {
@@ -425,8 +425,6 @@ export function draw(this: JourneySceneContext, frameDt = 0) {
             vy: 0,
             onGround: this.onGround,
             clock: effectTime,
-            dashAt: this.dashAt,
-            attackAt: this.attackAt,
           }
         : {
             x: this.x,
@@ -436,9 +434,6 @@ export function draw(this: JourneySceneContext, frameDt = 0) {
             onGround: this.onGround,
             groundY,
             clock: this.clock,
-            dashAt: this.dashAt,
-            attackAt: this.attackAt,
-            strikeAt: this.strikeAt,
             arena: this.arena,
             encounter,
             lookDown,

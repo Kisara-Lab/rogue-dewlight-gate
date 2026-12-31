@@ -1,5 +1,5 @@
-import { clamp, type Track, type BoneMask } from "@dewlight/action-a";
-import type { CombatMotionDefinition } from "@dewlight/action-a";
+import { clamp, type Track, type BoneMask } from "@kisara-lab/action-a";
+import type { CombatMotionDefinition } from "@kisara-lab/action-a";
 import { SKILL_DURATION, TIMING } from "./actions.ts";
 import { BLINKS, PARRY, SKILLS, SWORD_ATTACKS } from "./skills.ts";
 

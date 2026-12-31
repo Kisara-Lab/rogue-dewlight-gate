@@ -42,7 +42,7 @@ export interface PreviewSceneTarget {
   vy?: number;
   support?: HeroPose["support"];
   wallContact?: HeroPose["wallContact"];
-  statusPreview?: import("@dewlight/action-a").StatusInput;
+  statusPreview?: import("@kisara-lab/action-a").StatusInput;
   deflectedUntil?: number;
   deflectedAt?: number;
   stunnedUntil?: number;

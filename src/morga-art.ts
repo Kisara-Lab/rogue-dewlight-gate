@@ -1,6 +1,6 @@
 import Phaser from "phaser";
-import type { PhaserActor as ActionActor } from "@dewlight/action-a/phaser";
-import type { IntentTarget } from "@dewlight/action-a";
+import type { PhaserActor as ActionActor } from "@kisara-lab/action-a/phaser";
+import type { IntentTarget } from "@kisara-lab/action-a";
 import { getLocale, term } from "./i18n/index.ts";
 import { morgaAction } from "./action-drivers.ts";
 import { createActor } from "./content/actors.ts";
@@ -133,7 +133,7 @@ export class MorgaArt {
       return;
     }
 
-    // 1. Solve & draw Titan skeleton through @dewlight/action-a
+    // 1. Solve & draw Titan skeleton through @kisara-lab/action-a
     this.actor.draw(morgaAction(b, clock, reduced, visible, target));
     const shoulderBack = this.actor.worldBone("armBack");
     const shoulderFront = this.actor.worldBone("arm");

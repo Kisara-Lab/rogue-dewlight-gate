@@ -148,13 +148,10 @@ npm run preview
 
 ## Architecture & Verification
 
-The layered animation engine and skill runtime are synced from the standalone [Kisara-Lab/action-a](https://github.com/Kisara-Lab/action-a) repository (currently aligned to **`0.2.0`**):
+The layered animation engine, skill runtime, and side-scrolling action camera are published separately on npm from [Kisara-Lab/action-a](https://github.com/Kisara-Lab/action-a) (**`@kisara-lab/action-a`**, **`@kisara-lab/action-skill`**, and **`@kisara-lab/action-camera`** `^0.2.0`):
 
 ```text
 rogue-dewlight-gate/
-├── packages/
-│   ├── action-a/                  # @dewlight/action-a 0.2.0 skeletal animation, IK & ragdoll hit engine
-│   └── action-skill/              # @dewlight/action-skill 0.2.0 frame-rate independent skill runtime
 ├── public/audio/bgm/              # 20 original dynamic BGM tracks
 ├── src/
 │   ├── ai/                        # Pure TS AI modules (elites, Elven Legion, Rift, Gardeners, Abyssal)
@@ -167,7 +164,7 @@ rogue-dewlight-gate/
 │   ├── town/                      # Morning Mist Town (layout, etiquette, economy, stealth, rep, wanted, shadow)
 │   ├── princess*.ts / morga*.ts   # Morningstar Princess Elenoa & Forge Lord Morga AI, visuals & portraits
 │   ├── codex-*.ts / boons.ts      # 7-volume 124-entry Compendium & 12 Blessings × 6 Synergies
-│   ├── bgm.ts / sfx.ts / camera.ts# Dynamic BGM cues, WebAudio SFX & simulation-clock camera
+│   ├── bgm.ts / sfx.ts            # Dynamic BGM cues & WebAudio SFX
 │   └── main.ts                    # Phaser scene orchestration & main loop
 ├── tests/                         # 50 test files, 298 native Node unit tests
 ├── e2e/                           # Playwright end-to-end smoke tests

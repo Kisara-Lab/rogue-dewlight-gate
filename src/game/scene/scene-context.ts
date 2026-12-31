@@ -1,12 +1,12 @@
 import type Phaser from "phaser";
-import type { DollHitController, DollHitState, IntentSelector, IntentTarget, StatusInput } from "@dewlight/action-a";
-import type { SkillHit, SkillInput, SkillPose as ActionSkillPose, SkillRuntime } from "@dewlight/action-skill";
+import type { DollHitController, DollHitState, IntentSelector, IntentTarget, StatusInput } from "@kisara-lab/action-a";
+import type { SkillHit, SkillInput, SkillPose as ActionSkillPose, SkillRuntime } from "@kisara-lab/action-skill";
 import type { ArtDirector } from "../../art.ts";
 import type { BgmStateSnapshot } from "../../bgm.ts";
 import type { BoonStats } from "../../boons.ts";
 import type { DewGuardian } from "../../boss.ts";
 import type { GuardianArt } from "../../boss-art.ts";
-import type { JourneyCamera } from "../../camera.ts";
+import type { ActionCamera } from "@kisara-lab/action-camera";
 import type { BossId } from "../../content/bosses.ts";
 import type { Hit as HitContext, HitKind } from "../../content/hits.ts";
 import type { MoveId, SkillId, SkillPose } from "../../content/skills.ts";
@@ -186,7 +186,7 @@ export interface JourneySceneContext extends Phaser.Scene {
   readonly skillPose: SkillPose | undefined;
   intentSelector: IntentSelector;
   intentTarget?: IntentTarget;
-  framing: JourneyCamera;
+  framing: ActionCamera;
   art: ArtDirector;
   creatures: CreatureDirector;
   hitPause: number;

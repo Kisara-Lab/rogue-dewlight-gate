@@ -281,7 +281,7 @@ export const ELITE_PAINTERS: Record<string, PartPainter> = {
   },
   lotusCape: paintTintedCape,
   lotusBow: (c: C) => {
-    // Twin-winged obsidian-gold recurve demon bow (live bowstring & energy arrow rendered by @dewlight/action-a)
+    // Twin-winged obsidian-gold recurve demon bow (live bowstring & energy arrow rendered by @kisara-lab/action-a)
     // Upper bow limb
     shape(
       c,

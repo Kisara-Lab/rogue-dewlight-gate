@@ -31,7 +31,7 @@ import { spawnFrostPillars } from "../frost-pillars.ts";
 import { beamHitsPoint, computePrismBeamPath, spawnPrismMirrors } from "../prism-mirrors.ts";
 import { render } from "../ui-events.ts";
 import { allPlatforms } from "./scene-context.ts";
-import type { SkillEvent } from "@dewlight/action-skill";
+import type { SkillEvent } from "@kisara-lab/action-skill";
 import Phaser from "phaser";
 
 export function punch(this: JourneySceneContext, power: number) {

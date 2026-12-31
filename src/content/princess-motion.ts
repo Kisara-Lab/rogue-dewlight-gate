@@ -6,7 +6,7 @@ import {
   type MovePose,
   type Track,
   type WeightedMask,
-} from "@dewlight/action-a";
+} from "@kisara-lab/action-a";
 
 /** Shoulder-relative Hermite sword-arm IK motion for Morning-Star Princess Elenoa. */
 function makeMotion(

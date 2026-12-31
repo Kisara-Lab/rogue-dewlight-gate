@@ -1,6 +1,6 @@
-import type { Pose } from "@dewlight/action-a";
-import { clamp } from "@dewlight/action-a";
-import type { ActorInput, ActorState } from "@dewlight/action-a";
+import type { Pose } from "@kisara-lab/action-a";
+import { clamp } from "@kisara-lab/action-a";
+import type { ActorInput, ActorState } from "@kisara-lab/action-a";
 import { TIMING } from "./actions.ts";
 import { combatMotion } from "./combat-motion.ts";
 

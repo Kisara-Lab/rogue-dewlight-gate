@@ -1,4 +1,4 @@
-import type { Clip, Track } from "@dewlight/action-a";
+import type { Clip, Track } from "@kisara-lab/action-a";
 import { SKILL_DURATION } from "./actions.ts";
 import { BLINKS, PARRY, SKILLS } from "./skills.ts";
 

@@ -1,4 +1,4 @@
-import type { Pose } from "@dewlight/action-a";
+import type { Pose } from "@kisara-lab/action-a";
 import {
   clamp,
   type ActorInput,
@@ -8,7 +8,7 @@ import {
   type CombatMotionDefinition,
   type Track,
   type WeightedMask,
-} from "@dewlight/action-a";
+} from "@kisara-lab/action-a";
 
 function makeMotion(
   ts: number[],

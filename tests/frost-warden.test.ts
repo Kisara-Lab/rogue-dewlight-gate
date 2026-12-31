@@ -6,7 +6,7 @@ import {
   type ActorState,
   type ActorView,
   type RigDefinition,
-} from "@dewlight/action-a";
+} from "@kisara-lab/action-a";
 import { creatureAction, heroAction } from "../src/action-drivers.ts";
 import {
   FROST_IMPACT_STAGGER,

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SkillRuntime } from "@dewlight/action-skill";
+import { SkillRuntime } from "@kisara-lab/action-skill";
 import { MOVES, SKILLS, SKILL_IDS, nextAttack } from "../src/content/skills.ts";
 import {
   createGuardian,
@@ -12,8 +12,8 @@ import {
 } from "../src/boss.ts";
 import { fresh, parseSave } from "../src/state.ts";
 import { combatMask, combatMotion } from "../src/content/combat-motion.ts";
-import { sampleWeapon } from "@dewlight/action-a";
-import { skillContains } from "@dewlight/action-skill";
+import { sampleWeapon } from "@kisara-lab/action-a";
+import { skillContains } from "@kisara-lab/action-skill";
 const input = { energy: 100, grounded: false, facing: 1 };
 test("skills pay once, reject invalid requests and freeze at zero simulation time", () => {
   const s = new SkillRuntime(SKILLS);

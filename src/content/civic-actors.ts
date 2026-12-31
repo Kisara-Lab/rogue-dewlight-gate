@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import { createPhaserActor } from "@dewlight/action-a/phaser";
+import { createPhaserActor } from "@kisara-lab/action-a/phaser";
 import { civicActionClip, civicActorDefinition } from "./civic-motion.ts";
 import type { CivicActorKind } from "./civic-registry.ts";
 import { CIVIC_ATLAS_KEY, ensureCivicSkin } from "./civic-skin.ts";

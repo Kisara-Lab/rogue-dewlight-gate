@@ -12,7 +12,7 @@ import {
   type WeightedMask,
   type ActorInput,
   type ActorState,
-} from "@dewlight/action-a";
+} from "@kisara-lab/action-a";
 import { ACTION_TRAITS } from "./actions.ts";
 import { createCivicRig, type CivicActorKind } from "./civic-registry.ts";
 
