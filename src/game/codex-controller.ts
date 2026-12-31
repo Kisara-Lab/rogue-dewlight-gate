@@ -33,16 +33,17 @@ export function currentCodexEntries() {
   });
 }
 
+let codexReturnFocusSelector: string | null = null;
+
 export function refreshCodexBody() {
   const shell = app.ui?.querySelector(".codex-shell");
   if (app.mode !== "codex" || !shell) return;
   const entries = currentCodexEntries();
   const state = codexState();
-  const prevSelected = app.codexSelectedId;
   const body = renderCodexBody(entries, state, escapeHtml);
   app.codexSelectedId = body.activeId;
   const nav = shell.querySelector(".codex-nav-list");
-  const detail = shell.querySelector(".codex-detail");
+  const detail = shell.querySelector<HTMLElement>(".codex-detail");
   const meta = shell.querySelector(".codex-list-meta");
   const wasNavFocused = !!nav?.contains(document.activeElement);
   const focusedBgm = detail?.contains(document.activeElement)
@@ -50,6 +51,7 @@ export function refreshCodexBody() {
         "[data-codex-bgm]",
       )?.dataset.codexBgm
     : undefined;
+  const prevRenderedId = detail?.dataset?.codexActiveId ?? "";
   const detailScroll = detail?.scrollTop ?? 0;
   const toggleBtn = shell.querySelector<HTMLElement>(
     '[data-codex-toggle="unlocked"]',
@@ -63,7 +65,8 @@ export function refreshCodexBody() {
   }
   if (detail) {
     detail.innerHTML = body.detailHtml;
-    detail.scrollTop = prevSelected === app.codexSelectedId ? detailScroll : 0;
+    if (detail.dataset) detail.dataset.codexActiveId = body.activeId;
+    detail.scrollTop = prevRenderedId === body.activeId ? detailScroll : 0;
     if (focusedBgm) {
       detail
         .querySelector<HTMLButtonElement>(
@@ -90,7 +93,23 @@ export function refreshCodexBody() {
 
 export function openCodex(initialCategory?: CodexCategoryId, initialId?: string) {
   if (app.boonChoices || app.princessChoice || app.moonDeerDialog) return;
-  if (app.mode !== "codex") app.codexReturnMode = app.mode;
+  if (app.mode !== "codex") {
+    app.codexReturnMode = app.mode;
+    if (app.mode === "title" || app.mode === "pause") {
+      const action =
+        typeof document !== "undefined"
+          ? (document.activeElement as HTMLElement | null)
+              ?.closest?.<HTMLElement>("[data-action]")
+              ?.dataset?.action
+          : undefined;
+      codexReturnFocusSelector =
+        action && /^[a-z0-9-]+$/.test(action)
+          ? `button[data-action="${action}"]`
+          : 'button[data-action="codex"]';
+    } else {
+      codexReturnFocusSelector = null;
+    }
+  }
   if (initialCategory) app.codexCategory = initialCategory;
   if (initialId) app.codexSelectedId = initialId;
   app.mode = "codex";
@@ -102,11 +121,18 @@ export function openCodex(initialCategory?: CodexCategoryId, initialId?: string)
 
 export function closeCodex(forcePlay = false) {
   if (app.mode !== "codex" && !forcePlay) return;
+  const restoreSelector = !forcePlay ? codexReturnFocusSelector : null;
+  codexReturnFocusSelector = null;
   app.codexPreviewTrack = null;
   app.mode = forcePlay ? "play" : app.codexReturnMode;
   app.scene?.clearInput();
   syncBgm(0);
   render();
+  if (restoreSelector && (app.mode === "title" || app.mode === "pause")) {
+    app.ui
+      ?.querySelector<HTMLElement>(restoreSelector)
+      ?.focus?.({ preventScroll: true });
+  }
 }
 
 export function stepCodexSelection(delta: number) {

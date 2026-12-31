@@ -240,7 +240,7 @@ export function renderCodexShell(
           <div class="codex-list-meta">${escapeHtml(body.countText)}</div>
           <div class="codex-nav-list">${body.navHtml}</div>
         </aside>
-        <main class="codex-detail">${body.detailHtml}</main>
+        <main class="codex-detail" data-codex-active-id="${escapeHtml(body.activeId)}">${body.detailHtml}</main>
       </div>
       <footer class="codex-footer">
         <span><kbd>↑ / ↓</kbd> ${escapeHtml(t("codex.ui.footerNav"))}</span>

@@ -1420,7 +1420,14 @@ class Journey extends Phaser.Scene {
       this.draw(0);
       return;
     }
-    if (app.mode === "play" && !app.boonChoices && !app.princessChoice) {
+    if (
+      app.mode === "play" &&
+      !app.boonChoices &&
+      !app.princessChoice &&
+      !app.townDialog &&
+      !app.townPanel &&
+      !app.moonDeerDialog
+    ) {
       const frameTime = Math.min(delta, 250) / 1000;
       const held = Math.min(frameTime, this.hitPause);
       this.hitPause -= held;
@@ -1436,11 +1443,17 @@ class Journey extends Phaser.Scene {
         app.mode === "play" &&
         !app.boonChoices &&
         !app.princessChoice &&
+        !app.townDialog &&
+        !app.townPanel &&
+        !app.moonDeerDialog &&
         this.hitPause <= 0
       ) {
         this.clock += 1 / 120;
         this.step(1 / 120);
         this.accumulator -= 1 / 120;
+      }
+      if (app.townDialog || app.townPanel || app.moonDeerDialog) {
+        this.accumulator = 0;
       }
       if (this.saveClock > 3) {
         persist();
@@ -1448,7 +1461,12 @@ class Journey extends Phaser.Scene {
       }
     }
     const activeFrameDt =
-      app.mode === "play" && !app.boonChoices && !app.princessChoice
+      app.mode === "play" &&
+      !app.boonChoices &&
+      !app.princessChoice &&
+      !app.townDialog &&
+      !app.townPanel &&
+      !app.moonDeerDialog
         ? Math.min(0.05, delta / 1000)
         : 0;
     this.draw(activeFrameDt);

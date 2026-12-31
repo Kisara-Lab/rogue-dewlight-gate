@@ -167,3 +167,96 @@ test("headless boon-flow helpers compute deterministic seed and synergy fuse par
   );
   assert.notEqual(skipped, "bullet-reflect");
 });
+
+test("regression #104/#105/#107: codex scroll reset, same-frame modal halt, and menu focus return", async (t) => {
+  const codexUiSrc = fs.readFileSync(path.join(root, "src/codex-ui.ts"), "utf8");
+  assert.match(
+    codexUiSrc,
+    /<main class="codex-detail" data-codex-active-id="\$\{escapeHtml\(body\.activeId\)\}">/,
+  );
+
+  // #105 fixed-step loop and activeFrameDt stop immediately when town/moon-deer modals open
+  const mainSrc = fs.readFileSync(path.join(root, "src/main.ts"), "utf8");
+  assert.match(
+    mainSrc,
+    /while\s*\([\s\S]{0,240}!app\.townDialog\s*&&\s*!app\.townPanel\s*&&\s*!app\.moonDeerDialog/,
+  );
+  assert.match(
+    mainSrc,
+    /if\s*\(app\.townDialog\s*\|\|\s*app\.townPanel\s*\|\|\s*app\.moonDeerDialog\)\s*\{\s*this\.accumulator\s*=\s*0;/,
+  );
+
+  // #104 & #107 behavioral checks against codex-controller
+  const { app } = await import("../src/game/app-state.ts");
+  const { closeCodex, openCodex, refreshCodexBody } = await import(
+    "../src/game/codex-controller.ts"
+  );
+  const prevApp = { ...app };
+  const prevDoc = Object.getOwnPropertyDescriptor(globalThis, "document");
+  t.after(() => {
+    Object.assign(app, prevApp);
+    if (prevDoc) Object.defineProperty(globalThis, "document", prevDoc);
+    else Reflect.deleteProperty(globalThis, "document");
+  });
+
+  const detail = {
+    dataset: { codexActiveId: "boss:dew-crown" } as Record<string, string>,
+    scrollTop: 320,
+    innerHTML: "",
+    contains: () => false,
+    querySelector: () => null,
+  };
+  const nav = {
+    innerHTML: "",
+    contains: () => false,
+    querySelector: () => null,
+  };
+  const shell = {
+    querySelector: (sel: string) =>
+      sel === ".codex-detail"
+        ? detail
+        : sel === ".codex-nav-list"
+          ? nav
+          : null,
+    querySelectorAll: () => [],
+  };
+  let focusedSelector = "";
+  const entryBtn = {
+    dataset: { action: "codex" },
+    closest: (sel: string) => (sel === "[data-action]" ? entryBtn : null),
+    focus: () => {
+      focusedSelector = 'button[data-action="codex"]';
+    },
+  };
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: { activeElement: entryBtn },
+  });
+  app.ui = {
+    querySelector: (sel: string) =>
+      sel === ".codex-shell"
+        ? shell
+        : sel === 'button[data-action="codex"]'
+          ? entryBtn
+          : null,
+  } as unknown as HTMLDivElement;
+  app.scene = { started: false, clearInput() {} } as typeof app.scene;
+  app.onRender = () => {};
+  app.mode = "title";
+
+  openCodex("bosses", "boss:dew-crown");
+  // Same rendered entry -> preserve scrollTop
+  refreshCodexBody();
+  assert.equal(detail.scrollTop, 320);
+
+  // Caller mutates app.codexSelectedId BEFORE refreshCodexBody -> still resets to 0
+  app.codexSelectedId = "boss:twin";
+  refreshCodexBody();
+  assert.equal(detail.dataset.codexActiveId, "boss:twin");
+  assert.equal(detail.scrollTop, 0);
+
+  // Closing codex from title restores focus to the codex entry button
+  closeCodex();
+  assert.equal(app.mode, "title");
+  assert.equal(focusedSelector, 'button[data-action="codex"]');
+});
