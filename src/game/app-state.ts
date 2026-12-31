@@ -32,6 +32,7 @@ import {
   fresh,
   KEY,
   parseSave,
+  writeSaveSnapshot,
   type EncounterGrade,
   type Save,
 } from "../state.ts";
@@ -505,9 +506,7 @@ export function persist(opts?: { force?: boolean; fromUnload?: boolean }) {
         return;
       }
     }
-    const disk = parseSave(diskRaw);
-    save.revision = Math.max(save.revision ?? 0, disk?.revision ?? 0) + 1;
-    localStorage.setItem(KEY, JSON.stringify(save));
+    writeSaveSnapshot(save, diskRaw, (raw) => localStorage.setItem(KEY, raw));
     app.stored = structuredClone(save);
     app.storageOK = true;
     app.saveCorrupted = false;
