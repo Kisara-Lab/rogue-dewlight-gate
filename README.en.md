@@ -5,14 +5,14 @@
 [简体中文](README.md) | **English**
 
 > A high-challenge 2D side-scrolling action roguelike & dual-realm exploration game evolved from [Dewlight Gate](https://github.com/Sekai6/dewlight-gate) `v1.5.0`.  
-> Combines responsive parry-focused blade combat, interconnected multi-realm maps (gardens, subterranean Abyssal Outland, Elven Sky-Gate, and Sivi border town), non-linear stealth & 3-star wanted sandbox play, a bilingual Dewlight Compendium, and 20 original dynamic soundtrack cues.
+> Combines responsive parry-focused blade combat, interconnected multi-realm maps (gardens, subterranean Abyssal Outland, Elven Sky-Gate, and Sivi border town), non-linear stealth & 3-star wanted sandbox play, a multilingual Dewlight Compendium, and 20 original dynamic soundtrack cues.
 
 [![Live Play](https://img.shields.io/badge/Play-GitHub%20Pages-2ea44f?logo=github)](https://kisara-lab.github.io/rogue-dewlight-gate/)
 [![Action-A](https://img.shields.io/badge/Engine-Action--A%200.2.1-5c6ac4)](https://github.com/Kisara-Lab/action-a)
 ![Codex](https://img.shields.io/badge/Compendium-7%20Vols%20%C2%B7%20124%20Entries-d9a05b)
 ![BGM](https://img.shields.io/badge/Original%20BGM-20%20Tracks-3a86a8)
 ![Skeleton](https://img.shields.io/badge/Procedural%20Rig-261%20Parts-6f42c1)
-![i18n](https://img.shields.io/badge/Language-中文%20%2F%20English-0d9488)
+![i18n](https://img.shields.io/badge/Language-14%20locales-0d9488)
 ![Tests](https://img.shields.io/badge/Unit%20Tests-298%20Passed-2da44e)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -33,7 +33,7 @@
 | ![Morningstar Princess Elenoa](docs/media/elf-princess.png) | ![Forge Lord Morga screenshot](docs/media/outland-morga.png) |
 |  **Elven Sky-Gate · Moon-Stag Serena Cutscene**          | **Sivi Frontier · Morning Mist Town (Sheathed Market)** |
 | ![Moon-Stag Serena screenshot](docs/media/moon-deer-serena.png) | ![Morning Mist Town screenshot](docs/media/town-morning-mist.png) |
-|   **Runeblade Knight Duel & Void-Chain Counterplay**     |  **Bilingual UI: English Dewlight Compendium (7 Vols)** |
+|   **Runeblade Knight Duel & Void-Chain Counterplay**     |  **English Dewlight Compendium (7 Vols)** |
 | ![Runeblade Knight screenshot](docs/media/elite-knight.png) | ![English Dewlight Compendium](docs/media/codex-en.png) |
 
 ---
@@ -51,6 +51,7 @@
 
 - **Fluid Blade Arts & Parry Loop**: 3-hit ground combo (armor-breaking finisher), aerial slashes, and `S / ↓ + LMB` **pogo bounce**; three Blade Arts (`Q` `Refracting Bough`, `E` `Rising Tendril`, `R` `Dewbloom Whirl`) with free second-stage follow-ups; `0.18s` RMB **Parry** reflects needles, arrows, and guardian blades while priming a ranged crescent **`Riposte`**; ragdoll tech (`DollHitController`), corpse bowling, and `T` **`Vine Bind`**.
 - **Roguelike Builds**: Earn `S / A / B` encounter grades to draft from **12 Dewlight Blessings** and activate **6 Resonance Synergies** (such as `Azure Sky Dancer` triple jump, `Thousand-Mirror Volley`, and `Eternal Dewspring`).
+- **Game languages** — Choose Simplified Chinese, English, Japanese, Korean, French, Literary Chinese parody, a late Qing and early Republican vernacular parody (`?lang=jindai`), Old English (`?lang=ang`), [Sivi Lera](docs/LANGUAGES.md) (`?lang=sivi`), plain Chinese, Pinyin, Caesar cipher+6, Katakana, or mirrored Chinese on the title screen or in pause settings. Menus, dialogue, cutscenes, and the Codex share the [172-term glossary](docs/GLOSSARY.md).
 - **Faction & Boss Overview**:
 
 | Faction / Tier | Representative Units & Highlights |
@@ -71,11 +72,11 @@
 - **Reputation Tiers × 3-Star Wanted Pursuit**: Reputation tiers (`Shadow Notorious` / `Passing Wayfarer` / `Honored Guest` / `Northern Star Laureate`) shift shop discounts, suspicion gain, and unlock the **`Sivi Star Signet`**. Escalate from ★1 whistle negotiation → ★2 lockdown with rooftop archers & shield flankers → ★3 tavern door-breach led by `Vanguard Greatsword Roland` plus the East Outpost heavy ballista. Three zero-softlock endings let you escape via sewer/iron gate slam, bail out at the entrance, or repel Roland directly.
 - **Living Cast & Cross-Realm Commentary**: The vanguard trio relocates dynamically across town (tavern, Northern Stele, East Slope defense, Windwatch Cliff 1v1 duel) based on courtyard progress; three-way intel stances (honest / conceal / misdirect) echo across both realms; **Moon-Stag Serena** reacts with bespoke snark to major town actions.
 
-### 4. Dewlight Compendium, 20 Original Tracks, Bilingual i18n & Rendering
+### 4. Dewlight Compendium, 20 Original Tracks, Localization & Rendering
 
 - **Dewlight Compendium (`B`)**: **7 volumes, 124 entries** (`Garden Denizens` 6 / `Elites & Guardians` 30 / `Blessings & Synergies` 18 / `Blade Arts & Skills` 10 / `Atlas of the Six Gardens` 15 / `Original Soundtrack` 20 / `Chronicles & Factions` 25) with vector specimens, cross-links, low-volume reading accompaniment, and full-volume track previews.
 - **20 Original Dynamic BGM Tracks** (`public/audio/bgm/`): Title, exploration acts, encounters, act bosses, Elenoa's duel pair, 3 Abyssal Outland themes, 4 Morning Mist Town cues, and Serena's dedicated cutscene score—automatically ducking during dialogue and Compendium reading.
-- **Zero-Reload Bilingual i18n (`src/i18n/`)**: Instant `zh-CN` / `en-US` switching across UI, HUD, NPC dialogue, canvas callouts, cutscenes, and all 124 Compendium entries. Enforced by the **146-term immutable glossary** ([docs/GLOSSARY.md](docs/GLOSSARY.md)) and automated unit tests.
+- **Instant Language Switching (`src/i18n/`)** across the UI, HUD, NPC dialogue, canvas callouts, cutscenes, and all 124 Compendium entries. Enforced by the **172-term glossary** ([docs/GLOSSARY.md](docs/GLOSSARY.md)) and automated unit tests.
 - **Procedural Skeletal Rendering**: **261 zero-texture vector parts** (`222` combat + `39` civic `action-a-civic` parts); Canvas by default with optional **WebGPU** atmosphere, high-contrast UI, and reduced-motion modes.
 
 ---
@@ -160,7 +161,7 @@ rogue-dewlight-gate/
 │   ├── game/
 │   │   ├── scene/                 # Modularized scene subsystems (physics, combat, bosses, town bridge, draw)
 │   │   └── *.ts                   # HUD, modals, VFX, preview stages, prisms/bells/frost pillars
-│   ├── i18n/                      # Bilingual engine, 146-term glossary & zh-CN / en-US locales
+│   ├── i18n/                      # 14 locales and registers, 172-term glossary
 │   ├── town/                      # Morning Mist Town (layout, etiquette, economy, stealth, rep, wanted, shadow)
 │   ├── princess*.ts / morga*.ts   # Morningstar Princess Elenoa & Forge Lord Morga AI, visuals & portraits
 │   ├── codex-*.ts / boons.ts      # 7-volume 124-entry Compendium & 12 Blessings × 6 Synergies
@@ -194,7 +195,7 @@ npm run test:e2e
 
 ## Extended Docs
 
-- Immutable Glossary: [GLOSSARY.md](docs/GLOSSARY.md) (146 canonical bilingual terms)
+- Immutable Glossary: [GLOSSARY.md](docs/GLOSSARY.md) (172 canonical terms)
 - Engine & Mechanics: [ACTION-A.md](docs/ACTION-A.md) · [ACTION-SKILL.md](docs/ACTION-SKILL.md) · [ACTION-A-DOLL-HIT.md](docs/ACTION-A-DOLL-HIT.md)
 - Release History: [rogue.5](docs/RELEASE-rogue.5.md) · [rogue.4](docs/RELEASE-rogue.4.md) · [v1.5.0](docs/RELEASE-v1.5.0.md) · [v1.4.0](docs/RELEASE-v1.4.0.md) · [v1.3.0](docs/RELEASE-v1.3.0.md) · [v1.2.0](docs/RELEASE-v1.2.0.md)
 

@@ -7,7 +7,8 @@ test("Q/R/F keyboard linkage, pause, resource feedback and legacy save", async (
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
   await page.locator('[data-action="new"]').click();
-  await expect(page.locator(".skill-slot")).toHaveCount(3);
+  await expect(page.locator(".skill-slot:not(.heal-slot)")).toHaveCount(3);
+  await expect(page.locator(".heal-slot kbd")).toHaveText("V");
   await page.keyboard.press("r");
   await expect(page.locator(".toast")).toContainText("仅空中");
   await page.keyboard.press("q");

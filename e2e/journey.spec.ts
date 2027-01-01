@@ -70,7 +70,7 @@ test("石碑检查点、坠落与倒下、资源去重、刷新恢复和重新�
   ).toBe(3255);
   await page.keyboard.press("Tab");
   await page.getByRole("button", { name: "背包", exact: true }).click();
-  await expect(page.locator(".cards")).toContainText("晨露碑印记");
+  await expect(page.locator(".cards")).toContainText("晨露石碑印记");
   page.on("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "重新开始", exact: true }).click();
   const reset = await page.evaluate(() =>

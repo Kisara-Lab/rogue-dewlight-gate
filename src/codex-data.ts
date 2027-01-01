@@ -41,6 +41,7 @@ import {
   SKILLS,
   SWORD_ATTACKS,
 } from "./content/skills.ts";
+import { localizeCodexEntry } from "./codex/localize-entry.ts";
 import { buildCodexEntriesEn } from "./codex-data-en.ts";
 import {
   codexBossRule,
@@ -56,7 +57,7 @@ import {
   codexTownLandmarkUnlocked,
   codexWestAssassinRule,
 } from "./codex/rules.ts";
-import { getLocale, t } from "./i18n/index.ts";
+import { getLocale, MIRROR_LOCALE, t, usesChineseSource } from "./i18n/index.ts";
 import {
   combatProps,
   encounters,
@@ -672,7 +673,7 @@ export function buildCodexEntries(
   } = {},
 ): CodexEntry[] {
   const loc = options.locale ?? getLocale();
-  if (loc === "en-US") return buildCodexEntriesEn(save, options);
+  if (!usesChineseSource(loc)) return buildCodexEntriesEn(save, { ...options, locale: loc });
   const entries: CodexEntry[] = [];
   const unlockedSynergies = new Set(
     activeSynergies(save.boons).map((s) => s.id),
@@ -2108,7 +2109,20 @@ export function buildCodexEntries(
     });
   }
 
-  return entries;
+  return loc === "zh-CN" || loc === MIRROR_LOCALE
+    ? entries
+    : entries.map((entry) => localizeCodexEntry(entry, loc));
+}
+
+function normalizeCodexQuery(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/(\p{Script=Latin})\p{M}+/gu, "$1")
+    .replaceAll("œ", "oe")
+    .normalize("NFC")
+    .replace(/[ぁ-ゖ]/g, (letter) => String.fromCharCode(letter.charCodeAt(0) + 0x60))
+    .replace(/(?<=[ァ-ヺー])\s+(?=[ァ-ヺー])/g, "");
 }
 
 export function filterCodexEntries(
@@ -2119,13 +2133,14 @@ export function filterCodexEntries(
     unlockedOnly?: boolean;
   } = {},
 ): CodexEntry[] {
-  const q = (opts.query ?? "").trim().toLowerCase();
+  const q = normalizeCodexQuery((opts.query ?? "").trim());
   const cat = opts.category ?? "all";
   return entries.filter((entry) => {
     if (opts.unlockedOnly && !entry.unlocked) return false;
     if (q) {
       return (
-        entry.searchText.includes(q) || entry.title.toLowerCase().includes(q)
+        normalizeCodexQuery(entry.searchText).includes(q) ||
+        normalizeCodexQuery(entry.title).includes(q)
       );
     }
     return cat === "all" || entry.category === cat;

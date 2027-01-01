@@ -372,7 +372,6 @@ export function draw(this: JourneySceneContext, frameDt = 0) {
       !!this.town && (isInTown(this.x) || this.town.plane !== "exterior");
     const townCameraOpen =
       inTownDraw || (!!app.save.town?.gateOpened && this.x < 720);
-    this.applyOutlandBounds();
     const cam = this.cameras.main;
     const vw = this.scale.width,
       vh = this.scale.height;
@@ -380,7 +379,8 @@ export function draw(this: JourneySceneContext, frameDt = 0) {
       app.mode === "end" && !app.reduced
         ? this.clock + Math.min(2.2, (performance.now() - this.endingAt) / 1000)
         : this.clock;
-    const inCombat = !!(this.arena || this.lockedEncounter);
+    const arena = this.arena;
+    const inCombat = !!(arena || this.lockedEncounter);
     const lookDown =
       this.onGround &&
       this.y <
@@ -434,7 +434,7 @@ export function draw(this: JourneySceneContext, frameDt = 0) {
             onGround: this.onGround,
             groundY,
             clock: this.clock,
-            arena: this.arena,
+            arena,
             encounter,
             lookDown,
             lookUp: gazingElven ? 780 : inElvenSummit ? 78 : 0,
@@ -469,11 +469,34 @@ export function draw(this: JourneySceneContext, frameDt = 0) {
           ? 0
           : this.punchPower * (1 - jolt) ** 2));
     cam.setZoom(zoom);
+    this.applyOutlandBounds();
     // Push in toward the hero rather than the corner of the view.
     const pull = 1 - frame.zoom / zoom;
-    cam.scrollX = frame.x + (this.x - frame.x) * pull;
-    cam.scrollY = frame.y + (this.y - 30 - frame.y) * pull;
+    cam.scrollX = cam.clampX(frame.x + (this.x - frame.x) * pull);
+    // On a narrow display the camera fits the arena's full width. Its fixed
+    // 290 world units below the floor can then fit behind the skill bar.
+    const combatFloor = arena?.floor ?? encounter?.floor;
+    const scrollY = frame.y + (this.y - 30 - frame.y) * pull;
+    cam.scrollY = cam.clampY(
+      combatFloor !== undefined && app.mode === "play"
+        ? Math.max(scrollY, combatFloor - (0.68 * vh) / zoom)
+        : scrollY,
+    );
     const viewW = vw / cam.zoom;
+    // Prompts are centered on their target. A long translation at the gate
+    // can otherwise start off screen and hide the key the player must press.
+    const prompt = this.label;
+    if (prompt.visible) {
+      const margin = 8;
+      const padding = (prompt.padding.left ?? 0) + (prompt.padding.right ?? 0);
+      const wrap = Math.max(64, Math.floor(viewW - 2 * margin - padding));
+      if (prompt.style.wordWrapWidth !== wrap) prompt.setWordWrapWidth(wrap, true);
+      const inset = margin + prompt.displayWidth / 2;
+      prompt.x = Math.min(
+        cam.scrollX + viewW - inset,
+        Math.max(cam.scrollX + inset, prompt.x),
+      );
+    }
     const bg = this.bg;
     bg.setPosition(cam.scrollX, cam.scrollY).setScale(1 / cam.zoom);
     bg.clear();
@@ -737,7 +760,9 @@ export function draw(this: JourneySceneContext, frameDt = 0) {
       drawMoonDeerCutscene(
         this.moonDeerG,
         this.moonDeerAir,
-        this.clock,
+        app.moonDeerStage.active
+          ? app.moonDeerStage.startedAt + app.moonDeerStage.elapsed
+          : this.clock,
         app.reduced,
         app.moonDeerStage,
       );
@@ -813,7 +838,7 @@ export function worldText(this: JourneySceneContext, text: string, x: number, y:
             color: `#${color.toString(16).padStart(6, "0")}`,
             stroke: "#0c2224",
             strokeThickness: 2,
-            letterSpacing: 3,
+            letterSpacing: text.length > 22 ? 1 : 3,
           })
           .setResolution(pixelRatio())
           .setDepth(2),

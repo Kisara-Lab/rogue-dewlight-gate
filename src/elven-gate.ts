@@ -1,5 +1,7 @@
+import { localizeText } from "./i18n/localized-content.ts";
+import { CAESAR_LOCALE, type Locale } from "./i18n/types.ts";
 import type Phaser from "phaser";
-import { getLocale, t } from "./i18n/index.ts";
+import { getLocale, t, usesChineseSource } from "./i18n/index.ts";
 import type { Platform } from "./level";
 import type { Save } from "./state";
 
@@ -98,10 +100,24 @@ export interface ElvenGateInspection {
 export function elvenGateInspectionText(
   save: Pick<Save, "bestiary" | "outlandSeal" | "moonMirror">,
 ): ElvenGateInspection {
+  const locale = getLocale();
+  const info = buildElvenGateInspection(save, locale === CAESAR_LOCALE ? "en-US" : locale);
+  return {
+    ...info,
+    title: localizeText(info.title, locale),
+    body: localizeText(info.body, locale),
+    log: localizeText(info.log, locale),
+  };
+}
+
+function buildElvenGateInspection(
+  save: Pick<Save, "bestiary" | "outlandSeal" | "moonMirror">,
+  locale: Locale,
+): ElvenGateInspection {
   const metPrincess = (save.bestiary["boss:elf-princess"] ?? 0) > 0;
   const sealedOutland = save.outlandSeal === true;
   const hasMirror = save.moonMirror === true;
-  if (getLocale() === "en-US") {
+  if (!usesChineseSource(locale)) {
     if (hasMirror) {
       const extra =
         metPrincess && sealedOutland
@@ -113,7 +129,7 @@ export function elvenGateInspectionText(
               : "";
       return {
         title: "Astrolabe Lift · Moon Mirror Resonance",
-        body: `The Moon Mirror at your side shimmers silver-blue in sympathy with the lunar socket—${extra}the remaining Celestial tokens and repeal of the Seal Edict are still missing, so the lift remains locked!`,
+        body: localizeText("The Moon Mirror at your side shimmers silver-blue in sympathy with the lunar socket—{p0}the remaining Celestial tokens and repeal of the Seal Edict are still missing, so the lift remains locked!", locale, { p0: localizeText(extra, locale) }),
         log: "Elven Sky-Gate · Lunar Echo: Your Moon Mirror resonated with the Astrolabe Lift, yet the remaining tokens and High Court decree are still required.",
         logKey: "elvenGate.summitLog.mirror",
         royalResonance: true,

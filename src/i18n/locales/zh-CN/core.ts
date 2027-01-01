@@ -7,6 +7,8 @@ export const CORE_ZH_CN = {
   "lang.label": "语言",
   "lang.zh-CN": "简体中文",
   "lang.en-US": "English",
+  "lang.lzh": "文言文",
+  "lang.zh-CN-x-jindai": "近代白话文",
   "lang.switchedToast": "已切换为简体中文",
   "lang.ariaSwitch": "切换界面语言",
   "settings.groupCombat": "战斗与引导",

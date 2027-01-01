@@ -1,3 +1,5 @@
+import { localizeText } from "../i18n/localized-content.ts";
+import type { Locale } from "../i18n/types.ts";
 import type { DialogueChoice, DialogueNode } from "../dialogue.ts";
 import type { Save } from "../state.ts";
 import type { TownDialogueBundle } from "./dialogue.ts";
@@ -11,6 +13,7 @@ export function buildTownNpcDialogueEn(
   npcId: string,
   save: Save,
   wantedLevel = 0,
+  locale: Locale = "en-US",
 ): TownDialogueBundle {
   const rep = save.town?.reputation ?? 0;
   const bellRung = save.town?.bellRung === true;
@@ -121,7 +124,7 @@ export function buildTownNpcDialogueEn(
         {
           id: "action:open-shop:blacksmith",
           label: "Browse the Smithy shelves",
-          hint: `${coins} Bead Coins on hand`,
+          hint: localizeText("{p0} Bead Coins on hand", locale, { p0: coins }),
           nextId: "after-shop",
         },
         {
@@ -260,7 +263,7 @@ export function buildTownNpcDialogueEn(
               {
                 id: "action:open-shop:tavern",
                 label: "Order food, ale, or the Upper Inn Key",
-                hint: `${coins} Bead Coins on hand`,
+                hint: localizeText("{p0} Bead Coins on hand", locale, { p0: coins }),
                 nextId: "end-line",
               } satisfies DialogueChoice,
             ]),
@@ -444,7 +447,7 @@ export function buildTownNpcDialogueEn(
         {
           id: "action:open-shop:mage",
           label: "Browse Vena's aether tinctures & lens polish",
-          hint: `${coins} Bead Coins on hand`,
+          hint: localizeText("{p0} Bead Coins on hand", locale, { p0: coins }),
           nextId: "second",
         },
         {
@@ -558,7 +561,7 @@ export function buildTownNpcDialogueEn(
         {
           id: "action:open-intel:manor",
           label: "Submit official dispatches to the Archon",
-          hint: `Current Renown ${rep}`,
+          hint: localizeText("Current Renown {p0}", locale, { p0: rep }),
           nextId: "lore",
         },
         ...(stance === "none"
@@ -647,7 +650,7 @@ export function buildTownNpcDialogueEn(
         {
           id: "action:open-intel:manor",
           label: "Submit / sell dispatches to the Manor",
-          hint: `Current Renown ${rep}`,
+          hint: localizeText("Current Renown {p0}", locale, { p0: rep }),
           nextId: "done",
         },
         {
@@ -737,14 +740,14 @@ export function buildTownNpcDialogueEn(
         {
           id: "action:open-shop:blackmarket",
           label: "Browse smuggled crates",
-          hint: `${coins} Bead Coins on hand`,
+          hint: localizeText("{p0} Bead Coins on hand", locale, { p0: coins }),
           nextId: "after",
         },
         ...(fenceable.length > 0
           ? [
               {
                 id: "action:open-fence",
-                label: `Fence stolen goods (${fenceable.length} royal item)`,
+                label: localizeText("Fence stolen goods ({p0} royal item)", locale, { p0: fenceable.length }),
                 hint: "High coin · Lowers Renown",
                 nextId: "after",
               } satisfies DialogueChoice,

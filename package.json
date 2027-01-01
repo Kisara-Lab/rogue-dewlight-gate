@@ -15,7 +15,8 @@
     "@kisara-lab/action-a": "^0.2.1",
     "@kisara-lab/action-camera": "^0.2.1",
     "@kisara-lab/action-skill": "^0.2.1",
-    "phaser": "^3.90.0"
+    "phaser": "^3.90.0",
+    "pinyin-pro": "3.29.5"
   },
   "devDependencies": {
     "@playwright/test": "^1.58.0",

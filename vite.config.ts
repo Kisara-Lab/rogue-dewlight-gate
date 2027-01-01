@@ -7,7 +7,15 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           const norm = id.replace(/\\/g, "/");
+          if (norm.includes("node_modules/pinyin-pro/")) return "vendor-pinyin";
           if (norm.includes("node_modules/phaser")) return "vendor-phaser";
+          // Locale detection must work if the game or its text catalog fails to load.
+          if (norm.endsWith("/src/i18n/types.ts")) return "locale-settings";
+          if (norm.includes("/src/i18n/locales/ang/") || norm.includes("/src/i18n/locales/sivi/")) {
+            return "locales-ang-sivi";
+          }
+          if (norm.includes("/src/i18n/locales/ja-Kana/") || norm.includes("/src/i18n/locales/ja-JP/")) return "locales-ja";
+          if (norm.includes("/src/i18n/locales/plain/")) return "locales-plain";
           if (norm.includes("/src/i18n/")) return "locales";
           if (
             norm.includes("/src/content/skins/") ||

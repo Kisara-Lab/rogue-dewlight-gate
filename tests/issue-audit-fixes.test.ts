@@ -250,7 +250,8 @@ test("源码防回归断言覆盖全部关键状态机修复 (#22–#29)", () =>
   const bootSrc = fs.readFileSync(path.join(root, "src/bootstrap.ts"), "utf8");
 
   // #24.8 入口动态导入带降级错误处理
-  assert.match(bootSrc, /loadEntry[\s\S]*catch \(err\)[\s\S]*游戏模块加载失败/);
+  assert.match(bootSrc, /loadEntry[\s\S]*catch \(err\)[\s\S]*showBootError\(\)/);
+  assert.match(bootSrc, /"zh-CN":[\s\S]*游戏模块加载失败/);
 
   // #29.1 写入成功后的状态恢复由 state.test.ts 的 #106 用例直接验证。
 

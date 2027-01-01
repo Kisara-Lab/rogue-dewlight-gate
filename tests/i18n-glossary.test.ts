@@ -6,8 +6,10 @@ import { BOONS, SYNERGIES } from "../src/boons.ts";
 import {
   CODEX_CATEGORIES,
   buildCodexEntries,
+  filterCodexEntries,
 } from "../src/codex-data.ts";
 import { renderCodexShell } from "../src/codex-ui.ts";
+import { renderWordNotes } from "../src/codex/word-notes.ts";
 import { BOSSES } from "../src/content/bosses.ts";
 import { CREATURES } from "../src/content/creatures.ts";
 import { ELITES } from "../src/content/elites.ts";
@@ -18,6 +20,8 @@ import {
 } from "../src/content/moon-deer-cutscene.ts";
 import { elvenGateInspectionText } from "../src/elven-gate.ts";
 import { buildHudMarkup } from "../src/game/hud.ts";
+import { WORD_NOTES_MESSAGES } from "../src/i18n/locales/lzh/word-notes.ts";
+import { LOANWORDS } from "../src/i18n/locales/jindai/loanwords.ts";
 import {
   CODEX_EN_US,
   CODEX_ZH_CN,
@@ -28,6 +32,13 @@ import {
   GLOSSARY,
   GLOSSARY_IDS,
   I18nEngine,
+  JINDAI_LOCALE,
+  PLAIN_LOCALE,
+  languageTag,
+  SIVI_LOCALE,
+  KATAKANA_LOCALE,
+  SUPPORTED_LOCALES,
+  i18n,
   RUNTIME_EN_US,
   RUNTIME_ZH_CN,
   TOWN_EN_US,
@@ -37,6 +48,7 @@ import {
   detectBrowserLocale,
   encodeLog,
   formatLogEntry,
+  lookupTerm,
   normalizeLocale,
   resolveTemplate,
   setLocale,
@@ -49,7 +61,15 @@ import {
   tTownLoot,
   term,
 } from "../src/i18n/index.ts";
+import { CONTENT as KANA_CONTENT } from "../src/i18n/locales/ja-Kana/content.ts";
+import { CONTENT as JA_CONTENT } from "../src/i18n/locales/ja-JP/content.ts";
+import { CONTENT as KO_CONTENT } from "../src/i18n/locales/ko-KR/content.ts";
+import { localizeText } from "../src/i18n/localized-content.ts";
+import { CONTENT as ANG_CONTENT } from "../src/i18n/locales/ang/content.ts";
+import { CONTENT as SIVI_CONTENT } from "../src/i18n/locales/sivi/content.ts";
+import { CONTENT as FR_CONTENT } from "../src/i18n/locales/fr-FR/content.ts";
 import { defaultPreferences, parsePreferences } from "../src/preferences.ts";
+import { PRINCESS_ELEMENTS } from "../src/princess.ts";
 import { defaultTownSave, fresh } from "../src/state.ts";
 import { TownController } from "../src/town/controller.ts";
 import {
@@ -148,11 +168,17 @@ test("docs/GLOSSARY.md stays 100% synchronized with src/i18n/glossary.ts", () =>
   const root = path.resolve(import.meta.dirname, "..");
   const md = fs.readFileSync(path.join(root, "docs/GLOSSARY.md"), "utf8");
   for (const id of GLOSSARY_IDS) {
-    const entry = GLOSSARY[id];
     assert.ok(
-      md.includes(`| \`${id}\` | ${entry["zh-CN"]} | ${entry["en-US"]} |`),
+      md.includes(`| \`${id}\` | ${SUPPORTED_LOCALES.map((locale) => lookupTerm(id, locale)).join(" | ")} |`),
       `docs/GLOSSARY.md missing or out-of-sync row for ${id}`,
     );
+  }
+  for (const key of WORD_NOTES_MESSAGES) {
+    assert.ok(i18n.raw(key, "zh-CN"), key);
+    assert.ok(md.includes(`| \`${key}\` | ${t(key, undefined, "zh-CN")} | ${t(key, undefined, "lzh")} |`), key);
+  }
+  for (const [word, { spelling, meaning, kind }] of Object.entries(LOANWORDS)) {
+    assert.ok(md.includes(`| ${word} | ${spelling} | ${meaning} | ${kind} |`), word);
   }
 });
 
@@ -184,7 +210,7 @@ test("Locale dictionaries have 100% key parity, valid {{term:id}} refs, no CJK l
       const resolvedEn = resolveTemplate(enDict[key], "en-US");
       assert.ok(resolvedZh.length > 0, `empty zh-CN resolved text for ${key}`);
       assert.ok(resolvedEn.length > 0, `empty en-US resolved text for ${key}`);
-      if (key !== "lang.zh-CN") {
+      if (!key.startsWith("lang.") || !SUPPORTED_LOCALES.some((locale) => key === `lang.${locale}`)) {
         assert.equal(
           CJK_RE.test(resolvedEn),
           false,
@@ -228,14 +254,17 @@ test("I18nEngine supports {{term:id}}, {param}, subscriptions, normalizeLocale, 
   assert.equal(normalizeLocale("en-GB"), "en-US");
   assert.equal(normalizeLocale("zh"), "zh-CN");
   assert.equal(normalizeLocale("zh-Hans"), "zh-CN");
-  assert.equal(normalizeLocale("fr-FR"), null);
+  assert.equal(normalizeLocale("fr-CA"), "fr-FR");
+  assert.equal(normalizeLocale("KO_kr"), "ko-KR");
+  assert.equal(normalizeLocale("es-ES"), null);
   assert.equal(detectBrowserLocale("en-US"), "en-US");
-  assert.equal(detectBrowserLocale("ja-JP"), "zh-CN");
+  assert.equal(detectBrowserLocale("ja-JP"), "ja-JP");
+  assert.equal(detectBrowserLocale("es-ES"), "zh-CN");
   assert.equal(term("dewlight-gate", "en-US"), "Dewlight Gate");
   assert.equal(t("meta.brand", undefined, "en-US"), "Dewlight Gate");
 });
 
-test("parsePreferences persists valid locale and buildHudMarkup renders bilingual title & settings switcher", () => {
+test("parsePreferences persists valid locale and buildHudMarkup groups title languages under a collapsed disclosure", () => {
   assert.deepEqual(parsePreferences(null), defaultPreferences());
   assert.equal(parsePreferences(JSON.stringify({ locale: "en" })).locale, "en-US");
   assert.equal(parsePreferences(JSON.stringify({ locale: "zh-CN" })).locale, "zh-CN");
@@ -268,7 +297,13 @@ test("parsePreferences persists valid locale and buildHudMarkup renders bilingua
   assert.ok(hudEn.markup.includes("Begin Journey →"));
   assert.ok(hudEn.markup.includes("Dewlight Compendium (B)"));
   assert.ok(hudEn.markup.includes('data-lang="en-US"'));
-  assert.ok(hudEn.markup.includes('id="locale"'));
+  const [primary, extra] = hudEn.markup.split('<details class="lang-more">');
+  assert.ok(extra?.includes("Other languages"));
+  const exposed = ["zh-CN", "en-US", "ja-JP", "ko-KR", "fr-FR"];
+  for (const locale of SUPPORTED_LOCALES) {
+    const button = `data-lang="${locale}" lang="${languageTag(locale)}"`;
+    assert.ok((exposed.includes(locale) ? primary : extra).includes(button));
+  }
 });
 
 test("P2 structured logs, legacy log fallback, and zero stray CJK in en-US Title/Pause/End/Boon HUD", () => {
@@ -291,6 +326,11 @@ test("P2 structured logs, legacy log fallback, and zero stray CJK in en-US Title
   const stripAllowedZhLabel = (html: string) =>
     html
       .replaceAll(">简体中文<", "><")
+      .replaceAll(">日本語<", "><")
+      .replaceAll(">文言文<", "><")
+      .replaceAll(">近代白话文<", "><")
+      .replaceAll(">初级中文水平<", "><")
+      .replaceAll(">镜像中文<", "><")
       .replaceAll('data-tab="旅程"', "")
       .replaceAll('data-tab="图鉴"', "")
       .replaceAll('data-tab="日志"', "")
@@ -689,5 +729,353 @@ test("P4 Codex all 7 volumes (124 entries), 25 Chronicles, OST lyrics, and rende
     }
   } finally {
     setLocale("zh-CN");
+  }
+});
+
+test("Locales based on the English script preserve every message key, parameter, and markup tag", () => {
+  const keys = i18n.keys("en-US").sort();
+  const parameters = (value: string) =>
+    Array.from(value.matchAll(/(?<!\{)\{(\w+)\}(?!\})/g), ([, name]) => name).sort();
+  const markup = (value: string) => value.match(/<\/?[a-z]+(?:\s[^>]*)?>/gi)?.sort() ?? [];
+  for (const locale of ["ja-JP", KATAKANA_LOCALE, "ko-KR", "fr-FR", "ang", SIVI_LOCALE] as const) {
+    assert.deepEqual(i18n.keys(locale).sort(), keys, locale);
+    assert.equal(parsePreferences(JSON.stringify({ locale })).locale, locale);
+    for (const id of GLOSSARY_IDS) {
+      assert.ok(GLOSSARY[id][locale].trim(), `${locale}: ${id}`);
+    }
+    for (const key of keys) {
+      const base = i18n.raw(key, "en-US")!;
+      const translation = i18n.raw(key, locale)!;
+      assert.deepEqual(parameters(translation), parameters(base), `${locale}: ${key}`);
+      assert.deepEqual(markup(translation), markup(base), `${locale}: ${key}`);
+      assert.ok(resolveTemplate(translation, locale).trim(), `${locale}: ${key}`);
+    }
+  }
+});
+
+test("the new locales translate branching scenes and searchable Codex entries while preserving their targets", () => {
+  const previous = i18n.getLocale();
+  const save = fresh();
+  save.moonMirror = true;
+  save.town = defaultTownSave();
+  save.town.reputation = 12;
+  try {
+    setLocale("en-US");
+    const baseline = buildCodexEntries(save, { started: true });
+    const npc = buildTownNpcDialogue("blacksmith-ulf", save);
+    const moon = buildMoonDeerScript(save);
+    const scry = buildMoonMirrorScryDialogue("tavern-eavesdrop", save);
+    const gate = elvenGateInspectionText(save);
+    for (const locale of ["ja-JP", KATAKANA_LOCALE, "ko-KR", "fr-FR", "ang", SIVI_LOCALE] as const) {
+      const entries = buildCodexEntries(save, { started: true, locale });
+      assert.deepEqual(entries.map((entry) => entry.id), baseline.map((entry) => entry.id));
+      assert.deepEqual(entries.map((entry) => entry.relatedIds), baseline.map((entry) => entry.relatedIds));
+      const guardian = entries.find((entry) => entry.id === "boss:dew-crown")!;
+      assert.equal(guardian.title, term("boss-dew-crown", locale));
+      assert.ok(filterCodexEntries(entries, { query: guardian.title }).includes(guardian));
+      if (locale === "fr-FR") {
+        assert.ok(filterCodexEntries(entries, { query: "gardien de la couronne de rosee" }).includes(guardian));
+      }
+      assert.notEqual(guardian.summary, baseline.find((entry) => entry.id === guardian.id)!.summary);
+
+      setLocale(locale);
+      const translatedNpc = buildTownNpcDialogue("blacksmith-ulf", save);
+      assert.notEqual(translatedNpc.nodes[0].text, npc.nodes[0].text);
+      assert.deepEqual(
+        translatedNpc.nodes.map((node) => [node.id, node.nextId, node.choices?.map(({ id, nextId }) => [id, nextId])]),
+        npc.nodes.map((node) => [node.id, node.nextId, node.choices?.map(({ id, nextId }) => [id, nextId])]),
+      );
+      const translatedMoon = buildMoonDeerScript(save);
+      assert.deepEqual(translatedMoon.map(({ id, nextId }) => [id, nextId]), moon.map(({ id, nextId }) => [id, nextId]));
+      assert.ok(translatedMoon[0].speaker.includes(term("person-serena", locale)));
+      for (const id of ["complain-1", "deed-feat", "deed-habit", "deed-style"]) {
+        const translated = translatedMoon.find((node) => node.id === id);
+        assert.ok(translated, id);
+        assert.notEqual(translated.text, moon.find((node) => node.id === id)?.text);
+      }
+      assert.notEqual(
+        entries.find((entry) => entry.id === "bgm:theme")?.subtitle,
+        baseline.find((entry) => entry.id === "bgm:theme")?.subtitle,
+      );
+      assert.notEqual(buildMoonMirrorScryDialogue("tavern-eavesdrop", save).nodes[0].text, scry.nodes[0].text);
+      const translatedGate = elvenGateInspectionText(save);
+      assert.equal(translatedGate.logKey, gate.logKey);
+      assert.notEqual(translatedGate.body, gate.body);
+    }
+  } finally {
+    setLocale(previous);
+  }
+});
+
+
+test("reviewed dialogue and Codex catalogs keep all template parameters and valid glossary references", () => {
+  const slots = (text: string) => Array.from(
+    text.matchAll(/(?<!\{)\{(p\d+)\}(?!\})/g),
+    ([, name]) => name,
+  ).sort();
+  for (const [locale, catalog] of [
+    ["ja-JP", JA_CONTENT],
+    [KATAKANA_LOCALE, KANA_CONTENT],
+    ["ko-KR", KO_CONTENT],
+    ["fr-FR", FR_CONTENT],
+    ["ang", ANG_CONTENT],
+    [SIVI_LOCALE, SIVI_CONTENT],
+  ] as const) {
+    for (const [source, translation] of Object.entries(catalog)) {
+      assert.deepEqual(slots(translation), slots(source), `${locale}: ${source}`);
+      assert.ok(resolveTemplate(translation, locale).trim(), `${locale}: ${source}`);
+    }
+    const save = fresh();
+    const entries = buildCodexEntries(save, { locale });
+    const court = entries.find((entry) => entry.id === "chronicle:elven-sovereign")!;
+    assert.ok(court.chronicle?.some((line) => line.includes(term("royal-regalia", locale))));
+    assert.ok(court.chronicle?.some((line) => line.includes(term("super-tier-magic", locale))));
+    const fireDragon = entries.find((entry) => entry.id === "chronicle:dragon-realm-flame")!;
+    assert.ok(fireDragon.chronicle?.some((line) => /死因|シイン|갑자기 죽었다|mort soudainement|swealt se draca færlice|dran tur ta nelaun/.test(line)));
+    assert.ok(fireDragon.summary.includes(term("star-dragon-gate", locale)));
+  }
+
+  assert.doesNotMatch(t("toast.bindMirrorLast", undefined, "ja-JP"), /last mirror shield/);
+  assert.doesNotMatch(t("town.toast.scryDone", undefined, "ko-KR"), /Manor|Vena|Grayrat/);
+  assert.doesNotMatch(t("float.reflect", undefined, "fr-FR"), /réfléchiss/i);
+});
+
+test("Old English and Sivi use complete catalogs and their own alphabets", () => {
+  for (const alias of ["ang", "ANG", "old-english", "en-x-old"]) {
+    assert.equal(normalizeLocale(alias), "ang");
+  }
+  for (const alias of ["sivi", "X_SIVI", "ART-X-SIVI"]) {
+    assert.equal(normalizeLocale(alias), SIVI_LOCALE);
+  }
+  assert.equal(normalizeLocale("art-x-other"), null);
+  for (const [locale, catalog, alphabet] of [
+    ["ang", ANG_CONTENT, /[a-zA-ZæÆþÞðÐ]/g],
+    [SIVI_LOCALE, SIVI_CONTENT, /[a-zA-Z]/g],
+  ] as const) {
+    const checkText = (text: string) => {
+      const display = resolveTemplate(text, locale);
+      assert.doesNotMatch(display.replace(alphabet, ""), /[\p{L}\p{M}\p{Cf}]/u, display);
+    };
+    for (const id of GLOSSARY_IDS) checkText(term(id, locale));
+    for (const key of i18n.keys(locale)) checkText(i18n.raw(key, locale)!);
+    for (const source of Object.keys(FR_CONTENT)) {
+      assert.ok(Object.hasOwn(catalog, source), `${locale} missing ${source}`);
+    }
+    for (const text of Object.values(catalog)) checkText(text);
+    for (const label of ["GATE", "FIRST GARDEN", "ABYSSAL FOUNDRY", "UNRECORDED SOVEREIGN"]) {
+      assert.notEqual(localizeText(label, locale), label);
+    }
+    const save = fresh();
+    const entries = buildCodexEntries(save, { locale });
+    for (const entry of entries) {
+      assert.doesNotMatch(entry.title, /Waystone/);
+      for (const { label, value } of entry.stats) {
+        assert.doesNotMatch(label, /^(Phase 2|Barrage|Arc|Zones|Tempo|Faction)$/);
+        assert.doesNotMatch(value, /\bHP\b/);
+      }
+    }
+  }
+});
+
+test("the in-game reference lists every glossary row and supports names in both columns", () => {
+  for (const locale of ["ang", SIVI_LOCALE, PLAIN_LOCALE] as const) {
+    const source = locale === PLAIN_LOCALE ? "zh-CN" : "en-US";
+    const entries = buildCodexEntries(fresh(), { locale });
+    const id = "chronicle:dewlight-gate";
+    const notes = renderWordNotes(id, locale, (s) => s);
+    assert.equal(notes.match(/<tr><td>/g)?.length, GLOSSARY_IDS.length);
+    for (const key of GLOSSARY_IDS) {
+      assert.ok(notes.includes(`<td>${term(key, source)}</td><td>${term(key, locale)}</td>`), key);
+    }
+    for (const query of ["glossary", "术语对照", term("moon-stag", source), term("moon-stag", locale)]) {
+      assert.ok(filterCodexEntries(entries, { query }).some((e) => e.id === id), query);
+    }
+    assert.equal(renderWordNotes("boss:dew-crown", locale, (s) => s), "");
+  }
+});
+
+test("the Literary Chinese parody preserves message templates, terms, and game data", () => {
+  assert.equal(normalizeLocale("LZH"), "lzh");
+  assert.equal(normalizeLocale("zh-classical"), "lzh");
+  assert.equal(parsePreferences('{"locale":"lzh"}').locale, "lzh");
+  assert.equal(t("title.eyebrow", undefined, "lzh"), "野史卷一 · 露门奇谭");
+  assert.equal(t("title.continueJourney", undefined, "lzh"), "续读前回 →");
+  assert.equal(t("townModal.buy", { price: 12 }, "lzh"), "购之 · 12 珠币");
+
+  const sourceKeys = i18n.keys("zh-CN").sort();
+  assert.deepEqual(i18n.keys("lzh").sort(), sourceKeys);
+  const parameterSlots = (text: string) =>
+    Array.from(text.matchAll(/(?<!\{)\{(\w+)\}(?!\})/g), ([, name]) => name).sort();
+  for (const key of sourceKeys) {
+    const source = i18n.raw(key, "zh-CN")!;
+    const adaptation = i18n.raw(key, "lzh")!;
+    assert.deepEqual(parameterSlots(adaptation), parameterSlots(source), key);
+    assert.ok(resolveTemplate(adaptation, "lzh"), key);
+  }
+  for (const id of GLOSSARY_IDS) assert.equal(term(id, "lzh"), term(id, "zh-CN"));
+
+  const save = fresh();
+  const original = buildCodexEntries(save, { locale: "zh-CN" });
+  const adaptation = buildCodexEntries(save, { locale: "lzh" });
+  const entryLinks = (entries: typeof original) =>
+    entries.map(({ id, unlocked, relatedIds, action }) => [id, unlocked, relatedIds, action?.target]);
+  assert.deepEqual(entryLinks(adaptation), entryLinks(original));
+  assert.ok(filterCodexEntries(adaptation, { query: "铁门记" }).some((entry) => entry.id === "chronicle:dewlight-gate"));
+  assert.deepEqual(filterCodexEntries(adaptation, { query: "术语对照" }).map((entry) => entry.id), ["chronicle:dewlight-gate"]);
+  const opener = adaptation.find((entry) => entry.id === "chronicle:dewlight-gate")!;
+  assert.match(opener.chronicle![0], /^话说拉法瑞尔山前/);
+  assert.match(opener.tactics, /24 盏/);
+  for (const { subtitle, tag } of adaptation) {
+    assert.doesNotMatch(`${subtitle} ${tag}`, /\b(?:MYSTERY|BOON|BOSS|OUTLAND|GARDEN|COMBAT|CELESTIAL|FRONTIER)\b/i);
+  }
+  const frost = adaptation.find((entry) => entry.id === "elite:frost-warden")!;
+  assert.match(frost.chronicle![1], /4\.5 秒霜缓.*2\.4 秒/);
+  assert.doesNotMatch(frost.chronicle![1], /frozen|chilled/);
+  const theme = adaptation.find((entry) => entry.id === "bgm:theme")!;
+  assert.equal(theme.lyrics![0][0], "铁扉经年生锈色");
+  assert.match(theme.subtitle, /歌辞译文/);
+
+  const previous = i18n.getLocale();
+  try {
+    setLocale("zh-CN");
+    const moon = buildMoonDeerScript(save);
+    const smith = buildTownNpcDialogue("blacksmith-ulf", save);
+    const spot = buildMoonMirrorScryDialogue("tavern-eavesdrop", save);
+    setLocale("lzh");
+    const nodes = buildMoonDeerScript(save);
+    assert.match(nodes[0].text, /今乃有人践此破台.*\n艾蕾诺亚/s);
+    assert.match(nodes.find((node) => node.id === "mirror-warning")!.text, /开不得星盘/);
+    assert.deepEqual(nodes.map((node) => node.id), moon.map((node) => node.id));
+    assert.deepEqual(nodes.map((node) => node.nextId), moon.map((node) => node.nextId));
+    const literarySmith = buildTownNpcDialogue("blacksmith-ulf", save);
+    assert.match(literarySmith.nodes[0].text, /此灯剑甚妙/);
+    assert.deepEqual(
+      literarySmith.nodes[0].choices?.map((choice) => choice.id),
+      smith.nodes[0].choices?.map((choice) => choice.id),
+    );
+    assert.equal(buildMoonMirrorScryDialogue("tavern-eavesdrop", save).intelId, spot.intelId);
+    assert.match(buildMoonMirrorScryDialogue("tavern-eavesdrop", save).nodes[0].text, /本宫亦听得分明/);
+  } finally {
+    setLocale(previous);
+  }
+});
+
+test("the Jindai parody localizes the original Chinese branches and keeps loanword notes separate", () => {
+  const locale = JINDAI_LOCALE;
+  for (const alias of ["zh-CN-x-jindai", "jindai", "zh-jindai", "ZH_CN_X_JINDAI"]) {
+    assert.equal(normalizeLocale(alias), locale);
+  }
+  assert.equal(parsePreferences(JSON.stringify({ locale })).locale, locale);
+  assert.equal(t("title.eyebrow", undefined, locale), "晨露新报 · 游历特刊");
+  assert.match(t("title.newJourney", undefined, locale), /斯达脱.*开启旅程/);
+  const keySet = i18n.keys("zh-CN").sort();
+  assert.deepEqual(i18n.keys(locale).sort(), keySet);
+  const slots = (text: string) => Array.from(text.matchAll(/(?<!\{)\{(\w+)\}(?!\})/g), ([, name]) => name).sort();
+  for (const key of keySet) {
+    const text = i18n.raw(key, locale)!;
+    assert.deepEqual(slots(text), slots(i18n.raw(key, "zh-CN")!), key);
+    assert.ok(resolveTemplate(text, locale).trim(), key);
+  }
+  for (const id of GLOSSARY_IDS) assert.equal(term(id, locale), term(id, "zh-CN"));
+
+  const save = fresh();
+  const base = buildCodexEntries(save, { locale: "zh-CN" });
+  const entries = buildCodexEntries(save, { locale });
+  const gameFields = (list: typeof entries) => list.map(({ id, unlocked, relatedIds, action }) => [id, unlocked, relatedIds, action?.target]);
+  assert.deepEqual(gameFields(entries), gameFields(base));
+  const results = filterCodexEntries(entries, { query: "洋名对照" });
+  assert.deepEqual(results.map((entry) => entry.id), ["chronicle:dewlight-gate"]);
+  assert.match(results[0].title, /铁门调查记/);
+  const notes = renderWordNotes(results[0].id, locale, (text) => text);
+  assert.match(notes, /Inspiration.*烟士披里纯（旧译）/);
+  assert.match(notes, /Camera.*开麦拉（有据音译）/);
+  assert.match(notes, /Parry.*派里（本作戏拟）/);
+  assert.match(notes, /Extra.*爱克斯特拉（本作戏拟）/);
+  for (const query of ["洋名对照", "Inspiration", "开麦拉", "时髦"]) {
+    assert.ok(filterCodexEntries(entries, { query }).some((entry) => entry.id === results[0].id), query);
+  }
+  assert.doesNotMatch(renderWordNotes(results[0].id, "lzh", (text) => text), /洋名对照/);
+  const theme = entries.find((entry) => entry.id === "bgm:theme")!;
+  assert.match(theme.lyrics![0][0], /铁门.*锈/);
+  const parry = entries.find((entry) => entry.id === "skill:parry")!;
+  assert.match(parry.summary, /派里.*15 光能/);
+
+  const previous = i18n.getLocale();
+  try {
+    setLocale("zh-CN");
+    const source = buildMoonDeerScript(save);
+    const officer = buildTownNpcDialogue("hero-captain", save);
+    setLocale(locale);
+    const script = buildMoonDeerScript(save);
+    assert.match(script[0].text, /修星盘的.*\n艾蕾诺亚/s);
+    assert.match(script.find((node) => node.id === "mirror-scan")!.text, /德律风/);
+    assert.deepEqual(script.map((node) => [node.id, node.nextId]), source.map((node) => [node.id, node.nextId]));
+    const report = buildTownNpcDialogue("hero-captain", save);
+    assert.match(report.nodes[0].text, /另有一道密令给我等三人/);
+    const choices = (nodes: typeof source) => nodes.flatMap((node) => node.choices?.map((choice) => choice.id) ?? []);
+    assert.deepEqual(choices(report.nodes), choices(officer.nodes));
+  } finally {
+    setLocale(previous);
+  }
+});
+
+test("the duel HUD has a label for each element in both spell slots in every locale", () => {
+  for (const locale of SUPPORTED_LOCALES) {
+    for (const element of Object.keys(PRINCESS_ELEMENTS)) {
+      const key = `princess.el.${element}`;
+      assert.ok(i18n.hasKey(key, locale), `${locale} ${key}`);
+      assert.notEqual(t(key, undefined, locale), key);
+    }
+  }
+});
+
+test("plain Chinese keeps the royal choices and all Codex links while changing the storytelling", () => {
+  const locale = PLAIN_LOCALE;
+  for (const alias of ["plain", "zh-plain", "ZH_CN_X_PLAIN"]) {
+    assert.equal(normalizeLocale(alias), locale);
+  }
+  assert.equal(parsePreferences(JSON.stringify({ locale })).locale, locale);
+  assert.deepEqual(i18n.keys(locale).sort(), i18n.keys("zh-CN").sort());
+  const tokens = (s: string) => s.match(/(?<!\{)\{\w+\}(?!\})|<\/?[a-z]+(?:\s[^>]*)?>/gi)?.sort() ?? [];
+  for (const key of i18n.keys(locale)) {
+    assert.deepEqual(tokens(i18n.raw(key, locale)!), tokens(i18n.raw(key, "zh-CN")!), key);
+    assert.ok(t(key, undefined, locale).trim(), key);
+  }
+  assert.equal(term("dual-cast", locale), "一手一个魔法");
+  assert.equal(term("elf-patrol", locale), "四个尖耳朵马戏团");
+  assert.equal(localizeText("随身 83 珠币", locale), "兜里有 83 个钱");
+  assert.match(t("princess.choicePrompt", undefined, locale), /四个尖耳朵马戏团/);
+  assert.match(t("princess.choice1Title", undefined, locale), /大姐我错了/);
+  assert.match(t("princess.choice2Title", undefined, locale), /挨打/);
+  assert.match(t("princess.choice2Desc", undefined, locale), /一手一个魔法/);
+  const save = fresh();
+  const entries = buildCodexEntries(save, { locale });
+  const links = (list: typeof entries) =>
+    list.map(({ id, unlocked, relatedIds, action }) => [id, unlocked, relatedIds, action?.target]);
+  assert.deepEqual(links(entries), links(buildCodexEntries(save, { locale: "zh-CN" })));
+  const visible = JSON.stringify(entries, (k, v) => k === "searchText" ? undefined : v);
+  assert.doesNotMatch(visible, /双重?咏唱|高庭|星穹|王女|精灵|棱镜|巡庭|魔剑士|剑舞|护盾/);
+  assert.match(visible, /四个尖耳朵马戏团/);
+  assert.match(visible, /一手一个魔法/);
+  const previous = i18n.getLocale();
+  try {
+    setLocale("zh-CN");
+    const source = buildMoonDeerScript(save);
+    setLocale(locale);
+    const script = buildMoonDeerScript(save);
+    const paths = (nodes: typeof script) => nodes.map(({ id, nextId, choices }) =>
+      [id, nextId, choices?.map((choice) => [choice.id, choice.nextId])]);
+    assert.deepEqual(paths(script), paths(source));
+    assert.match(script[0].speaker, /小公主塞蕾娜/);
+    assert.deepEqual(script.find((n) => n.id === "deed-style")!.choices!.map((c) => c.hint),
+      ["嘴不说，眼睛骂她", "那门！我！要上去！"]);
+    assert.match(script.find((n) => n.id === "reply-glare")!.text, /眼珠子给漏捆了我/);
+    assert.match(script.find((n) => n.id === "reply-point")!.text, /还真有点儿没有/);
+    assert.match(script.find((n) => n.id === "sister-panic")!.text, /我姐/);
+    assert.match(buildMoonMirrorScryDialogue("tavern-eavesdrop", save).nodes[0].text, /亲眼听见/);
+    save.moonDeerMet = true;
+    assert.match(buildMoonMirrorScryDialogue("tavern-eavesdrop", save).nodes[0].text, /听墙根儿/);
+  } finally {
+    setLocale(previous);
   }
 });

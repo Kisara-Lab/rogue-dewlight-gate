@@ -1,3 +1,4 @@
+import { installMirrorFont } from "./game/han-font.ts";
 import { allPlatforms } from "./game/scene/scene-context.ts";
 import { SkillRuntime } from "@kisara-lab/action-skill";
 import { MOVES, PARRY_WINDOW, isSkill, type MoveId, type SkillId, type SkillPose } from "./content/skills.ts";
@@ -40,7 +41,7 @@ import { outlandVisualTheme } from "./outland-theme.ts";
 import { createMorgaBoss, type MorgaBoss } from "./morga-boss.ts";
 import { MorgaArt } from "./morga-art.ts";
 import type { HeroPose } from "./hero-aura.ts";
-import { currentDialogueNode, isLineFullyRevealed, stepDialogueTyping } from "./dialogue.ts";
+import { currentDialogueNode, dialogueRate, isLineFullyRevealed, stepDialogueTyping } from "./dialogue.ts";
 import { TownController } from "./town/controller.ts";
 import { TownArt } from "./town/art.ts";
 import { isWestAssassinActive, WEST_ASSASSIN_PARRY_WINDOW, type WestAssassinEvent } from "./town/west-assassin.ts";
@@ -54,7 +55,7 @@ import { type TownCombatEvent, type TownWantedLevel } from "./town/wanted.ts";
 import { findNearbyScrySpot, isInTown, TOWN_SCRY_SPOTS, TOWN_STREET_Y } from "./town/level.ts";
 import { defaultTownSave } from "./state";
 import { app, applyGraphics, bossCleared, persist, pixelRatio, start, syncBgm, toast } from "./game/app-state.ts";
-import { startMoonDeerCutscene } from "./game/cutscene-flow.ts";
+import { startMoonDeerCutscene, stepMoonDeerCutscene } from "./game/cutscene-flow.ts";
 import { openTownBounties, openTownFence, openTownIntel, openTownNpcDialog, openTownScryDialog, openTownShop } from "./game/town-modals.ts";
 import { bindAppEvents, render } from "./game/ui-events.ts";
 import { spawnBosses, spawnMorga, onMorgaDefeated, spawnPrincess, resolvePrincessChoice, finishBoss, stepMorga, stepBosses, retryGuardian, handlePrincessEvents, onPrincessDefeated, stepPrincess } from "./game/scene/boss-bridge.ts";
@@ -783,6 +784,7 @@ class Journey extends Phaser.Scene {
   }
   create() {
     app.scene = this;
+    installMirrorFont(this);
     this.bg = this.add.graphics();
     this.g = this.add.graphics().setDepth(1.8);
     this.combatG = this.add.graphics().setDepth(6.6);
@@ -1384,14 +1386,19 @@ class Journey extends Phaser.Scene {
       syncBgm(0);
       return;
     }
-    syncBgm(Math.min(delta, 100) / 1000);
+    const dialogueDt = Math.min(delta, 100) / 1000;
+    syncBgm(dialogueDt);
+    if (app.mode === "play" && app.moonDeerDialog) {
+      stepMoonDeerCutscene(dialogueDt);
+      this.draw(0);
+      return;
+    }
     if (app.mode === "play" && app.townDialog) {
-      const dtSec = Math.min(delta, 100) / 1000;
       const wasRevealed = isLineFullyRevealed(app.townDialog.state);
       const typed = stepDialogueTyping(
         app.townDialog.state,
-        dtSec,
-        getLocale() === "en-US" ? 76 : 38,
+        dialogueDt,
+        dialogueRate(getLocale(), 38),
       );
       if (typed.state !== app.townDialog.state) {
         app.townDialog = { ...app.townDialog, state: typed.state };
@@ -1615,11 +1622,10 @@ export const game = new Phaser.Game({
   render: { pixelArt: false },
 });
 window.addEventListener("resize", () => {
-  game.scale.setZoom(1 / pixelRatio());
-  game.scale.resize(
-    window.innerWidth * pixelRatio(),
-    window.innerHeight * pixelRatio(),
-  );
+  const ratio = pixelRatio();
+  // At 1×, Phaser keeps the CSS size last written by setZoom.
+  game.scale.resize(window.innerWidth * ratio, window.innerHeight * ratio);
+  game.scale.setZoom(1 / ratio);
 });
 
 if (import.meta.env.DEV || import.meta.env.MODE === "verification")

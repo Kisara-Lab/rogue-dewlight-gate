@@ -5,6 +5,7 @@ import { ELVEN_SKY_GATE } from "./elven-gate.ts";
 export interface MoonDeerStageState {
   active: boolean;
   startedAt: number;
+  elapsed: number;
   cue: DialogueCue;
   mood: DialogueMood;
   cueAt: number;

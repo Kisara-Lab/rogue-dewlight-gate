@@ -12,6 +12,7 @@ import type { DialogueState } from "../dialogue.ts";
 import type { HeroPose } from "../hero-aura.ts";
 import {
   detectBrowserLocale,
+  languageTag,
   getLocale,
   normalizeLocale,
   onLocaleChange,
@@ -23,7 +24,7 @@ import type { MoonDeerStageState } from "../moon-deer-art.ts";
 import type { MorgaBoss } from "../morga-boss.ts";
 import type { GuideObjective } from "../navigation.ts";
 import { isInOutland } from "../outland-level.ts";
-import { parsePreferences, type Preferences } from "../preferences.ts";
+import { PREFERENCES_STORAGE_KEY, parsePreferences, type Preferences } from "../preferences.ts";
 import type { ElvenPrincess } from "../princess.ts";
 import { SfxEngine } from "../sfx.ts";
 import {
@@ -228,7 +229,7 @@ function readInitialStored(): {
 function readInitialPreferences(): Preferences {
   if (!hasDom) return parsePreferences(null);
   try {
-    return parsePreferences(localStorage.getItem("dewlight.preferences.v1"));
+    return parsePreferences(localStorage.getItem(PREFERENCES_STORAGE_KEY));
   } catch {
     return parsePreferences(null);
   }
@@ -249,10 +250,8 @@ function readInitialQuality(): Quality {
 
 export function syncDocumentLocale(loc: Locale) {
   if (!hasDom) return;
-  document.documentElement.lang = loc;
+  document.documentElement.lang = languageTag(loc);
   document.title = t("meta.documentTitle", undefined, loc);
-  const uiRoot = document.getElementById("ui");
-  if (uiRoot) uiRoot.dataset.locale = loc;
 }
 
 const initialStored = readInitialStored();
@@ -365,6 +364,10 @@ export function applyLocale(next: Locale, notify = true) {
   storePreferences();
   syncDocumentLocale(next);
   if (app.scene) app.scene.invalidateGuideCache();
+  if (changed && !notify) {
+    app.toastText = "";
+    app.toastUntil = 0;
+  }
   if (changed && notify) toast(t("lang.switchedToast", undefined, next));
   else render();
 }
@@ -382,7 +385,7 @@ export function storePreferences() {
   };
   try {
     localStorage.setItem(
-      "dewlight.preferences.v1",
+      PREFERENCES_STORAGE_KEY,
       JSON.stringify(app.preferences),
     );
   } catch {

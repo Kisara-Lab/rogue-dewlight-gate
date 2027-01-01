@@ -1,7 +1,8 @@
+import { localizeText } from "../i18n/localized-content.ts";
 import { activeSynergies } from "../boons.ts";
-import type { DialogueMood, DialogueNode } from "../dialogue.ts";
+import { localizeDialogue, type DialogueMood, type DialogueNode } from "../dialogue.ts";
 import { ELVEN_SKY_GATE } from "../elven-gate.ts";
-import { getLocale } from "../i18n/index.ts";
+import { getLocale, usesChineseSource } from "../i18n/index.ts";
 import type { Save } from "../state.ts";
 import {
   analyzePlayerDeedsEn,
@@ -81,7 +82,19 @@ export interface PlayerDeedInsight {
  * (strictly diegetic prose: zero Arabic digits and zero meta/UI jargon).
  */
 export function analyzePlayerDeeds(save: Partial<Save>): PlayerDeedInsight {
-  if (getLocale() === "en-US") return analyzePlayerDeedsEn(save);
+  const locale = getLocale();
+  const insight = usesChineseSource(locale)
+    ? analyzePlayerDeedsZh(save)
+    : analyzePlayerDeedsEn(save);
+  return {
+    ...insight,
+    featText: localizeText(insight.featText, locale),
+    habitText: localizeText(insight.habitText, locale),
+    styleText: localizeText(insight.styleText, locale),
+  };
+}
+
+function analyzePlayerDeedsZh(save: Partial<Save>): PlayerDeedInsight {
   const bestiary = save.bestiary ?? {};
   const cleared = save.clearedBosses ?? [];
   const boons = save.boons ?? [];
@@ -346,10 +359,11 @@ export function analyzePlayerDeeds(save: Partial<Save>): PlayerDeedInsight {
 
 /** Build Moon Princess Serena's omniscient 3-beat progressive script. */
 export function buildMoonDeerScript(save: Partial<Save>): DialogueNode[] {
-  if (getLocale() === "en-US") return buildMoonDeerScriptEn(save);
-  const insight = analyzePlayerDeeds(save);
+  const locale = getLocale();
+  if (!usesChineseSource(locale)) return localizeDialogue(buildMoonDeerScriptEn(save), locale);
+  const insight = analyzePlayerDeedsZh(save);
 
-  return [
+  return localizeDialogue([
     {
       id: "complain-1",
       speaker: MOON_PRINCESS_NAME,
@@ -489,7 +503,7 @@ export function buildMoonDeerScript(save: Partial<Save>): DialogueNode[] {
       text: "记住了，今天上面什么都没发生！本殿下先溜了——你可别死在半路上啊，笨蛋！",
       nextId: null,
     },
-  ];
+  ], locale);
 }
 
 /** Reactive SVG portrait of Moon Princess Serena's silver-blue Lunar-Stag projection. */

@@ -1,3 +1,5 @@
+import { CAESAR_LOCALE, PINYIN_LOCALE, usesChineseSource } from "./types.ts";
+import { localizeText } from "./localized-content.ts";
 import { getLocale, t, term } from "./engine.ts";
 import { GLOSSARY, type GlossaryId } from "./glossary.ts";
 import type { Locale, TranslationParams } from "./types.ts";
@@ -203,7 +205,7 @@ export function tRoomName(roomIndex: number, loc: Locale = getLocale()): string 
   const idx = Math.max(0, Math.min(ROOM_TERM_IDS.length - 1, roomIndex));
   const base = term(ROOM_TERM_IDS[idx], loc);
   if (idx === 1) {
-    return loc === "en-US" ? `${base} · Optional` : `${base} · 可选`;
+    return localizeText(usesChineseSource(loc) ? "{p0} · 可选" : "{p0} · Optional", loc, { p0: base });
   }
   return base;
 }
@@ -226,11 +228,11 @@ export function tCreatureName(kind: string, loc: Locale = getLocale()): string {
 }
 
 export function tCreatureRole(kind: string, fallbackZh: string, loc: Locale = getLocale()): string {
-  return loc === "en-US" ? (CREATURE_EN_META[kind]?.role ?? fallbackZh) : fallbackZh;
+  return localizeText(usesChineseSource(loc) ? fallbackZh : CREATURE_EN_META[kind]?.role ?? fallbackZh, loc);
 }
 
 export function tCreatureWeakness(kind: string, fallbackZh: string, loc: Locale = getLocale()): string {
-  return loc === "en-US" ? (CREATURE_EN_META[kind]?.weakness ?? fallbackZh) : fallbackZh;
+  return localizeText(usesChineseSource(loc) ? fallbackZh : CREATURE_EN_META[kind]?.weakness ?? fallbackZh, loc);
 }
 
 export function tEliteName(eliteId: string, loc: Locale = getLocale()): string {
@@ -240,53 +242,53 @@ export function tEliteName(eliteId: string, loc: Locale = getLocale()): string {
 }
 
 export function tEliteSummary(eliteId: string, fallbackZh: string, loc: Locale = getLocale()): string {
-  return loc === "en-US" ? (ELITE_EN_META[eliteId]?.summary ?? fallbackZh) : fallbackZh;
+  return localizeText(usesChineseSource(loc) ? fallbackZh : ELITE_EN_META[eliteId]?.summary ?? fallbackZh, loc);
 }
 
 export function tEliteWeakness(eliteId: string, fallbackZh: string, loc: Locale = getLocale()): string {
-  return loc === "en-US" ? (ELITE_EN_META[eliteId]?.weakness ?? fallbackZh) : fallbackZh;
+  return localizeText(usesChineseSource(loc) ? fallbackZh : ELITE_EN_META[eliteId]?.weakness ?? fallbackZh, loc);
 }
 
 export function tSkillName(skillId: string, fallbackZh: string, loc: Locale = getLocale()): string {
   const gid = `skill-${skillId}` as GlossaryId;
   if (gid in GLOSSARY) return term(gid, loc);
-  return fallbackZh;
+  return localizeText(fallbackZh, loc);
 }
 
 export function tBoonName(boonId: string, fallbackZh: string, loc: Locale = getLocale()): string {
   const gid = `boon-${boonId}` as GlossaryId;
   if (gid in GLOSSARY) return term(gid, loc);
-  return fallbackZh;
+  return localizeText(fallbackZh, loc);
 }
 
 export function tBoonTag(boonId: string, fallbackZh: string, loc: Locale = getLocale()): string {
-  return loc === "en-US" ? (BOON_EN_META[boonId]?.tag ?? fallbackZh) : fallbackZh;
+  return localizeText(usesChineseSource(loc) ? fallbackZh : BOON_EN_META[boonId]?.tag ?? fallbackZh, loc);
 }
 
 export function tBoonSummary(boonId: string, fallbackZh: string, loc: Locale = getLocale()): string {
-  return loc === "en-US" ? (BOON_EN_META[boonId]?.summary ?? fallbackZh) : fallbackZh;
+  return localizeText(usesChineseSource(loc) ? fallbackZh : BOON_EN_META[boonId]?.summary ?? fallbackZh, loc);
 }
 
 export function tSynergyName(synId: string, fallbackZh: string, loc: Locale = getLocale()): string {
   const gid = `synergy-${synId}` as GlossaryId;
   if (gid in GLOSSARY) return term(gid, loc);
-  return fallbackZh;
+  return localizeText(fallbackZh, loc);
 }
 
 export function tSynergySummary(synId: string, fallbackZh: string, loc: Locale = getLocale()): string {
-  return loc === "en-US" ? (SYNERGY_EN_SUMMARY[synId] ?? fallbackZh) : fallbackZh;
+  return localizeText(usesChineseSource(loc) ? fallbackZh : SYNERGY_EN_SUMMARY[synId] ?? fallbackZh, loc);
 }
 
 export function tTownDistrictName(districtId: string, fallbackZh: string, loc: Locale = getLocale()): string {
   const gid = `district-${districtId}` as GlossaryId;
   if (gid in GLOSSARY) return term(gid, loc);
-  return fallbackZh;
+  return localizeText(fallbackZh, loc);
 }
 
 export function tRepTierLabel(tier: string, fallbackZh: string, loc: Locale = getLocale()): string {
   const gid = `rep-${tier}` as GlossaryId;
   if (gid in GLOSSARY) return term(gid, loc);
-  return fallbackZh;
+  return localizeText(fallbackZh, loc);
 }
 
 export function tPrismName(
@@ -549,7 +551,7 @@ export function formatLogEntry(raw: string, loc: Locale = getLocale()): string {
         return t(key, params, loc);
       }
     } catch {
-      return raw;
+      return loc === PINYIN_LOCALE || loc === CAESAR_LOCALE ? localizeText(raw, loc) : raw;
     }
   }
   const mappedKey = LEGACY_LOG_MAP[raw];
@@ -659,5 +661,5 @@ export function formatLogEntry(raw: string, loc: Locale = getLocale()): string {
       return t("log.windTrial", { room: tRoomName(rIdx, loc) }, loc);
     }
   }
-  return raw;
+  return loc === PINYIN_LOCALE || loc === CAESAR_LOCALE ? localizeText(raw, loc) : raw;
 }

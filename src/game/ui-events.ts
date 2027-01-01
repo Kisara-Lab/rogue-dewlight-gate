@@ -79,6 +79,7 @@ export function render() {
   const ui = app.ui;
   if (!ui) return;
   const mode = app.mode;
+  const locale = getLocale();
   const maxHp = scene?.maxHp ?? 5;
   const hp = Math.min(maxHp, scene?.hp ?? maxHp);
   const activeArenaBoss = scene?.arenaBoss;
@@ -99,7 +100,7 @@ export function render() {
           fullyRevealed: isLineFullyRevealed(app.moonDeerDialog),
           choices: activeDialogNode.choices,
           showMirrorBanner:
-            !!scene && scene.clock < app.moonDeerMirrorBannerUntil,
+            app.moonDeerMirrorBannerUntil >= 0,
         }
       : activeDialogNode && app.townDialog
         ? {
@@ -137,7 +138,7 @@ export function render() {
     quality: app.quality,
     graphicsBusy: app.graphicsBusy,
     reduced: app.reduced,
-    locale: getLocale(),
+    locale,
     bgmCue: currentBgmCue(),
     boonChoices: app.boonChoices,
     princessChoice: app.princessChoice,
@@ -262,6 +263,11 @@ export function render() {
         }
       : undefined,
   });
+  // Partial HUD updates deliberately retain the brand and focused button.
+  // A language change must refresh those, including their accessible labels.
+  const sameLocale = ui.dataset.locale === locale;
+  ui.dataset.locale = locale;
+  const sameMode = ui.dataset.mode === mode;
   ui.dataset.mode = mode;
   ui.dataset.cutscene = cinematicDialog ? "1" : "0";
   ui.dataset.motion = app.reduced ? "reduced" : "full";
@@ -289,6 +295,7 @@ export function render() {
       ? "1"
       : "0";
   if (
+    sameLocale &&
     mode === "play" &&
     app.boonChoices &&
     ui.querySelector(".boon-cards")?.getAttribute("data-ids") ===
@@ -296,6 +303,7 @@ export function render() {
   )
     return;
   if (
+    sameLocale &&
     mode === "play" &&
     app.princessChoice &&
     ui
@@ -304,6 +312,7 @@ export function render() {
   )
     return;
   if (
+    sameLocale &&
     !panel &&
     !cinematicDialog &&
     !townPanelView &&
@@ -367,7 +376,15 @@ export function render() {
       } else if (old) old.remove();
       else if (replacement) ui.append(replacement);
     }
-  } else ui.innerHTML = markup;
+  } else {
+    const wasExpanded =
+      sameMode && ui.querySelector<HTMLDetailsElement>(".lang-more")?.open;
+    ui.innerHTML = markup;
+    if (wasExpanded) {
+      const disclosure = ui.querySelector<HTMLDetailsElement>(".lang-more");
+      if (disclosure) disclosure.open = true;
+    }
+  }
   const modalBlocking =
     mode !== "play" ||
     !!app.boonChoices ||
@@ -431,6 +448,7 @@ export function bindAppEvents() {
       if (next) {
         app.sfx.play("ui", 460);
         applyLocale(next, true);
+        app.ui.querySelector<HTMLElement>(`[data-lang="${next}"]`)?.focus();
       }
       return;
     }
@@ -914,10 +932,6 @@ export function bindAppEvents() {
       render();
     }
     if (target.id === "quality") void applyGraphics(target.value as Quality);
-    if (target.id === "locale") {
-      const next = normalizeLocale(target.value);
-      if (next) applyLocale(next, true);
-    }
   });
 
   document.addEventListener("keydown", (e) => {

@@ -12,7 +12,7 @@
 ![Codex](https://img.shields.io/badge/晨露博物志-7%20卷%20124%20篇-d9a05b)
 ![BGM](https://img.shields.io/badge/原创%20BGM-20%20首-3a86a8)
 ![Skeleton](https://img.shields.io/badge/程序化骨骼-261%20部件-6f42c1)
-![i18n](https://img.shields.io/badge/Language-中文%20%2F%20English-0d9488)
+![i18n](https://img.shields.io/badge/Language-14%20locales-0d9488)
 ![Tests](https://img.shields.io/badge/Unit%20Tests-298%20Passed-2da44e)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -75,7 +75,7 @@
 
 - **《晨露博物志》（`B` 键）**：**7 大卷宗共 124 篇**独立词条（庭院敌影 `6` / 精英与守关者 `30` / 祝福与羁绊 `18` / 剑舞与战技 `10` / 六园风物志 `15` / 庭院原声鉴赏 `20` / 纪元与阵营志 `25`），附带矢量标本画、关联跳转与原声低音量伴读及全音量试听。
 - **20 首原创动态 BGM**（`public/audio/bgm/`）：覆盖标题、三幕探索、遭遇战、四幕 Boss、晨星王女双专属曲、极渊外域 3 首、晨雾驿镇 4 首与塞蕾娜专属过场曲，自动根据场景与对白状态平滑压低响度（如过场与百科伴读）。
-- **独立双语系统（`src/i18n/`）**：支持 **简体中文 / English** 无刷新切换，覆盖界面、HUD、NPC 对话、画布文字、过场演出与全部 124 篇博物志；全仓术语由 **146 项不变术语对照表**（[docs/GLOSSARY.md](docs/GLOSSARY.md)）与单测强校验守护。
+- **多语言系统（`src/i18n/`）**：标题页和暂停设置支持在 **简体中文、English、日本語、한국어、Français、文言文、近代白话文、古英语（Ealdenglisc）、西维王国语（Sivi Lera）、初级中文水平、纯拼音、Caesar cipher+6、纯片假名、镜像中文** 间即时切换。文言文为「露门奇谭」戏本（`?lang=lzh`），近代白话文为「晨露新报」游历特刊（`?lang=jindai`）。[古英语与西维语读法](docs/LANGUAGES.md)附有构词、例句和考据。用 `?lang=ang` 或 `?lang=sivi` 进入后，按 B 搜索 `glossary`，展开第一篇纪事的词表。语言偏好随浏览器保存。界面、战斗提示、城镇对白、过场和博物志共享 [172 项世界观与玩法固定术语](docs/GLOSSARY.md)。
 - **零贴图程序化骨骼与渲染档位**：共 **261 个**程序化矢量部件（`222` 战斗部件 + `39` 城镇市民 `action-a-civic` 部件）；默认 Canvas 渲染，支持可选 **WebGPU** 后处理、高对比度模式与减少动态效果模式。
 
 ---
@@ -160,7 +160,7 @@ rogue-dewlight-gate/
 │   ├── game/
 │   │   ├── scene/                 # 拆分后的主场景子系统（物理、战斗、Boss、遭遇战、城镇桥接、绘制）
 │   │   └── *.ts                   # HUD、弹窗、特效、预览舞台、棱镜/风铃/霜柱机关
-│   ├── i18n/                      # 独立双语引擎、146 项不变术语表与 zh-CN / en-US 语言包
+│   ├── i18n/                      # 十四种语言与文体的运行时文本、故事文本和 172 项固定术语
 │   ├── town/                      # 晨雾驿镇全系统（地形、礼仪、四店经济、潜入、声望、通缉、无影客）
 │   ├── princess*.ts / morga*.ts   # 晨星王女与烬渊铸主莫尔加独立 AI、表现与立绘
 │   ├── codex-*.ts / boons.ts      # 7 卷 124 篇博物志与 12 祝福 × 6 羁绊
@@ -194,7 +194,7 @@ npm run test:e2e
 
 ## 延伸文档
 
-- 术语基准：[GLOSSARY.md](docs/GLOSSARY.md)（146 项不变术语对照表）
+- 术语基准：[GLOSSARY.md](docs/GLOSSARY.md)（172 项固定术语对照表）
 - 引擎与机制：[ACTION-A.md](docs/ACTION-A.md) · [ACTION-SKILL.md](docs/ACTION-SKILL.md) · [ACTION-A-DOLL-HIT.md](docs/ACTION-A-DOLL-HIT.md)
 - 历史版本：[rogue.5](docs/RELEASE-rogue.5.md) · [rogue.4](docs/RELEASE-rogue.4.md) · [v1.5.0](docs/RELEASE-v1.5.0.md) · [v1.4.0](docs/RELEASE-v1.4.0.md) · [v1.3.0](docs/RELEASE-v1.3.0.md) · [v1.2.0](docs/RELEASE-v1.2.0.md)
 

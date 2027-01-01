@@ -3,13 +3,15 @@ import {
   advanceDialogue,
   createDialogueState,
   currentDialogueNode,
+  dialogueRate,
   isLineFullyRevealed,
   selectDialogueChoice,
   skipDialogue,
+  stepDialogueTyping,
   type DialogueCue,
 } from "../dialogue.ts";
 import { ELVEN_SKY_GATE } from "../elven-gate.ts";
-import { encodeLog, t } from "../i18n/index.ts";
+import { encodeLog, getLocale, t } from "../i18n/index.ts";
 import { app, persist, render, syncBgm, toast, type AppSceneRef } from "./app-state.ts";
 
 export function choosePrincessOption(choice: "apologize" | "provoke") {
@@ -19,17 +21,19 @@ export function choosePrincessOption(choice: "apologize" | "provoke") {
 
 export function applyMoonDeerNodeCue(cue?: DialogueCue) {
   if (!app.scene || !app.moonDeerStage || !cue) return;
-  app.moonDeerStage.cue = cue;
-  app.moonDeerStage.cueAt = app.scene.clock;
+  const stage = app.moonDeerStage;
+  const cutsceneClock = stage.startedAt + stage.elapsed;
+  stage.cue = cue;
+  stage.cueAt = cutsceneClock;
   if (cue === "bestow-mirror") {
-    app.moonDeerStage.mirrorGivenAt = app.scene.clock;
+    stage.mirrorGivenAt = cutsceneClock;
     app.save.moonMirror = true;
     app.save.moonDeerMet = true;
     const deerLog = encodeLog("log.moonDeer");
     if (!app.save.logs.includes(MOON_DEER_LOG_ENTRY) && !app.save.logs.includes(deerLog)) {
       app.save.logs.push(deerLog);
     }
-    app.moonDeerMirrorBannerUntil = app.scene.clock + 4.5;
+    app.moonDeerMirrorBannerUntil = cutsceneClock + 4.5;
     app.sfx.play("moonMirror");
     app.scene.effects.burst(
       app.moonDeerStage.heroX,
@@ -79,6 +83,7 @@ export function startMoonDeerCutscene(targetScene: AppSceneRef) {
   app.moonDeerStage = {
     active: true,
     startedAt: targetScene.clock,
+    elapsed: 0,
     cue: firstNode?.cue ?? "bind",
     mood: firstNode?.mood ?? "annoyed",
     cueAt: targetScene.clock,
@@ -149,6 +154,42 @@ export function syncMoonDeerNodeView() {
     }
   }
   render();
+}
+
+export function stepMoonDeerCutscene(dt: number) {
+  const stage = app.moonDeerStage;
+  const dialogue = app.moonDeerDialog;
+  if (!stage || !dialogue) return;
+
+  stage.elapsed += dt;
+  const wasRevealed = isLineFullyRevealed(dialogue);
+  const { state, newlyRevealedChars } = stepDialogueTyping(
+    dialogue, dt, dialogueRate(getLocale(), 34),
+  );
+  app.moonDeerDialog = state;
+  const mirrorBannerExpired =
+    app.moonDeerMirrorBannerUntil >= 0 &&
+    stage.startedAt + stage.elapsed >= app.moonDeerMirrorBannerUntil;
+  if (mirrorBannerExpired) app.moonDeerMirrorBannerUntil = -999;
+
+  if (newlyRevealedChars > 0) {
+    app.moonDeerBlipCounter += newlyRevealedChars;
+    if (app.moonDeerBlipCounter >= 3) {
+      app.moonDeerBlipCounter = 0;
+      app.sfx.play("moonBlip", 860 + (state.revealedChars % 4) * 60);
+    }
+  }
+
+  const node = currentDialogueNode(state);
+  const fullyRevealed = isLineFullyRevealed(state);
+  if (mirrorBannerExpired || (!wasRevealed && fullyRevealed && node?.choices?.length)) {
+    render();
+  } else if (node && newlyRevealedChars > 0) {
+    const text = app.ui.querySelector(".cinema-text");
+    if (text) text.textContent = node.text.slice(0, state.revealedChars);
+    const hint = app.ui.querySelector(".cinema-hint");
+    if (hint && fullyRevealed) hint.textContent = t("cinema.hintContinue");
+  }
 }
 
 export function advanceMoonDeerCutscene() {

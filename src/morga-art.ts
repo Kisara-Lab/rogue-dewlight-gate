@@ -1,3 +1,5 @@
+import { usesChineseSource } from "./i18n/types.ts";
+import { localizeText } from "./i18n/localized-content.ts";
 import Phaser from "phaser";
 import type { PhaserActor as ActionActor } from "@kisara-lab/action-a/phaser";
 import type { IntentTarget } from "@kisara-lab/action-a";
@@ -291,17 +293,18 @@ export class MorgaArt {
     }
 
     // 5. Floating status callout over Morga's head
-    const en = getLocale() === "en-US";
+    const locale = getLocale();
+    const en = !usesChineseSource(locale);
     if (stagger) {
       this.hit
         .setText(
           b.phase === "chain-broken"
             ? en
-              ? "CHAIN BROKEN!"
-              : "断链破核！"
+              ? localizeText("CHAIN BROKEN!", locale)
+              : localizeText("断链破核！", locale)
             : en
-              ? "VINE BOUND!"
-              : "藤蔓禁锢！",
+              ? localizeText("VINE BOUND!", locale)
+              : localizeText("藤蔓禁锢！", locale),
         )
         .setPosition(b.x, b.y - 208)
         .setVisible(true);
@@ -323,7 +326,7 @@ export class MorgaArt {
       hud.fillRoundedRect(barX, barY, Math.max(4, barW * ratio), 10, 3);
       this.title
         .setText(
-          `${term("boss-morga")}${b.phase2 ? (en ? " · Rift Core Overdrive" : " · 裂隙熔核暴走") : ""}`,
+          `${term("boss-morga")}${b.phase2 ? (en ? localizeText(" · Rift Core Overdrive", locale) : localizeText(" · 裂隙熔核暴走", locale)) : ""}`,
         )
         .setPosition(viewW * 0.5, barY - 18)
         .setVisible(true);

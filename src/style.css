@@ -118,7 +118,7 @@
 }
 .quest-banner {
   position: absolute;
-  top: 68px;
+  top: 76px;
   left: 50%;
   transform: translateX(-50%);
   width: min(350px, 34vw);
@@ -151,10 +151,10 @@
   transform: rotate(30deg);
 }
 .quest-banner::before {
-  left: -7px;
+  left: 14px;
 }
 .quest-banner::after {
-  right: -7px;
+  right: 14px;
   transform: rotate(210deg);
 }
 .quest-wings {
@@ -430,9 +430,7 @@ canvas {
   letter-spacing: 14px;
   margin: 16px 0;
 }
-#ui[data-mode="title"] .topbar,
-#ui[data-mode="title"] .location,
-#ui[data-mode="title"] .bottom {
+#ui:is([data-mode="title"], [data-mode="codex"]) :is(.topbar, .location, .bottom) {
   visibility: hidden;
 }
 .btn:focus-visible,
@@ -727,6 +725,7 @@ kbd {
 }
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   border-bottom: 1px solid #ffffff18;
   padding-bottom: 15px;
@@ -852,10 +851,19 @@ kbd {
 }
 .settings label {
   display: flex;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   gap: 8px;
   align-items: center;
   justify-content: space-between;
   cursor: pointer;
+}
+.settings select {
+  min-width: 0;
+  max-width: 100%;
+}
+.settings input[type="range"] {
+  max-width: 100%;
 }
 input[type="range"] {
   -webkit-appearance: none;
@@ -1042,8 +1050,29 @@ input[type="checkbox"]:checked::after {
   writing-mode: vertical-rl;
   letter-spacing: 2px;
 }
-html[lang="en-US"] .map-node.current::before {
+html:is([lang="en-US"], [lang="fr-FR"]) .map-node.current::before {
   content: "HERE";
+}
+html[lang="en-x-caesar6"] .map-node.current::before {
+  content: "NKXK";
+}
+html[lang="ja-Kana"] .map-node.current::before {
+  content: "ココ";
+}
+html[lang="ja-JP"] .map-node.current::before {
+  content: "現在地";
+}
+html[lang="zh-Latn-pinyin"] .map-node.current::before {
+  content: "ZHÈR";
+}
+html[lang="zh-CN-x-plain"] .map-node.current::before {
+  content: "你在这儿";
+}
+html[lang="ang"] .map-node.current::before {
+  content: "HER";
+}
+html[lang="art-x-sivi"] .map-node.current::before {
+  content: "IYA";
 }
 .journey-map {
   background:
@@ -1163,6 +1192,10 @@ html[lang="en-US"] .map-node.current::before {
 .skill-slot kbd {
   grid-row: span 2;
   align-self: center;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 3px 0;
   font-size: 17px;
   color: #f3dfaa;
   text-align: center;
@@ -1312,7 +1345,7 @@ html[lang="en-US"] .map-node.current::before {
 }
 .boss-hud {
   position: absolute;
-  top: 64px;
+  top: 76px;
   left: 50%;
   transform: translateX(-50%);
   width: min(640px, 86vw);
@@ -1325,6 +1358,8 @@ html[lang="en-US"] .map-node.current::before {
 }
 .boss-bar {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   background: linear-gradient(165deg, #133333eb, #0c2325f0);
   backdrop-filter: blur(8px);
   border: 1px solid #d7d5a858;
@@ -1361,6 +1396,14 @@ html[lang="en-US"] .map-node.current::before {
     serif;
   letter-spacing: 2px;
   font-weight: 400;
+}
+.boss-meta > span:last-child {
+  white-space: nowrap;
+}
+.boss-meta :is(.rage-tag, .chant-tag) {
+  display: inline-block;
+  max-width: 100%;
+  letter-spacing: 0;
 }
 .rage-tag {
   font-style: normal;
@@ -1473,7 +1516,10 @@ html[lang="en-US"] .map-node.current::before {
   box-shadow: 0 0 10px #fff2ba;
 }
 .toast {
-  bottom: 138px;
+  bottom: 154px;
+  width: max-content;
+  max-width: min(90vw, 640px);
+  overflow-wrap: anywhere;
   z-index: 48;
   pointer-events: none;
 }
@@ -1784,7 +1830,7 @@ html[lang="en-US"] .map-node.current::before {
 /* Elven Princess Royal Dialog & Dual-Slot HUD */
 .princess-dialog-layout {
   display: grid;
-  grid-template-columns: 224px 1fr;
+  grid-template-columns: 224px minmax(0, 1fr);
   gap: 20px;
   align-items: center;
 }
@@ -1810,6 +1856,16 @@ html[lang="en-US"] .map-node.current::before {
   width: auto;
   margin: 0 auto;
 }
+.princess-dialog-main {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.princess-card strong {
+  text-wrap: balance;
+}
+html[lang="zh-CN-x-plain"] .princess-card strong {
+  font-size: 18px;
+}
 .princess-dialog-main h2 {
   margin-top: 4px;
 }
@@ -1823,7 +1879,7 @@ html[lang="en-US"] .map-node.current::before {
   font-size: 12px;
   letter-spacing: 0.4px;
 }
-.princess-quote {
+.princess-dialog-main .princess-quote {
   margin-top: 10px;
   padding-left: 12px;
   border-left: 2px solid #f4a4d6aa;
@@ -1831,10 +1887,11 @@ html[lang="en-US"] .map-node.current::before {
   font-style: italic;
   font-size: 13px;
   line-height: 1.55;
+  white-space: pre-line;
 }
 .princess-choices {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
   margin-top: 14px;
 }
@@ -1926,10 +1983,12 @@ html[lang="en-US"] .map-node.current::before {
   z-index: 8;
 }
 .codex-shell {
+  max-width: 100%;
   width: min(1180px, 94vw);
   height: min(760px, 88vh);
   display: grid;
-  grid-template-rows: auto auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   border-radius: 14px;
   background: linear-gradient(160deg, #123633f5, #0a2021fa);
   border: 1px solid #d5e2b552;
@@ -2151,6 +2210,8 @@ html[lang="en-US"] .map-node.current::before {
   border-radius: 99px;
 }
 .codex-item {
+  min-width: 0;
+  overflow-wrap: anywhere;
   text-align: left;
   display: flex;
   flex-direction: column;
@@ -2227,6 +2288,8 @@ html[lang="en-US"] .map-node.current::before {
     sans-serif;
 }
 .codex-detail {
+  min-width: 0;
+  overflow-wrap: anywhere;
   overflow-y: auto;
   padding: 22px 26px 26px;
 }
@@ -2244,6 +2307,7 @@ html[lang="en-US"] .map-node.current::before {
 .codex-specimen-wrap {
   position: relative;
   width: 220px;
+  max-width: 100%;
   height: 148px;
   flex-shrink: 0;
   display: flex;
@@ -2346,7 +2410,7 @@ html[lang="en-US"] .map-node.current::before {
 }
 .codex-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
   gap: 10px;
 }
 .codex-stat {
@@ -2414,6 +2478,26 @@ html[lang="en-US"] .map-node.current::before {
   border-left: 3px solid #9be0be;
   background: #123732c4;
 }
+.codex-tactics p {
+  white-space: pre-line;
+}
+.codex-word-table {
+  width: 100%;
+  margin-top: 8px;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: start;
+  font-size: 13px;
+}
+.codex-word-table :is(th, td) {
+  padding: 5px 7px;
+  border-bottom: 1px solid #cde0b824;
+  text-align: start;
+}
+.codex-word-notes summary {
+  color: var(--gold);
+  cursor: pointer;
+}
 .codex-tactics.is-locked {
   border-left-color: #9baea4;
   opacity: 0.8;
@@ -2459,6 +2543,7 @@ html[lang="en-US"] .map-node.current::before {
   gap: 9px;
 }
 .codex-chronicle-flow p {
+  white-space: pre-line;
   color: #e4eed9;
   line-height: 1.82;
 }
@@ -2534,6 +2619,7 @@ html[lang="en-US"] .map-node.current::before {
 }
 .codex-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 16px;
   padding: 9px 24px;
@@ -2558,7 +2644,7 @@ html[lang="en-US"] .map-node.current::before {
 }
 @media (max-width: 900px) {
   .codex-header {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
   .codex-progress {
     grid-column: 1 / -1;
@@ -2572,7 +2658,7 @@ html[lang="en-US"] .map-node.current::before {
     border-bottom: 1px solid #d5e2b522;
   }
   .codex-detail-hero {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   #codex-search {
     width: 170px;
@@ -2853,6 +2939,10 @@ html[lang="en-US"] .map-node.current::before {
   color: #ffe3a8;
 }
 .cinema-dialog-box {
+  max-height: calc(100dvh - 78px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
   position: relative;
   z-index: 2;
   width: min(920px, 94vw);
@@ -2903,6 +2993,7 @@ html[lang="en-US"] .map-node.current::before {
 }
 .cinema-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
@@ -2927,6 +3018,7 @@ html[lang="en-US"] .map-node.current::before {
   order: 1;
 }
 .cinema-text {
+  white-space: pre-line;
   margin: 0;
   flex: 1;
   font:
@@ -2942,7 +3034,9 @@ html[lang="en-US"] .map-node.current::before {
   margin-top: 4px;
 }
 .cinema-choice-btn {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  min-width: 0;
   align-items: center;
   gap: 9px;
   text-align: left;
@@ -2967,7 +3061,7 @@ html[lang="en-US"] .map-node.current::before {
   box-shadow: 0 0 18px #9ad8ff33;
 }
 .cinema-choice-btn kbd {
-  flex-shrink: 0;
+  align-self: start;
   padding: 2px 7px;
   border-radius: 5px;
   background: #1b416c;
@@ -2976,13 +3070,10 @@ html[lang="en-US"] .map-node.current::before {
   font:
     11px monospace;
 }
-.cinema-choice-btn span {
-  flex: 1;
-}
 .cinema-choice-btn small {
+  grid-column: 2;
   color: #9ed4f5;
   font-size: 10.5px;
-  flex-shrink: 0;
 }
 .cinema-hint {
   align-self: flex-end;
@@ -2996,12 +3087,162 @@ html[lang="en-US"] .map-node.current::before {
 #ui[data-motion="reduced"] .relic-obtain-banner {
   animation: none;
 }
-@media (max-width: 720px) {
-  .cinema-dialog-box {
-    grid-template-columns: 1fr;
+/* Keep both choices in reach on short screens. The portrait shares the heading. */
+@media (max-width: 820px), (max-height: 575px) {
+  .panel:has(.princess-dialog-layout) {
+    width: min(780px, 96vw);
+    max-height: 96dvh;
+    padding: 12px 14px;
+    scrollbar-width: thin;
   }
-  .cinema-choices {
-    grid-template-columns: 1fr;
+  .princess-dialog-layout {
+    display: block;
+    position: relative;
+  }
+  .princess-portrait-frame {
+    position: absolute;
+    inset: 0 0 auto auto;
+    width: 44px;
+    border-radius: 7px;
+  }
+  .princess-dialog-main .eyebrow {
+    padding-right: 52px;
+    min-height: 17px;
+    letter-spacing: 1px;
+  }
+  .princess-dialog-main h2 {
+    margin: 3px 52px 7px 0;
+    min-height: 29px;
+    font-size: 20px;
+    letter-spacing: 1px;
+  }
+  .princess-restore-pill {
+    margin-top: 0;
+    padding: 4px 7px;
+  }
+  .princess-dialog-main .princess-quote {
+    margin: 7px 0;
+    padding-left: 7px;
+    line-height: 1.5;
+  }
+  .princess-choices {
+    gap: 7px;
+    margin-top: 8px;
+  }
+  .princess-card {
+    padding: 8px;
+    gap: 5px;
+  }
+  .princess-card .boon-head {
+    width: 100%;
+    gap: 4px;
+  }
+  .princess-card .boon-tag {
+    letter-spacing: 0;
+  }
+  .princess-choices .princess-card strong {
+    font-size: 16px;
+  }
+  .princess-card p {
+    line-height: 1.5;
+  }
+  .princess-card .boon-pick {
+    padding-top: 5px;
+    margin: 0;
+  }
+}
+@media (max-width: 720px), (max-height: 540px) {
+  .cinema-overlay {
+    padding: 0 0 9px;
+  }
+  .cinema-dialog-box {
+    grid-template-columns: minmax(0, 1fr);
+    max-height: calc(100dvh - 66px);
+    padding: 10px 12px;
+    gap: 5px;
+  }
+  .cinema-portrait {
+    flex-direction: row;
+    justify-content: start;
+  }
+  .cinema-portrait > svg {
+    width: 48px;
+    height: 48px;
+  }
+  .cinema-body, .cinema-head, .cinema-choices {
+    gap: 5px;
+  }
+  .cinema-text {
+    line-height: 1.55;
+    min-height: auto;
+  }
+  .cinema-choice-btn {
+    padding: 6px;
+    gap: 4px;
+  }
+}
+/* Keep the actual decision in sight before the longer card descriptions. */
+@media (max-height: 420px) {
+  .panel:has(.princess-dialog-layout) {
+    padding: 7px 10px;
+  }
+  .princess-dialog-main h2 {
+    margin-block: 1px 4px;
+    min-height: 22px;
+    font-size: 17px;
+    line-height: 1.25;
+    letter-spacing: 0;
+  }
+  .princess-portrait-frame {
+    width: 34px;
+  }
+  .princess-restore-pill,
+  .princess-dialog-main .princess-quote {
+    font-size: 12px;
+    line-height: 1.4;
+    letter-spacing: 0;
+  }
+  .princess-dialog-main .princess-quote {
+    margin-block: 5px;
+  }
+  .princess-choices {
+    margin-top: 4px;
+  }
+  .princess-card {
+    padding: 5px;
+    gap: 3px;
+  }
+  .princess-choices .princess-card strong {
+    font-size: 14px;
+    letter-spacing: 0;
+  }
+  .princess-card p {
+    line-height: 1.4;
+  }
+  .cinema-dialog-box {
+    padding: 7px 10px;
+  }
+  .cinema-portrait > svg {
+    width: 28px;
+    height: 28px;
+  }
+  .cinema-head strong {
+    font-size: 15px;
+  }
+  .cinema-eyebrow {
+    letter-spacing: 0;
+  }
+  .cinema-text {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .cinema-choice-btn {
+    padding: 4px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .cinema-choice-btn kbd {
+    padding-inline: 4px;
   }
 }
 /* Town Modal Cards: Shops, Bounty Board & Intel Broker */
@@ -3355,10 +3596,13 @@ html[lang="en-US"] .map-node.current::before {
 }
 .lang-switch {
   display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 100%;
   align-items: center;
   gap: 4px;
-  padding: 3px;
-  border-radius: 999px;
+  padding: 4px;
+  border-radius: 17px;
   background: rgba(14, 42, 39, 0.78);
   border: 1px solid #9dc3a844;
   margin-bottom: 10px;
@@ -3388,20 +3632,630 @@ html[lang="en-US"] .map-node.current::before {
   outline: 2px solid #f2d99b;
   outline-offset: 2px;
 }
-html[lang="en-US"] body,
-html[lang="en-US"] .hud,
-html[lang="en-US"] .settings,
-html[lang="en-US"] .settings select,
-html[lang="en-US"] .panel p {
+html:is([lang="en-US"], [lang="fr-FR"], [lang="ang"], [lang="art-x-sivi"], [lang="zh-Latn-pinyin"], [lang="en-x-caesar6"]) body,
+html:is([lang="en-US"], [lang="fr-FR"], [lang="ang"], [lang="art-x-sivi"], [lang="zh-Latn-pinyin"], [lang="en-x-caesar6"], [lang="ja-Kana"]) .hud,
+html:is([lang="en-US"], [lang="fr-FR"], [lang="ang"], [lang="art-x-sivi"], [lang="zh-Latn-pinyin"], [lang="en-x-caesar6"], [lang="ja-Kana"]) .settings,
+html:is([lang="en-US"], [lang="fr-FR"], [lang="ang"], [lang="art-x-sivi"], [lang="zh-Latn-pinyin"], [lang="en-x-caesar6"], [lang="ja-Kana"]) .settings select,
+html:is([lang="en-US"], [lang="fr-FR"], [lang="ang"], [lang="art-x-sivi"], [lang="zh-Latn-pinyin"], [lang="en-x-caesar6"], [lang="ja-Kana"]) .panel p {
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
 }
-html[lang="en-US"] .brand,
-html[lang="en-US"] .panel h1,
-html[lang="en-US"] .panel h2 {
+html:is([lang="en-US"], [lang="fr-FR"], [lang="ang"], [lang="art-x-sivi"], [lang="zh-Latn-pinyin"], [lang="en-x-caesar6"], [lang="ja-Kana"]) .brand,
+html:is([lang="en-US"], [lang="fr-FR"], [lang="ang"], [lang="art-x-sivi"], [lang="zh-Latn-pinyin"], [lang="en-x-caesar6"], [lang="ja-Kana"]) .panel h1,
+html:is([lang="en-US"], [lang="fr-FR"], [lang="ang"], [lang="art-x-sivi"], [lang="zh-Latn-pinyin"], [lang="en-x-caesar6"], [lang="ja-Kana"]) .panel h2 {
   font-family: "Georgia", "Palatino Linotype", "Times New Roman", serif;
   letter-spacing: 0.06em;
 }
-html[lang="en-US"] .hud {
+html:is([lang="en-US"], [lang="fr-FR"], [lang="ang"], [lang="art-x-sivi"], [lang="zh-Latn-pinyin"], [lang="en-x-caesar6"], [lang="ja-Kana"]) .hud {
   gap: 14px;
   font-size: 12px;
+}
+
+/* Leave room for compounds and for relic badges added during play. */
+#ui[data-mode="play"] .hud {
+  min-width: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 10px;
+}
+html:is([lang="ang"], [lang="art-x-sivi"], [lang="zh-Latn-pinyin"], [lang="en-x-caesar6"], [lang="ja-Kana"], [lang="zh-CN-x-plain"]) .brand {
+  letter-spacing: 1px;
+  flex-shrink: 0;
+}
+:is(.skill-slot, .codex-word-table td, .quest-banner) {
+  overflow-wrap: anywhere;
+}
+@media (min-width: 541px) {
+  html:is([lang="ang"], [lang="art-x-sivi"], [lang="zh-Latn-pinyin"], [lang="en-x-caesar6"], [lang="ja-Kana"], [lang="zh-CN-x-plain"]) .skillbar {
+    width: min(720px, 96vw);
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  html:is([lang="ang"], [lang="art-x-sivi"], [lang="zh-Latn-pinyin"], [lang="en-x-caesar6"], [lang="ja-Kana"], [lang="zh-CN-x-plain"]) .skill-slot {
+    min-width: 0;
+    grid-template-columns: 20px minmax(0, 1fr);
+  }
+}
+@media (min-width: 541px) and (max-width: 860px) {
+  html:is([lang="ang"], [lang="art-x-sivi"], [lang="zh-Latn-pinyin"], [lang="en-x-caesar6"], [lang="ja-Kana"], [lang="zh-CN-x-plain"]) .brand small {
+    display: none;
+  }
+  html:is([lang="ang"], [lang="art-x-sivi"], [lang="zh-Latn-pinyin"], [lang="en-x-caesar6"], [lang="ja-Kana"], [lang="zh-CN-x-plain"]) .topbar {
+    padding: 6px 12px;
+  }
+  html:is([lang="ang"], [lang="art-x-sivi"], [lang="zh-Latn-pinyin"], [lang="en-x-caesar6"], [lang="ja-Kana"], [lang="zh-CN-x-plain"]) .skill-slot {
+    padding: 4px;
+    font-size: 11px;
+  }
+  html:is([lang="ang"], [lang="art-x-sivi"], [lang="zh-Latn-pinyin"], [lang="en-x-caesar6"], [lang="ja-Kana"], [lang="zh-CN-x-plain"]) .skill-slot strong {
+    font-size: inherit;
+  }
+}
+
+html:is([lang="ja-JP"], [lang="ja-Kana"]) body,
+html:is([lang="ja-JP"], [lang="ja-Kana"]) :is(.hud, .settings, .lang-btn) {
+  font-family: "Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", "Meiryo", sans-serif;
+}
+html[lang="ko-KR"] body,
+html[lang="ko-KR"] :is(.hud, .settings, .lang-btn) {
+  font-family: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", sans-serif;
+}
+.lang-btn:is([lang="ja-JP"], [lang="ja-Kana"]) {
+  font-family: "Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", sans-serif;
+}
+.lang-btn[lang="ko-KR"] {
+  font-family: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", sans-serif;
+}
+
+
+html:is([lang="fr-FR"], [lang="ang"], [lang="art-x-sivi"], [lang="zh-Latn-pinyin"], [lang="en-x-caesar6"], [lang="ja-JP"], [lang="ja-Kana"], [lang="ko-KR"]) #ui[data-mode="title"] .panel h1 {
+  letter-spacing: 0.06em;
+  overflow-wrap: anywhere;
+}
+html:is([lang="ja-JP"], [lang="ja-Kana"]) .cinema-text {
+  line-break: strict;
+}
+html[lang="ko-KR"] .cinema-text {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1024px) {
+  .bottom .keys {
+    flex-wrap: wrap;
+    row-gap: 12px;
+  }
+}
+@media (max-width: 900px) {
+  .codex-toolbar {
+    padding: 8px 12px;
+  }
+  .codex-cats {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .codex-cat {
+    flex: none;
+  }
+  .codex-footer {
+    gap: 8px;
+    padding: 8px 12px;
+  }
+}
+@media (max-width: 540px) {
+  .codex-overlay {
+    padding: 10px;
+  }
+  .codex-header {
+    gap: 8px;
+    padding: 8px 12px;
+  }
+  .codex-title-wrap h2 {
+    font-size: 16px;
+    letter-spacing: 1px;
+  }
+  .codex-title-wrap {
+    overflow-wrap: anywhere;
+  }
+  .codex-progress-top,
+  .codex-filters {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  .codex-breakdown {
+    display: none;
+  }
+  .codex-body {
+    grid-template-rows: min(24vh, 150px) minmax(0, 1fr);
+  }
+}
+@media (max-height: 540px) {
+  .codex-header {
+    gap: 8px 12px;
+    padding: 8px 12px;
+  }
+  .codex-title-wrap h2 {
+    font-size: 16px;
+    letter-spacing: 1px;
+  }
+  .codex-progress {
+    grid-column: auto;
+  }
+  .codex-breakdown {
+    display: none;
+  }
+  .codex-body {
+    grid-template-columns: minmax(120px, 34%) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .codex-sidebar {
+    border-bottom: 0;
+  }
+  .codex-detail {
+    padding: 12px;
+  }
+  .cinema-portrait > svg {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+@media (min-width: 541px) and (max-width: 900px) {
+  .codex-body {
+    grid-template-columns: minmax(140px, 34%) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .codex-sidebar {
+    border-right: 1px solid #d5e2b522;
+    border-bottom: 0;
+  }
+}
+@media (max-width: 900px) {
+  .codex-close {
+    grid-area: 1 / 2;
+  }
+  .codex-title-wrap .eyebrow {
+    letter-spacing: 1px;
+  }
+}
+@media (max-height: 540px), (max-width: 540px) {
+  .codex-overlay {
+    padding: 6px;
+  }
+  .codex-shell {
+    width: min(1180px, 97vw);
+    height: calc(100dvh - 16px);
+  }
+  .codex-filters {
+    max-width: 100%;
+    flex: 1 1 300px;
+    min-width: 0;
+    flex-wrap: nowrap;
+    gap: 5px;
+  }
+  .codex-search-wrap {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  #codex-search {
+    width: 100%;
+    min-width: 0;
+  }
+  .codex-toggle {
+    flex: 0 0 auto;
+    max-width: 56%;
+    letter-spacing: 0;
+    padding: 7px;
+  }
+  .codex-toolbar {
+    padding: 5px 8px;
+    gap: 5px;
+  }
+  .codex-footer {
+    padding: 5px 9px;
+    gap: 3px 9px;
+  }
+  .codex-footer kbd {
+    padding: 2px 4px;
+  }
+  .codex-list-meta {
+    padding: 5px 7px;
+    letter-spacing: 0;
+  }
+  .codex-nav-list, .codex-item {
+    padding: 6px;
+  }
+}
+@media (max-height: 540px) {
+  .codex-header {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    padding: 5px 9px;
+    gap: 6px;
+  }
+  .codex-title-wrap .eyebrow,
+  .codex-title-wrap .codex-crest-svg,
+  .codex-progress-top > span,
+  .codex-cat small,
+  .codex-footer-right {
+    display: none;
+  }
+  .codex-title-wrap h2 {
+    margin: 0;
+    font-size: 14px;
+    letter-spacing: 0;
+    overflow-wrap: anywhere;
+  }
+  .codex-progress {
+    grid-column: 2;
+  }
+  .codex-close {
+    grid-area: 1 / 3;
+  }
+  .codex-cats {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+  .codex-cat {
+    flex: none;
+  }
+  .codex-detail {
+    padding: 7px;
+  }
+}
+
+html[lang="lzh"] :is(.panel h1, .panel h2, .codex-title-wrap h2, .cinema-head strong) {
+  font-family: "Noto Serif CJK SC", "Songti SC", SimSun, Georgia, serif;
+}
+
+html[lang="zh-CN-x-jindai"] :is(.panel h1, .panel h2, .codex-title-wrap h2, .cinema-head strong) {
+  font-family: "Noto Serif CJK SC", "Songti SC", SimSun, Georgia, serif;
+  overflow-wrap: anywhere;
+}
+
+html[lang="zh-CN-x-jindai"] #ui[data-mode="title"] .panel > .eyebrow {
+  display: table;
+  margin-inline: auto;
+  padding: 5px 10px;
+  border-block: 3px double #dfd09b99;
+}
+
+@media (max-width: 540px) {
+  #ui[data-mode="play"] .topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+    padding: 8px 12px;
+  }
+
+  #ui[data-mode="play"] .brand small {
+    display: inline;
+    margin-inline-start: 8px;
+    letter-spacing: 1px;
+  }
+
+  #ui[data-mode="play"] .hud {
+    flex-wrap: wrap;
+    gap: 4px 9px;
+    white-space: normal;
+  }
+
+  #ui[data-mode="play"] .heart {
+    width: 12px;
+    height: 14px;
+  }
+  #ui[data-mode="play"] .hearts {
+    gap: 1px;
+  }
+  #ui[data-mode="play"] .hud {
+    font-size: 10px;
+  }
+  #ui[data-mode="play"] .hud strong {
+    font-size: 13px;
+  }
+  #ui[data-mode="play"] .energy {
+    width: 24px;
+    margin-left: 4px;
+  }
+  #ui[data-mode="play"] .hud > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  #ui[data-mode="play"] .location {
+    position: relative;
+    inset: auto;
+    margin: 2px 12px 0;
+    overflow-wrap: anywhere;
+  }
+
+  #ui[data-mode="play"] .bottom::before {
+    inset-inline: -18px;
+  }
+
+  #ui[data-mode="play"] .skillbar {
+    inset-inline: 12px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    display: grid;
+    gap: 4px;
+    transform: none;
+  }
+
+  #ui[data-mode="play"] .skill-slot {
+    min-width: 0;
+    padding: 4px;
+    grid-template-columns: minmax(0, 1fr);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  #ui[data-mode="play"] .skill-slot kbd {
+    grid-row: auto;
+    width: fit-content;
+    justify-self: center;
+    margin: 0;
+    padding: 0 4px;
+    font-size: 12px;
+  }
+
+  #ui[data-mode="play"] .skill-slot strong,
+  #ui[data-mode="play"] .skill-slot small {
+    font-size: 10px;
+  }
+}
+
+@media (min-width: 1061px) and (min-height: 481px) {
+  #ui[data-mode="play"] .location {
+    /* Leave a gap before the centered 350px guide. */
+    max-width: calc(50vw - 225px);
+    overflow-wrap: anywhere;
+  }
+}
+html[lang="ja-Kana"] .skill-slot strong {
+  text-wrap: balance;
+}
+/* Fit the guide between the status row and the key legends, even when the
+   translated text spans several lines. Keep the middle of the scene clear. */
+@media (max-width: 1060px), (max-height: 480px) {
+  #ui[data-mode="play"] {
+    display: grid;
+    grid-template-columns: minmax(0, 38fr) minmax(0, 62fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
+    grid-template-areas:
+      "hud hud"
+      "place guide"
+      ". ."
+      "skills skills"
+      "rail rail"
+      "keys keys";
+    align-items: start;
+  }
+  #ui[data-mode="play"] .topbar {
+    grid-area: hud;
+  }
+  #ui[data-mode="play"] :is(.location, .quest-banner, .room-banner, .skillbar, .progress-rail, .bottom) {
+    position: relative;
+    inset: auto;
+    min-width: 0;
+    transform: none;
+  }
+  #ui[data-mode="play"] .location {
+    grid-area: place;
+    margin: 6px 8px 0 14px;
+    letter-spacing: 1px;
+    overflow-wrap: anywhere;
+  }
+  #ui[data-mode="play"] .location b {
+    font-size: 16px;
+    letter-spacing: 1px;
+  }
+  #ui[data-mode="play"] :is(.quest-banner, .room-banner) {
+    grid-area: guide;
+    justify-self: center;
+    width: min(96%, 400px);
+    padding: 6px 12px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+  #ui[data-mode="play"] .room-banner {
+    animation-name: none;
+  }
+  #ui[data-mode="play"] :is(.quest-banner, .room-banner) strong {
+    font-size: 15px;
+    line-height: 1.4;
+    letter-spacing: 1px;
+  }
+  #ui[data-mode="play"] .quest-wings {
+    display: none;
+  }
+  #ui[data-mode="play"] .boss-hud {
+    grid-area: guide;
+    grid-column: 1 / -1;
+    position: relative;
+    inset: auto;
+    transform: none;
+    width: min(640px, 96vw);
+    justify-self: center;
+  }
+  #ui[data-mode="play"]:has(.boss-hud) .location {
+    display: none;
+  }
+  #ui[data-mode="play"] .boss-meta {
+    gap: 4px;
+    overflow-wrap: anywhere;
+  }
+  #ui[data-mode="play"] .boss-meta strong {
+    font-size: 13px;
+    letter-spacing: 0;
+  }
+  #ui[data-mode="play"] .princess-slots {
+    gap: 4px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow-wrap: anywhere;
+  }
+  #ui[data-mode="play"] .princess-slot-pill {
+    padding: 2px 5px;
+  }
+  #ui[data-mode="play"] .toast {
+    grid-column: 1 / -1;
+    grid-row: skills-start / skills-end;
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 6px);
+    padding: 5px 10px;
+    font-size: 12px;
+  }
+  #ui[data-mode="play"] .skillbar {
+    grid-area: skills;
+    justify-self: center;
+    width: min(96%, 720px);
+  }
+  #ui[data-mode="play"] .progress-rail {
+    grid-area: rail;
+    margin: 10px 18px;
+  }
+  #ui[data-mode="play"] .bottom {
+    grid-area: keys;
+    margin: 6px 18px 12px;
+  }
+  #ui[data-mode="play"] .keys {
+    flex-wrap: wrap;
+    row-gap: 12px;
+  }
+}
+@media (max-width: 540px) {
+  #ui[data-mode="play"] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto auto auto;
+    grid-template-areas: "hud" "place" "guide" "." "skills" "rail" "keys";
+  }
+  #ui[data-mode="play"] .location {
+    margin: 2px 12px 6px;
+  }
+  #ui[data-mode="play"] .location b {
+    margin: 0;
+  }
+  #ui[data-mode="play"] .keys {
+    font-size: 10px;
+  }
+  #ui[data-mode="play"] .keys kbd {
+    margin-right: 3px;
+    padding: 2px 4px;
+  }
+}
+@media (max-height: 480px), (max-width: 540px) and (max-height: 590px) {
+  #ui[data-mode="play"] .brand,
+  #ui[data-mode="play"] .bottom {
+    display: none;
+  }
+  #ui[data-mode="play"] .topbar {
+    padding: 4px 10px;
+  }
+  #ui[data-mode="play"] .hud {
+    flex: 1;
+    flex-wrap: wrap;
+    gap: 3px 8px;
+    justify-content: space-between;
+  }
+  #ui[data-mode="play"] .hud .iconbtn {
+    width: 30px;
+    height: 30px;
+  }
+  #ui[data-mode="play"] .quest-pips {
+    margin-top: 2px;
+  }
+  #ui[data-mode="play"] .boss-bar {
+    padding: 5px 7px;
+  }
+  #ui[data-mode="play"] .boss-meta {
+    margin-bottom: 3px;
+  }
+  #ui[data-mode="play"] .quest-banner small {
+    display: none;
+  }
+  #ui[data-mode="play"] .location p {
+    letter-spacing: 0;
+    font-size: 11px;
+  }
+  #ui[data-mode="play"] :is(.quest-banner, .room-banner) {
+    padding: 3px 10px;
+  }
+  #ui[data-mode="play"] .skill-slot {
+    padding: 3px;
+    row-gap: 0;
+  }
+}
+@media (max-width: 540px) and (max-height: 590px) {
+  /* The room or guide already names the current place. */
+  #ui[data-mode="play"]:has(.quest-banner, .room-banner) .location {
+    display: none;
+  }
+}
+
+@font-face {
+  font-family: "Dewlight Mirror";
+  src: url("/fonts/dewlight-mirror.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+3007, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+20000-323AF;
+}
+/* Reflect only Han glyphs. Leave layout, numbers, Latin keys, and icons alone. */
+html[lang="zh-CN-x-mirror"] #ui,
+html[lang="zh-CN-x-mirror"] #ui * {
+  font-family: "Dewlight Mirror", "Microsoft YaHei", sans-serif !important;
+}
+@media (max-width: 540px) and (max-height: 420px) {
+  #ui[data-mode="play"] .quest-banner.unfurled .quest-pips {
+    display: none;
+  }
+  #ui[data-mode="play"] .quest-banner.unfurled strong {
+    font-size: 13px;
+    letter-spacing: 0;
+  }
+  #ui[data-mode="play"] .boss-meta strong {
+    font-size: 12px;
+  }
+  #ui[data-mode="play"] .boss-meta :is(.rage-tag, .chant-tag) {
+    padding-inline: 3px;
+    margin-left: 2px;
+  }
+  #ui[data-mode="play"] .skill-slot {
+    line-height: 1.22;
+  }
+  #ui[data-mode="play"] .hud {
+    gap: 2px 4px;
+  }
+  #ui[data-mode="play"] .princess-slots {
+    margin-top: 3px;
+  }
+}
+
+.lang-more {
+  max-width: 100%;
+}
+
+.lang-more summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.lang-more[open] {
+  flex-basis: 100%;
+}
+
+.lang-more-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  padding-top: 4px;
+}
+
+.settings .lang-switch {
+  margin-bottom: 0;
 }

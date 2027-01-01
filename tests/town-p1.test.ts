@@ -174,7 +174,7 @@ test("buildHudMarkup 在 x < 0 晨雾驿镇坐标渲染正常且不触发越界�
     },
   });
   assert.ok(markup.includes("晨雾驿镇"));
-  assert.ok(markup.includes("SIVI FRONTIER"));
+  assert.ok(markup.includes("西维边境"));
   assert.ok(markup.includes("07"));
 });
 

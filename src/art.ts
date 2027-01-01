@@ -1,4 +1,6 @@
 import Phaser from "phaser";
+import { getLocale, type Locale } from "./i18n/index.ts";
+import { localizeText } from "./i18n/localized-content.ts";
 import {
   paintGlassSky,
   paintGlassForest,
@@ -629,7 +631,15 @@ function paintPlatform(
   }
 }
 
-function paintGate(c: C) {
+// The lettering is baked into the canvas. Reuse it for languages with the same inscription.
+function gateTexture(scene: Phaser.Scene, locale: Locale) {
+  const inscription = localizeText("GATE", locale);
+  const key = inscription === "GATE" ? "gate" : `gate-${inscription}`;
+  texture(scene, key, 560, 480, (c) => paintGate(c, inscription));
+  return key;
+}
+
+function paintGate(c: C, inscription: string) {
   const r = random(99);
   c.translate(280, 410);
   // A moss-grown cave mouth, sculpted as a natural silhouette with no square backdrop.
@@ -789,7 +799,8 @@ function paintGate(c: C) {
   c.font = "14px Georgia";
   c.letterSpacing = "8px";
   c.fillStyle = "#e8e1b3";
-  c.fillText("GATE", -33, -334);
+  c.textAlign = "center";
+  c.fillText(inscription, 4, -334, 116);
 }
 
 export class ArtDirector {
@@ -817,6 +828,7 @@ export class ArtDirector {
   private landedAt = -999;
   private lantern: Phaser.GameObjects.Image;
   private gate: Phaser.GameObjects.Image;
+  private gateLocale = getLocale();
   private vignette: Phaser.GameObjects.Image;
   private halo: Phaser.GameObjects.Image;
   private air: Phaser.GameObjects.Graphics;
@@ -991,9 +1003,8 @@ export class ArtDirector {
       .setBlendMode(Phaser.BlendModes.ADD)
       .setAlpha(0.18)
       .setDepth(-1);
-    texture(scene, "gate", 560, 480, paintGate);
     this.gate = scene.add
-      .image(100, 1100, "gate")
+      .image(100, 1100, gateTexture(scene, this.gateLocale))
       .setOrigin(0.5, 410 / 480)
       .setDepth(-1);
   }
@@ -1178,6 +1189,10 @@ export class ArtDirector {
       );
     this.halo.setPosition(pose.x, pose.y - 35).setScale(0.9);
     drawHeroAura(this.heroAura, pose, title, reduced);
+    if (this.gateLocale !== getLocale()) {
+      this.gateLocale = getLocale();
+      this.gate.setTexture(gateTexture(this.scene, this.gateLocale));
+    }
     this.gate.setVisible(title || cam.scrollX < 500).setPosition(100, 1100);
     if (title) {
       const x = cam.scrollX + worldW * 0.76,

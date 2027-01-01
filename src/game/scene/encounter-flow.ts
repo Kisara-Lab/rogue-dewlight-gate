@@ -912,25 +912,40 @@ export function applyOutlandBounds(this: JourneySceneContext, force = false) {
       : inTownOrOpen
         ? `town-${this.town.plane}-${app.save.town?.gateOpened ? 1 : 0}`
         : "sanctuary";
-    if (!force && regionKey === this.lastCameraRegion) return;
-    this.lastCameraRegion = regionKey;
+    // Phaser clamps around a centered origin, but this scene zooms about
+    // (0, 0). Offset the bounds so zooming out cannot push the Gate or the
+    // player off the left edge. Resizing and zoom changes affect this offset.
+    const camera = this.cameras.main;
+    const offsetX = (camera.width - camera.displayWidth) / 2;
+    const offsetY = (camera.height - camera.displayHeight) / 2;
+    const boundsKey = `${regionKey}:${offsetX}:${offsetY}:${camera.displayHeight}`;
+    if (!force && boundsKey === this.lastCameraRegion) return;
+    this.lastCameraRegion = boundsKey;
     this.wasInOutland = inOut;
     if (inOut) {
-      this.cameras.main.setBounds(
-        OUTLAND_ORIGIN_X - 400,
-        -300,
+      camera.setBounds(
+        OUTLAND_ORIGIN_X - 400 + offsetX,
+        -300 + offsetY,
         OUTLAND_WIDTH + 800,
         OUTLAND_B2_Y + 900,
       );
     } else if (inTownOrOpen) {
       const lim = this.town.getCameraLimits(!!app.save.town?.gateOpened);
-      this.cameras.main.setBounds(
-        lim.boundsX,
-        lim.boundsY,
+      camera.setBounds(
+        lim.boundsX + offsetX,
+        lim.boundsY + offsetY,
         lim.boundsW,
         lim.boundsH,
       );
     } else {
-      this.cameras.main.setBounds(0, -640, WORLD_WIDTH, GROUND_Y + 970);
+      // A portrait viewport can show much more than 330 world units below
+      // the arena floor. Leave enough room to frame it above the skill bar.
+      const belowFloor = Math.max(330, camera.displayHeight / 3);
+      camera.setBounds(
+        offsetX,
+        -640 + offsetY,
+        WORLD_WIDTH,
+        GROUND_Y + 640 + belowFloor,
+      );
     }
   }
