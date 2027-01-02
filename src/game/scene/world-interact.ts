@@ -16,6 +16,29 @@ import { handlePayTownFine, openTownBounties, openTownNpcDialog, openTownScryDia
 import { render } from "../ui-events.ts";
 import { allPlatforms } from "./scene-context.ts";
 
+/** Walking and fast travel share the same first-entry log and guidance. */
+export function enterSurfaceRegion(scene: JourneySceneContext) {
+  if (isInOutland(scene.x) || isInTown(scene.x)) return;
+  const region = Math.min(
+    2,
+    Math.max(0, Math.floor(scene.x / (ROOM_WIDTH * ROOMS_PER_REGION))),
+  );
+  if (region === scene.region) return;
+  scene.region = region;
+  if (scene.regionSeen.has(region)) return;
+  scene.regionSeen.add(region);
+
+  const keys = ["toast.region0", "toast.region1", "toast.region2"] as const;
+  const key = keys[region] ?? keys[0];
+  const encoded = encodeLog(key);
+  const tip = t(key);
+  // Older saves stored translated messages directly.
+  const known = [encoded, tip, t(key, undefined, "zh-CN")];
+  if (known.some((line) => app.save.logs.includes(line))) return;
+  app.save.logs.push(encoded);
+  return tip;
+}
+
 export function recordVisitedSurfaceRoom(this: JourneySceneContext, roomIndex: number) {
     if (roomIndex < 0 || roomIndex >= rooms.length) return;
     const list = (app.save.visitedRooms ??= [0]);
@@ -736,34 +759,8 @@ export function stepWorldInteractions(this: JourneySceneContext, now: number, dt
         cur > target ? Math.max(target, cur - dt * 28) : target,
       );
     }
-    if (!isInOutland(this.x) && !isInTown(this.x)) {
-      const region = Math.min(
-        2,
-        Math.max(0, Math.floor(this.x / (ROOM_WIDTH * ROOMS_PER_REGION))),
-      );
-      if (region !== this.region) {
-        this.region = region;
-        if (!this.regionSeen.has(region)) {
-          this.regionSeen.add(region);
-          const REGION_KEYS = [
-            "toast.region0",
-            "toast.region1",
-            "toast.region2",
-          ] as const;
-          const regionKey = REGION_KEYS[region] ?? REGION_KEYS[0];
-          const encodedTip = encodeLog(regionKey);
-          const tip = t(regionKey);
-          if (
-            !app.save.logs.includes(encodedTip) &&
-            !app.save.logs.includes(tip) &&
-            !app.save.logs.includes(t(regionKey, undefined, "zh-CN"))
-          ) {
-            app.save.logs.push(encodedTip);
-          }
-          toast(tip);
-        }
-      }
-    }
+    const regionTip = enterSurfaceRegion(this);
+    if (regionTip) toast(regionTip);
     if (
       !app.moonDeerDialog &&
       !this.freezePreviewAi &&

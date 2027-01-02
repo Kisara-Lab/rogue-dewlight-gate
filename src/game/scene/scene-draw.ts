@@ -658,13 +658,7 @@ export function draw(this: JourneySceneContext, frameDt = 0) {
     this.usedTexts.clear();
     g.clear();
     cg.clear();
-    const worldText = (
-      text: string,
-      x: number,
-      y: number,
-      size: number,
-      color: number,
-    ) => this.worldText(text, x, y, size, color);
+    const drawText = worldText.bind(this);
     drawWorldInteractables(g, {
       camScrollX: cam.scrollX,
       viewW,
@@ -682,7 +676,7 @@ export function draw(this: JourneySceneContext, frameDt = 0) {
       collected: this.collected,
       springAt: this.springAt,
       brokenProps: this.brokenProps,
-      worldText,
+      worldText: drawText,
     });
     drawCombatHazards(cg, {
       clock: this.clock,
@@ -744,7 +738,7 @@ export function draw(this: JourneySceneContext, frameDt = 0) {
       groundWaves: this.groundWaves,
       projectiles: this.projectiles,
       drops: this.drops,
-      worldText,
+      worldText: drawText,
     });
     if (this.abyssPrisms.length > 0) {
       drawAbyssPrisms(cg, this.abyssPrisms, this.enemies, this.clock, app.reduced);
@@ -825,22 +819,35 @@ export function draw(this: JourneySceneContext, frameDt = 0) {
     this.texts.forEach((t, key) => t.setVisible(this.usedTexts.has(key)));
   }
 
-export function worldText(this: JourneySceneContext, text: string, x: number, y: number, size: number, color: number) {
-    const key = `${text}-${x}-${y}`;
-    this.usedTexts.add(key);
-    if (!this.texts.has(key))
-      this.texts.set(
-        key,
-        this.add
-          .text(x, y, text, {
-            fontFamily: "Georgia",
-            fontSize: `${size}px`,
-            color: `#${color.toString(16).padStart(6, "0")}`,
-            stroke: "#0c2224",
-            strokeThickness: 2,
-            letterSpacing: text.length > 22 ? 1 : 3,
-          })
-          .setResolution(pixelRatio())
-          .setDepth(2),
-      );
+function worldText(
+  this: JourneySceneContext,
+  text: string,
+  x: number,
+  y: number,
+  size: number,
+  color: number,
+  slot?: string,
+) {
+  // A moving hint owns one text object regardless of subpixel movement.
+  const key = slot ?? `${text}-${x}-${y}`;
+  this.usedTexts.add(key);
+  const cached = this.texts.get(key);
+  if (cached) {
+    if (slot) cached.setPosition(x, y);
+    return;
   }
+  this.texts.set(
+    key,
+    this.add
+      .text(x, y, text, {
+        fontFamily: "Georgia",
+        fontSize: `${size}px`,
+        color: `#${color.toString(16).padStart(6, "0")}`,
+        stroke: "#0c2224",
+        strokeThickness: 2,
+        letterSpacing: text.length > 22 ? 1 : 3,
+      })
+      .setResolution(pixelRatio())
+      .setDepth(2),
+  );
+}

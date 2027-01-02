@@ -12,6 +12,7 @@ import { app, closeTownModals, persist, sound, syncBgm, toast } from "../app-sta
 import { computeBoonSeed, offerBoon } from "../boon-flow.ts";
 import { render } from "../ui-events.ts";
 import { allEncounters, allPlatforms, allWildSpawns } from "./scene-context.ts";
+import { enterSurfaceRegion } from "./world-interact.ts";
 import Phaser from "phaser";
 
 export function clearTransientCombat(this: JourneySceneContext) {
@@ -111,13 +112,12 @@ export function warpToRoom(this: JourneySceneContext, roomIndex: number) {
     this.effects.reset();
     this.resetAnimations();
     this.framing.reset();
-    if (!isInOutland(this.x) && !isInTown(this.x)) {
-      this.region = Math.min(2, Math.max(0, Math.floor(this.x / (ROOM_WIDTH * ROOMS_PER_REGION))));
-    }
+    const regionTip = enterSurfaceRegion(this);
     persist();
     syncBgm(0);
     app.sfx.play("boon");
-    toast(t("toast.warped", { name: tRoomName(roomIndex) }));
+    const warped = t("toast.warped", { name: tRoomName(roomIndex) });
+    toast(regionTip ? `${warped} · ${regionTip}` : warped);
   }
 
 export function rematchEncounter(this: JourneySceneContext, arenaId: string) {

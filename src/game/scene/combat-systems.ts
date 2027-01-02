@@ -259,6 +259,10 @@ export function stepCombatSystems(this: JourneySceneContext, now: number, dt: nu
     });
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
+      if (p.life <= 0) {
+        this.projectiles.splice(i, 1);
+        continue;
+      }
       const propHit = combatProps.find(
         (cp) =>
           !this.brokenProps.has(cp.id) &&

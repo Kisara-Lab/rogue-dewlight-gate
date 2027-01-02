@@ -423,5 +423,4 @@ export interface JourneySceneContext extends Phaser.Scene {
     amount?: number,
   ): true | undefined;
   draw(frameDt?: number): void;
-  worldText(text: string, x: number, y: number, size: number, color: number): void;
 }

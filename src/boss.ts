@@ -339,30 +339,28 @@ export function createGuardian(
     lastDamage: 0,
   };
 }
-export function bindGuardian(b: DewGuardian, now: number): boolean {
+export function bindGuardian(b: DewGuardian, now: number, rootQuake = false): boolean {
   if (now < b.bindReadyAt) return false;
   if (["sleep", "intro", "defeated", "bound"].includes(b.phase)) return false;
+  b.bindReadyAt = now + BIND_COOLDOWN;
+  b.phaseAt = now;
+  b.wave = [];
+  b.hazards.length = 0;
   if (b.shield && b.shield > 0) {
     // The vine squeezes a mirror layer until it cracks.
     b.shield--;
     b.shieldAt = now;
-    b.bindReadyAt = now + BIND_COOLDOWN;
     b.phase = "recover";
-    b.phaseAt = now;
     b.until = now + 1.15;
-    b.hazards.length = 0;
-    b.wave = [];
-    return true;
+  } else {
+    b.phase = "bound";
+    b.boundUntil = now + 2.1;
+    b.lift = 0;
+    b.until = b.boundUntil;
+    b.nextCombo = undefined;
   }
-  b.phase = "bound";
-  b.boundUntil = now + 2.1;
-  b.bindReadyAt = now + BIND_COOLDOWN;
-  b.lift = 0;
-  b.until = b.boundUntil;
-  b.phaseAt = now;
-  b.wave = [];
-  b.hazards.length = 0;
-  b.nextCombo = undefined;
+  // Root Quake bypasses remaining armor without breaking a second layer.
+  if (rootQuake) damageGuardian(b, now, 1);
   return true;
 }
 export function hitGuardian(
@@ -396,13 +394,19 @@ export function hitGuardian(
     b.hazards.length = 0;
     b.wave = [];
   }
-  b.lastDamage =
+  const damage =
     amount !== undefined && Number.isFinite(amount) && amount > 0
       ? Math.max(1, Math.round(amount))
       : !skill && (b.phase === "recover" || b.phase === "bound")
         ? 2
         : 1;
-  b.hp = Math.max(0, b.hp - b.lastDamage);
+  damageGuardian(b, now, damage);
+  return true;
+}
+
+function damageGuardian(b: DewGuardian, now: number, damage: number) {
+  b.lastDamage = damage;
+  b.hp = Math.max(0, b.hp - damage);
   b.hurtUntil = now + 0.25;
   if (!b.hp) {
     b.lift = 0;
@@ -413,7 +417,6 @@ export function hitGuardian(
     b.hazards.length = 0;
     b.nextCombo = undefined;
   }
-  return true;
 }
 /** The hero turned a blow aside. A parried charge or sweep leaves the
  *  guardian open; a parried crystal flies back at it. */
