@@ -515,8 +515,11 @@ export function persist(opts?: { force?: boolean; fromUnload?: boolean }) {
       };
     }
   }
+  // The game keeps simulating while the lock is queued. Persist exactly
+  // what the player had at the save point, even on the first frame of a run.
+  const snapshot = structuredClone(save);
   if (app.preview) {
-    app.stored = structuredClone(save);
+    app.stored = snapshot;
     return;
   }
   // Preserve the intent at enqueue time. Returning to the title sets
@@ -541,12 +544,15 @@ export function persist(opts?: { force?: boolean; fromUnload?: boolean }) {
       rejectConflict(latest);
       return;
     }
-    writeSaveSnapshot(save, diskRaw, (raw) => {
+    // An earlier write from this same journey may have advanced the revision.
+    snapshot.revision = save.revision;
+    writeSaveSnapshot(snapshot, diskRaw, (raw) => {
       localStorage.setItem(KEY, raw);
       app.storedRaw = raw;
       app.saveBaseRaw = raw;
     });
-    app.stored = structuredClone(save);
+    save.revision = snapshot.revision;
+    app.stored = snapshot;
     app.storageOK = true;
     app.saveCorrupted = false;
     app.saveStale = false;

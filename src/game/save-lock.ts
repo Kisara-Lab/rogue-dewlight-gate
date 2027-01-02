@@ -18,7 +18,16 @@ export function withSaveLock(commit: () => void): Promise<void> {
         const tx = db.transaction("writes", "readwrite");
         tx.onabort = () => reject(tx.error);
         tx.oncomplete = () => resolve();
-        tx.objectStore("writes").get(KEY).onsuccess = commit;
+        tx.objectStore("writes").get(KEY).onsuccess = () => {
+          try {
+            commit();
+          } catch (error) {
+            // Keep quota and privacy failures inside the same error path as
+            // Web Locks instead of leaking an uncaught IndexedDB event error.
+            tx.abort();
+            reject(error);
+          }
+        };
       } catch (error) {
         reject(error);
       } finally {

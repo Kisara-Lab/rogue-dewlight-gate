@@ -90,6 +90,7 @@ test("#119 concurrent continues serialize and reject the second writer", async (
       document
         .querySelector<HTMLButtonElement>('[data-action="continue"]')!
         .click();
+      scene.collectBead("after-save-request");
     }, index + 1);
   }
   await expect
@@ -111,6 +112,7 @@ test("#119 concurrent continues serialize and reject the second writer", async (
     revision: 41,
     visitedRooms: [0, 1],
   });
+  expect(JSON.parse(winner!).beads).not.toContain("after-save-request");
   await other.close({ runBeforeUnload: true });
   await page.evaluate((key) => navigator.locks.request(key, () => {}), key);
   expect(await read(page)).toBe(winner);
@@ -198,4 +200,33 @@ test("#119 an external write at the title cannot authorize an earlier queued sav
   await page.locator('[data-action="continue"]').click();
   await page.evaluate((key) => navigator.locks.request(key, () => {}), key);
   expect(JSON.parse((await read(page))!).beads).toContain("from-another-tab");
+});
+
+test("#106 a failed fallback write keeps its revision and retries cleanly", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  await expect(page.locator('[data-action="continue"]')).toBeVisible();
+  await page.evaluate((key) => {
+    Object.defineProperty(navigator, "locks", { value: undefined });
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, value) {
+      if (k === key) {
+        Storage.prototype.setItem = original;
+        (window as any).quotaTest = true;
+        throw new DOMException("Full", "QuotaExceededError");
+      }
+      return original.call(this, k, value);
+    };
+  }, key);
+  await page.locator('[data-action="continue"]').click();
+  await page.waitForFunction(() => (window as any).quotaTest);
+  expect(await read(page)).toBe(existing);
+  await page.locator('[data-action="pause"]').click();
+  await expect
+    .poll(async () => JSON.parse((await read(page))!).revision)
+    .toBe(41);
+  expect(errors).toEqual([]);
 });
