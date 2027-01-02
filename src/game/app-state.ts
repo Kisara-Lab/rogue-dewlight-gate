@@ -576,7 +576,16 @@ export function persist(opts?: { force?: boolean; fromUnload?: boolean }) {
     else render();
   }
   function failed() {
-    if (app.save === save) app.storageOK = false;
+    if (app.save !== save) return;
+    app.storageOK = false;
+    // If a final write failed, Continue can still retry the unsaved journey.
+    // Never turn a conflicting or obsolete snapshot into the title save.
+    if (started && !scene?.started && !alreadyStale && !app.saveStale &&
+        app.saveBaseRaw === app.storedRaw) {
+      snapshot.revision = save.revision;
+      app.stored = snapshot;
+      render();
+    }
   }
   try {
     if (hasDom && opts?.fromUnload) {

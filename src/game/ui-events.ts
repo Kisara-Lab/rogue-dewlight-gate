@@ -67,7 +67,7 @@ import {
   skipMoonDeerCutscene,
 } from "./cutscene-flow.ts";
 import { buildHudMarkup, gateOpenForSave, travelBlocked } from "./hud.ts";
-import { canCoordinateSaves, readSaveRaw } from "./save-lock.ts";
+import { canCoordinateSaves, readSaveRaw, watchExitSaves } from "./save-lock.ts";
 import {
   advanceTownDialog,
   buildCurrentTownPanel,
@@ -413,9 +413,8 @@ export function bindAppEvents() {
   }
   eventsBound = true;
 
-  window.addEventListener("storage", (ev) => {
-    // A null key is localStorage.clear(), which also invalidates this save.
-    if (app.preview || (ev.key !== KEY && ev.key !== null)) return;
+  function syncExternalSave() {
+    if (app.preview) return;
     // Read the latest state even for a delayed or superseded event.
     let raw: string | null;
     try {
@@ -429,6 +428,13 @@ export function bindAppEvents() {
     app.stored = parseSave(raw);
     if (app.scene?.started) markSaveStale();
     else render();
+  }
+  window.addEventListener("storage", (ev) => {
+    // A null key is localStorage.clear(), which also invalidates this save.
+    if (ev.key === KEY || ev.key === null) syncExternalSave();
+  });
+  watchExitSaves(syncExternalSave, () => {
+    app.storageOK = false;
   });
 
   for (const eventName of ["pointerdown", "keydown", "click"] as const) {

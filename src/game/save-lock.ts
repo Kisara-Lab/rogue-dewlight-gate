@@ -9,6 +9,8 @@ interface Commit {
 const storeName = "writes";
 let db: IDBDatabase | undefined;
 let records: Commit[] = [];
+let lastPublished: string | undefined;
+let exitSignals: BroadcastChannel | undefined;
 
 export function canCoordinateSaves() {
   return !!db;
@@ -36,6 +38,36 @@ export function recover(rows: readonly Commit[], primary: string | null) {
   return current;
 }
 
+function loadRecords(connection: IDBDatabase) {
+  return new Promise<Commit[]>((resolve, reject) => {
+    const tx = connection.transaction(storeName);
+    const request = tx.objectStore(storeName).getAll();
+    request.onsuccess = () => resolve(request.result);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+// An exit does not touch localStorage, so it produces no storage event.
+// Read the store behind the sender's transaction, never a message payload.
+export function watchExitSaves(onChange: () => void, onError: () => void) {
+  if (!db) return;
+  function refresh() {
+    if (!db) return;
+    void loadRecords(db).then((rows) => {
+      records = rows;
+      onChange();
+    }, onError);
+  }
+  window.addEventListener("focus", refresh);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refresh();
+  });
+  if (typeof BroadcastChannel !== "undefined") {
+    exitSignals = new BroadcastChannel(KEY + ".exit");
+    exitSignals.onmessage = refresh;
+  }
+}
+
 // Open before the title is interactive: even a first run closed immediately
 // has a ready connection for the synchronous request in stageExitSave.
 export async function prepareSaveStorage() {
@@ -58,12 +90,7 @@ export async function prepareSaveStorage() {
       connection.close();
       db = undefined;
     };
-    records = await new Promise<Commit[]>((resolve, reject) => {
-      const tx = connection.transaction(storeName);
-      const request = tx.objectStore(storeName).getAll();
-      request.onsuccess = () => resolve(request.result);
-      tx.onabort = () => reject(tx.error);
-    });
+    records = await loadRecords(connection);
     db = connection;
   } catch {
     // The title explicitly offers a temporary session when coordination is
@@ -81,10 +108,14 @@ function parentKey(raw: string | null): IDBValidKey {
 // Explicit commit lets the browser finish without running a JS callback in
 // a document that may already be gone.
 export function stageExitSave(parent: string | null, raw: string) {
+  // Only the tab that published this parent may claim its exit slot.
+  // A brand new journey has no parent and races via the unique null key.
+  if (parent !== null && parent !== lastPublished) return;
   if (!db || readSaveRaw() !== parent) return;
   const tx = db.transaction(storeName, "readwrite");
   tx.objectStore(storeName).add({ parent, raw, exit: true }, parentKey(parent));
   tx.commit?.();
+  exitSignals?.postMessage(null);
 }
 
 type SaveOperation = (
@@ -94,7 +125,10 @@ type SaveOperation = (
 
 function transact(operation: SaveOperation): Promise<void> {
   return new Promise((resolve, reject) => {
-    if (!db) return reject(new Error("Save database unavailable"));
+    if (!db) {
+      reject(new Error("Save database unavailable"));
+      return;
+    }
     const tx = db.transaction(storeName, "readwrite");
     const store = tx.objectStore(storeName);
     tx.onabort = () => reject(tx.error);
@@ -123,6 +157,7 @@ function transact(operation: SaveOperation): Promise<void> {
           store.clear();
           store.add(record, parentKey(current));
           localStorage.setItem(KEY, raw);
+          lastPublished = raw;
           records = [record];
         });
       } catch (error) {

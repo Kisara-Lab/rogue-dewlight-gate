@@ -283,6 +283,9 @@ export function resetWorld(this: JourneySceneContext) {
     this.effects?.reset();
     this.resetAnimations();
     this.regionSeen.clear();
+    for (const room of app.save.visitedRooms ?? [0]) {
+      this.regionSeen.add(Math.floor(room / ROOMS_PER_REGION));
+    }
     this.lastGround = -999;
     this.elvenGatePulseAt = -999;
     this.elvenGazeUntil = -999;

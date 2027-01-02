@@ -203,15 +203,8 @@ test("#119 an external write at the title cannot authorize an earlier queued sav
   expect(JSON.parse((await read(page))!).beads).toContain("from-another-tab");
 });
 
-test("#106 a failed fallback write keeps its revision and retries cleanly", async ({
-  page,
-}) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/");
-  await expect(page.locator('[data-action="continue"]')).toBeVisible();
+async function failNextWrite(page: Page) {
   await page.evaluate((key) => {
-    Object.defineProperty(navigator, "locks", { value: undefined });
     const original = Storage.prototype.setItem;
     Storage.prototype.setItem = function (k, value) {
       if (k === key) {
@@ -222,6 +215,19 @@ test("#106 a failed fallback write keeps its revision and retries cleanly", asyn
       return original.call(this, k, value);
     };
   }, key);
+}
+
+test("#106 a failed fallback write keeps its revision and retries cleanly", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  await expect(page.locator('[data-action="continue"]')).toBeVisible();
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, "locks", { value: undefined }),
+  );
+  await failNextWrite(page);
   await page.locator('[data-action="continue"]').click();
   await page.waitForFunction(() => (window as any).quotaTest);
   expect(await read(page)).toBe(existing);
@@ -230,6 +236,29 @@ test("#106 a failed fallback write keeps its revision and retries cleanly", asyn
     .poll(async () => JSON.parse((await read(page))!).revision)
     .toBe(41);
   expect(errors).toEqual([]);
+});
+
+test("#119 a failed title write can be retried from the in-memory progress", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.locator('[data-action="continue"]').click();
+  await page.locator('[data-action="pause"]').click();
+  await page.evaluate((key) => navigator.locks.request(key, () => {}), key);
+  const before = await read(page);
+  await page.evaluate(() =>
+    (window as any).dewlight.scene.getScene("journey").collectBead("retry-me"),
+  );
+  await failNextWrite(page);
+  await page.locator('[data-action="title"]').click();
+  await expect(
+    page.locator(".notice").filter({ hasText: "无法保存进度" }),
+  ).toBeVisible();
+  expect(await read(page)).toBe(before);
+  await page.locator('[data-action="continue"]').click();
+  await expect
+    .poll(async () => JSON.parse((await read(page))!).beads)
+    .toContain("retry-me");
 });
 
 for (const fromTitle of [false, true]) {
@@ -256,15 +285,56 @@ for (const fromTitle of [false, true]) {
     ]);
     expect(await read(blocker)).toBe(primary);
     await blocker.evaluate(() => (window as any).releaseSave());
-    await blocker.reload();
+    if (fromTitle) await blocker.bringToFront();
+    else await blocker.reload();
     await blocker.locator('[data-action="continue"]').click();
     await blocker.evaluate(
       (key) => navigator.locks.request(key, () => {}),
       key,
     );
     expect(JSON.parse((await read(blocker))!).beads).toContain("last-pickup");
+    await expect(blocker.locator(".save-stale-banner")).toHaveCount(0);
   });
 }
+
+test("#119 an uncommitted reader closing first cannot take the writer's exit slot", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await page.locator('[data-action="continue"]').click();
+  await page.locator('[data-action="pause"]').click();
+  await page.evaluate((key) => navigator.locks.request(key, () => {}), key);
+  const primary = await read(page);
+  const blocker = await context.newPage();
+  await blocker.goto("/");
+  await holdSaveLock(blocker);
+  const reader = await context.newPage();
+  await reader.goto("/");
+  await reader.locator('[data-action="continue"]').click();
+  for (const [tab, bead] of [
+    [reader, "reader"],
+    [page, "writer"],
+  ] as const) {
+    await tab.evaluate(
+      (id) =>
+        (window as any).dewlight.scene.getScene("journey").collectBead(id),
+      bead,
+    );
+    await Promise.all([
+      tab.waitForEvent("close"),
+      tab.close({ runBeforeUnload: true }),
+    ]);
+  }
+  expect(await read(blocker)).toBe(primary);
+  await blocker.evaluate(() => (window as any).releaseSave());
+  await blocker.reload();
+  await blocker.locator('[data-action="continue"]').click();
+  await expect
+    .poll(async () => JSON.parse((await read(blocker))!).beads)
+    .toContain("writer");
+  expect(JSON.parse((await read(blocker))!).beads).not.toContain("reader");
+});
 
 test("#119 continue waits for the final save queued at the title", async ({
   page,
@@ -296,6 +366,7 @@ test(
     await blocker.goto("/");
     await page.goto("/");
     await expect(page.locator('[data-action="continue"]')).toHaveCount(0);
+    await expect(blocker.locator('[data-action="new"]')).toBeVisible();
     await holdSaveLock(blocker);
     await page.locator('[data-action="new"]').click();
     await page.evaluate(() =>
@@ -309,7 +380,7 @@ test(
     ]);
     expect(await read(blocker)).toBeNull();
     await blocker.evaluate(() => (window as any).releaseSave());
-    await blocker.reload();
+    await expect(blocker.locator('[data-action="continue"]')).toBeVisible();
     await blocker.locator('[data-action="continue"]').click();
     await expect
       .poll(async () => JSON.parse((await read(blocker)) ?? "{}").beads)

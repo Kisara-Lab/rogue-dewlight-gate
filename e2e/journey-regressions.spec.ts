@@ -256,6 +256,48 @@ test("#124 T strips one layer and Root Quake deals exactly its displayed damage"
   expect(result.floats).toContain("根脉震颤 -1");
 });
 
+test("#114 returning from a town save does not repeat the starting region guide", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "dewlight.save.v2",
+      JSON.stringify({
+        version: 2,
+        checkpoint: 0,
+        stones: [0],
+        beads: [],
+        lenses: [],
+        logs: [],
+        angles: {},
+        elapsed: 10,
+        town: { gateOpened: true, plane: "exterior" },
+        position: { x: -2300, y: 1260 },
+        visitedRooms: [0, 2],
+      }),
+    ),
+  );
+  await page.goto("/");
+  await page.locator('[data-action="continue"]').click();
+  const result = await page.evaluate(() => {
+    const game = (window as any).dewlight;
+    game.loop.sleep();
+    const s = game.scene.getScene("journey");
+    const before = { x: s.x, seen: [...s.regionSeen] };
+    s.warpToRoom(0);
+    return { before, hint: document.querySelector(".toast")?.textContent };
+  });
+  expect(result.before.x).toBeLessThan(0);
+  expect(result.before.seen).toEqual([0, 1]);
+  expect(result.hint).not.toContain("踏着微光");
+  const saved = await page.evaluate(async () => {
+    await navigator.locks.request("dewlight.save.v2", () => {});
+    return JSON.parse(localStorage.getItem("dewlight.save.v2")!);
+  });
+  expect(saved.position.x).toBeGreaterThan(0);
+  expect(saved.logs.join(" ")).not.toContain("toast.region0");
+});
+
 test("#114 resuming in the outland does not pre-visit the third surface region", async ({
   page,
 }) => {
