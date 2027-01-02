@@ -142,7 +142,6 @@ export interface WestAssassinState {
   telegraphRatio: number;
   telegraphEmittedFor: number;
   slainFlashUntil: number;
-  retreatLine: string;
 }
 
 export type WestAssassinEvent =
@@ -224,7 +223,6 @@ export function createWestAssassinState(): WestAssassinState {
     telegraphRatio: 0,
     telegraphEmittedFor: -1,
     slainFlashUntil: -999,
-    retreatLine: "",
   };
 }
 
@@ -241,6 +239,8 @@ export function resetWestAssassin(
   s.phaseAt = now;
   s.cooldownUntil = now + cooldownSec;
   s.slashIndex = 0;
+  s.parryCount = 0;
+  s.hitsLanded = 0;
   s.nextStrikeAt = Infinity;
   s.currentInterval = s.script[0]?.interval ?? 0.36;
   s.slashDir = 1;
@@ -253,7 +253,6 @@ export function resetWestAssassin(
   s.telegraphEmittedFor = -1;
   s.slainFlashUntil = -999;
   s.trails.length = 0;
-  s.retreatLine = "";
 }
 
 export function stepWestAssassin(
@@ -316,7 +315,6 @@ export function stepWestAssassin(
       s.baitedWhiff = false;
       s.telegraphRatio = 0;
       s.telegraphEmittedFor = -1;
-      s.retreatLine = "";
       const town = ensureTownState(save);
       town.westAssassinEncounters++;
       events.push({ type: "ambushStart", x: heroX, y: heroY });
@@ -543,9 +541,6 @@ export function recordWestAssassinSlashResult(
     (save.bestiary["boss:west-assassin"] ?? 0) + 1;
 
   const perfect = s.parryCount >= WEST_ASSASSIN_TOTAL_SLASHES;
-  s.retreatLine = perfect
-    ? t("town.assassin.retreatPerfect")
-    : t("town.assassin.retreatClear");
 
   const legacyLogLine =
     "西维古驿断道：硬生生接下雾隙无影客的二十连变速穿身斩，迫使不知受谁雇佣的清道夫遁入西雾。";

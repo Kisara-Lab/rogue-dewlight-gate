@@ -46,6 +46,7 @@ import {
   storePreferences,
   syncBgm,
   toast,
+  travelCombatState,
   type Quality,
 } from "./app-state.ts";
 import { chooseBoon, offerBoon } from "./boon-flow.ts";
@@ -64,7 +65,7 @@ import {
   choosePrincessOption,
   skipMoonDeerCutscene,
 } from "./cutscene-flow.ts";
-import { buildHudMarkup, gateOpenForSave } from "./hud.ts";
+import { buildHudMarkup, gateOpenForSave, travelBlocked } from "./hud.ts";
 import {
   advanceTownDialog,
   buildCurrentTownPanel,
@@ -211,9 +212,7 @@ export function render() {
           pickupCount: scene.pickupCount,
           roomBannerAt: scene.roomBannerAt,
           roomBannerIndex: scene.roomBannerIndex,
-          arena: !!scene.arena,
-          inEncounter: !!scene.inEncounter,
-          townActiveCombat: !!scene.town?.hasActiveCombat(),
+          ...travelCombatState(scene),
           arenaBoss: activeArenaBoss,
           bosses: scene.bosses,
           bossTrailPct: (b) => scene.bossTrailPct(b),
@@ -742,7 +741,7 @@ export function bindAppEvents() {
     }
     if (el.dataset.rematch) {
       if (!scene) return;
-      if (scene.arena || scene.inEncounter || scene.town?.hasActiveCombat()) {
+      if (travelBlocked(travelCombatState(scene))) {
         toast(t("toast.rematchBlocked"));
         return;
       }
@@ -760,7 +759,7 @@ export function bindAppEvents() {
     }
     if (el.dataset.rematchEncounter) {
       if (!scene) return;
-      if (scene.arena || scene.inEncounter || scene.town?.hasActiveCombat()) {
+      if (travelBlocked(travelCombatState(scene))) {
         toast(t("toast.rematchBlocked"));
         return;
       }
@@ -773,7 +772,7 @@ export function bindAppEvents() {
       if (!scene) return;
       const idx = Number(el.dataset.warp.replace(/^room:/, ""));
       if (!Number.isInteger(idx) || idx < 0 || idx >= rooms.length) return;
-      if (scene.arena || scene.inEncounter || scene.town?.hasActiveCombat()) {
+      if (travelBlocked(travelCombatState(scene))) {
         toast(t("toast.warpBlocked"));
         return;
       }

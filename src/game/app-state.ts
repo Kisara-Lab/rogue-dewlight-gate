@@ -478,6 +478,14 @@ export function bossCleared(id: BossId) {
   return app.save.clearedBosses.includes(id);
 }
 
+export function travelCombatState(scene: AppSceneRef) {
+  return {
+    arena: !!scene?.arena,
+    inEncounter: !!scene?.inEncounter,
+    townActiveCombat: !!scene?.town?.hasActiveCombat(),
+  };
+}
+
 export function gateOpen(room: number) {
   return gateOpenForSave(app.save, room);
 }

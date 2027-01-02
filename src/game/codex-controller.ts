@@ -6,8 +6,8 @@ import {
 } from "../codex-data.ts";
 import { renderCodexBody } from "../codex-ui.ts";
 import { t } from "../i18n/index.ts";
-import { app, render, syncBgm } from "./app-state.ts";
-import { escapeHtml } from "./hud.ts";
+import { app, render, syncBgm, travelCombatState } from "./app-state.ts";
+import { escapeHtml, travelBlocked } from "./hud.ts";
 
 export function codexState() {
   return {
@@ -17,6 +17,7 @@ export function codexState() {
     unlockedOnly: app.codexUnlockedOnly,
     previewTrack: app.codexPreviewTrack,
     started: app.scene?.started ?? false,
+    travelBlocked: travelBlocked(travelCombatState(app.scene)),
   };
 }
 
@@ -46,6 +47,8 @@ export function refreshCodexBody() {
   const detail = shell.querySelector<HTMLElement>(".codex-detail");
   const meta = shell.querySelector(".codex-list-meta");
   const wasNavFocused = !!nav?.contains(document.activeElement);
+  const followedRelated = detail?.contains(document.activeElement) &&
+    document.activeElement?.classList?.contains("codex-rel-chip");
   const focusedBgm = detail?.contains(document.activeElement)
     ? (document.activeElement as HTMLElement | null)?.closest<HTMLElement>(
         "[data-codex-bgm]",
@@ -58,9 +61,9 @@ export function refreshCodexBody() {
   );
   const clearBtn = shell.querySelector<HTMLButtonElement>(".codex-clear-btn");
   if (nav) nav.innerHTML = body.navHtml;
-  if (wasNavFocused) {
+  if (wasNavFocused || followedRelated) {
     nav?.querySelector<HTMLElement>(".codex-item.selected")?.focus({
-      preventScroll: true,
+      preventScroll: !followedRelated,
     });
   }
   if (detail) {
