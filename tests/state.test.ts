@@ -251,3 +251,31 @@ test("#89/#119 title saves and interleaved writers leave the winning snapshot in
   persist();
   assert.equal(b.revision, 42);
 });
+
+test("#119 an exit snapshot cannot replace different progress at the same revision", async (t) => {
+  const { readSaveRaw, stageExitSave } = await import("../src/game/save-lock.ts");
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, "localStorage", previous);
+    else Reflect.deleteProperty(globalThis, "localStorage");
+  });
+  const base = JSON.stringify({ ...fresh(), revision: 9 });
+  const store = new Map([[KEY, base]]);
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, raw: string) => store.set(key, raw),
+    },
+  });
+  const final = { ...fresh(), revision: 9, beads: ["latest"] };
+  stageExitSave(base, final);
+  assert.equal(store.get(KEY), base);
+  assert.deepEqual(parseSave(readSaveRaw())?.beads, ["latest"]);
+  const other = JSON.stringify({ ...fresh(), revision: 9, beads: ["other"] });
+  store.set(KEY, other);
+  assert.equal(stageExitSave(base, final), null);
+  assert.equal(readSaveRaw(), other);
+  store.delete(KEY);
+  assert.equal(readSaveRaw(), null);
+});

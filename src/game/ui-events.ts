@@ -66,6 +66,7 @@ import {
   skipMoonDeerCutscene,
 } from "./cutscene-flow.ts";
 import { buildHudMarkup, gateOpenForSave, travelBlocked } from "./hud.ts";
+import { EXIT_KEY, readSaveRaw } from "./save-lock.ts";
 import {
   advanceTownDialog,
   buildCurrentTownPanel,
@@ -413,16 +414,18 @@ export function bindAppEvents() {
 
   window.addEventListener("storage", (ev) => {
     // A null key is localStorage.clear(), which also invalidates this save.
-    if (app.preview || (ev.key !== KEY && ev.key !== null) || ev.newValue === app.storedRaw) return;
-    // A delayed event can describe a write already superseded by our own.
+    if (app.preview || (ev.key !== KEY && ev.key !== EXIT_KEY && ev.key !== null)) return;
+    // Read the latest state even for a delayed or superseded event.
+    let raw: string | null;
     try {
-      if (localStorage.getItem(KEY) !== ev.newValue) return;
+      raw = readSaveRaw();
     } catch {
       app.storageOK = false;
       return;
     }
-    app.storedRaw = ev.newValue;
-    app.stored = parseSave(ev.newValue);
+    if (raw === app.storedRaw) return;
+    app.storedRaw = raw;
+    app.stored = parseSave(raw);
     if (app.scene?.started) markSaveStale();
     else render();
   });

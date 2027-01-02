@@ -230,3 +230,35 @@ test("#106 a failed fallback write keeps its revision and retries cleanly", asyn
     .toBe(41);
   expect(errors).toEqual([]);
 });
+
+test("#119 a tab closed while waiting for the lock can recover only its own final progress", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await page.locator('[data-action="continue"]').click();
+  await page.locator('[data-action="pause"]').click();
+  const blocker = await context.newPage();
+  await blocker.goto("/");
+  await holdSaveLock(blocker);
+  const primary = await read(blocker);
+  await page.evaluate(() => {
+    (window as any).dewlight.scene
+      .getScene("journey")
+      .collectBead("last-pickup");
+  });
+  await page.close({ runBeforeUnload: true });
+  const recoveryKey = key + ".exit";
+  await expect
+    .poll(() => blocker.evaluate((k) => localStorage.getItem(k), recoveryKey))
+    .toContain("last-pickup");
+  expect(await read(blocker)).toBe(primary);
+  await blocker.evaluate(() => (window as any).releaseSave());
+  await blocker.reload();
+  await blocker.locator('[data-action="continue"]').click();
+  await blocker.evaluate((key) => navigator.locks.request(key, () => {}), key);
+  expect(JSON.parse((await read(blocker))!).beads).toContain("last-pickup");
+  expect(
+    await blocker.evaluate((k) => localStorage.getItem(k), recoveryKey),
+  ).toBeNull();
+});

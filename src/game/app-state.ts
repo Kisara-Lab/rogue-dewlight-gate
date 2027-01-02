@@ -42,7 +42,7 @@ import { isInTown } from "../town/level.ts";
 import type { TownPortraitKind } from "../town/portraits.ts";
 import type { TownController } from "../town/controller.ts";
 import type { WebGPUCompositor } from "../webgpu.ts";
-import { withSaveLock } from "./save-lock.ts";
+import { EXIT_KEY, readSaveRaw, stageExitSave, withSaveLock } from "./save-lock.ts";
 import { gateOpenForSave, type HudSceneSnapshot } from "./hud.ts";
 
 export type AppMode = "title" | "play" | "pause" | "codex" | "end";
@@ -220,7 +220,7 @@ function readInitialStored(): {
 } {
   if (!hasDom) return { stored: null, storedRaw: null, storageOK: true, saveCorrupted: false };
   try {
-    const rawSave = localStorage.getItem(KEY);
+    const rawSave = readSaveRaw();
     const parsed = parseSave(rawSave);
     return {
       stored: parsed,
@@ -503,6 +503,9 @@ export function markSaveStale() {
   }
 }
 
+let lastWriter: Save | null = null;
+let exitGeneration = 0;
+
 export function persist(opts?: { force?: boolean; fromUnload?: boolean }) {
   const scene = app.scene;
   const save = app.save;
@@ -526,16 +529,30 @@ export function persist(opts?: { force?: boolean; fromUnload?: boolean }) {
   // scene.started to false immediately after requesting the last save.
   const started = scene?.started;
   const alreadyStale = app.saveStale;
+  if (opts?.fromUnload && started && !alreadyStale && lastWriter === save && app.saveBaseRaw) {
+    try {
+      const staged = stageExitSave(app.saveBaseRaw, snapshot);
+      if (staged) {
+        // Supersede older callbacks still waiting for this journey's lock.
+        exitGeneration++;
+        app.saveBaseRaw = app.storedRaw = staged;
+        app.stored = snapshot;
+      }
+    } catch {
+      // Even if a second copy exceeds quota, try the ordinary locked write.
+    }
+  }
+  const generation = exitGeneration;
   function commit() {
-    if (app.save !== save || app.preview) return;
-    const diskRaw = localStorage.getItem(KEY);
+    if (app.save !== save || app.preview || generation !== exitGeneration) return;
+    const diskRaw = readSaveRaw();
     if (!started && !opts?.force && diskRaw !== null) return;
     const stale =
       !opts?.force &&
       (alreadyStale || app.saveStale || !canWriteSaveRevision(save, diskRaw));
     // A raw comparison also catches two different saves with the same
     // revision, including older clients which don't use the lock.
-    const latest = localStorage.getItem(KEY);
+    const latest = readSaveRaw();
     if (
       stale ||
       (hasDom && diskRaw !== app.saveBaseRaw) ||
@@ -552,7 +569,16 @@ export function persist(opts?: { force?: boolean; fromUnload?: boolean }) {
       app.saveBaseRaw = raw;
     });
     save.revision = snapshot.revision;
+    lastWriter = save;
     app.stored = snapshot;
+    // A completed write makes any previous recovery copy obsolete.
+    if (hasDom) {
+      try {
+        localStorage.removeItem(EXIT_KEY);
+      } catch {
+        // The parent check above also ignores superseded copies.
+      }
+    }
     app.storageOK = true;
     app.saveCorrupted = false;
     app.saveStale = false;
@@ -632,6 +658,7 @@ export function start(load: boolean) {
   app.gradeBanner = null;
   app.pendingPrincessBoonSeed = null;
   app.saveStale = false;
+  lastWriter = null;
   app.saveBaseRaw = app.storedRaw;
   app.save = load && app.stored ? structuredClone(app.stored) : fresh();
   if (!load) {
