@@ -18,6 +18,23 @@ async function read(page: Page) {
   return page.evaluate((key) => localStorage.getItem(key), key);
 }
 
+async function holdSaveLock(page: Page) {
+  await page.evaluate(
+    (key) =>
+      new Promise<void>((ready) => {
+        void navigator.locks.request(
+          key,
+          () =>
+            new Promise<void>((release) => {
+              (window as any).releaseSave = release;
+              ready();
+            }),
+        );
+      }),
+    key,
+  );
+}
+
 test.beforeEach(async ({ context }) => {
   await context.addInitScript(
     ({ key, existing }) => {
@@ -58,20 +75,7 @@ test("#119 concurrent continues serialize and reject the second writer", async (
     }),
   );
   // Hold the same origin lock until both tabs have queued their first save.
-  await page.evaluate(
-    (key) =>
-      new Promise<void>((ready) => {
-        void navigator.locks.request(
-          key,
-          () =>
-            new Promise<void>((release) => {
-              (window as any).releaseSave = release;
-              ready();
-            }),
-        );
-      }),
-    key,
-  );
+  await holdSaveLock(page);
   for (const [index, tab] of [page, other].entries()) {
     await tab.evaluate((room) => {
       const game = (window as any).dewlight;
@@ -159,4 +163,39 @@ test("#119 different content at the same revision invalidates an active tab", as
   await page.locator('[data-action="title"]').click();
   await page.evaluate((key) => navigator.locks.request(key, () => {}), key);
   expect(await read(page)).toBe(changed);
+});
+
+test("#119 an external write at the title cannot authorize an earlier queued save", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await page.locator('[data-action="continue"]').click();
+  await page.locator('[data-action="pause"]').click();
+  const other = await context.newPage();
+  await other.goto("/");
+  await holdSaveLock(page);
+  await page.locator('[data-action="title"]').click();
+  await expect(page.locator("#ui")).toHaveAttribute("data-mode", "title");
+  await page.evaluate((key) => {
+    window.addEventListener("storage", (ev) => {
+      if (ev.key === key) (window as any).externalSave = ev.newValue;
+    });
+  }, key);
+  const changed = await other.evaluate((key) => {
+    const save = JSON.parse(localStorage.getItem(key)!);
+    const changed = JSON.stringify({ ...save, beads: ["from-another-tab"] });
+    localStorage.setItem(key, changed);
+    return changed;
+  }, key);
+  await page.waitForFunction(
+    (raw) => (window as any).externalSave === raw,
+    changed,
+  );
+  await page.evaluate(() => (window as any).releaseSave());
+  await page.evaluate((key) => navigator.locks.request(key, () => {}), key);
+  expect(await read(page)).toBe(changed);
+  await page.locator('[data-action="continue"]').click();
+  await page.evaluate((key) => navigator.locks.request(key, () => {}), key);
+  expect(JSON.parse((await read(page))!).beads).toContain("from-another-tab");
 });

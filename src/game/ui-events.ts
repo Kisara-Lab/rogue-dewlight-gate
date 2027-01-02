@@ -412,7 +412,8 @@ export function bindAppEvents() {
   eventsBound = true;
 
   window.addEventListener("storage", (ev) => {
-    if (app.preview || ev.key !== KEY || ev.newValue === app.storedRaw) return;
+    // A null key is localStorage.clear(), which also invalidates this save.
+    if (app.preview || (ev.key !== KEY && ev.key !== null) || ev.newValue === app.storedRaw) return;
     // A delayed event can describe a write already superseded by our own.
     try {
       if (localStorage.getItem(KEY) !== ev.newValue) return;

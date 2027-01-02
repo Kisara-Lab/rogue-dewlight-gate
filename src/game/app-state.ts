@@ -161,6 +161,8 @@ export interface AppSceneRef {
 export interface AppState {
   save: Save;
   preview: boolean;
+  /** The snapshot this journey continued from or last committed itself. */
+  saveBaseRaw: string | null;
   stored: Save | null;
   storedRaw: string | null;
   storageOK: boolean;
@@ -288,6 +290,7 @@ bgmPlayer.setMix({
 export const app: AppState = {
   save: fresh(),
   preview: false,
+  saveBaseRaw: initialStored.storedRaw,
   stored: initialStored.stored,
   storedRaw: initialStored.storedRaw,
   storageOK: initialStored.storageOK,
@@ -519,26 +522,29 @@ export function persist(opts?: { force?: boolean; fromUnload?: boolean }) {
   // Preserve the intent at enqueue time. Returning to the title sets
   // scene.started to false immediately after requesting the last save.
   const started = scene?.started;
-  const resetBase = app.storedRaw;
   const alreadyStale = app.saveStale;
   function commit() {
     if (app.save !== save || app.preview) return;
     const diskRaw = localStorage.getItem(KEY);
     if (!started && !opts?.force && diskRaw !== null) return;
-    const base = opts?.force ? resetBase : app.storedRaw;
     const stale =
       !opts?.force &&
       (alreadyStale || app.saveStale || !canWriteSaveRevision(save, diskRaw));
     // A raw comparison also catches two different saves with the same
     // revision, including older clients which don't use the lock.
     const latest = localStorage.getItem(KEY);
-    if (stale || (hasDom && diskRaw !== base) || latest !== diskRaw) {
+    if (
+      stale ||
+      (hasDom && diskRaw !== app.saveBaseRaw) ||
+      latest !== diskRaw
+    ) {
       rejectConflict(latest);
       return;
     }
     writeSaveSnapshot(save, diskRaw, (raw) => {
       localStorage.setItem(KEY, raw);
       app.storedRaw = raw;
+      app.saveBaseRaw = raw;
     });
     app.stored = structuredClone(save);
     app.storageOK = true;
@@ -620,6 +626,7 @@ export function start(load: boolean) {
   app.gradeBanner = null;
   app.pendingPrincessBoonSeed = null;
   app.saveStale = false;
+  app.saveBaseRaw = app.storedRaw;
   app.save = load && app.stored ? structuredClone(app.stored) : fresh();
   if (!load) {
     app.boonOfferCount = 0;

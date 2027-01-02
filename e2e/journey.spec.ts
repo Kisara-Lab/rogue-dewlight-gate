@@ -49,10 +49,13 @@ test("石碑检查点、坠落与倒下、资源去重、刷新恢复和重新�
   });
   await page.waitForTimeout(100);
   await page.keyboard.press("f", { delay: 80 });
-  const before = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("dewlight.save.v2")!),
-  );
-  expect(before.stones).toEqual([0]);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => JSON.parse(localStorage.getItem("dewlight.save.v2")!).stones,
+      ),
+    )
+    .toEqual([0]);
   const after = await page.evaluate(() => {
     const s = (window as any).dewlight.scene.getScene("journey");
     s.hp = 1;
@@ -73,10 +76,11 @@ test("石碑检查点、坠落与倒下、资源去重、刷新恢复和重新�
   await expect(page.locator(".cards")).toContainText("晨露石碑印记");
   page.on("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "重新开始", exact: true }).click();
-  const reset = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("dewlight.save.v2")!),
-  );
-  expect(reset.stones).toEqual([]);
-  expect(reset.lenses).toEqual([]);
-  expect(reset.beads).toEqual([]);
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        JSON.parse(localStorage.getItem("dewlight.save.v2")!),
+      ),
+    )
+    .toMatchObject({ stones: [], lenses: [], beads: [] });
 });
