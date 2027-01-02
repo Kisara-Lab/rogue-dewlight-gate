@@ -199,3 +199,55 @@ test("晨雾驿镇存档与珠币双账本兼容旧档迁移", () => {
   assert.equal(migrated?.town?.gateOpened, false);
   assert.equal(migrated?.town?.reputation, 0);
 });
+
+test("#89/#119 title saves and interleaved writers leave the winning snapshot intact", (t) => {
+  const previous = { ...app };
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  t.after(() => {
+    Object.assign(app, previous);
+    if (descriptor) Object.defineProperty(globalThis, "localStorage", descriptor);
+    else Reflect.deleteProperty(globalThis, "localStorage");
+  });
+  const a = { ...fresh(), revision: 40, beads: ["only-A"] };
+  const b = { ...fresh(), revision: 40, beads: ["only-B"] };
+  let disk = JSON.stringify(fresh());
+  let writes = 0;
+  let interleave = false;
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      getItem() {
+        const before = disk;
+        if (interleave) {
+          interleave = false;
+          app.save = b;
+          persist();
+          app.save = a;
+        }
+        return before;
+      },
+      setItem(key: string, raw: string) {
+        assert.equal(key, KEY);
+        writes++;
+        disk = raw;
+      },
+    },
+  });
+  app.scene = { started: false, safe: { x: 100, y: 1100 } } as typeof app.scene;
+  app.save = a;
+  persist();
+  assert.equal(writes, 0);
+  app.scene.started = true;
+  disk = JSON.stringify({ ...fresh(), revision: 40 });
+  interleave = true;
+  persist();
+  assert.equal(app.saveStale, true);
+  assert.equal(writes, 1);
+  assert.equal(a.revision, 40);
+  assert.equal(b.revision, 41);
+  assert.deepEqual(parseSave(disk)?.beads, ["only-B"]);
+  app.save = b;
+  app.saveStale = false;
+  persist();
+  assert.equal(b.revision, 42);
+});

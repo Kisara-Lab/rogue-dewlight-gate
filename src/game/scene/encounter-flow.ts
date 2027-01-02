@@ -264,7 +264,9 @@ export function rematchBoss(this: JourneySceneContext, bossId: BossId) {
   }
 
 export function resetWorld(this: JourneySceneContext) {
-    this.training = !app.save.skillTutorial && !app.save.trainingSkipped;
+    this.training =
+      !app.save.trainingSkipped &&
+      (!app.save.skillTutorial || !!app.save.trainingReopened);
     this.trainingHits.clear();
     this.elevatorCooldownUntil = -999;
     this.activeRematch = undefined;
@@ -289,6 +291,8 @@ export function resetWorld(this: JourneySceneContext) {
     this.label?.setVisible(false);
     this.started = true;
     this.clock = 0;
+    this.accumulator = 0;
+    this.slowLeft = 0;
     this.launchAt = -999;
     this.hitPause = 0;
     this.punchAt = -999;

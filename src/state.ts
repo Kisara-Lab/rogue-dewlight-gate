@@ -138,6 +138,8 @@ export interface Save {
   outlandVisited?: boolean;
   /** True when the player explicitly skipped the Room 0 practice phantom drill. */
   trainingSkipped?: boolean;
+  /** Explicitly enabled again after earning the tutorial completion mark. */
+  trainingReopened?: boolean;
   /** Persistent state for the Sivi North Frontier town west of the Gate (x < 0). */
   town?: TownSaveState;
 }
@@ -146,6 +148,7 @@ export const fresh = (): Save => ({
   difficulty: "normal",
   skillTutorial: false,
   trainingSkipped: false,
+  trainingReopened: false,
   checkpoint: 0,
   beads: [],
   stones: [],
@@ -376,6 +379,7 @@ export function parseSave(raw: string | null): Save | null {
       difficulty: s.difficulty === "challenge" ? "challenge" : "normal",
       skillTutorial: s.skillTutorial === true,
       trainingSkipped: s.trainingSkipped === true,
+      trainingReopened: s.trainingReopened === true,
       stones: [...new Set<number>(s.stones)],
       beads: uniqueBeads,
       lenses: legacyLenses,

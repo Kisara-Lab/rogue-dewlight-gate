@@ -1,0 +1,162 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const key = "dewlight.save.v2";
+const existing = JSON.stringify({
+  version: 2,
+  revision: 40,
+  checkpoint: 0,
+  stones: [0],
+  beads: ["original"],
+  logs: [],
+  lenses: [],
+  angles: {},
+  elapsed: 100,
+  skillTutorial: true,
+});
+
+async function read(page: Page) {
+  return page.evaluate((key) => localStorage.getItem(key), key);
+}
+
+test.beforeEach(async ({ context }) => {
+  await context.addInitScript(
+    ({ key, existing }) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, existing);
+    },
+    { key, existing },
+  );
+});
+
+test("#115 preview startup, autosave, pause and unload preserve the journey", async ({
+  page,
+}) => {
+  await page.goto("/?scene=town-west-assassin");
+  await expect(page.locator("#ui")).toHaveAttribute("data-mode", "play");
+  expect(await read(page)).toBe(existing);
+  await page.evaluate(() => {
+    (window as any).dewlight.scene.getScene("journey").saveClock = 4;
+  });
+  await page.waitForFunction(
+    () => (window as any).dewlight.scene.getScene("journey").saveClock < 3,
+  );
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#ui")).toHaveAttribute("data-mode", "pause");
+  await page.goto("/");
+  await expect(page.locator('[data-action="continue"]')).toBeVisible();
+  expect(await read(page)).toBe(existing);
+});
+
+test("#119 concurrent continues serialize and reject the second writer", async ({
+  page,
+  context,
+}) => {
+  const other = await context.newPage();
+  await Promise.all(
+    [page, other].map(async (tab) => {
+      await tab.goto("/");
+      await expect(tab.locator('[data-action="continue"]')).toBeVisible();
+    }),
+  );
+  // Hold the same origin lock until both tabs have queued their first save.
+  await page.evaluate(
+    (key) =>
+      new Promise<void>((ready) => {
+        void navigator.locks.request(
+          key,
+          () =>
+            new Promise<void>((release) => {
+              (window as any).releaseSave = release;
+              ready();
+            }),
+        );
+      }),
+    key,
+  );
+  for (const [index, tab] of [page, other].entries()) {
+    await tab.evaluate((room) => {
+      const game = (window as any).dewlight;
+      const scene = game.scene.getScene("journey");
+      game.loop.sleep();
+      // Give each writer distinct progress before start() requests its save.
+      const reset = scene.resetWorld.bind(scene);
+      scene.resetWorld = () => {
+        reset();
+        scene.recordVisitedSurfaceRoom(room);
+      };
+      document
+        .querySelector<HTMLButtonElement>('[data-action="continue"]')!
+        .click();
+    }, index + 1);
+  }
+  await expect
+    .poll(() =>
+      page.evaluate(
+        async (key) =>
+          (await navigator.locks.query()).pending?.filter((l) => l.name === key)
+            .length,
+        key,
+      ),
+    )
+    .toBeGreaterThanOrEqual(2);
+  expect(await read(page)).toBe(existing);
+  await page.evaluate(() => (window as any).releaseSave());
+  await expect(other.locator(".save-stale-banner")).toBeVisible();
+  await expect(page.locator(".save-stale-banner")).toHaveCount(0);
+  const winner = await read(page);
+  expect(JSON.parse(winner!)).toMatchObject({
+    revision: 41,
+    visitedRooms: [0, 1],
+  });
+  await other.close({ runBeforeUnload: true });
+  await page.evaluate((key) => navigator.locks.request(key, () => {}), key);
+  expect(await read(page)).toBe(winner);
+});
+
+test("#122 explicitly reopening completed training survives reload on HTTP fallback", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "locks", { value: undefined }),
+  );
+  await page.goto("/");
+  await page.locator('[data-action="continue"]').click();
+  await page.locator('[data-action="pause"]').click();
+  const toggle = page.locator('[data-action="training"]');
+  await expect(toggle).toHaveText("重开训练光影");
+  await toggle.click();
+  await expect
+    .poll(async () => JSON.parse((await read(page))!).trainingReopened)
+    .toBe(true);
+  await page.reload();
+  await page.locator('[data-action="continue"]').click();
+  await page.locator('[data-action="pause"]').click();
+  await expect(toggle).toHaveText("跳过训练光影");
+  expect(JSON.parse((await read(page))!).skillTutorial).toBe(true);
+  await toggle.click();
+  await expect
+    .poll(async () => JSON.parse((await read(page))!).trainingSkipped)
+    .toBe(true);
+});
+
+test("#119 different content at the same revision invalidates an active tab", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await page.locator('[data-action="continue"]').click();
+  await page.locator('[data-action="pause"]').click();
+  await page.evaluate((key) => navigator.locks.request(key, () => {}), key);
+  const other = await context.newPage();
+  await other.goto("/");
+  const changed = await other.evaluate((key) => {
+    const save = JSON.parse(localStorage.getItem(key)!);
+    save.beads = ["other-progress"];
+    const raw = JSON.stringify(save);
+    localStorage.setItem(key, raw);
+    return raw;
+  }, key);
+  await expect(page.locator(".save-stale-banner")).toBeVisible();
+  await page.locator('[data-action="title"]').click();
+  await page.evaluate((key) => navigator.locks.request(key, () => {}), key);
+  expect(await read(page)).toBe(changed);
+});

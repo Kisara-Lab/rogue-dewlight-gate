@@ -969,7 +969,13 @@ class Journey extends Phaser.Scene {
             }
             applyPreviewScene(preview, this, {
         difficulty: app.save.difficulty ?? app.selectedDifficulty,
-        startFresh: () => start(false),
+        startFresh: () => {
+          // Only recognized previews reach this callback. Their entire
+          // lifetime, including autosave and unload, uses in-memory progress.
+          app.preview = true;
+          app.stored = null;
+          start(false);
+        },
         clearToast: () => {
           app.toastUntil = 0;
         },

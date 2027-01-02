@@ -413,16 +413,18 @@ export function bindAppEvents() {
   eventsBound = true;
 
   window.addEventListener("storage", (ev) => {
-    if (ev.key !== KEY || !ev.newValue) return;
-    const external = parseSave(ev.newValue);
-    if (external && (external.revision ?? 0) > (app.save.revision ?? 0)) {
-      app.stored = external;
-      if (app.scene?.started) {
-        markSaveStale();
-      } else {
-        render();
-      }
+    if (app.preview || ev.key !== KEY || ev.newValue === app.storedRaw) return;
+    // A delayed event can describe a write already superseded by our own.
+    try {
+      if (localStorage.getItem(KEY) !== ev.newValue) return;
+    } catch {
+      app.storageOK = false;
+      return;
     }
+    app.storedRaw = ev.newValue;
+    app.stored = parseSave(ev.newValue);
+    if (app.scene?.started) markSaveStale();
+    else render();
   });
 
   for (const eventName of ["pointerdown", "keydown", "click"] as const) {
@@ -804,6 +806,7 @@ export function bindAppEvents() {
         scene.training = !scene.training;
         scene.trainingHits.clear();
         if (scene.started) {
+          save.trainingReopened = scene.training && !!save.skillTutorial;
           save.trainingSkipped = !scene.training;
           persist();
         } else {
@@ -842,7 +845,6 @@ export function bindAppEvents() {
         if (confirm(t("confirm.resetRun"))) start(false);
         break;
       case "title":
-        app.saveStale = false;
         app.boonChoices = null;
         app.activeBoonSeed = null;
         app.princessChoice = null;
@@ -861,6 +863,7 @@ export function bindAppEvents() {
             persist();
           }
           scene.started = false;
+          app.saveStale = false;
           if (wasStarted) {
             app.selectedDifficulty =
               app.stored?.difficulty ?? app.selectedDifficulty;

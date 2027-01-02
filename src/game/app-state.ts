@@ -42,6 +42,7 @@ import { isInTown } from "../town/level.ts";
 import type { TownPortraitKind } from "../town/portraits.ts";
 import type { TownController } from "../town/controller.ts";
 import type { WebGPUCompositor } from "../webgpu.ts";
+import { withSaveLock } from "./save-lock.ts";
 import { gateOpenForSave, type HudSceneSnapshot } from "./hud.ts";
 
 export type AppMode = "title" | "play" | "pause" | "codex" | "end";
@@ -159,7 +160,9 @@ export interface AppSceneRef {
 
 export interface AppState {
   save: Save;
+  preview: boolean;
   stored: Save | null;
+  storedRaw: string | null;
   storageOK: boolean;
   saveCorrupted: boolean;
   saveStale: boolean;
@@ -209,20 +212,22 @@ const hasDom = typeof window !== "undefined" && typeof document !== "undefined";
 
 function readInitialStored(): {
   stored: Save | null;
+  storedRaw: string | null;
   storageOK: boolean;
   saveCorrupted: boolean;
 } {
-  if (!hasDom) return { stored: null, storageOK: true, saveCorrupted: false };
+  if (!hasDom) return { stored: null, storedRaw: null, storageOK: true, saveCorrupted: false };
   try {
     const rawSave = localStorage.getItem(KEY);
     const parsed = parseSave(rawSave);
     return {
       stored: parsed,
+      storedRaw: rawSave,
       storageOK: true,
       saveCorrupted: rawSave !== null && !parsed,
     };
   } catch {
-    return { stored: null, storageOK: false, saveCorrupted: false };
+    return { stored: null, storedRaw: null, storageOK: false, saveCorrupted: false };
   }
 }
 
@@ -282,7 +287,9 @@ bgmPlayer.setMix({
 
 export const app: AppState = {
   save: fresh(),
+  preview: false,
   stored: initialStored.stored,
+  storedRaw: initialStored.storedRaw,
   storageOK: initialStored.storageOK,
   saveCorrupted: initialStored.saveCorrupted,
   saveStale: false,
@@ -497,25 +504,55 @@ export function persist(opts?: { force?: boolean; fromUnload?: boolean }) {
       };
     }
   }
-  try {
+  if (app.preview) {
+    app.stored = structuredClone(save);
+    return;
+  }
+  // Preserve the intent at enqueue time. Returning to the title sets
+  // scene.started to false immediately after requesting the last save.
+  const started = scene?.started;
+  const resetBase = app.storedRaw;
+  const alreadyStale = app.saveStale;
+  function commit() {
+    if (app.save !== save || app.preview) return;
     const diskRaw = localStorage.getItem(KEY);
-    if (!opts?.force) {
-      if (!scene?.started && diskRaw !== null) {
-        return;
-      }
-      if ((opts?.fromUnload && app.saveStale) || !canWriteSaveRevision(save, diskRaw)) {
-        if (!opts?.fromUnload) markSaveStale();
-        else app.saveStale = true;
-        return;
-      }
+    if (!started && !opts?.force && diskRaw !== null) return;
+    const base = opts?.force ? resetBase : app.storedRaw;
+    const stale =
+      !opts?.force &&
+      (alreadyStale || app.saveStale || !canWriteSaveRevision(save, diskRaw));
+    // A raw comparison also catches two different saves with the same
+    // revision, including older clients which don't use the lock.
+    const latest = localStorage.getItem(KEY);
+    if (stale || (hasDom && diskRaw !== base) || latest !== diskRaw) {
+      rejectConflict(latest);
+      return;
     }
-    writeSaveSnapshot(save, diskRaw, (raw) => localStorage.setItem(KEY, raw));
+    writeSaveSnapshot(save, diskRaw, (raw) => {
+      localStorage.setItem(KEY, raw);
+      app.storedRaw = raw;
+    });
     app.stored = structuredClone(save);
     app.storageOK = true;
     app.saveCorrupted = false;
     app.saveStale = false;
+    if (started && !scene?.started && app.mode === "title") render();
+  }
+  function rejectConflict(raw: string | null) {
+    app.storedRaw = raw;
+    app.stored = parseSave(raw);
+    if (opts?.fromUnload) app.saveStale = true;
+    else if (scene?.started) markSaveStale();
+    else render();
+  }
+  function failed() {
+    if (app.save === save) app.storageOK = false;
+  }
+  try {
+    if (hasDom) return withSaveLock(commit).catch(failed);
+    commit();
   } catch {
-    app.storageOK = false;
+    failed();
   }
 }
 

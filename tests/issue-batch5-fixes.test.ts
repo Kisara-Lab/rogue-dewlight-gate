@@ -58,12 +58,7 @@ test("#89-1: title-screen training toggle must not overwrite legacy disk save", 
   // Training toggle only persists when scene.started is true; on title screen it buffers titleTrainingSkipped.
   assert.match(
     mainSrc,
-    /case "training":[\s\S]{0,180}if\s*\(scene\.started\)\s*\{\s*save\.trainingSkipped = !scene\.training;\s*persist\(\);[\s\S]{0,80}\}\s*else\s*\{\s*(?:app\.)?titleTrainingSkipped = !scene\.training;/,
-  );
-  // persist() refuses non-forced writes when scene is not started and a save exists on disk.
-  assert.match(
-    mainSrc,
-    /if\s*\(!opts\?\.force\)\s*\{\s*if\s*\(!scene\?\.started && diskRaw !== null\)\s*\{\s*return;\s*\}/,
+    /case "training":[\s\S]{0,180}if\s*\(scene\.started\)\s*\{\s*save\.trainingReopened = scene\.training && !!save\.skillTutorial;\s*save\.trainingSkipped = !scene\.training;\s*persist\(\);[\s\S]{0,80}\}\s*else\s*\{\s*(?:app\.)?titleTrainingSkipped = !scene\.training;/,
   );
   // Legacy saves without revision must remain protected on unstarted title screens.
   const legacyDisk = JSON.stringify({
