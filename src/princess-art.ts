@@ -1,3 +1,5 @@
+import { usesChineseSource } from "./i18n/types.ts";
+import { localizeText } from "./i18n/localized-content.ts";
 import Phaser from "phaser";
 import type { PhaserActor as ActionActor } from "@kisara-lab/action-a/phaser";
 import type { IntentTarget } from "@kisara-lab/action-a";
@@ -175,7 +177,8 @@ export class PrincessArt {
 
     // Floating Crown Name Tag & Parry/Interrupt Status cleanly above sword/tiara
     if (!dead) {
-      const en = getLocale() === "en-US";
+      const locale = getLocale();
+      const en = !usesChineseSource(locale);
       const statusSuffix =
         p.phase === "chant"
           ? en
@@ -193,7 +196,7 @@ export class PrincessArt {
       this.title
         .setVisible(true)
         .setPosition(x, topY - 154)
-        .setText(`${term("elven-sovereign")}${statusSuffix}`);
+        .setText(`${term("elven-sovereign")}${localizeText(statusSuffix, locale)}`);
     }
 
     if (time < p.hurtUntil && !dead) {

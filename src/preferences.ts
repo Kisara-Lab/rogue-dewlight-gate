@@ -1,4 +1,6 @@
-import { normalizeLocale, type Locale } from "./i18n/index.ts";
+import { normalizeLocale, type Locale } from "./i18n/types.ts";
+
+export const PREFERENCES_STORAGE_KEY = "dewlight.preferences.v1";
 
 export interface Preferences {
   muted: boolean;

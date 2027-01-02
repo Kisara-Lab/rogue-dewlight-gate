@@ -7,6 +7,8 @@ export const CORE_EN_US = {
   "lang.label": "Language",
   "lang.zh-CN": "简体中文",
   "lang.en-US": "English",
+  "lang.lzh": "文言文",
+  "lang.zh-CN-x-jindai": "近代白话文",
   "lang.switchedToast": "Switched language to English",
   "lang.ariaSwitch": "Switch interface language",
   "settings.groupCombat": "Combat & Guidance",

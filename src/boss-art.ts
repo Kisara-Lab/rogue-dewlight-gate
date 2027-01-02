@@ -1,3 +1,5 @@
+import { usesChineseSource } from "./i18n/types.ts";
+import { localizeText } from "./i18n/localized-content.ts";
 import type { PhaserActor as ActionActor } from "@kisara-lab/action-a/phaser";
 import { createActor } from "./content/actors.ts";
 import type { SkinVariant } from "./content/rigs.ts";
@@ -488,7 +490,8 @@ export class GuardianArt {
       g.strokeEllipse(x, y - 65, 100, 100);
     }
     const center = b.arena.twin ? b.x : (b.arena.left + b.arena.right) / 2;
-    const en = getLocale() === "en-US";
+    const locale = getLocale();
+    const en = !usesChineseSource(locale);
     const bossLabel = tBossName(b.bossId);
     const hintText = en
       ? warning
@@ -537,12 +540,12 @@ export class GuardianArt {
       .setPosition(center, y - 235)
       .setText(
         dead
-          ? `${bossLabel} · ${en ? "At Rest" : "已安息"}`
+          ? `${bossLabel} · ${en ? localizeText("At Rest", locale) : localizeText("已安息", locale)}`
           : active
-            ? `${bossLabel} · ${b.difficulty === "challenge" ? (en ? "Challenge" : "挑战") : en ? "Normal" : "普通"}${b.enraged ? (en ? " · ENRAGED" : " · 狂怒") : ""}${b.shield ? ` · ${en ? "Shield" : "镜盾"} ${b.shield}` : ""} · ${b.hp}/${b.maxHp}\n${hintText}`
+            ? `${bossLabel} · ${b.difficulty === "challenge" ? (en ? localizeText("Challenge", locale) : localizeText("挑战", locale)) : en ? localizeText("Normal", locale) : localizeText("普通", locale)}${b.enraged ? (en ? localizeText(" · ENRAGED", locale) : localizeText(" · 狂怒", locale)) : ""}${b.shield ? ` · ${en ? localizeText("Shield", locale) : localizeText("镜盾", locale)} ${b.shield}` : ""} · ${b.hp}/${b.maxHp}\n${localizeText(hintText, locale)}`
             : en
-              ? `Slumbering ${bossLabel}`
-              : `沉睡的${bossLabel}`,
+              ? localizeText("Slumbering {p0}", locale, { p0: bossLabel })
+              : localizeText("沉睡的{p0}", locale, { p0: bossLabel }),
       );
     if (active) {
       const barW = b.arena.twin ? 150 : 300;

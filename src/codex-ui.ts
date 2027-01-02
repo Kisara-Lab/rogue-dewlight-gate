@@ -7,7 +7,8 @@ import {
   type CodexCategoryId,
   type CodexEntry,
 } from "./codex-data.ts";
-import { t } from "./i18n/index.ts";
+import { renderWordNotes } from "./codex/word-notes.ts";
+import { getLocale, t } from "./i18n/index.ts";
 import type { Save } from "./state.ts";
 
 export interface CodexUiState {
@@ -151,6 +152,7 @@ export function renderCodexBody(
         <small class="codex-block-label">${escapeHtml(t(isChronicle ? "codex.ui.blockSynopsis" : "codex.ui.blockOverview"))}</small>
         <p>${escapeHtml(active.summary)}</p>
       </section>
+      ${renderWordNotes(active.id, getLocale(), escapeHtml)}
       ${chronicleHtml}
       <section class="codex-block codex-tactics ${active.unlocked ? "" : "is-locked"}">
         <small class="codex-block-label">${escapeHtml(t(isChronicle ? "codex.ui.blockFieldLeads" : "codex.ui.blockTactics"))}</small>

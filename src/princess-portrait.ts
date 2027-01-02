@@ -1,3 +1,5 @@
+import { getLocale } from "./i18n/engine.ts";
+import { localizeText } from "./i18n/localized-content.ts";
 /** Graceful storybook-anime bust-up SVG portrait for Morning-Star Princess Elenoa (Palette A). */
 export function princessPortraitSvg(opts?: { locked?: boolean }): string {
   const locked = !!opts?.locked;
@@ -147,6 +149,6 @@ export function princessPortraitSvg(opts?: { locked?: boolean }): string {
     <polygon points="130,57 135.5,66.5 130,76 124.5,66.5" fill="#ffe6f4" stroke="#962a6e" stroke-width=".85" />
     <circle cx="128.2" cy="63.5" r="1.3" fill="#ffffff" />
   </g>
-  ${locked ? `<text x="130" y="294" text-anchor="middle" fill="#dabcf2" font-size="11" letter-spacing="3">UNRECORDED SOVEREIGN</text>` : ""}
+  ${locked ? `<text x="130" y="294" text-anchor="middle" fill="#dabcf2" font-size="11" letter-spacing="3">${localizeText("UNRECORDED SOVEREIGN", getLocale())}</text>` : ""}
 </svg>`;
 }

@@ -53,8 +53,8 @@ export class WindArt {
     windZones.forEach((z, index) => {
       const show =
         visible &&
-        z.x < camera.worldView.right + 100 &&
-        z.x + z.w > camera.worldView.left - 100;
+        z.x < camera.scrollX + camera.displayWidth + 100 &&
+        z.x + z.w > camera.scrollX - 100;
       this.signs[index].setVisible(show);
       if (!show) return;
       const base = z.y + z.h;

@@ -1,3 +1,6 @@
+import { localizeCodexEntry } from "./codex/localize-entry.ts";
+import { localizeText } from "./i18n/localized-content.ts";
+import { CAESAR_LOCALE, type Locale } from "./i18n/types.ts";
 import {
   BOONS,
   BOON_IDS,
@@ -71,7 +74,6 @@ import { names, type Save } from "./state.ts";
 import { TOWN_DISCOVERY_KEYS } from "./town/level.ts";
 import { hasSiviStarSignet } from "./town/reputation.ts";
 
-const LOC = "en-US" as const;
 
 const THEME_CHORUS_LINES: readonly string[] = [
   "No one pruned the branches",
@@ -504,7 +506,7 @@ const TRACK_EN: Record<
   },
 };
 
-function creatureGardensEn(typeIndex: number): string[] {
+function creatureGardensEn(typeIndex: number, locale: Locale): string[] {
   const found = new Set<number>();
   for (const s of wildSpawns) {
     if (s.type === typeIndex) found.add(s.room);
@@ -514,7 +516,7 @@ function creatureGardensEn(typeIndex: number): string[] {
       found.add(a.room);
     }
   }
-  return [...found].sort((a, b) => a - b).map((r) => tRoomName(r, LOC));
+  return [...found].sort((a, b) => a - b).map((r) => tRoomName(r, locale));
 }
 
 function buildSearchText(parts: readonly (string | undefined)[]): string {
@@ -524,11 +526,16 @@ function buildSearchText(parts: readonly (string | undefined)[]): string {
 export function buildCodexEntriesEn(
   save: Save,
   options: {
+    locale?: Locale;
     started?: boolean;
     previewTrack?: BgmTrackId | null;
     maxAirJumps?: number;
   } = {},
 ): CodexEntry[] {
+  // Assemble English names, stats and interpolated descriptions before rotating once.
+  const locale = options.locale ?? "en-US";
+  const LOC = locale === CAESAR_LOCALE ? "en-US" : locale;
+  const tx = (text: string) => localizeText(text, LOC);
   const entries: CodexEntry[] = [];
   const started = !!options.started;
   const previewTrack = options.previewTrack ?? null;
@@ -539,18 +546,18 @@ export function buildCodexEntriesEn(
     const def = CREATURES[kind];
     const meta = CREATURE_EN[kind];
     const name = tCreatureName(kind, LOC);
-    const role = tCreatureRole(kind, LOC);
-    const weakness = tCreatureWeakness(kind, LOC);
+    const role = tCreatureRole(kind, def.role, LOC);
+    const weakness = tCreatureWeakness(kind, def.weakness, LOC);
     const { count, unlocked } = codexCreatureRule(save, kind);
-    const habitats = creatureGardensEn(typeIdx);
+    const habitats = creatureGardensEn(typeIdx, LOC);
     entries.push({
       id: `creature:${kind}`,
       category: "creatures",
       kind: "creature",
       artKey: kind,
       title: name,
-      subtitle: `${role} · Habitats: ${habitats.join(" / ") || "All Gardens"}`,
-      tag: `ENEMY 0${typeIdx + 1}`,
+      subtitle: localizeText("{p0} · Habitats: {p1}", LOC, { p0: role, p1: habitats.join(" / ") || tx("All Gardens") }),
+      tag: localizeText("ENEMY 0{p0}", LOC, { p0: typeIdx + 1 }),
       accent:
         kind === "spitter"
           ? "#9ef5b9"
@@ -566,13 +573,13 @@ export function buildCodexEntriesEn(
       summary: meta.summary,
       tactics: unlocked
         ? weakness
-        : `Unrecorded specimen: defeat 1 in ${habitats.slice(0, 2).join(" or ")} to unlock weakness analysis.`,
+        : localizeText("Unrecorded specimen: defeat 1 in {p0} to unlock weakness analysis.", LOC, { p0: habitats.slice(0, 2).join(tx(" or ")) }),
       lore: meta.lore,
       stats: [
-        { label: "Base HP", value: `${def.baseHp} HP`, pct: Math.round((def.baseHp / 5) * 100), tone: "dew" },
-        { label: "Chase Speed", value: `${def.chase} px/s`, pct: Math.min(100, Math.round((def.chase / 180) * 100)), tone: "violet" },
-        { label: "Attack Reach", value: `${def.strikeRange} px`, pct: Math.min(100, Math.round((def.strikeRange / 450) * 100)), tone: "gold" },
-        { label: "Telegraph", value: `${def.windup.toFixed(2)}s`, pct: Math.min(100, Math.round(def.windup * 100)), tone: "ember" },
+        { label: "Base HP", value: localizeText("{p0} HP", LOC, { p0: def.baseHp }), pct: Math.round((def.baseHp / 5) * 100), tone: "dew" },
+        { label: "Chase Speed", value: localizeText("{p0} px/s", LOC, { p0: def.chase }), pct: Math.min(100, Math.round((def.chase / 180) * 100)), tone: "violet" },
+        { label: "Attack Reach", value: localizeText("{p0} px", LOC, { p0: def.strikeRange }), pct: Math.min(100, Math.round((def.strikeRange / 450) * 100)), tone: "gold" },
+        { label: "Telegraph", value: localizeText("{p0}s", LOC, { p0: def.windup.toFixed(2) }), pct: Math.min(100, Math.round(def.windup * 100)), tone: "ember" },
       ],
       relatedIds: meta.related,
       searchText: buildSearchText([name, role, weakness, meta.summary, meta.lore, ...habitats]),
@@ -584,27 +591,27 @@ export function buildCodexEntriesEn(
     const def = ELITES[kind];
     const meta = ELITE_EN[kind];
     const name = tEliteName(kind, LOC);
-    const summary = tEliteSummary(kind, LOC);
-    const weakness = tEliteWeakness(kind, LOC);
+    const summary = tEliteSummary(kind, def.summary, LOC);
+    const weakness = tEliteWeakness(kind, def.weakness, LOC);
     const { count, unlocked } = codexEliteRule(save, kind);
     entries.push({
       id: `elite:${kind}`,
       category: "bosses",
       kind: "elite",
       artKey: kind,
-      title: `Elite · ${name}`,
+      title: localizeText("Elite · {p0}", LOC, { p0: name }),
       subtitle: summary,
       tag: "Elite Variant",
       accent: meta.accent,
       unlocked: unlocked,
       count,
-      summary: `${summary} Grants +${def.dropEnergy} Light Energy when defeated.`,
+      summary: localizeText("{p0} Grants +{p1} Light Energy when defeated.", LOC, { p0: summary, p1: def.dropEnergy }),
       tactics: unlocked
         ? weakness
-        : `Slay 1 Elite ${name} in the gardens or Abyssal Outland to unlock full tactical dossier.`,
+        : localizeText("Slay 1 Elite {p0} in the gardens or Abyssal Outland to unlock full tactical dossier.", LOC, { p0: name }),
       lore: meta.lore,
       stats: [
-        { label: "Bonus HP", value: `+${def.hp} HP`, pct: Math.min(100, Math.round((def.hp / 27) * 100)), tone: "gold" },
+        { label: "Bonus HP", value: localizeText("+{p0} HP", LOC, { p0: def.hp }), pct: Math.min(100, Math.round((def.hp / 27) * 100)), tone: "gold" },
         { label: "Speed Scale", value: `${Math.round(def.speed * 100)}%`, pct: Math.min(100, Math.round((def.speed / 1.4) * 100)), tone: "dew" },
         { label: "Light Drop", value: `+${def.dropEnergy}`, pct: Math.min(100, def.dropEnergy * 3), tone: "violet" },
         { label: "Defeated", value: `${count}`, pct: Math.min(100, count * 20), tone: "ember" },
@@ -634,7 +641,7 @@ export function buildCodexEntriesEn(
       summary: meta.summary,
       tactics: unlocked
         ? meta.tactics
-        : `Sealed dossier: face ${name} at their sanctuary gate to record tactical countermeasures.`,
+        : localizeText("Sealed dossier: face {p0} at their sanctuary gate to record tactical countermeasures.", LOC, { p0: name }),
       lore: meta.lore,
       stats: [
         { label: "Normal HP", value: `${def.normalHp}`, pct: Math.min(100, (def.normalHp / 150) * 100), tone: "ember" },
@@ -644,7 +651,7 @@ export function buildCodexEntriesEn(
       ],
       relatedIds: [`bgm:${meta.trackId}`, "chronicle:crown-wardens"],
       action: canRematch
-        ? { kind: "rematch", target: id, label: `Challenge ${name}` }
+        ? { kind: "rematch", target: id, label: localizeText("Challenge {p0}", LOC, { p0: name }) }
         : undefined,
       searchText: buildSearchText([name, meta.titleSub, meta.summary, meta.tactics, meta.lore]),
     });
@@ -769,7 +776,7 @@ export function buildCodexEntriesEn(
     stats: [
       { label: "Barrage", value: "20 Slashes", pct: 100, tone: "ember" },
       { label: "Best Parries", value: `${westBestParries}/20`, pct: (westBestParries / 20) * 100, tone: "gold" },
-      { label: "True Flash", value: "0.12s", pct: 95, tone: "violet" },
+      { label: "True Flash", value: localizeText("{p0}s", LOC, { p0: "0.12" }), pct: 95, tone: "violet" },
       { label: "Reward", value: "Pact Shard", pct: westDefeated ? 100 : 25, tone: "dew" },
     ],
     relatedIds: ["landmark:morning-mist-town", "chronicle:origin-continent-sivi", "chronicle:moon-princess-serena"],
@@ -806,7 +813,7 @@ export function buildCodexEntriesEn(
       summary,
       tactics:
         relatedSyn.length > 0
-          ? `Pairs with partner blessings to awaken ${relatedSyn.map((r) => { const sid = r.slice("synergy:".length); return tSynergyName(sid, SYNERGIES[sid as keyof typeof SYNERGIES]?.name ?? sid, LOC); }).join(" / ")}.`
+          ? localizeText("Pairs with partner blessings to awaken {p0}.", LOC, { p0: relatedSyn.map((r) => { const sid = r.slice("synergy:".length); return tSynergyName(sid, SYNERGIES[sid as keyof typeof SYNERGIES]?.name ?? sid, LOC); }).join(" / ") })
           : "Standalone Dewlight Blessing effective across every garden and boss arena.",
       lore: "Condensed from pure morning dew at cleared encounter altars; every blessing subtly reshapes your blade-dance.",
       stats: [
@@ -830,14 +837,14 @@ export function buildCodexEntriesEn(
       category: "boons",
       kind: "synergy",
       artKey: id,
-      title: `Synergy · ${name}`,
+      title: localizeText("Synergy · {p0}", LOC, { p0: name }),
       subtitle: `${reqNames.join(" + ")}`,
       tag: "Resonance Synergy",
       accent: def.accent,
       unlocked: true,
       owned,
       summary,
-      tactics: `Hold both ${reqNames.join(" and ")} in the same run (Blacksmith Ulf's Dew-Spirit Boon Fuse increases synergy odds).`,
+      tactics: localizeText("Hold both {p0} in the same run (Blacksmith Ulf's Dew-Spirit Boon Fuse increases synergy odds).", LOC, { p0: reqNames.join(tx(" and ")) }),
       lore: "When two harmonious drops of morning dew meet on one blade, the Old Gardener's resonance sings again.",
       stats: [
         { label: "Requires", value: "2 Blessings", pct: 100, tone: "violet" },
@@ -869,7 +876,7 @@ export function buildCodexEntriesEn(
       subtitle: "LMB · 3rd Hit Armor-Breaking Cleave",
       tag: "Core Swordplay",
       accent: "#9ef5d8",
-      summary: `Three-stage lantern-blade combo (${Object.keys(SWORD_ATTACKS).length} attacks). The third finisher deals heavy poise damage and breaks frontal shields.`,
+      summary: localizeText("Three-stage lantern-blade combo ({p0} attacks). The third finisher deals heavy poise damage and breaks frontal shields.", LOC, { p0: Object.keys(SWORD_ATTACKS).length }),
       tactics: "Use quick 1–2 cuts to build Light Energy, then commit to the 3rd heavy cleave to shatter Bramble Carapace and Sivi tower shields.",
       lore: "Unfussy and balanced—every cut restores a droplet of Light Energy on contact.",
       stats: [
@@ -898,10 +905,10 @@ export function buildCodexEntriesEn(
       id: "skill:branch",
       artKey: "branch",
       title: `Q · ${tSkillName("branch", SKILLS.branch.name, LOC)}`,
-      subtitle: `Cost ${SKILLS.branch.cost} Light Energy · Blink-Slash & Free 2nd Stage`,
+      subtitle: localizeText("Cost {p0} Light Energy · Blink-Slash & Free 2nd Stage", LOC, { p0: SKILLS.branch.cost }),
       tag: "Blade Art",
       accent: "#8ef7cd",
-      summary: `Dashes through foes in a flash of refracted light (${Object.keys(BLINKS).length} blink-enabled arts), unlocking a free second-stage follow-up cut inside its window.`,
+      summary: localizeText("Dashes through foes in a flash of refracted light ({p0} blink-enabled arts), unlocking a free second-stage follow-up cut inside its window.", LOC, { p0: Object.keys(BLINKS).length }),
       tactics: "Slip behind tower shields, punt Burst Spores into crowds, or double-dash across Twin-Shade crossfire.",
       lore: "Borrowed from the way morning sun threads through orchard boughs.",
       stats: [
@@ -914,7 +921,7 @@ export function buildCodexEntriesEn(
       id: "skill:rise",
       artKey: "rise",
       title: `E · ${tSkillName("rise", SKILLS.rise.name, LOC)}`,
-      subtitle: `Cost ${SKILLS.rise.cost} Light Energy · Rising Uppercut Launcher`,
+      subtitle: localizeText("Cost {p0} Light Energy · Rising Uppercut Launcher", LOC, { p0: SKILLS.rise.cost }),
       tag: "Blade Art",
       accent: "#ffe7a4",
       summary: "Sweeps upward in an emerald arc that launches light foes, strikes hovering elites, and gains extra elevation.",
@@ -930,10 +937,10 @@ export function buildCodexEntriesEn(
       id: "skill:bloom",
       artKey: "bloom",
       title: `R · ${tSkillName("bloom", SKILLS.bloom.name, LOC)}`,
-      subtitle: `Midair Only · Cost ${SKILLS.bloom.cost} Light Energy · 3-Hit Bi-Directional Pull Vortex`,
+      subtitle: localizeText("Midair Only · Cost {p0} Light Energy · 3-Hit Bi-Directional Pull Vortex", LOC, { p0: SKILLS.bloom.cost }),
       tag: "Blade Art",
       accent: "#ffae85",
-      summary: `Spends ${SKILLS.bloom.cost} Light Energy in midair to unleash a 3-hit bi-directional blossom vortex (${SKILLS.bloom.hits[0].reach}px each side) that pulls enemies inward while slowing fall speed for the first 0.48s.`,
+      summary: localizeText("Spends {p0} Light Energy in midair to unleash a 3-hit bi-directional blossom vortex ({p1}px each side) that pulls enemies inward while slowing fall speed for the first 0.48s.", LOC, { p0: SKILLS.bloom.cost, p1: SKILLS.bloom.hits[0].reach }),
       tactics: "Chains cleanly out of Rising Tendril (E) or a double jump to cluster hovering foes and break guards—does not clear projectiles (use RMB Parry instead).",
       lore: "A full ring of morning light that refuses to leave your back unguarded.",
       stats: [
@@ -945,15 +952,15 @@ export function buildCodexEntriesEn(
     {
       id: "skill:parry",
       artKey: "parry",
-      title: `RMB · ${term("parry", LOC)}`,
-      subtitle: `Window ${(PARRY_WINDOW * 1000).toFixed(0)}ms · +${PARRY_ENERGY} Light Energy & Riposte`,
+      title: localizeText("RMB · {p0}", LOC, { p0: term("parry", LOC) }),
+      subtitle: localizeText("Window {p0}ms · +{p1} Light Energy & Riposte", LOC, { p0: (PARRY_WINDOW * 1000).toFixed(0), p1: PARRY_ENERGY }),
       tag: "Core Defense",
       accent: "#c9f4ea",
-      summary: `Raise your blade to deflect melee strikes and projectiles within a ${(PARRY_WINDOW * 1000).toFixed(0)}ms window—restoring Light Energy, triggering Riposte, and reflecting shots back at foes.`,
+      summary: localizeText("Raise your blade to deflect melee strikes and projectiles within a {p0}ms window—restoring Light Energy, triggering Riposte, and reflecting shots back at foes.", LOC, { p0: (PARRY_WINDOW * 1000).toFixed(0) }),
       tactics: "The universal answer to Dew-Crown charges, Mirror-Breaker lances, Siege Ballista bolts, and Mistveil Shadow's 20-slash barrage.",
       lore: "A calm edge turns even a titan's momentum back upon itself.",
       stats: [
-        { label: "Window", value: `${(PARRY_WINDOW * 1000).toFixed(0)} ms`, pct: 85, tone: "dew" },
+        { label: "Window", value: localizeText("{p0} ms", LOC, { p0: (PARRY_WINDOW * 1000).toFixed(0) }), pct: 85, tone: "dew" },
         { label: "Light Gain", value: `+${PARRY_ENERGY}`, pct: 95, tone: "gold" },
       ],
       relatedIds: ["boon:mirror-riposte", "boon:bullet-reflect", "synergy:mirror-volley"],
@@ -961,7 +968,7 @@ export function buildCodexEntriesEn(
     {
       id: "skill:bind",
       artKey: "bind",
-      title: `T · ${term("vine-bind", LOC)} & Cleanse`,
+      title: localizeText("T · {p0} & Cleanse", LOC, { p0: term("vine-bind", LOC) }),
       subtitle: "Snare Foes · Anchor Platforms · Strip Shields · Yank Grates",
       tag: "Utility Art",
       accent: "#7ef5b4",
@@ -994,7 +1001,7 @@ export function buildCodexEntriesEn(
       id: "skill:aerial",
       artKey: "aerial",
       title: "Jump, Double-Jump & Spring Buds",
-      subtitle: `Space · Shift Dash · ${springPads.length} Courtyard Spring Buds`,
+      subtitle: localizeText("Space · Shift Dash · {p0} Courtyard Spring Buds", LOC, { p0: springPads.length }),
       tag: "Mobility",
       accent: "#9fe8f2",
       summary: "Fluid double-jump (triple with Azure Sky Dancer), invulnerable Shift dash, wall-slide bracing, and bouncy dew-buds & market canopies.",
@@ -1010,7 +1017,7 @@ export function buildCodexEntriesEn(
       id: "skill:props",
       artKey: "props",
       title: "Dew Crystals, Drops & Arena Ranks",
-      subtitle: `${combatProps.length} Explosive Crystals · S / A / B Grading`,
+      subtitle: localizeText("{p0} Explosive Crystals · S / A / B Grading", LOC, { p0: combatProps.length }),
       tag: "Arena Craft",
       accent: "#ffe48a",
       summary: "Detonate glowing Dew Crystals to blast nearby enemies, gather Sun Orbs & Dew Hearts from elites, and earn S-Rank grades for clean, swift clears.",
@@ -1046,22 +1053,22 @@ export function buildCodexEntriesEn(
       category: "world",
       kind: "garden",
       artKey: `garden-${idx}`,
-      title: `0${idx + 1} · ${roomName}${idx === 1 && !roomName.includes("Optional") ? " · Optional" : ""}`,
+      title: `0${idx + 1} · ${roomName}`,
       subtitle: meta.sub,
-      tag: `Garden ${idx + 1}`,
+      tag: localizeText("Garden {p0}", LOC, { p0: idx + 1 }),
       accent: "#8ee8d0",
       unlocked: true,
       owned: roomPrisms.length > 0 && litPrisms === roomPrisms.length,
       summary: meta.summary,
-      tactics: `Dewlight Prisms lit here: ${litPrisms} / ${roomPrisms.length}. Follow prism beams to spot hidden beads and safe landings.`,
+      tactics: localizeText("Dewlight Prisms lit here: {p0} / {p1}. Follow prism beams to spot hidden beads and safe landings.", LOC, { p0: litPrisms, p1: roomPrisms.length }),
       lore: meta.lore,
       stats: [
         { label: "Prisms", value: `${litPrisms}/${roomPrisms.length}`, pct: roomPrisms.length ? (litPrisms / roomPrisms.length) * 100 : 100, tone: "gold" },
-        { label: "Act", value: `Act ${rm.region + 1}`, pct: Math.min(100, (rm.region + 1) * 33), tone: "dew" },
+        { label: "Act", value: localizeText("Act {p0}", LOC, { p0: rm.region + 1 }), pct: Math.min(100, (rm.region + 1) * 33), tone: "dew" },
       ],
       relatedIds: ["chronicle:six-gardens"],
       action: canWarp
-        ? { kind: "warp", target: warpTarget, label: `Warp to ${roomName}` }
+        ? { kind: "warp", target: warpTarget, label: localizeText("Warp to {p0}", LOC, { p0: roomName }) }
         : undefined,
       searchText: buildSearchText([roomName, meta.sub, meta.summary, meta.lore]),
     });
@@ -1131,7 +1138,7 @@ export function buildCodexEntriesEn(
       category: "world",
       kind: "garden",
       artKey: "elven-sky-gate",
-      title: `Sky-Gate · ${term("elven-sky-gate", LOC)} & Astrolabe Lift`,
+      title: localizeText("Sky-Gate · {p0} & Astrolabe Lift", LOC, { p0: term("elven-sky-gate", LOC) }),
       subtitle: "Windchime Canopy Summit · Sealed Celestial Ascent",
       tag: "Celestial Landmark",
       accent: "#aef6e2",
@@ -1154,7 +1161,7 @@ export function buildCodexEntriesEn(
       category: "world",
       kind: "garden",
       artKey: "morning-mist-town",
-      title: `Frontier · ${term("morning-mist-town", LOC)} & Four Sewer Exits`,
+      title: localizeText("Frontier · {p0} & Four Sewer Exits", LOC, { p0: term("morning-mist-town", LOC) }),
       subtitle: "Sivi Northern Post Town · Five Districts & Underground Network",
       tag: "Frontier Town",
       accent: "#f4a460",
@@ -1177,7 +1184,7 @@ export function buildCodexEntriesEn(
       category: "world",
       kind: "garden",
       artKey: "sivi-star-signet",
-      title: `Relic · ${term("relic-sivi-star-signet", LOC)} & Dual-Side Intel`,
+      title: localizeText("Relic · {p0} & Dual-Side Intel", LOC, { p0: term("relic-sivi-star-signet", LOC) }),
       subtitle: "Renown Tiers · Four-Path Open Investigation",
       tag: "Town Relic",
       accent: "#ffe7a4",
@@ -1229,13 +1236,13 @@ export function buildCodexEntriesEn(
   ];
   names.forEach((_zhName, idx) => {
     const awake = save.stones.includes(idx);
-    const title = stoneNamesEn[idx] ?? `Waystone ${idx + 1}`;
+    const title = stoneNamesEn[idx] ?? localizeText("Waystone {p0}", LOC, { p0: idx + 1 });
     entries.push({
       id: `monument:${idx}`,
       category: "world",
       kind: "monument",
       artKey: `monument-${idx}`,
-      title: `Waystone · ${title}`,
+      title: localizeText("Waystone · {p0}", LOC, { p0: tx(title) }),
       subtitle: awake ? "Awakened · Checkpoint Active" : "Slumbering Waystone",
       tag: "Courtyard Waystone",
       accent: "#ffe7a4",
@@ -1264,16 +1271,16 @@ export function buildCodexEntriesEn(
       artKey: id,
       title,
       subtitle: meta.cue,
-      tag: playing ? "Playing Now" : `${meta.bpm} BPM`,
+      tag: playing ? "Playing Now" : localizeText("{p0} BPM", LOC, { p0: meta.bpm }),
       accent: "#9ae4ff",
       unlocked: true,
       owned: playing,
       summary: meta.palette,
-      tactics: `Triggers during: ${meta.cue}. Click the playback button above to audition this track directly inside the Compendium.`,
+      tactics: localizeText("Triggers during: {p0}. Click the playback button above to audition this track directly inside the Compendium.", LOC, { p0: tx(meta.cue) }),
       lore: meta.lore,
       lyrics: meta.lyrics,
       stats: [
-        { label: "Tempo", value: `${meta.bpm} BPM`, pct: Math.min(100, (meta.bpm / 160) * 100), tone: "dew" },
+        { label: "Tempo", value: localizeText("{p0} BPM", LOC, { p0: meta.bpm }), pct: Math.min(100, (meta.bpm / 160) * 100), tone: "dew" },
         { label: "Playback", value: playing ? "Auditioning" : "Ready", pct: playing ? 100 : 40, tone: "gold" },
       ],
       relatedIds: id === "theme" ? ["chronicle:dewlight-gate"] : [],
@@ -1325,5 +1332,7 @@ export function buildCodexEntriesEn(
     });
   }
 
-  return entries;
+  if (locale === "en-US") return entries;
+
+  return entries.map((entry) => localizeCodexEntry(entry, locale));
 }

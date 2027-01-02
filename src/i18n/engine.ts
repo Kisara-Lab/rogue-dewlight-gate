@@ -1,5 +1,7 @@
-import { GLOSSARY, type GlossaryId } from "./glossary.ts";
+import { toPinyin } from "./locales/cn-pinyin/pinyin.ts";
+import { GLOSSARY, lookupTerm, type GlossaryId } from "./glossary.ts";
 import {
+  PINYIN_LOCALE,
   SUPPORTED_LOCALES,
   type Locale,
   type LocaleDictionary,
@@ -10,38 +12,26 @@ import {
 const TERM_TOKEN_RE = /\{\{term:([a-z0-9-]+)\}\}/g;
 const PARAM_TOKEN_RE = /\{([a-zA-Z0-9_]+)\}/g;
 
-export function normalizeLocale(raw: unknown): Locale | null {
-  if (typeof raw !== "string") return null;
-  const s = raw.trim().toLowerCase();
-  if (!s) return null;
-  if (s === "en" || s.startsWith("en-") || s.startsWith("en_")) return "en-US";
-  if (s === "zh" || s.startsWith("zh-") || s.startsWith("zh_")) return "zh-CN";
-  return null;
-}
-
-export function detectBrowserLocale(navigatorLang?: string | null): Locale {
-  const candidate =
-    navigatorLang ??
-    (typeof navigator !== "undefined" ? navigator.language : null);
-  return normalizeLocale(candidate) ?? "zh-CN";
-}
+export { detectBrowserLocale, normalizeLocale } from "./types.ts";
 
 export function resolveTemplate(
   template: string,
   locale: Locale,
   params?: TranslationParams,
 ): string {
-  const withTerms = template.replace(TERM_TOKEN_RE, (_match, rawId: string) => {
+  const text = locale === PINYIN_LOCALE ? toPinyin(template) : template;
+  const withTerms = text.replace(TERM_TOKEN_RE, (_match, rawId: string) => {
     const entry = GLOSSARY[rawId as GlossaryId];
     if (!entry) {
       throw new Error(`[i18n] Unknown glossary term "{{term:${rawId}}}"`);
     }
-    return entry[locale];
+    return lookupTerm(rawId as GlossaryId, locale);
   });
   if (!params) return withTerms;
   return withTerms.replace(PARAM_TOKEN_RE, (match, key: string) => {
     if (Object.prototype.hasOwnProperty.call(params, key)) {
-      return String(params[key]);
+      const value = String(params[key]);
+      return locale === PINYIN_LOCALE ? toPinyin(value) : value;
     }
     return match;
   });
@@ -50,10 +40,9 @@ export function resolveTemplate(
 export class I18nEngine {
   private locale: Locale = "zh-CN";
   private readonly listeners = new Set<LocaleListener>();
-  private readonly dicts: Record<Locale, LocaleDictionary> = {
-    "zh-CN": Object.create(null) as LocaleDictionary,
-    "en-US": Object.create(null) as LocaleDictionary,
-  };
+  private readonly dicts = Object.fromEntries(
+    SUPPORTED_LOCALES.map((locale) => [locale, Object.create(null)]),
+  ) as Record<Locale, LocaleDictionary>;
 
   getLocale(): Locale {
     return this.locale;
@@ -87,18 +76,20 @@ export class I18nEngine {
   }
 
   raw(key: string, locale: Locale = this.locale): string | undefined {
-    return this.dicts[locale][key];
+    const text = this.dicts[locale][key];
+    return text && locale === PINYIN_LOCALE ? toPinyin(text) : text;
   }
 
   term(id: GlossaryId, locale: Locale = this.locale): string {
-    return GLOSSARY[id][locale];
+    return lookupTerm(id, locale);
   }
 
-  t(key: string, params?: TranslationParams, locale: Locale = this.locale): string {
-    const template =
-      this.dicts[locale][key] ??
-      this.dicts["zh-CN"][key] ??
-      key;
+  t(
+    key: string,
+    params?: TranslationParams,
+    locale: Locale = this.locale,
+  ): string {
+    const template = this.dicts[locale][key] ?? this.dicts["zh-CN"][key] ?? key;
     return resolveTemplate(template, locale, params);
   }
 }

@@ -1,3 +1,6 @@
+import { localizeText } from "./i18n/localized-content.ts";
+import { CAESAR_LOCALE, KATAKANA_LOCALE, MIRROR_LOCALE, PINYIN_LOCALE, type Locale } from "./i18n/types.ts";
+
 /** Reusable zero-Phaser dialogue state machine with typewriter reveal and branching choices. */
 
 export type DialogueMood =
@@ -35,6 +38,29 @@ export interface DialogueNode {
   cue?: DialogueCue;
   choices?: readonly DialogueChoice[];
   nextId?: string | null;
+}
+
+export function localizeDialogue(nodes: DialogueNode[], locale: Locale): DialogueNode[] {
+  if (locale === "en-US" || locale === "zh-CN" || locale === MIRROR_LOCALE) return nodes;
+  const tx = (text: string) => localizeText(text, locale);
+  return nodes.map((node) => ({
+    ...node,
+    speaker: tx(node.speaker),
+    title: tx(node.title),
+    text: tx(node.text),
+    choices: node.choices?.map((choice) => ({
+      ...choice,
+      label: tx(choice.label),
+      hint: choice.hint && tx(choice.hint),
+    })),
+  }));
+}
+
+export function dialogueRate(locale: Locale, ideographicRate: number): number {
+  if (locale === KATAKANA_LOCALE) return ideographicRate * 1.6;
+  if (locale === PINYIN_LOCALE) return ideographicRate * 3.5;
+  if (locale === "en-US" || locale === CAESAR_LOCALE || locale === "fr-FR" || locale === "ang" || locale === "art-x-sivi") return ideographicRate * 2;
+  return locale === "ko-KR" ? Math.round(ideographicRate * 1.3) : ideographicRate;
 }
 
 export interface DialogueState {

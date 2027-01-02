@@ -16,7 +16,8 @@ test("结尾统计、继续漫步、确认取消与重开", async ({ page }) => 
         JSON.stringify({
           version: 2,
           checkpoint: 2,
-          stones: [0, 1],
+          stones: [0, 1, 2],
+          clearedBosses: ["dew-crown", "twin", "mirror"],
           beads: ["fixture-a", "fixture-b"],
           lenses,
           angles: {},
@@ -28,15 +29,15 @@ test("结尾统计、继续漫步、确认取消与重开", async ({ page }) => 
   );
   await page.reload();
   await page.getByRole("button", { name: "继续旅程" }).click();
+  // The last guardian now triggers the ending. Waystones only save and heal.
   await page.evaluate(() => {
-    const s = (window as any).dewlight.scene.getScene("journey"),
-      p = s.layout.stones[2];
-    s.x = p.x;
-    s.y = p.y;
-    s.vy = 0;
+    const scene = (window as any).dewlight.scene.getScene("journey");
+    const final = scene.bosses.find((b: any) => b.bossId === "final");
+    final.hp = 0;
+    final.phase = "defeated";
+    scene.finishBoss(final, true);
   });
-  await page.waitForTimeout(100);
-  await page.keyboard.press("f", { delay: 80 });
+  await expect(page.locator("#ui")).toHaveAttribute("data-mode", "end");
   const before = await page.evaluate(() => {
     const s = (window as any).dewlight.scene.getScene("journey");
     return {
@@ -45,7 +46,14 @@ test("结尾统计、继续漫步、确认取消与重开", async ({ page }) => 
       effects: s.effects.lastTime,
     };
   });
-  await page.waitForTimeout(300);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as any).dewlight.scene.getScene("journey").effects.lastTime,
+      ),
+    )
+    .toBeGreaterThan(before.effects);
   const after = await page.evaluate(() => {
     const s = (window as any).dewlight.scene.getScene("journey");
     return {
@@ -61,7 +69,7 @@ test("结尾统计、继续漫步、确认取消与重开", async ({ page }) => 
   await expect(
     page.getByRole("heading", { name: "清晨，为你醒来" }),
   ).toBeVisible();
-  await expect(page.locator(".cards")).toContainText("3 / 3");
+  await expect(page.locator(".cards")).toContainText("4 / 4");
   await expect(page.locator(".cards")).toContainText("12:");
   await page.screenshot({ path: "test-results/ending-ui.png" });
   await page.getByRole("button", { name: "继续漫步" }).click();

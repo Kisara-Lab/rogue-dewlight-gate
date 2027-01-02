@@ -1,7 +1,8 @@
 import type { CivicActorKind } from "../content/civic-registry.ts";
-import type { DialogueChoice, DialogueNode } from "../dialogue.ts";
-import { encodeLog, getLocale, t } from "../i18n/index.ts";
-import type { Locale } from "../i18n/types.ts";
+import { localizeDialogue, type DialogueChoice, type DialogueNode } from "../dialogue.ts";
+import { localizeText } from "../i18n/localized-content.ts";
+import { encodeLog, getLocale, t, usesChineseSource } from "../i18n/index.ts";
+import { CAESAR_LOCALE, MIRROR_LOCALE, type Locale } from "../i18n/types.ts";
 import type { Save } from "../state.ts";
 import {
   buildMoonMirrorScryDialogueEn,
@@ -35,9 +36,31 @@ export function buildTownNpcDialogue(
   save: Save,
   wantedLevel = 0,
 ): TownDialogueBundle {
-  if (getLocale() === "en-US") {
-    return buildTownNpcDialogueEn(npcId, save, wantedLevel);
-  }
+  const locale = getLocale();
+  const dialogue = usesChineseSource(locale)
+    ? buildTownNpcDialogueZh(npcId, save, wantedLevel)
+    : buildTownNpcDialogueEn(npcId, save, wantedLevel, locale === CAESAR_LOCALE ? "en-US" : locale);
+  return localizeTownDialogue(dialogue, locale);
+}
+
+function localizeTownDialogue<T extends { speaker: string; title: string; nodes: DialogueNode[] }>(
+  dialogue: T,
+  locale: Locale,
+): T {
+  if (locale === "zh-CN" || locale === MIRROR_LOCALE || locale === "en-US") return dialogue;
+  return {
+    ...dialogue,
+    speaker: localizeText(dialogue.speaker, locale),
+    title: localizeText(dialogue.title, locale),
+    nodes: localizeDialogue(dialogue.nodes, locale),
+  };
+}
+
+function buildTownNpcDialogueZh(
+  npcId: string,
+  save: Save,
+  wantedLevel: number,
+): TownDialogueBundle {
   const rep = save.town?.reputation ?? 0;
   const bellRung = save.town?.bellRung === true;
   const hasMirror = save.moonMirror === true;
@@ -819,19 +842,27 @@ export function buildTownNpcDialogue(
   }
 }
 
+type MoonScryDialogue = Pick<TownDialogueBundle, "title" | "speaker" | "nodes"> & {
+  intelId: string;
+};
+
 export function buildMoonMirrorScryDialogue(
   spotId: MoonScrySpotId,
   save: Save,
   intelAdded = true,
-): {
-  title: string;
-  speaker: string;
-  intelId: string;
-  nodes: DialogueNode[];
-} {
-  if (getLocale() === "en-US") {
-    return buildMoonMirrorScryDialogueEn(spotId, save, intelAdded);
-  }
+): MoonScryDialogue {
+  const locale = getLocale();
+  const dialogue = usesChineseSource(locale)
+    ? buildMoonMirrorScryDialogueZh(spotId, save, intelAdded)
+    : buildMoonMirrorScryDialogueEn(spotId, save, intelAdded);
+  return localizeTownDialogue(dialogue, locale);
+}
+
+function buildMoonMirrorScryDialogueZh(
+  spotId: MoonScrySpotId,
+  save: Save,
+  intelAdded: boolean,
+): MoonScryDialogue {
   const metDeer = save.moonDeerMet === true;
   const repeatTitle = (id: string) =>
     save.town?.soldIntel.includes(id) ? "已交割 · 秘闻回放" : "已留档 · 情报重温";

@@ -328,7 +328,7 @@ test("#89-8: toast stays rendered when townPanel is open and layers above town-m
     styleCss.match(/\.town-modal-overlay\s*\{[^}]*z-index:\s*(\d+)/)?.[1] ?? 0,
   );
   const toastZ = Number(
-    styleCss.match(/\.toast\s*\{\s*bottom:\s*138px;\s*z-index:\s*(\d+)/)?.[1] ??
+    styleCss.match(/\.toast\s*\{[^}]*z-index:\s*(\d+)/)?.[1] ??
       0,
   );
   assert.ok(modalZ > 0 && toastZ > modalZ, `Expected toast z-index (${toastZ}) > modal (${modalZ})`);

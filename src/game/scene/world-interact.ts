@@ -1,7 +1,7 @@
 import type { JourneySceneContext } from "./scene-context.ts";
 import { shouldTriggerMoonDeerCutscene } from "../../content/moon-deer-cutscene.ts";
 import { ELVEN_GROUND_GAZE_TEXT, ELVEN_SKY_GATE, elvenGateInspectionText, elvenGroundGazeText, isNearElvenAstrolabeConsole, isNearElvenGroundWaystone } from "../../elven-gate.ts";
-import { encodeLog, getLocale, t, tBossName, term, tPrismName, tRoomName } from "../../i18n/index.ts";
+import { encodeLog, getLocale, t, tBossName, term, tPrismName, tRoomName, usesChineseSource } from "../../i18n/index.ts";
 import { GROUND_Y, memories, type Platform, platforms, type Prism, prisms, ROOM_WIDTH, rooms, ROOMS_PER_REGION, stones } from "../../level";
 import { isInOutland, OUTLAND_B1_Y, OUTLAND_ENTRY, outlandMemories, RIFT_GATE_SURFACE } from "../../outland-level.ts";
 import { attractPickup } from "../../pickups";
@@ -83,7 +83,7 @@ export function prismHint(this: JourneySceneContext, p: Prism) {
         : t("prism.guardNeed");
     }
     return t("prism.light", {
-      name: getLocale() === "en-US" ? term("dew-prism") : p.name,
+      name: usesChineseSource(getLocale()) ? tPrismName(p.id, p.room, p.order) : term("dew-prism"),
     });
   }
 

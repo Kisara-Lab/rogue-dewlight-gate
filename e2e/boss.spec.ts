@@ -31,6 +31,7 @@ test("first guardian has a safe opening, freezes in menus, can be defeated and s
     ),
   ).toBe("intro");
   await page.keyboard.press("Tab");
+  await expect(page.locator("#ui")).toHaveAttribute("data-mode", "pause");
   const before = await page.evaluate(() => {
     const s = (window as any).dewlight.scene.getScene("journey");
     return JSON.stringify(s.guardian);
@@ -46,20 +47,28 @@ test("first guardian has a safe opening, freezes in menus, can be defeated and s
       ),
     ),
   ).toBe(before);
-  await page.keyboard.press("Tab");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#ui")).toHaveAttribute("data-mode", "play");
   const result = await page.evaluate(() => {
     const s = (window as any).dewlight.scene.getScene("journey");
-    // Chase, dodge warning, and punish using actual inputs without moving the actor by hand.
+    // Approach, bind when available and parry just before the telegraph ends.
     for (let n = 0; n < 120 * 120 && s.guardian.hp > 0; n++) {
-      const b = s.guardian,
-        dx = b.x - s.x;
-      s.keys.A.isDown = dx < -65;
-      s.keys.D.isDown = dx > 65;
+      const b = s.guardian;
+      const dx = b.x - s.x;
+      s.keys.A.isDown = dx < -48;
+      s.keys.D.isDown = dx > 48;
       s.facing = dx > 0 ? 1 : -1;
-      if ((b.phase === "warn" || b.phase === "slam-warn") && s.onGround)
-        s.keys.SPACE._justDown = true;
-      if (n % 48 === 0) s.keys.ATTACK._justDown = true;
-      if (n % 200 === 0) s.keys.T._justDown = true;
+      const warning = b.phase.endsWith("warn");
+      if ((warning || b.phase === "leap") && b.until - s.clock <= 0.07)
+        s.pendingKeys.add("PARRY");
+      else if (n % 31 === 0) s.pendingKeys.add("ATTACK");
+      if (
+        n % 60 === 0 &&
+        warning &&
+        Math.abs(dx) < 215 &&
+        b.bindReadyAt < s.clock
+      )
+        s.pendingKeys.add("T");
       s.clock += 1 / 120;
       s.step(1 / 120);
     }
@@ -68,6 +77,9 @@ test("first guardian has a safe opening, freezes in menus, can be defeated and s
     return { hp: s.guardian.hp, phase: s.guardian.phase };
   });
   expect(result).toEqual({ hp: 0, phase: "defeated" });
+  await expect(page.locator("[data-boon]")).toHaveCount(3);
+  await page.locator("[data-boon]").first().click();
+  await expect(page.locator("[data-boon]")).toHaveCount(0);
   await page.evaluate(() => {
     const s = (window as any).dewlight.scene.getScene("journey");
     s.x = 3320;
@@ -81,6 +93,8 @@ test("first guardian has a safe opening, freezes in menus, can be defeated and s
   const saved = await page.evaluate(() =>
     JSON.parse(localStorage.getItem("dewlight.save.v2")!),
   );
+  expect(saved.clearedBosses).toEqual(["dew-crown"]);
+  expect(saved.boons).toHaveLength(1);
   expect(saved.stones).toContain(0);
   expect(
     saved.beads.filter((id: string) => id === "boss-dew-crown"),
@@ -107,14 +121,9 @@ test("first guardian has a safe opening, freezes in menus, can be defeated and s
     ),
   ).toBeGreaterThan(12000);
   await page.keyboard.press("f");
-  expect(
-    await page.evaluate(
-      () => (window as any).dewlight.scene.getScene("journey").x,
-    ),
-  ).toBeGreaterThan(3700);
-  expect(
-    await page.evaluate(
-      () => (window as any).dewlight.scene.getScene("journey").x,
-    ),
-  ).toBeLessThan(4000);
+  await expect
+    .poll(() =>
+      page.evaluate(() => (window as any).dewlight.scene.getScene("journey").x),
+    )
+    .toBe(3760);
 });

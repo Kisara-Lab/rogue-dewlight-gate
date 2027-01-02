@@ -27,17 +27,21 @@ export class GuideArt {
     g.clear().setVisible(visible);
     this.label.setVisible(visible);
     if (!visible) return;
-    const scale = Math.min(window.devicePixelRatio || 1, 2) / cam.zoom,
-      view = cam.worldView;
+    const scale = Math.min(window.devicePixelRatio || 1, 2) / cam.zoom;
+    // The scene zooms from the top left. Phaser's worldView assumes a centered origin.
+    const left = cam.scrollX;
+    const right = left + cam.displayWidth;
+    const top = cam.scrollY;
+    const bottom = top + cam.displayHeight;
     const x = Phaser.Math.Clamp(
       point.x,
-      view.left + 65 * scale,
-      view.right - 65 * scale,
+      left + 65 * scale,
+      right - 65 * scale,
     );
     const y = Phaser.Math.Clamp(
       point.y - 42,
-      view.top + 250 * scale,
-      view.bottom - 95 * scale,
+      top + Math.min(250 * scale, cam.displayHeight * 0.53),
+      bottom - 95 * scale,
     );
     const pulse = reduced ? 0 : Math.sin(clock * 2.4) * 2 * scale;
     const angle = Math.atan2(point.y - player.y, point.x - player.x);
@@ -59,10 +63,12 @@ export class GuideArt {
       y - dy * 5 * scale - dx * 5 * scale,
     );
     g.strokePath();
+    const wrap = Math.max(64, Math.floor(cam.displayWidth / scale - 44));
+    if (this.label.style.wordWrapWidth !== wrap) this.label.setWordWrapWidth(wrap, true);
     this.label.setScale(scale).setText(point.action);
     const textMargin = this.label.displayWidth / 2 + 12 * scale;
     this.label.setPosition(
-      Phaser.Math.Clamp(x, view.left + textMargin, view.right - textMargin),
+      Phaser.Math.Clamp(x, left + textMargin, right - textMargin),
       y - 22 * scale,
     );
     if (Math.abs(point.x - x) < 5 && Math.abs(point.y - 42 - y) < 5) {

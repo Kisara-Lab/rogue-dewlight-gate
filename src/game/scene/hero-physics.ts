@@ -10,9 +10,8 @@ import { creatureKind } from "../../content/creatures.ts";
 import { isMajorOrLegionElite } from "../../content/elites.ts";
 import { isSkill, MOVES, nextAttack, PARRY_WINDOW, SECOND_STAGE, SKILL_IDS, skillBlockText, type SkillId, SKILLS } from "../../content/skills.ts";
 import { coordinateCreatures, type CreatureEvent, creatureTuning, type Enemy, hurtCreature, staggerCreature, stepCorpseCollisions, stepCreature } from "../../creature";
-import { currentDialogueNode, isLineFullyRevealed, stepDialogueTyping } from "../../dialogue.ts";
 import { sampleElvenStarDraft } from "../../elven-gate.ts";
-import { encodeLog, getLocale, i18n, t, tSkillName } from "../../i18n/index.ts";
+import { encodeLog, i18n, t, tSkillName } from "../../i18n/index.ts";
 import { GROUND_Y, type Platform, platforms, ROOM_WIDTH, rooms, samplePlatformHeight, springPads, WORLD_WIDTH } from "../../level";
 import { bindMorgaBoss, hitMorgaBoss } from "../../morga-boss.ts";
 import { isInOutland, OUTLAND_B1_Y, OUTLAND_B2_Y, OUTLAND_ELEVATOR, OUTLAND_MAX_X, OUTLAND_ORIGIN_X, OUTLAND_SHAFT, outlandDividerSlabs, outlandFloorAt } from "../../outland-level.ts";
@@ -119,69 +118,6 @@ export function pressed(this: JourneySceneContext, k: string) {
 export function step(this: JourneySceneContext, dt: number) {
     const now = this.clock;
     if (this.freezePreviewAi && this.terrainPreviewMode) {
-      return;
-    }
-    if (app.moonDeerDialog && app.moonDeerStage) {
-      this.x = app.moonDeerStage.heroX;
-      this.y = app.moonDeerStage.heroY;
-      this.vx = 0;
-      this.vy = 0;
-      this.facing = 1;
-      this.onGround = true;
-      this.statusPreview = { kind: "snared", intensity: 1, struggle: 0.25 };
-      for (const k of [
-        "ATTACK",
-        "PARRY",
-        "T",
-        "F",
-        "SPACE",
-        "SHIFT",
-        "V",
-        "Q",
-        "E",
-        "R",
-      ]) {
-        this.pressed(k);
-      }
-      const wasRevealed = isLineFullyRevealed(app.moonDeerDialog);
-      const typed = stepDialogueTyping(
-        app.moonDeerDialog,
-        dt,
-        getLocale() === "en-US" ? 68 : 34,
-      );
-      app.moonDeerDialog = typed.state;
-      if (typed.newlyRevealedChars > 0) {
-        app.moonDeerBlipCounter += typed.newlyRevealedChars;
-        if (app.moonDeerBlipCounter >= 3) {
-          app.moonDeerBlipCounter = 0;
-          app.sfx.play("moonBlip", 860 + (app.moonDeerDialog.revealedChars % 4) * 60);
-        }
-        const activeNode = currentDialogueNode(app.moonDeerDialog);
-        const nowRevealed = isLineFullyRevealed(app.moonDeerDialog);
-        if (!wasRevealed && nowRevealed && activeNode?.choices?.length) {
-          render();
-        } else if (activeNode) {
-          const textEl = app.ui.querySelector<HTMLElement>(".cinema-text");
-          if (textEl) {
-            textEl.textContent = activeNode.text.slice(
-              0,
-              app.moonDeerDialog.revealedChars,
-            );
-          }
-          if (nowRevealed) {
-            const hintEl = app.ui.querySelector<HTMLElement>(".cinema-hint");
-            if (hintEl) hintEl.textContent = t("cinema.hintContinue");
-          }
-        }
-      }
-      if (
-        app.moonDeerMirrorBannerUntil >= 0 &&
-        now >= app.moonDeerMirrorBannerUntil &&
-        app.ui.querySelector(".relic-obtain-banner")
-      ) {
-        app.moonDeerMirrorBannerUntil = -999;
-        render();
-      }
       return;
     }
     const previousX = this.x;

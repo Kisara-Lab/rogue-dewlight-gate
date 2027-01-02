@@ -1,3 +1,5 @@
+import { getLocale } from "./i18n/engine.ts";
+import { localizeText } from "./i18n/localized-content.ts";
 import type { BoonId } from "./boons.ts";
 import type { CodexEntry } from "./codex-data.ts";
 import { normalizeCodexArtKey } from "./codex/rules.ts";
@@ -116,7 +118,7 @@ function creatureSpecimenGraphic(entry: CodexEntry): string {
         <circle cx="98" cy="84" r="3" fill="${stroke}" /><circle cx="122" cy="84" r="3" fill="${stroke}" />`;
       break;
   }
-  return `${body}${locked ? `<text x="110" y="136" text-anchor="middle" fill="#a8c9bc" font-size="11" letter-spacing="3">UNRECORDED</text>` : ""}`;
+  return `${body}${locked ? `<text x="110" y="136" text-anchor="middle" fill="#a8c9bc" font-size="11" letter-spacing="3">${localizeText("UNRECORDED", getLocale())}</text>` : ""}`;
 }
 
 function chronicleSpecimenGraphic(artKey: string, accent: string): string {

@@ -1,3 +1,5 @@
+import { usesChineseSource } from "./types.ts";
+import { localizeText } from "./localized-content.ts";
 import { getLocale, term } from "./engine.ts";
 import type { GlossaryId } from "./glossary.ts";
 import type { Locale } from "./types.ts";
@@ -282,8 +284,8 @@ export function tShopItem(
   item: { id: string; name: string; desc: string; effectSummary: string },
   locale: Locale = getLocale(),
 ): { name: string; desc: string; effectSummary: string } {
-  if (locale !== "en-US") {
-    return { name: item.name, desc: item.desc, effectSummary: item.effectSummary };
+  if (usesChineseSource(locale)) {
+    return { name: localizeText(item.name, locale), desc: localizeText(item.desc, locale), effectSummary: localizeText(item.effectSummary, locale) };
   }
   const en = SHOP_ITEM_EN[item.id];
   if (!en) {
@@ -291,8 +293,8 @@ export function tShopItem(
   }
   return {
     name: term(en.glossaryId, locale),
-    desc: en.desc,
-    effectSummary: en.effectSummary,
+    desc: localizeText(en.desc, locale),
+    effectSummary: localizeText(en.effectSummary, locale),
   };
 }
 
@@ -300,12 +302,12 @@ export function tTownIntel(
   intel: { id: string; title: string; summary: string },
   locale: Locale = getLocale(),
 ): { title: string; summary: string } {
-  if (locale !== "en-US") {
-    return { title: intel.title, summary: intel.summary };
+  if (usesChineseSource(locale)) {
+    return { title: localizeText(intel.title, locale), summary: localizeText(intel.summary, locale) };
   }
   const en = INTEL_EN[intel.id];
   if (!en) return { title: intel.title, summary: intel.summary };
-  return { title: term(en.glossaryId, locale), summary: en.summary };
+  return { title: term(en.glossaryId, locale), summary: localizeText(en.summary, locale) };
 }
 
 export function tTownBounty(
@@ -318,15 +320,24 @@ export function tTownBounty(
   },
   locale: Locale = getLocale(),
 ): { title: string; issuer: string; desc: string; objectiveHint: string } {
-  if (locale !== "en-US") {
+  if (usesChineseSource(locale)) {
     return {
-      title: bounty.title,
-      issuer: bounty.issuer,
-      desc: bounty.desc,
-      objectiveHint: bounty.objectiveHint,
+      title: localizeText(bounty.title, locale),
+      issuer: localizeText(bounty.issuer, locale),
+      desc: localizeText(bounty.desc, locale),
+      objectiveHint: localizeText(bounty.objectiveHint, locale),
     };
   }
-  return BOUNTY_EN[bounty.id] ?? {
+  const en = BOUNTY_EN[bounty.id];
+  if (en) {
+    return {
+      title: localizeText(en.title, locale),
+      issuer: localizeText(en.issuer, locale),
+      desc: localizeText(en.desc, locale),
+      objectiveHint: localizeText(en.objectiveHint, locale),
+    };
+  }
+  return {
     title: bounty.title,
     issuer: bounty.issuer,
     desc: bounty.desc,
@@ -338,10 +349,10 @@ export function tTownLoot(
   loot: { id: string; title: string; desc: string },
   locale: Locale = getLocale(),
 ): { title: string; desc: string } {
-  if (locale !== "en-US") return { title: loot.title, desc: loot.desc };
+  if (usesChineseSource(locale)) return { title: localizeText(loot.title, locale), desc: localizeText(loot.desc, locale) };
   const en = LOOT_EN[loot.id];
   if (!en) return { title: loot.title, desc: loot.desc };
-  return { title: term(en.glossaryId, locale), desc: en.desc };
+  return { title: term(en.glossaryId, locale), desc: localizeText(en.desc, locale) };
 }
 
 export function tNpcName(
@@ -349,7 +360,7 @@ export function tNpcName(
   fallback: string,
   locale: Locale = getLocale(),
 ): string {
-  if (locale !== "en-US") return fallback;
+  if (usesChineseSource(locale)) return localizeText(fallback, locale);
   const gid = NPC_GLOSSARY[npcId];
   return gid ? term(gid, locale) : fallback;
 }
@@ -359,8 +370,8 @@ export function tPortalLabel(
   fallback: string,
   locale: Locale = getLocale(),
 ): string {
-  if (locale !== "en-US") return fallback;
-  return PORTAL_LABEL_EN[portalId] ?? fallback;
+  if (usesChineseSource(locale)) return localizeText(fallback, locale);
+  return localizeText(PORTAL_LABEL_EN[portalId] ?? fallback, locale);
 }
 
 export function tScryLabel(
@@ -368,16 +379,19 @@ export function tScryLabel(
   fallback: string,
   locale: Locale = getLocale(),
 ): string {
-  if (locale !== "en-US") return fallback;
-  return SCRY_LABEL_EN[spotId] ?? fallback;
+  if (usesChineseSource(locale)) return localizeText(fallback, locale);
+  return localizeText(SCRY_LABEL_EN[spotId] ?? fallback, locale);
 }
 
 export function tLandmark(
   lm: { id: string; title: string; note: string },
   locale: Locale = getLocale(),
 ): { title: string; note: string } {
-  if (locale !== "en-US") return { title: lm.title, note: lm.note };
-  return LANDMARK_EN[lm.id] ?? { title: lm.title, note: lm.note };
+  if (usesChineseSource(locale)) return { title: localizeText(lm.title, locale), note: localizeText(lm.note, locale) };
+  const en = LANDMARK_EN[lm.id];
+  return en
+    ? { title: localizeText(en.title, locale), note: localizeText(en.note, locale) }
+    : { title: lm.title, note: lm.note };
 }
 
 export function tRepSummary(
@@ -385,6 +399,6 @@ export function tRepSummary(
   fallback: string,
   locale: Locale = getLocale(),
 ): string {
-  if (locale !== "en-US") return fallback;
-  return REP_SUMMARY_EN[tier] ?? fallback;
+  if (usesChineseSource(locale)) return localizeText(fallback, locale);
+  return localizeText(REP_SUMMARY_EN[tier] ?? fallback, locale);
 }
