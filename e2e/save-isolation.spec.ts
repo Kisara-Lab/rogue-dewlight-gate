@@ -297,6 +297,41 @@ for (const fromTitle of [false, true]) {
   });
 }
 
+for (const fromTitle of [false, true]) {
+  test(`#119 a sole reader can close before publishing a ${fromTitle ? "title" : "legacy"} save`, async ({
+    page,
+    context,
+  }) => {
+    const blocker = await context.newPage();
+    await blocker.goto("/");
+    if (fromTitle) {
+      await blocker.locator('[data-action="continue"]').click();
+      await blocker.locator('[data-action="pause"]').click();
+      await blocker.locator('[data-action="title"]').click();
+    }
+    await holdSaveLock(blocker);
+    const primary = await read(blocker);
+    await page.goto("/");
+    await page.locator('[data-action="continue"]').click();
+    await page.evaluate(() =>
+      (window as any).dewlight.scene
+        .getScene("journey")
+        .collectBead("sole-reader"),
+    );
+    await Promise.all([
+      page.waitForEvent("close"),
+      page.close({ runBeforeUnload: true }),
+    ]);
+    expect(await read(blocker)).toBe(primary);
+    await blocker.evaluate(() => (window as any).releaseSave());
+    await blocker.reload();
+    await blocker.locator('[data-action="continue"]').click();
+    await expect
+      .poll(async () => JSON.parse((await read(blocker))!).beads)
+      .toContain("sole-reader");
+  });
+}
+
 test("#119 an uncommitted reader closing first cannot take the writer's exit slot", async ({
   page,
   context,

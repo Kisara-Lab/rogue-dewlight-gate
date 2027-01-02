@@ -539,7 +539,7 @@ export function persist(opts?: { force?: boolean; fromUnload?: boolean }) {
     if (!alreadyStale) app.stored = snapshot;
     return;
   }
-  function commit(diskRaw: string | null, publish: (raw: string) => void) {
+  function commit(diskRaw: string | null, publish: (raw: string, active: boolean) => void) {
     if (app.save !== save || app.preview) return;
     if (!started && !opts?.force && diskRaw !== null) return;
     const stale =
@@ -557,7 +557,7 @@ export function persist(opts?: { force?: boolean; fromUnload?: boolean }) {
     }
     snapshot.revision = save.revision;
     writeSaveSnapshot(snapshot, diskRaw, (raw) => {
-      publish(raw);
+      publish(raw, !!scene?.started);
       app.storedRaw = raw;
       app.saveBaseRaw = raw;
     });

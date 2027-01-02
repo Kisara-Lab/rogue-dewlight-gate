@@ -38,10 +38,17 @@ export function recover(rows: readonly Commit[], primary: string | null) {
   return current;
 }
 
+// Keys [0] and [1, parent] are transitions. [2, parent] reserves an
+// active writer's next exit and is never itself a recoverable snapshot.
+const reservation = (parent: string) => [2, parent];
+function transitions(store: IDBObjectStore): IDBRequest<Commit[]> {
+  return store.getAll(IDBKeyRange.upperBound([2], true));
+}
+
 function loadRecords(connection: IDBDatabase) {
   return new Promise<Commit[]>((resolve, reject) => {
     const tx = connection.transaction(storeName);
-    const request = tx.objectStore(storeName).getAll();
+    const request = transitions(tx.objectStore(storeName));
     request.onsuccess = () => resolve(request.result);
     tx.onabort = () => reject(tx.error);
   });
@@ -108,19 +115,23 @@ function parentKey(raw: string | null): IDBValidKey {
 // Explicit commit lets the browser finish without running a JS callback in
 // a document that may already be gone.
 export function stageExitSave(parent: string | null, raw: string) {
-  // Only the tab that published this parent may claim its exit slot.
-  // A brand new journey has no parent and races via the unique null key.
-  if (parent !== null && parent !== lastPublished) return;
   if (!db || readSaveRaw() !== parent) return;
   const tx = db.transaction(storeName, "readwrite");
-  tx.objectStore(storeName).add({ parent, raw, exit: true }, parentKey(parent));
+  const store = tx.objectStore(storeName);
+  // A reader may close before its first regular save. Claim a free parent
+  // and stage the exit atomically. If a writer reserved it, the duplicate
+  // key aborts both requests. The writer already holds this reservation.
+  if (parent !== null && parent !== lastPublished) {
+    store.add(true, reservation(parent));
+  }
+  store.add({ parent, raw, exit: true }, parentKey(parent));
   tx.commit?.();
   exitSignals?.postMessage(null);
 }
 
 type SaveOperation = (
   current: string | null,
-  publish: (raw: string) => void,
+  publish: (raw: string, active: boolean) => void,
 ) => void;
 
 function transact(operation: SaveOperation): Promise<void> {
@@ -133,7 +144,7 @@ function transact(operation: SaveOperation): Promise<void> {
     const store = tx.objectStore(storeName);
     tx.onabort = () => reject(tx.error);
     tx.oncomplete = () => resolve();
-    const request = store.getAll();
+    const request = transitions(store);
     request.onsuccess = () => {
       try {
         const rows: Commit[] = request.result;
@@ -151,13 +162,15 @@ function transact(operation: SaveOperation): Promise<void> {
             ? last.raw
             : disk;
         const current = recover(rows, primary);
-        operation(current, (raw) => {
+        operation(current, (raw, active) => {
           const record: Commit = { parent: current, raw, exit: false };
           // Retain the last transition and discard obsolete recovery copies.
           store.clear();
           store.add(record, parentKey(current));
+          // Returning to the title leaves the new baseline unreserved.
+          if (active) store.add(true, reservation(raw));
           localStorage.setItem(KEY, raw);
-          lastPublished = raw;
+          lastPublished = active ? raw : undefined;
           records = [record];
         });
       } catch (error) {
