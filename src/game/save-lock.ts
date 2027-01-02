@@ -1,72 +1,142 @@
-import { KEY, parseSave, type Save } from "../state.ts";
+import { KEY, parseSave } from "../state.ts";
 
-export const EXIT_KEY = KEY + ".exit";
+interface Commit {
+  parent: string | null;
+  raw: string;
+  exit: boolean;
+}
 
-// An unloading document can disappear before the browser grants a lock.
-// Only the last successful writer may leave a recovery copy. It has no
-// authority over a different primary save, even at the same revision.
+const storeName = "writes";
+let db: IDBDatabase | undefined;
+let records: Commit[] = [];
+
+export function canCoordinateSaves() {
+  return !!db;
+}
+
+// Old saves and manual imports remain readable in localStorage. On startup,
+// an exit record can extend only the exact snapshot the tab was playing.
 export function readSaveRaw() {
   const primary = localStorage.getItem(KEY);
-  if (primary === null) return null;
-  const exit = localStorage.getItem(EXIT_KEY);
-  if (exit) {
-    try {
-      const copy = JSON.parse(exit);
-      if (
-        copy?.parent === primary &&
-        typeof copy.raw === "string" &&
-        parseSave(copy.raw)
-      ) {
-        return copy.raw as string;
-      }
-    } catch {
-      // A malformed recovery copy does not invalidate a good primary save.
-    }
-  }
-  return primary;
+  return recover(records, primary);
 }
 
-export function stageExitSave(parent: string, snapshot: Save) {
-  const raw = JSON.stringify(snapshot);
-  if (raw === parent || localStorage.getItem(KEY) !== parent) return null;
-  if (readSaveRaw() !== parent) return null;
-  localStorage.setItem(EXIT_KEY, JSON.stringify({ parent, raw }));
-  return raw;
+export function recover(rows: readonly Commit[], primary: string | null) {
+  // A recovered journey can close again before its first regular write.
+  // Follow only exact parents and consume each link at most once.
+  const exits = new Map<string | null, string>();
+  for (const row of rows) if (row.exit) exits.set(row.parent, row.raw);
+  let current = primary;
+  while (exits.has(current)) {
+    const next = exits.get(current)!;
+    if (!parseSave(next)) break;
+    exits.delete(current);
+    current = next;
+  }
+  return current;
 }
 
-// localStorage has no atomic compare-and-set. Hold the origin-wide lock
-// through the synchronous read, revision check and write, including resets.
-export function withSaveLock(commit: () => void): Promise<void> {
-  if (window.navigator.locks) {
-    return window.navigator.locks.request(KEY, commit);
+// Open before the title is interactive: even a first run closed immediately
+// has a ready connection for the synchronous request in stageExitSave.
+export async function prepareSaveStorage() {
+  try {
+    const connection = await new Promise<IDBDatabase>((resolve, reject) => {
+      const open = indexedDB.open(KEY + ".lock", 1);
+      let blocked = false;
+      open.onupgradeneeded = () => open.result.createObjectStore(storeName);
+      open.onerror = () => reject(open.error);
+      open.onblocked = () => {
+        blocked = true;
+        reject(new Error("Save database blocked"));
+      };
+      open.onsuccess = () => {
+        if (blocked) open.result.close();
+        else resolve(open.result);
+      };
+    });
+    connection.onversionchange = connection.onclose = () => {
+      connection.close();
+      db = undefined;
+    };
+    records = await new Promise<Commit[]>((resolve, reject) => {
+      const tx = connection.transaction(storeName);
+      const request = tx.objectStore(storeName).getAll();
+      request.onsuccess = () => resolve(request.result);
+      tx.onabort = () => reject(tx.error);
+    });
+    db = connection;
+  } catch {
+    // The title explicitly offers a temporary session when coordination is
+    // unavailable. Never let an uncoordinated writer replace another tab.
+    db = undefined;
   }
-  // Web Locks require a secure context. On HTTP, same-store read/write
-  // transactions also run exclusively across tabs. Keep saves in localStorage.
+}
+
+function parentKey(raw: string | null): IDBValidKey {
+  return raw === null ? [0] : [1, raw];
+}
+
+// Both paths claim the same unique parent key in the same object store.
+// add() fails atomically if a competing transaction already consumed it.
+// Explicit commit lets the browser finish without running a JS callback in
+// a document that may already be gone.
+export function stageExitSave(parent: string | null, raw: string) {
+  if (!db || readSaveRaw() !== parent) return;
+  const tx = db.transaction(storeName, "readwrite");
+  tx.objectStore(storeName).add({ parent, raw, exit: true }, parentKey(parent));
+  tx.commit?.();
+}
+
+type SaveOperation = (
+  current: string | null,
+  publish: (raw: string) => void,
+) => void;
+
+function transact(operation: SaveOperation): Promise<void> {
   return new Promise((resolve, reject) => {
-    const open = indexedDB.open(KEY + ".lock", 1);
-    open.onupgradeneeded = () => open.result.createObjectStore("writes");
-    open.onerror = () => reject(open.error);
-    open.onsuccess = () => {
-      const db = open.result;
+    if (!db) return reject(new Error("Save database unavailable"));
+    const tx = db.transaction(storeName, "readwrite");
+    const store = tx.objectStore(storeName);
+    tx.onabort = () => reject(tx.error);
+    tx.oncomplete = () => resolve();
+    const request = store.getAll();
+    request.onsuccess = () => {
       try {
-        const tx = db.transaction("writes", "readwrite");
-        tx.onabort = () => reject(tx.error);
-        tx.oncomplete = () => resolve();
-        tx.objectStore("writes").get(KEY).onsuccess = () => {
-          try {
-            commit();
-          } catch (error) {
-            // Keep quota and privacy failures inside the same error path as
-            // Web Locks instead of leaking an uncaught IndexedDB event error.
-            tx.abort();
-            reject(error);
-          }
-        };
+        const rows: Commit[] = request.result;
+        const last = rows.find((row) => !row.exit);
+        const previous = records.find((row) => !row.exit);
+        records = rows;
+        const disk = localStorage.getItem(KEY);
+        // A second renderer may still see its cached localStorage snapshot
+        // after a Web Lock changes hands. The transaction sees the actual
+        // preceding commit. Never grant that parent to a second writer.
+        const primary =
+          last &&
+          last.raw !== previous?.raw &&
+          (last.parent === disk || previous?.raw === disk)
+            ? last.raw
+            : disk;
+        const current = recover(rows, primary);
+        operation(current, (raw) => {
+          const record: Commit = { parent: current, raw, exit: false };
+          // Retain the last transition and discard obsolete recovery copies.
+          store.clear();
+          store.add(record, parentKey(current));
+          localStorage.setItem(KEY, raw);
+          records = [record];
+        });
       } catch (error) {
+        tx.abort();
         reject(error);
-      } finally {
-        db.close();
       }
     };
   });
+}
+
+export async function withSaveLock(operation: SaveOperation): Promise<void> {
+  // Web Locks preserve request order where available. IndexedDB provides
+  // the atomic cross-renderer check on both secure and plain HTTP origins.
+  return navigator.locks
+    ? navigator.locks.request(KEY, () => transact(operation))
+    : transact(operation);
 }

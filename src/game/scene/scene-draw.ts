@@ -833,7 +833,10 @@ function worldText(
   this.usedTexts.add(key);
   const cached = this.texts.get(key);
   if (cached) {
-    if (slot) cached.setPosition(x, y);
+    if (slot) {
+      cached.setPosition(x, y);
+      if (cached.text !== text) cached.setText(text);
+    }
     return;
   }
   this.texts.set(

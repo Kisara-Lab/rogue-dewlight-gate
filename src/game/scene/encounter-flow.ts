@@ -393,12 +393,12 @@ export function resetWorld(this: JourneySceneContext) {
       2,
       Math.max(0, Math.floor(this.x / (ROOM_WIDTH * ROOMS_PER_REGION))),
     );
-    this.regionSeen.add(this.region);
     const startRoom = Math.min(
       rooms.length - 1,
       Math.max(0, Math.floor(this.x / ROOM_WIDTH)),
     );
     if (!isInTown(this.x) && !isInOutland(this.x)) {
+      this.regionSeen.add(this.region);
       this.recordVisitedSurfaceRoom(startRoom);
     } else if (isInOutland(this.x)) {
       app.save.outlandVisited = true;

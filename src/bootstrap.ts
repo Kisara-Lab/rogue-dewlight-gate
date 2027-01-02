@@ -148,5 +148,9 @@ if (
 ) {
   void loadEntry(() => import("./preview-action-a"));
 } else {
-  void loadEntry(() => import("./main"));
+  void loadEntry(async () => {
+    const { prepareSaveStorage } = await import("./game/save-lock.ts");
+    await prepareSaveStorage();
+    return import("./main");
+  });
 }

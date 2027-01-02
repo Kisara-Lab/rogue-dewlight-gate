@@ -42,6 +42,7 @@ import {
   pause,
   persist,
   resume,
+  restoreTitleSave,
   start,
   storePreferences,
   syncBgm,
@@ -66,7 +67,7 @@ import {
   skipMoonDeerCutscene,
 } from "./cutscene-flow.ts";
 import { buildHudMarkup, gateOpenForSave, travelBlocked } from "./hud.ts";
-import { EXIT_KEY, readSaveRaw } from "./save-lock.ts";
+import { canCoordinateSaves, readSaveRaw } from "./save-lock.ts";
 import {
   advanceTownDialog,
   buildCurrentTownPanel,
@@ -414,7 +415,7 @@ export function bindAppEvents() {
 
   window.addEventListener("storage", (ev) => {
     // A null key is localStorage.clear(), which also invalidates this save.
-    if (app.preview || (ev.key !== KEY && ev.key !== EXIT_KEY && ev.key !== null)) return;
+    if (app.preview || (ev.key !== KEY && ev.key !== null)) return;
     // Read the latest state even for a delayed or superseded event.
     let raw: string | null;
     try {
@@ -439,6 +440,20 @@ export function bindAppEvents() {
       },
       { capture: true, passive: true },
     );
+  }
+
+  let titleSave: Promise<void> | undefined;
+  function saveBeforeTitle() {
+    if (app.preview) {
+      app.preview = false;
+      restoreTitleSave();
+      return;
+    }
+    const pending = persist();
+    titleSave = pending;
+    void pending?.finally(() => {
+      if (titleSave === pending) titleSave = undefined;
+    });
   }
 
   app.ui.addEventListener("click", (e) => {
@@ -819,11 +834,18 @@ export function bindAppEvents() {
         break;
       case "new":
         if (!scene) break;
+        if (!canCoordinateSaves() && !confirm(t("settings.storageNotice"))) break;
         if (!app.stored || confirm(t("confirm.newJourney"))) start(false);
         break;
       case "continue":
         if (!scene) break;
-        start(true);
+        if (!canCoordinateSaves() && !confirm(t("settings.storageNotice"))) break;
+        if (titleSave) {
+          const pending = titleSave;
+          void pending.then(() => {
+            if (app.mode === "title" && !scene.started && app.stored) start(true);
+          });
+        } else if (app.stored) start(true);
         break;
       case "resume":
         resume();
@@ -863,7 +885,7 @@ export function bindAppEvents() {
           const wasStarted = scene.started;
           if (wasStarted) {
             scene.statusPreview = undefined;
-            persist();
+            saveBeforeTitle();
           }
           scene.started = false;
           app.saveStale = false;
@@ -1185,11 +1207,16 @@ export function bindAppEvents() {
 
   document.addEventListener("visibilitychange", () => {
     app.bgm.setHidden(document.hidden);
-    if (document.hidden) pause();
+    if (document.hidden) {
+      const wasPlaying = app.mode === "play";
+      pause();
+      // pause() saves ordinary play. Also flush modal and already paused runs.
+      if (app.scene?.started && !(wasPlaying && app.mode === "pause")) persist();
+    }
     syncBgm(0);
   });
   window.addEventListener("blur", pause);
   window.addEventListener("beforeunload", () => {
-    if (app.scene?.started) persist({ fromUnload: true });
+    if (app.scene?.started || titleSave) persist({ fromUnload: true });
   });
 }

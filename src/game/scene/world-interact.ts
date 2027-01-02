@@ -23,7 +23,7 @@ export function enterSurfaceRegion(scene: JourneySceneContext) {
     2,
     Math.max(0, Math.floor(scene.x / (ROOM_WIDTH * ROOMS_PER_REGION))),
   );
-  if (region === scene.region) return;
+  // Outland and town can share a clamped index with an unvisited garden.
   scene.region = region;
   if (scene.regionSeen.has(region)) return;
   scene.regionSeen.add(region);

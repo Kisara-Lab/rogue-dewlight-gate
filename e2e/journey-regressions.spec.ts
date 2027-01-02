@@ -108,6 +108,17 @@ test("#121 a moving recovery hint reuses one Phaser text object", async ({
   expect(result.count).toBe(1);
   expect(result.moved).toBeCloseTo(27);
   expect(result.visible && result.hidden).toBe(true);
+  await page.keyboard.press("Escape");
+  await page.locator('[data-lang="en-US"]').click();
+  await page.locator('[data-action="resume"]').click();
+  expect(
+    await page.evaluate(() => {
+      const scene = (window as any).dewlight.scene.getScene("journey");
+      scene.doll.state.active = true;
+      scene.draw(0);
+      return scene.texts.get("ukemi").text;
+    }),
+  ).toBe("Space / Shift · Recover");
 });
 
 test("#125 restarting from the ending clears victory slowdown", async ({
@@ -243,4 +254,55 @@ test("#124 T strips one layer and Root Quake deals exactly its displayed damage"
     energy: 85,
   });
   expect(result.floats).toContain("根脉震颤 -1");
+});
+
+test("#114 resuming in the outland does not pre-visit the third surface region", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "dewlight.save.v2",
+      JSON.stringify({
+        version: 2,
+        checkpoint: 0,
+        stones: [0],
+        beads: [],
+        lenses: [],
+        logs: [],
+        angles: {},
+        elapsed: 10,
+        outlandGateUnlocked: true,
+        position: { x: 40240, y: 1100 },
+        visitedRooms: [0, 1, 2],
+      }),
+    ),
+  );
+  await page.goto("/");
+  await page.locator('[data-action="continue"]').click();
+  const result = await page.evaluate(() => {
+    const game = (window as any).dewlight;
+    game.loop.sleep();
+    const s = game.scene.getScene("journey");
+    const before = { x: s.x, seen: [...s.regionSeen] };
+    s.warpToRoom(4);
+    return {
+      before,
+      seen: [...s.regionSeen],
+      hint: document.querySelector(".toast")?.textContent,
+    };
+  });
+  expect(result.before.x).toBeGreaterThan(40000);
+  expect(result.before.seen).not.toContain(2);
+  expect(result.seen).toContain(2);
+  expect(result.hint).toContain("固定带叶片的平台");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          JSON.parse(localStorage.getItem("dewlight.save.v2")!).logs.filter(
+            (s: string) => s.includes("toast.region2"),
+          ).length,
+      ),
+    )
+    .toBe(1);
 });

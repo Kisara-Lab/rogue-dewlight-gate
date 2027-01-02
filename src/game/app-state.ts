@@ -42,7 +42,7 @@ import { isInTown } from "../town/level.ts";
 import type { TownPortraitKind } from "../town/portraits.ts";
 import type { TownController } from "../town/controller.ts";
 import type { WebGPUCompositor } from "../webgpu.ts";
-import { EXIT_KEY, readSaveRaw, stageExitSave, withSaveLock } from "./save-lock.ts";
+import { canCoordinateSaves, readSaveRaw, stageExitSave, withSaveLock } from "./save-lock.ts";
 import { gateOpenForSave, type HudSceneSnapshot } from "./hud.ts";
 
 export type AppMode = "title" | "play" | "pause" | "codex" | "end";
@@ -225,12 +225,20 @@ function readInitialStored(): {
     return {
       stored: parsed,
       storedRaw: rawSave,
-      storageOK: true,
+      storageOK: canCoordinateSaves(),
       saveCorrupted: rawSave !== null && !parsed,
     };
   } catch {
     return { stored: null, storedRaw: null, storageOK: false, saveCorrupted: false };
   }
+}
+
+export function restoreTitleSave() {
+  const current = readInitialStored();
+  Object.assign(app, current);
+  app.save = current.stored ? structuredClone(current.stored) : fresh();
+  app.saveBaseRaw = current.storedRaw;
+  app.saveStale = false;
 }
 
 function readInitialPreferences(): Preferences {
@@ -503,9 +511,6 @@ export function markSaveStale() {
   }
 }
 
-let lastWriter: Save | null = null;
-let exitGeneration = 0;
-
 export function persist(opts?: { force?: boolean; fromUnload?: boolean }) {
   const scene = app.scene;
   const save = app.save;
@@ -529,56 +534,35 @@ export function persist(opts?: { force?: boolean; fromUnload?: boolean }) {
   // scene.started to false immediately after requesting the last save.
   const started = scene?.started;
   const alreadyStale = app.saveStale;
-  if (opts?.fromUnload && started && !alreadyStale && lastWriter === save && app.saveBaseRaw) {
-    try {
-      const staged = stageExitSave(app.saveBaseRaw, snapshot);
-      if (staged) {
-        // Supersede older callbacks still waiting for this journey's lock.
-        exitGeneration++;
-        app.saveBaseRaw = app.storedRaw = staged;
-        app.stored = snapshot;
-      }
-    } catch {
-      // Even if a second copy exceeds quota, try the ordinary locked write.
-    }
+  if (hasDom && !canCoordinateSaves()) {
+    app.storageOK = false;
+    if (!alreadyStale) app.stored = snapshot;
+    return;
   }
-  const generation = exitGeneration;
-  function commit() {
-    if (app.save !== save || app.preview || generation !== exitGeneration) return;
-    const diskRaw = readSaveRaw();
+  function commit(diskRaw: string | null, publish: (raw: string) => void) {
+    if (app.save !== save || app.preview) return;
     if (!started && !opts?.force && diskRaw !== null) return;
     const stale =
       !opts?.force &&
       (alreadyStale || app.saveStale || !canWriteSaveRevision(save, diskRaw));
-    // A raw comparison also catches two different saves with the same
-    // revision, including older clients which don't use the lock.
+    if (stale || (hasDom && diskRaw !== app.saveBaseRaw)) {
+      rejectConflict(diskRaw);
+      return;
+    }
+    // Also recheck synchronous legacy writers outside our coordinator.
     const latest = readSaveRaw();
-    if (
-      stale ||
-      (hasDom && diskRaw !== app.saveBaseRaw) ||
-      latest !== diskRaw
-    ) {
+    if (latest !== diskRaw) {
       rejectConflict(latest);
       return;
     }
-    // An earlier write from this same journey may have advanced the revision.
     snapshot.revision = save.revision;
     writeSaveSnapshot(snapshot, diskRaw, (raw) => {
-      localStorage.setItem(KEY, raw);
+      publish(raw);
       app.storedRaw = raw;
       app.saveBaseRaw = raw;
     });
     save.revision = snapshot.revision;
-    lastWriter = save;
     app.stored = snapshot;
-    // A completed write makes any previous recovery copy obsolete.
-    if (hasDom) {
-      try {
-        localStorage.removeItem(EXIT_KEY);
-      } catch {
-        // The parent check above also ignores superseded copies.
-      }
-    }
     app.storageOK = true;
     app.saveCorrupted = false;
     app.saveStale = false;
@@ -595,8 +579,17 @@ export function persist(opts?: { force?: boolean; fromUnload?: boolean }) {
     if (app.save === save) app.storageOK = false;
   }
   try {
+    if (hasDom && opts?.fromUnload) {
+      // A title transition can still be waiting for its final save.
+      if (!alreadyStale) {
+        writeSaveSnapshot(snapshot, app.saveBaseRaw, (raw) =>
+          stageExitSave(app.saveBaseRaw, raw),
+        );
+      }
+      return;
+    }
     if (hasDom) return withSaveLock(commit).catch(failed);
-    commit();
+    commit(readSaveRaw(), (raw) => localStorage.setItem(KEY, raw));
   } catch {
     failed();
   }
@@ -658,7 +651,6 @@ export function start(load: boolean) {
   app.gradeBanner = null;
   app.pendingPrincessBoonSeed = null;
   app.saveStale = false;
-  lastWriter = null;
   app.saveBaseRaw = app.storedRaw;
   app.save = load && app.stored ? structuredClone(app.stored) : fresh();
   if (!load) {

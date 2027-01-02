@@ -35,7 +35,8 @@ async function holdSaveLock(page: Page) {
   );
 }
 
-test.beforeEach(async ({ context }) => {
+test.beforeEach(async ({ context }, info) => {
+  if (info.tags.includes("@empty")) return;
   await context.addInitScript(
     ({ key, existing }) => {
       if (!localStorage.getItem(key)) localStorage.setItem(key, existing);
@@ -231,34 +232,127 @@ test("#106 a failed fallback write keeps its revision and retries cleanly", asyn
   expect(errors).toEqual([]);
 });
 
-test("#119 a tab closed while waiting for the lock can recover only its own final progress", async ({
+for (const fromTitle of [false, true]) {
+  test(`#119 closing from ${fromTitle ? "title" : "pause"} recovers the final progress queued behind a lock`, async ({
+    page,
+    context,
+  }) => {
+    await page.goto("/");
+    await page.locator('[data-action="continue"]').click();
+    await page.locator('[data-action="pause"]').click();
+    const blocker = await context.newPage();
+    await blocker.goto("/");
+    await holdSaveLock(blocker);
+    const primary = await read(blocker);
+    await page.evaluate(() => {
+      (window as any).dewlight.scene
+        .getScene("journey")
+        .collectBead("last-pickup");
+    });
+    if (fromTitle) await page.locator('[data-action="title"]').click();
+    await Promise.all([
+      page.waitForEvent("close"),
+      page.close({ runBeforeUnload: true }),
+    ]);
+    expect(await read(blocker)).toBe(primary);
+    await blocker.evaluate(() => (window as any).releaseSave());
+    await blocker.reload();
+    await blocker.locator('[data-action="continue"]').click();
+    await blocker.evaluate(
+      (key) => navigator.locks.request(key, () => {}),
+      key,
+    );
+    expect(JSON.parse((await read(blocker))!).beads).toContain("last-pickup");
+  });
+}
+
+test("#119 continue waits for the final save queued at the title", async ({
   page,
-  context,
 }) => {
   await page.goto("/");
   await page.locator('[data-action="continue"]').click();
   await page.locator('[data-action="pause"]').click();
-  const blocker = await context.newPage();
-  await blocker.goto("/");
-  await holdSaveLock(blocker);
-  const primary = await read(blocker);
-  await page.evaluate(() => {
+  await holdSaveLock(page);
+  await page.evaluate(() =>
     (window as any).dewlight.scene
       .getScene("journey")
-      .collectBead("last-pickup");
+      .collectBead("on-the-way-home"),
+  );
+  await page.locator('[data-action="title"]').click();
+  await page.locator('[data-action="continue"]').click();
+  await expect(page.locator("#ui")).toHaveAttribute("data-mode", "title");
+  await page.evaluate(() => (window as any).releaseSave());
+  await expect(page.locator("#ui")).toHaveAttribute("data-mode", "play");
+  await page.locator('[data-action="pause"]').click();
+  await page.evaluate((key) => navigator.locks.request(key, () => {}), key);
+  expect(JSON.parse((await read(page))!).beads).toContain("on-the-way-home");
+});
+
+test(
+  "#119 a first run can close before the initial lock is granted",
+  { tag: "@empty" },
+  async ({ page, context }) => {
+    const blocker = await context.newPage();
+    await blocker.goto("/");
+    await page.goto("/");
+    await expect(page.locator('[data-action="continue"]')).toHaveCount(0);
+    await holdSaveLock(blocker);
+    await page.locator('[data-action="new"]').click();
+    await page.evaluate(() =>
+      (window as any).dewlight.scene
+        .getScene("journey")
+        .collectBead("first-pickup"),
+    );
+    await Promise.all([
+      page.waitForEvent("close"),
+      page.close({ runBeforeUnload: true }),
+    ]);
+    expect(await read(blocker)).toBeNull();
+    await blocker.evaluate(() => (window as any).releaseSave());
+    await blocker.reload();
+    await blocker.locator('[data-action="continue"]').click();
+    await expect
+      .poll(async () => JSON.parse((await read(blocker)) ?? "{}").beads)
+      .toContain("first-pickup");
+  },
+);
+
+test("#115 returning to the title discards the preview and restores normal saves", async ({
+  page,
+}) => {
+  await page.goto("/?scene=town-west-assassin");
+  await expect(page.locator("#ui")).toHaveAttribute("data-mode", "play");
+  await page.keyboard.press("Escape");
+  await page.locator('[data-action="title"]').click();
+  expect(await read(page)).toBe(existing);
+  await page.locator('[data-action="continue"]').click();
+  await page.locator('[data-action="pause"]').click();
+  await page.evaluate((key) => navigator.locks.request(key, () => {}), key);
+  const saved = JSON.parse((await read(page))!);
+  expect(saved.beads).toContain("original");
+  expect(saved.revision).toBeGreaterThan(40);
+  expect(saved.position.x).toBeGreaterThan(0);
+});
+
+test("#119 unavailable coordination requires an explicit temporary session", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "locks", { value: undefined });
+    Object.defineProperty(window, "indexedDB", { value: undefined });
   });
-  await page.close({ runBeforeUnload: true });
-  const recoveryKey = key + ".exit";
-  await expect
-    .poll(() => blocker.evaluate((k) => localStorage.getItem(k), recoveryKey))
-    .toContain("last-pickup");
-  expect(await read(blocker)).toBe(primary);
-  await blocker.evaluate(() => (window as any).releaseSave());
-  await blocker.reload();
-  await blocker.locator('[data-action="continue"]').click();
-  await blocker.evaluate((key) => navigator.locks.request(key, () => {}), key);
-  expect(JSON.parse((await read(blocker))!).beads).toContain("last-pickup");
-  expect(
-    await blocker.evaluate((k) => localStorage.getItem(k), recoveryKey),
-  ).toBeNull();
+  await page.goto("/");
+  const button = page.locator('[data-action="continue"]');
+  const warnings: string[] = [];
+  page.once("dialog", async (d) => {
+    warnings.push(d.message());
+    await d.dismiss();
+  });
+  await button.click();
+  expect(warnings[0]).toContain("无法保存进度");
+  await expect(page.locator("#ui")).toHaveAttribute("data-mode", "title");
+  page.once("dialog", (d) => d.accept());
+  await button.click();
+  await page.locator('[data-action="pause"]').click();
+  expect(await read(page)).toBe(existing);
 });
