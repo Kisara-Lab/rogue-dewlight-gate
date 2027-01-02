@@ -70,7 +70,7 @@ export const CONTENT = {
   "Use Refracting Bough (Q) to reposition and isolate one shade; Parry a charge then burst with Rising Tendril (E) + Dewbloom Whirl (R).": "{{term:skill-branch}}（Q）デ タチイチヲ カエ、ニタイヲ ヒキハナソウ。トッシンヲ ヒイタラ、{{term:skill-rise}}（E）カラ {{term:skill-bloom}}（R）ヘ。",
   "The shattered mirror bridge split one loyalty into two silhouettes that forgot how to rest.": "{{term:room-bridge}} ガ ヒトツノ チュウセイヲ フタツノ カゲニ ワケタ。ドチラモ ヤスムコトヲ ワスレテシマッタ。",
   "Act III · Twin Glass-Shield Trial": "ダイサンマク・ニマイノ カガミダテノ シレン",
-  "70 / 90 HP Guardian opening with 2 glass mirror shields that deflect direct frontal slashes.": "タイリョク 70／90。ショウメンカラノ ザンゲキヲ ヒクニマイノ ガラスノ カガミダテヲ マトッテイル。",
+  "70 / 90 HP Guardian opening with 2 glass mirror shields that deflect direct frontal slashes.": "タイリョク 70／90。ショウメンカラノ ザンゲキヲ ハジク ニマイノ ガラスノ カガミダテヲ マトッテイル。",
   "Three ways to shatter shields: Parry its crystal lances back into it, cast Vine Bind (T) to strip a layer, or trigger Root-Vein Tremor.": "カガミダテヲ ワルニハ、ショウソウヲ {{term:parry}} デ カエス、Tデ {{term:vine-bind}}ヲ ハナツ、マタハ {{term:synergy-root-quake}}ヲ オコス。",
   "Nothing hides beneath Windchime Canopy—only facing its own reflected strike can crack the shell.": "{{term:room-canopy}}ノ モトデハ ナニモ カクセナイ。シュゴシャノ カラヲ クダクノハ、ミズカラガ ハナチ、カガミニ カエサレタ イチゲキダ。",
   "Finale · Enraged From Heartbeat One": "シュウマク・メザメタ シュンカンカラ ゲキド",
