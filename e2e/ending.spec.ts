@@ -84,9 +84,11 @@ test("结尾统计、继续漫步、确认取消与重开", async ({ page }) => 
   ).toEqual([0, 1, 2]);
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "重新开始", exact: true }).click();
-  expect(
-    await page.evaluate(
-      () => JSON.parse(localStorage.getItem("dewlight.save.v2")!).stones,
-    ),
-  ).toEqual([]);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => JSON.parse(localStorage.getItem("dewlight.save.v2")!).stones,
+      ),
+    )
+    .toEqual([]);
 });

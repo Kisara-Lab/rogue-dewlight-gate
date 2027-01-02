@@ -42,10 +42,12 @@ import {
   pause,
   persist,
   resume,
+  restoreTitleSave,
   start,
   storePreferences,
   syncBgm,
   toast,
+  travelCombatState,
   type Quality,
 } from "./app-state.ts";
 import { chooseBoon, offerBoon } from "./boon-flow.ts";
@@ -64,7 +66,8 @@ import {
   choosePrincessOption,
   skipMoonDeerCutscene,
 } from "./cutscene-flow.ts";
-import { buildHudMarkup, gateOpenForSave } from "./hud.ts";
+import { buildHudMarkup, gateOpenForSave, travelBlocked } from "./hud.ts";
+import { canCoordinateSaves, readSaveRaw, watchExitSaves } from "./save-lock.ts";
 import {
   advanceTownDialog,
   buildCurrentTownPanel,
@@ -211,9 +214,7 @@ export function render() {
           pickupCount: scene.pickupCount,
           roomBannerAt: scene.roomBannerAt,
           roomBannerIndex: scene.roomBannerIndex,
-          arena: !!scene.arena,
-          inEncounter: !!scene.inEncounter,
-          townActiveCombat: !!scene.town?.hasActiveCombat(),
+          ...travelCombatState(scene),
           arenaBoss: activeArenaBoss,
           bosses: scene.bosses,
           bossTrailPct: (b) => scene.bossTrailPct(b),
@@ -412,17 +413,28 @@ export function bindAppEvents() {
   }
   eventsBound = true;
 
-  window.addEventListener("storage", (ev) => {
-    if (ev.key !== KEY || !ev.newValue) return;
-    const external = parseSave(ev.newValue);
-    if (external && (external.revision ?? 0) > (app.save.revision ?? 0)) {
-      app.stored = external;
-      if (app.scene?.started) {
-        markSaveStale();
-      } else {
-        render();
-      }
+  function syncExternalSave() {
+    if (app.preview) return;
+    // Read the latest state even for a delayed or superseded event.
+    let raw: string | null;
+    try {
+      raw = readSaveRaw();
+    } catch {
+      app.storageOK = false;
+      return;
     }
+    if (raw === app.storedRaw) return;
+    app.storedRaw = raw;
+    app.stored = parseSave(raw);
+    if (app.scene?.started) markSaveStale();
+    else render();
+  }
+  window.addEventListener("storage", (ev) => {
+    // A null key is localStorage.clear(), which also invalidates this save.
+    if (ev.key === KEY || ev.key === null) syncExternalSave();
+  });
+  watchExitSaves(syncExternalSave, () => {
+    app.storageOK = false;
   });
 
   for (const eventName of ["pointerdown", "keydown", "click"] as const) {
@@ -434,6 +446,20 @@ export function bindAppEvents() {
       },
       { capture: true, passive: true },
     );
+  }
+
+  let titleSave: Promise<void> | undefined;
+  function saveBeforeTitle() {
+    if (app.preview) {
+      app.preview = false;
+      restoreTitleSave();
+      return;
+    }
+    const pending = persist();
+    titleSave = pending;
+    void pending?.finally(() => {
+      if (titleSave === pending) titleSave = undefined;
+    });
   }
 
   app.ui.addEventListener("click", (e) => {
@@ -740,7 +766,7 @@ export function bindAppEvents() {
     }
     if (el.dataset.rematch) {
       if (!scene) return;
-      if (scene.arena || scene.inEncounter || scene.town?.hasActiveCombat()) {
+      if (travelBlocked(travelCombatState(scene))) {
         toast(t("toast.rematchBlocked"));
         return;
       }
@@ -758,7 +784,7 @@ export function bindAppEvents() {
     }
     if (el.dataset.rematchEncounter) {
       if (!scene) return;
-      if (scene.arena || scene.inEncounter || scene.town?.hasActiveCombat()) {
+      if (travelBlocked(travelCombatState(scene))) {
         toast(t("toast.rematchBlocked"));
         return;
       }
@@ -771,7 +797,7 @@ export function bindAppEvents() {
       if (!scene) return;
       const idx = Number(el.dataset.warp.replace(/^room:/, ""));
       if (!Number.isInteger(idx) || idx < 0 || idx >= rooms.length) return;
-      if (scene.arena || scene.inEncounter || scene.town?.hasActiveCombat()) {
+      if (travelBlocked(travelCombatState(scene))) {
         toast(t("toast.warpBlocked"));
         return;
       }
@@ -804,6 +830,7 @@ export function bindAppEvents() {
         scene.training = !scene.training;
         scene.trainingHits.clear();
         if (scene.started) {
+          save.trainingReopened = scene.training && !!save.skillTutorial;
           save.trainingSkipped = !scene.training;
           persist();
         } else {
@@ -813,11 +840,18 @@ export function bindAppEvents() {
         break;
       case "new":
         if (!scene) break;
+        if (!canCoordinateSaves() && !confirm(t("settings.storageNotice"))) break;
         if (!app.stored || confirm(t("confirm.newJourney"))) start(false);
         break;
       case "continue":
         if (!scene) break;
-        start(true);
+        if (!canCoordinateSaves() && !confirm(t("settings.storageNotice"))) break;
+        if (titleSave) {
+          const pending = titleSave;
+          void pending.then(() => {
+            if (app.mode === "title" && !scene.started && app.stored) start(true);
+          });
+        } else if (app.stored) start(true);
         break;
       case "resume":
         resume();
@@ -842,7 +876,6 @@ export function bindAppEvents() {
         if (confirm(t("confirm.resetRun"))) start(false);
         break;
       case "title":
-        app.saveStale = false;
         app.boonChoices = null;
         app.activeBoonSeed = null;
         app.princessChoice = null;
@@ -858,9 +891,10 @@ export function bindAppEvents() {
           const wasStarted = scene.started;
           if (wasStarted) {
             scene.statusPreview = undefined;
-            persist();
+            saveBeforeTitle();
           }
           scene.started = false;
+          app.saveStale = false;
           if (wasStarted) {
             app.selectedDifficulty =
               app.stored?.difficulty ?? app.selectedDifficulty;
@@ -1179,11 +1213,16 @@ export function bindAppEvents() {
 
   document.addEventListener("visibilitychange", () => {
     app.bgm.setHidden(document.hidden);
-    if (document.hidden) pause();
+    if (document.hidden) {
+      const wasPlaying = app.mode === "play";
+      pause();
+      // pause() saves ordinary play. Also flush modal and already paused runs.
+      if (app.scene?.started && !(wasPlaying && app.mode === "pause")) persist();
+    }
     syncBgm(0);
   });
   window.addEventListener("blur", pause);
   window.addEventListener("beforeunload", () => {
-    if (app.scene?.started) persist({ fromUnload: true });
+    if (app.scene?.started || titleSave) persist({ fromUnload: true });
   });
 }

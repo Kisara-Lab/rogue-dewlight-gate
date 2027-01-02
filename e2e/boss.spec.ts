@@ -90,15 +90,25 @@ test("first guardian has a safe opening, freezes in menus, can be defeated and s
     s.clock += 1 / 120;
     s.step(1 / 120);
   });
-  const saved = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("dewlight.save.v2")!),
-  );
-  expect(saved.clearedBosses).toEqual(["dew-crown"]);
-  expect(saved.boons).toHaveLength(1);
-  expect(saved.stones).toContain(0);
-  expect(
-    saved.beads.filter((id: string) => id === "boss-dew-crown"),
-  ).toHaveLength(1);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const saved = JSON.parse(localStorage.getItem("dewlight.save.v2")!);
+        return {
+          cleared: saved.clearedBosses,
+          boons: saved.boons.length,
+          stones: saved.stones,
+          bossBeads: saved.beads.filter((id: string) => id === "boss-dew-crown")
+            .length,
+        };
+      }),
+    )
+    .toEqual({
+      cleared: ["dew-crown"],
+      boons: 1,
+      stones: expect.arrayContaining([0]),
+      bossBeads: 1,
+    });
   await page.reload();
   await page.getByRole("button", { name: "继续旅程" }).click();
   expect(

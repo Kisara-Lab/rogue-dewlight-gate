@@ -11,6 +11,9 @@ export default defineConfig({
           if (norm.includes("node_modules/phaser")) return "vendor-phaser";
           // Locale detection must work if the game or its text catalog fails to load.
           if (norm.endsWith("/src/i18n/types.ts")) return "locale-settings";
+          // Both the locale catalog and plain Chinese prose read the glossary
+          // during module initialization. Keep it below both in the import graph.
+          if (norm.endsWith("/src/i18n/glossary.ts")) return "locale-glossary";
           if (norm.includes("/src/i18n/locales/ang/") || norm.includes("/src/i18n/locales/sivi/")) {
             return "locales-ang-sivi";
           }

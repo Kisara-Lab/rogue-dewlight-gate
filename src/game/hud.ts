@@ -1,5 +1,5 @@
 import { localizeText } from "../i18n/localized-content.ts";
-import type { BgmCue, BgmTrackId } from "../bgm.ts";
+import type { BgmCue } from "../bgm.ts";
 import {
   BOONS,
   activeSynergies,
@@ -12,8 +12,8 @@ import { serenaPortraitSvg } from "../content/moon-deer-cutscene.ts";
 import type { DialogueChoice, DialogueMood } from "../dialogue.ts";
 import { PRINCESS_ELEMENTS, type ElvenPrincess } from "../princess.ts";
 import { princessPortraitSvg } from "../princess-portrait.ts";
-import type { CodexCategoryId, CodexEntry } from "../codex-data.ts";
-import { renderCodexShell } from "../codex-ui.ts";
+import type { CodexEntry } from "../codex-data.ts";
+import { renderCodexShell, type CodexUiState } from "../codex-ui.ts";
 import {
   BOSSES,
   BOSS_ORDER,
@@ -200,6 +200,12 @@ export interface HudSkillSlotView {
   cooldownPct: number;
 }
 
+export function travelBlocked(
+  scene: Pick<HudSceneSnapshot, "arena" | "inEncounter" | "townActiveCombat">,
+) {
+  return !!(scene.arena || scene.inEncounter || scene.townActiveCombat);
+}
+
 export interface HudSceneSnapshot {
   started: boolean;
   x: number;
@@ -238,7 +244,6 @@ export interface HudSceneSnapshot {
     slashIndex: number;
     total: number;
     parries: number;
-    retreatLine: string;
     isFinalIncoming?: boolean;
   } | null;
   hp: number;
@@ -366,14 +371,7 @@ export interface HudRenderInput {
   codex?: {
     dataSource: Save;
     entries: CodexEntry[];
-    state: {
-      category: CodexCategoryId;
-      selectedId: string;
-      query: string;
-      unlockedOnly: boolean;
-      previewTrack: BgmTrackId | null;
-      started: boolean;
-    };
+    state: CodexUiState;
   };
 }
 
@@ -457,11 +455,7 @@ export function buildHudMarkup(input: HudRenderInput): {
     );
     const inOutNow = isInOutland(scene.x);
     const inTownNow = isInTown(scene.x);
-    const canWarp =
-      scene.started &&
-      !scene.arena &&
-      !scene.inEncounter &&
-      !scene.townActiveCombat;
+    const canWarp = scene.started && !travelBlocked(scene);
     const townDistNow = inTownNow ? townDistrictAt(scene.x) : null;
     const townDistLabel = townDistNow
       ? tTownDistrictName(townDistNow.id, townDistNow.name, loc)
@@ -625,7 +619,7 @@ export function buildHudMarkup(input: HudRenderInput): {
       ? `<aside class="quest-banner ${scene.clock - scene.guideChangedAt < 6 ? "unfurled" : "settled"}" aria-label="${escapeHtml(tr("banner.questAria"))}"><div class="quest-wings" aria-hidden="true"><svg viewBox="0 0 300 36"><g fill="none" stroke="#dcd7ae" stroke-width=".8" opacity=".7"><path d="M20 26Q82 33 136 17M280 26Q218 33 164 17M40 27Q44 13 59 20Q49 29 40 27M70 26Q76 10 88 17Q82 27 70 26M101 22Q109 8 119 14Q114 22 101 22M260 27Q256 13 241 20Q251 29 260 27M230 26Q224 10 212 17Q218 27 230 26M199 22Q191 8 181 14Q186 22 199 22"/></g><path d="M150 4L159 16L150 29L141 16Z" fill="#bfe6d52e" stroke="#e8dfb6" stroke-width=".9"/><path d="M150 4V29M141 16H159" stroke="#d1ead4" stroke-width=".6" opacity=".7"/><circle cx="130" cy="19" r="1.5" fill="#ded9ab"/><circle cx="170" cy="19" r="1.5" fill="#ded9ab"/></svg></div><small>${escapeHtml(tr("banner.questPrefix", { place: guidePlace }))}</small><strong>${escapeHtml(guide.title)}</strong><div class="quest-detail">${escapeHtml(guide.detail)}</div><div class="quest-pips" aria-label="${escapeHtml(tr("hud.guardians"))}">${BOSS_ORDER.map((id) => `<i class="${bossCleared(id) ? "lit" : ""}"></i>`).join("")}<span>${escapeHtml(tr("banner.questHint"))}</span></div></aside>`
       : "";
   const townCombatHud = wa
-    ? `<aside class="town-assassin-hud ${wa.phase}" aria-label="${escapeHtml(term("west-assassin", loc))}"><div class="town-assassin-head"><strong>${escapeHtml(tr("townHud.assassinTitle"))}</strong><span>${wa.phase === "intro" ? escapeHtml(tr("townHud.assassinIntro")) : wa.phase === "retreat" ? escapeHtml(wa.retreatLine || tr("townHud.assassinRetreat")) : wa.isFinalIncoming ? escapeHtml(tr("townHud.assassinFinal", { parries: wa.parries })) : escapeHtml(tr("townHud.assassinActive", { idx: wa.slashIndex, total: wa.total, parries: wa.parries }))}</span></div><div class="boss-hp town-assassin-hp"><i style="width:${Math.max(0, Math.min(100, (wa.slashIndex / Math.max(1, wa.total)) * 100))}%"></i></div></aside>`
+    ? `<aside class="town-assassin-hud ${wa.phase}" aria-label="${escapeHtml(term("west-assassin", loc))}"><div class="town-assassin-head"><strong>${escapeHtml(tr("townHud.assassinTitle"))}</strong><span>${wa.phase === "intro" ? escapeHtml(tr("townHud.assassinIntro")) : wa.phase === "retreat" ? escapeHtml(tr(wa.parries >= wa.total ? "town.assassin.retreatPerfect" : "town.assassin.retreatClear")) : wa.isFinalIncoming ? escapeHtml(tr("townHud.assassinFinal", { parries: wa.parries })) : escapeHtml(tr("townHud.assassinActive", { idx: wa.slashIndex, total: wa.total, parries: wa.parries }))}</span></div><div class="boss-hp town-assassin-hp"><i style="width:${Math.max(0, Math.min(100, (wa.slashIndex / Math.max(1, wa.total)) * 100))}%"></i></div></aside>`
     : td
       ? `<aside class="town-duel-hud" aria-label="${escapeHtml(tr("townHud.duelAria"))}"><div class="town-duel-head"><strong>⚔ ${escapeHtml(td.name)}</strong><span>${escapeHtml(tr("townHud.duelSub", { stake: td.stake, hp: td.hp, maxHp: td.maxHp }))}</span></div><div class="boss-hp town-duel-hp"><i style="width:${Math.max(0, Math.min(100, (td.hp / Math.max(1, td.maxHp)) * 100))}%"></i></div></aside>`
     : tw && tw.level > 0

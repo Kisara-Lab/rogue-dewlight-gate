@@ -42,6 +42,7 @@ import { isInTown } from "../town/level.ts";
 import type { TownPortraitKind } from "../town/portraits.ts";
 import type { TownController } from "../town/controller.ts";
 import type { WebGPUCompositor } from "../webgpu.ts";
+import { canCoordinateSaves, readSaveRaw, stageExitSave, withSaveLock } from "./save-lock.ts";
 import { gateOpenForSave, type HudSceneSnapshot } from "./hud.ts";
 
 export type AppMode = "title" | "play" | "pause" | "codex" | "end";
@@ -159,7 +160,11 @@ export interface AppSceneRef {
 
 export interface AppState {
   save: Save;
+  preview: boolean;
+  /** The snapshot this journey continued from or last committed itself. */
+  saveBaseRaw: string | null;
   stored: Save | null;
+  storedRaw: string | null;
   storageOK: boolean;
   saveCorrupted: boolean;
   saveStale: boolean;
@@ -209,21 +214,31 @@ const hasDom = typeof window !== "undefined" && typeof document !== "undefined";
 
 function readInitialStored(): {
   stored: Save | null;
+  storedRaw: string | null;
   storageOK: boolean;
   saveCorrupted: boolean;
 } {
-  if (!hasDom) return { stored: null, storageOK: true, saveCorrupted: false };
+  if (!hasDom) return { stored: null, storedRaw: null, storageOK: true, saveCorrupted: false };
   try {
-    const rawSave = localStorage.getItem(KEY);
+    const rawSave = readSaveRaw();
     const parsed = parseSave(rawSave);
     return {
       stored: parsed,
-      storageOK: true,
+      storedRaw: rawSave,
+      storageOK: canCoordinateSaves(),
       saveCorrupted: rawSave !== null && !parsed,
     };
   } catch {
-    return { stored: null, storageOK: false, saveCorrupted: false };
+    return { stored: null, storedRaw: null, storageOK: false, saveCorrupted: false };
   }
+}
+
+export function restoreTitleSave() {
+  const current = readInitialStored();
+  Object.assign(app, current);
+  app.save = current.stored ? structuredClone(current.stored) : fresh();
+  app.saveBaseRaw = current.storedRaw;
+  app.saveStale = false;
 }
 
 function readInitialPreferences(): Preferences {
@@ -282,7 +297,10 @@ bgmPlayer.setMix({
 
 export const app: AppState = {
   save: fresh(),
+  preview: false,
+  saveBaseRaw: initialStored.storedRaw,
   stored: initialStored.stored,
+  storedRaw: initialStored.storedRaw,
   storageOK: initialStored.storageOK,
   saveCorrupted: initialStored.saveCorrupted,
   saveStale: false,
@@ -471,6 +489,14 @@ export function bossCleared(id: BossId) {
   return app.save.clearedBosses.includes(id);
 }
 
+export function travelCombatState(scene: AppSceneRef) {
+  return {
+    arena: !!scene?.arena,
+    inEncounter: !!scene?.inEncounter,
+    townActiveCombat: !!scene?.town?.hasActiveCombat(),
+  };
+}
+
 export function gateOpen(room: number) {
   return gateOpenForSave(app.save, room);
 }
@@ -497,25 +523,84 @@ export function persist(opts?: { force?: boolean; fromUnload?: boolean }) {
       };
     }
   }
-  try {
-    const diskRaw = localStorage.getItem(KEY);
-    if (!opts?.force) {
-      if (!scene?.started && diskRaw !== null) {
-        return;
-      }
-      if ((opts?.fromUnload && app.saveStale) || !canWriteSaveRevision(save, diskRaw)) {
-        if (!opts?.fromUnload) markSaveStale();
-        else app.saveStale = true;
-        return;
-      }
+  // The game keeps simulating while the lock is queued. Persist exactly
+  // what the player had at the save point, even on the first frame of a run.
+  const snapshot = structuredClone(save);
+  if (app.preview) {
+    app.stored = snapshot;
+    return;
+  }
+  // Preserve the intent at enqueue time. Returning to the title sets
+  // scene.started to false immediately after requesting the last save.
+  const started = scene?.started;
+  const alreadyStale = app.saveStale;
+  if (hasDom && !canCoordinateSaves()) {
+    app.storageOK = false;
+    if (!alreadyStale) app.stored = snapshot;
+    return;
+  }
+  function commit(diskRaw: string | null, publish: (raw: string, active: boolean) => void) {
+    if (app.save !== save || app.preview) return;
+    if (!started && !opts?.force && diskRaw !== null) return;
+    const stale =
+      !opts?.force &&
+      (alreadyStale || app.saveStale || !canWriteSaveRevision(save, diskRaw));
+    if (stale || (hasDom && diskRaw !== app.saveBaseRaw)) {
+      rejectConflict(diskRaw);
+      return;
     }
-    writeSaveSnapshot(save, diskRaw, (raw) => localStorage.setItem(KEY, raw));
-    app.stored = structuredClone(save);
+    // Also recheck synchronous legacy writers outside our coordinator.
+    const latest = readSaveRaw();
+    if (latest !== diskRaw) {
+      rejectConflict(latest);
+      return;
+    }
+    snapshot.revision = save.revision;
+    writeSaveSnapshot(snapshot, diskRaw, (raw) => {
+      publish(raw, !!scene?.started);
+      app.storedRaw = raw;
+      app.saveBaseRaw = raw;
+    });
+    save.revision = snapshot.revision;
+    app.stored = snapshot;
     app.storageOK = true;
     app.saveCorrupted = false;
     app.saveStale = false;
-  } catch {
+    if (started && !scene?.started && app.mode === "title") render();
+  }
+  function rejectConflict(raw: string | null) {
+    app.storedRaw = raw;
+    app.stored = parseSave(raw);
+    if (opts?.fromUnload) app.saveStale = true;
+    else if (scene?.started) markSaveStale();
+    else render();
+  }
+  function failed() {
+    if (app.save !== save) return;
     app.storageOK = false;
+    // If a final write failed, Continue can still retry the unsaved journey.
+    // Never turn a conflicting or obsolete snapshot into the title save.
+    if (started && !scene?.started && !alreadyStale && !app.saveStale &&
+        app.saveBaseRaw === app.storedRaw) {
+      snapshot.revision = save.revision;
+      app.stored = snapshot;
+      render();
+    }
+  }
+  try {
+    if (hasDom && opts?.fromUnload) {
+      // A title transition can still be waiting for its final save.
+      if (!alreadyStale) {
+        writeSaveSnapshot(snapshot, app.saveBaseRaw, (raw) =>
+          stageExitSave(app.saveBaseRaw, raw),
+        );
+      }
+      return;
+    }
+    if (hasDom) return withSaveLock(commit).catch(failed);
+    commit(readSaveRaw(), (raw) => localStorage.setItem(KEY, raw));
+  } catch {
+    failed();
   }
 }
 
@@ -575,6 +660,7 @@ export function start(load: boolean) {
   app.gradeBanner = null;
   app.pendingPrincessBoonSeed = null;
   app.saveStale = false;
+  app.saveBaseRaw = app.storedRaw;
   app.save = load && app.stored ? structuredClone(app.stored) : fresh();
   if (!load) {
     app.boonOfferCount = 0;

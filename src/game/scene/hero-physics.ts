@@ -5,7 +5,7 @@ import { resetEliteCombatState } from "../../ai/elites.ts";
 import { FROST_FREEZE_IMMUNE, FROST_STRUGGLE_HITS, isFrostWarden } from "../../ai/frost-warden.ts";
 import { overheatPrismWeaver, PRISM_OVERHEAT_DOUBLE, PRISM_OVERHEAT_SINGLE, PRISM_PARRY_STAGGER } from "../../ai/prism-weaver.ts";
 import { isRiftWitch, resolveRiftWitchAegisHit } from "../../ai/rift-witch.ts";
-import { bindGuardian, type DewGuardian, hitGuardian } from "../../boss";
+import { bindGuardian, type DewGuardian } from "../../boss";
 import { creatureKind } from "../../content/creatures.ts";
 import { isMajorOrLegionElite } from "../../content/elites.ts";
 import { isSkill, MOVES, nextAttack, PARRY_WINDOW, SECOND_STAGE, SKILL_IDS, skillBlockText, type SkillId, SKILLS } from "../../content/skills.ts";
@@ -763,7 +763,7 @@ export function step(this: JourneySceneContext, dt: number) {
       if (this.energy >= stats.bindCost) {
         for (const cand of bossCandidates) {
           const prevShield = cand.shield ?? 0;
-          if (bindGuardian(cand, now)) {
+          if (bindGuardian(cand, now, stats.synergyRootQuake)) {
             boss = cand;
             shieldBefore = prevShield;
             break;
@@ -776,22 +776,20 @@ export function step(this: JourneySceneContext, dt: number) {
         this.bindTarget = { x: boss.x, y: boss.y - 45 };
         this.effects.burst(boss.x, boss.y - 45, now, "bind", app.reduced);
         cleanseVenomPools(this.venomPools, this.x, this.y, 260);
-        if (
-          stats.synergyRootQuake &&
-          boss.hp > 0 &&
-          hitGuardian(boss, now, true)
-        ) {
+        if (stats.synergyRootQuake && boss.lastDamage > 0) {
           this.spawnFloatText(t("float.rootQuake"), boss.x, boss.y - 85, "#d0f0a8");
-          this.finishBoss(boss, false);
+          if (boss.hp <= 0) this.finishBoss(boss, false);
         }
         app.sfx.play(shieldBefore > 0 ? "shieldBreak" : "bind");
-        toast(
-          shieldBefore > 1
-            ? t("toast.bindMirrorLayer")
-            : shieldBefore === 1
-              ? t("toast.bindMirrorLast")
-              : t("toast.bindBossOpen"),
-        );
+        if (boss.hp > 0) {
+          toast(
+            shieldBefore > 1
+              ? t("toast.bindMirrorLayer")
+              : shieldBefore === 1
+                ? t("toast.bindMirrorLast")
+                : t("toast.bindBossOpen"),
+          );
+        }
       } else if (
         this.princess &&
         this.princess.hp > 0 &&
@@ -1104,8 +1102,21 @@ export function step(this: JourneySceneContext, dt: number) {
     const townBoundsNow = townActiveNow
       ? this.town.getBounds(!!app.save.town?.gateOpened)
       : null;
+    // Twin-cast pulls toward the fixed detonation point independently of
+    // ground friction. Dashing breaks the pull for the rest of this cast.
+    let pullDx = 0;
+    const caster = this.princess;
+    if (caster?.starPull) {
+      const pull = caster.starPull;
+      if (locked || now - this.dashAt < 0.22 || now >= pull.until || caster.hp <= 0) {
+        caster.starPull = undefined;
+      } else {
+        const dx = pull.x - this.x;
+        pullDx = Math.sign(dx) * Math.min(Math.abs(dx), 600 * dt);
+      }
+    }
     this.x = Phaser.Math.Clamp(
-      this.x + (skillMoving ? skillStep.dx : this.vx * dt),
+      this.x + (skillMoving ? skillStep.dx : this.vx * dt) + pullDx,
       inOutNow
         ? OUTLAND_ORIGIN_X + 36
         : townBoundsNow
@@ -1359,7 +1370,10 @@ export function step(this: JourneySceneContext, dt: number) {
         app.save.outlandSeal &&
         this.x >= OUTLAND_ELEVATOR.left &&
         this.x <= OUTLAND_ELEVATOR.right &&
-        this.y > OUTLAND_B1_Y &&
+        // The B1 platform can snap us to the landing earlier in this step.
+        // Only a rider who started below B1 can trigger arrival.
+        oldY > OUTLAND_B1_Y &&
+        this.y >= OUTLAND_B1_Y &&
         this.y <= OUTLAND_B2_Y + 10 &&
         now >= this.elevatorCooldownUntil
       ) {

@@ -721,6 +721,7 @@ export function handlePrincessEvents(this: JourneySceneContext, p: ElvenPrincess
           const d = ev.delay ?? 0;
           this.thunderBolts.push({
             id: `pbolt-${++this.projSerial}`,
+            sourceId: p.id,
             x: ev.x,
             y: ev.y,
             radius: 46,
@@ -798,7 +799,11 @@ export function handlePrincessEvents(this: JourneySceneContext, p: ElvenPrincess
             now - this.dashAt >= 0.22 &&
             !this.doll.state.active
           ) {
-            this.vx += Math.sign(ev.x - this.x) * 280;
+            if (ev.duration) {
+              p.starPull = { x: ev.x, until: now + ev.duration };
+            } else {
+              this.vx += Math.sign(ev.x - this.x) * 280;
+            }
             this.spawnFloatText(t("float.starPull"), this.x, this.y - 76, "#e4bdff");
           }
           break;
@@ -869,6 +874,15 @@ export function handlePrincessEvents(this: JourneySceneContext, p: ElvenPrincess
 
 export function onPrincessDefeated(this: JourneySceneContext, p: ElvenPrincess, now: number) {
     if (this.princessDefeatOfferAt > 0) return;
+    p.starPull = undefined;
+    this.thunderBolts = this.thunderBolts.filter((b) => b.sourceId !== p.id);
+    this.knightSnares = this.knightSnares.filter((s) => s.sourceId !== p.id);
+    this.elfHazards = this.elfHazards.filter((h) => h.sourceId !== p.id);
+    // A reflected projectile can finish the duel inside the projectile loop.
+    // Expire hostile shots in place so the loop's indices stay valid.
+    for (const shot of this.projectiles) {
+      if (shot.sourceId === p.id && !shot.reflected) shot.life = 0;
+    }
     app.gradeBanner = null;
     recordBestiary(app.save, "boss:elf-princess");
     const beforeTier = Math.floor(app.save.beads.length / 20);

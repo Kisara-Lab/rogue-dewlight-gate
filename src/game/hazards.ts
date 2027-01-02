@@ -19,6 +19,7 @@ import {
 
 export interface ThunderBolt {
   id: string;
+  sourceId?: string;
   x: number;
   y: number;
   radius: number;
@@ -108,6 +109,7 @@ export interface CombatHazardDrawContext {
     y: number,
     size: number,
     color: number,
+    slot: string,
   ) => void;
 }
 
@@ -340,7 +342,7 @@ export function drawCombatHazards(
     cg.strokeCircle(ctx.x, ctx.y - 28, radius + 4);
     cg.lineStyle(2.2, 0xffe99c, 0.92 * pulse);
     cg.strokeCircle(ctx.x, ctx.y - 28, radius);
-    ctx.worldText(t("world.ukemiHint"), ctx.x - 42, ctx.y - 84, 12, 0xbefae0);
+    ctx.worldText(t("world.ukemiHint"), ctx.x - 42, ctx.y - 84, 12, 0xbefae0, "ukemi");
   }
   for (const p of ctx.projectiles) {
     if (drawElfProjectile(cg, p, clock, reduced)) continue;

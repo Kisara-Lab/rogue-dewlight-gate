@@ -88,6 +88,7 @@ import {
   type EastSlopeAssistState,
 } from "./vanguard-schedule.ts";
 import {
+  WEST_ASSASSIN_TOTAL_SLASHES,
   createWestAssassinState,
   isWestAssassinActive,
   recordWestAssassinSlashResult,
@@ -1368,7 +1369,6 @@ export class TownController {
     slashIndex: number;
     total: number;
     parries: number;
-    retreatLine: string;
     isFinalIncoming: boolean;
   } | null {
     if (this.westAssassin.phase === "idle") return null;
@@ -1376,12 +1376,11 @@ export class TownController {
       active: isWestAssassinActive(this.westAssassin),
       phase: this.westAssassin.phase,
       slashIndex: this.westAssassin.slashIndex,
-      total: 20,
+      total: WEST_ASSASSIN_TOTAL_SLASHES,
       parries: this.westAssassin.parryCount,
-      retreatLine: this.westAssassin.retreatLine,
       isFinalIncoming:
         this.westAssassin.phase === "active" &&
-        this.westAssassin.slashIndex === 19,
+        this.westAssassin.slashIndex === WEST_ASSASSIN_TOTAL_SLASHES - 1,
     };
   }
 

@@ -242,3 +242,31 @@ test("repeated parries raise boss parry habit while preserving WARN_FLOOR", () =
   stepGuardian(b, 6, 1 / 120, { x: b.x - 140, y: 1100 });
   assert.ok(b.until - 6 >= WARN_FLOOR - 1e-9);
 });
+
+test("#124 Root Quake bypasses armor and a bind breaks only one mirror layer", () => {
+  for (const layers of [2, 1, 0]) {
+    const boss = createGuardian();
+    boss.phase = "stalk";
+    boss.shield = layers;
+    const hp = boss.hp;
+    assert.equal(bindGuardian(boss, 1, true), true);
+    assert.equal(boss.shield, Math.max(0, layers - 1));
+    assert.equal(boss.hp, hp - 1);
+    assert.equal(boss.lastDamage, 1);
+    assert.equal(bindGuardian(boss, 1.1, true), false);
+    assert.equal(boss.hp, hp - 1);
+    if (layers === 2) {
+      assert.equal(hitGuardian(boss, 2, true), true);
+      assert.equal(boss.lastDamage, 0);
+      assert.equal(boss.hp, hp - 1);
+    }
+  }
+  const boss = createGuardian();
+  boss.phase = "stalk";
+  boss.shield = 2;
+  boss.hp = 1;
+  assert.equal(bindGuardian(boss, 1, true), true);
+  assert.equal(boss.hp, 0);
+  assert.equal(boss.phase, "defeated");
+  assert.equal(boss.shield, 1);
+});

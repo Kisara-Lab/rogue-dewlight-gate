@@ -18,6 +18,7 @@ export interface CodexUiState {
   unlockedOnly: boolean;
   previewTrack: BgmTrackId | null;
   started: boolean;
+  travelBlocked?: boolean;
 }
 
 export interface CodexBodyMarkup {
@@ -30,6 +31,7 @@ export interface CodexBodyMarkup {
 function actionMarkup(
   entry: CodexEntry,
   escapeHtml: (s: string) => string,
+  travelBlocked = false,
 ): string {
   const act = entry.action;
   if (!act) return "";
@@ -37,6 +39,10 @@ function actionMarkup(
     return `<button class="btn primary codex-action-btn" data-rematch="${escapeHtml(act.target)}">⚔ ${escapeHtml(act.label)}</button>`;
   }
   if (act.kind === "warp") {
+    if (travelBlocked) {
+      return `<button class="btn codex-action-btn" disabled>✦ ${escapeHtml(act.label)}</button>
+        <span class="codex-warp-notice">${escapeHtml(t("toast.warpBlocked"))}</span>`;
+    }
     return `<button class="btn primary codex-action-btn" data-warp="${escapeHtml(act.target)}">✦ ${escapeHtml(act.label)}</button>`;
   }
   if (act.kind === "preview-bgm" || act.kind === "stop-bgm") {
@@ -144,7 +150,7 @@ export function renderCodexBody(
           <h3>${escapeHtml(active.title)}</h3>
           <p class="codex-subtitle">${escapeHtml(active.subtitle)}</p>
           ${active.count !== undefined ? `<small class="codex-tally">${escapeHtml(t("codex.ui.tally"))}<strong>${active.count}</strong></small>` : ""}
-          <div class="codex-detail-actions">${actionMarkup(active, escapeHtml)}</div>
+          <div class="codex-detail-actions">${actionMarkup(active, escapeHtml, state.travelBlocked)}</div>
         </div>
       </div>
       <div class="codex-stats">${statsHtml}</div>

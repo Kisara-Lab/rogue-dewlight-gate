@@ -12,6 +12,7 @@ import { app, closeTownModals, persist, sound, syncBgm, toast } from "../app-sta
 import { computeBoonSeed, offerBoon } from "../boon-flow.ts";
 import { render } from "../ui-events.ts";
 import { allEncounters, allPlatforms, allWildSpawns } from "./scene-context.ts";
+import { enterSurfaceRegion } from "./world-interact.ts";
 import Phaser from "phaser";
 
 export function clearTransientCombat(this: JourneySceneContext) {
@@ -111,13 +112,12 @@ export function warpToRoom(this: JourneySceneContext, roomIndex: number) {
     this.effects.reset();
     this.resetAnimations();
     this.framing.reset();
-    if (!isInOutland(this.x) && !isInTown(this.x)) {
-      this.region = Math.min(2, Math.max(0, Math.floor(this.x / (ROOM_WIDTH * ROOMS_PER_REGION))));
-    }
+    const regionTip = enterSurfaceRegion(this);
     persist();
     syncBgm(0);
     app.sfx.play("boon");
-    toast(t("toast.warped", { name: tRoomName(roomIndex) }));
+    const warped = t("toast.warped", { name: tRoomName(roomIndex) });
+    toast(regionTip ? `${warped} · ${regionTip}` : warped);
   }
 
 export function rematchEncounter(this: JourneySceneContext, arenaId: string) {
@@ -264,7 +264,9 @@ export function rematchBoss(this: JourneySceneContext, bossId: BossId) {
   }
 
 export function resetWorld(this: JourneySceneContext) {
-    this.training = !app.save.skillTutorial && !app.save.trainingSkipped;
+    this.training =
+      !app.save.trainingSkipped &&
+      (!app.save.skillTutorial || !!app.save.trainingReopened);
     this.trainingHits.clear();
     this.elevatorCooldownUntil = -999;
     this.activeRematch = undefined;
@@ -281,6 +283,9 @@ export function resetWorld(this: JourneySceneContext) {
     this.effects?.reset();
     this.resetAnimations();
     this.regionSeen.clear();
+    for (const room of app.save.visitedRooms ?? [0]) {
+      this.regionSeen.add(Math.floor(room / ROOMS_PER_REGION));
+    }
     this.lastGround = -999;
     this.elvenGatePulseAt = -999;
     this.elvenGazeUntil = -999;
@@ -289,6 +294,8 @@ export function resetWorld(this: JourneySceneContext) {
     this.label?.setVisible(false);
     this.started = true;
     this.clock = 0;
+    this.accumulator = 0;
+    this.slowLeft = 0;
     this.launchAt = -999;
     this.hitPause = 0;
     this.punchAt = -999;
@@ -389,12 +396,12 @@ export function resetWorld(this: JourneySceneContext) {
       2,
       Math.max(0, Math.floor(this.x / (ROOM_WIDTH * ROOMS_PER_REGION))),
     );
-    this.regionSeen.add(this.region);
     const startRoom = Math.min(
       rooms.length - 1,
       Math.max(0, Math.floor(this.x / ROOM_WIDTH)),
     );
     if (!isInTown(this.x) && !isInOutland(this.x)) {
+      this.regionSeen.add(this.region);
       this.recordVisitedSurfaceRoom(startRoom);
     } else if (isInOutland(this.x)) {
       app.save.outlandVisited = true;

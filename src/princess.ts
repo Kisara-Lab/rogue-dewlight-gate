@@ -101,7 +101,7 @@ export type PrincessEvent =
       damage: number;
       frost?: boolean;
     }
-  | { kind: "star-pull"; x: number; y: number; radius: number }
+  | { kind: "star-pull"; x: number; y: number; radius: number; duration?: number }
   | { kind: "arrow-rain"; x: number; y: number; damage: number; delay?: number }
   | { kind: "blink-flash"; fromX: number; toX: number; y: number }
   | { kind: "awaken"; x: number; y: number }
@@ -141,6 +141,7 @@ export interface ElvenPrincess {
   maxShields: number;
   shieldAt: number;
   slots: [PrincessSlot | null, PrincessSlot | null];
+  starPull?: { x: number; until: number };
   pendingChant?: {
     mode: PrincessDualMode;
     slots: [PrincessSlot, PrincessSlot];
@@ -662,6 +663,8 @@ function chooseChallengeTwinChantLoadout(
   };
 }
 
+const STAR_PULL_RADIUS = 290;
+
 function emitSpellForSlot(
   p: ElvenPrincess,
   slot: PrincessSlot,
@@ -743,7 +746,7 @@ function emitSpellForSlot(
       });
       break;
     case "star-pull":
-      events.push({ kind: "star-pull", x: p.x, y: p.floorY, radius: 290 });
+      events.push({ kind: "star-pull", x: p.x, y: p.floorY, radius: STAR_PULL_RADIUS });
       break;
     case "arrow-rain":
       for (const off of [-75, 0, 75]) {
@@ -818,20 +821,21 @@ function emitChallengeTwinSpells(
 
   // 2. Star-Pull (yank inward) + Delayed Frost-Nova (detonate as player arrives)
   if (has("star-pull") && has("frost-nova")) {
-    emitSpellForSlot(
-      p,
-      { element: "starlight", mode: "spell", spell: "star-pull", expiresAt: a.expiresAt },
-      target.x,
-      target.y,
-      events,
-    );
+    const delay = 0.28;
+    events.push({
+      kind: "star-pull",
+      x: p.x,
+      y: p.floorY,
+      radius: STAR_PULL_RADIUS,
+      duration: delay,
+    });
     emitSpellForSlot(
       p,
       { element: "frost", mode: "spell", spell: "frost-nova", expiresAt: b.expiresAt },
       target.x,
       target.y,
       events,
-      0.28,
+      delay,
     );
     events.push({
       kind: "tactic-callout",

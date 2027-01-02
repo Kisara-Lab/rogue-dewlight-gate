@@ -2408,6 +2408,16 @@ html[lang="zh-CN-x-plain"] .princess-card strong {
   padding: 7px 14px;
   font-size: 12px;
 }
+.codex-action-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+.codex-warp-notice {
+  display: block;
+  margin-top: 6px;
+  color: var(--gold);
+  font-size: 13px;
+}
 .codex-stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));

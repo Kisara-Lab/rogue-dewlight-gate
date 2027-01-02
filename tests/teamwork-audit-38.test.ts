@@ -333,11 +333,11 @@ test("#16 & #19 West Assassin disengages east of stele and TownController/resetW
 
   const wa2 = createWestAssassinState();
   wa2.slainFlashUntil = 88;
-  wa2.retreatLine = "stale";
+  wa2.parryCount = 20;
   wa2.trails.push({ fromX: 0, toX: 1, y: 0, born: 1, parried: false, isFinal: false });
   resetWestAssassin(wa2, 5, 1);
   assert.equal(wa2.slainFlashUntil, -999);
-  assert.equal(wa2.retreatLine, "");
+  assert.equal(wa2.parryCount, 0);
   assert.equal(wa2.trails.length, 0);
 });
 

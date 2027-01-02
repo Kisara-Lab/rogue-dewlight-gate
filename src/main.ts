@@ -65,7 +65,7 @@ import { applyTownCombatEvents, applyWestAssassinEvents, applyTownCellarEvents, 
 import { clearTransientCombat, purgeMirageClones, resetTitleVisuals, warpToRoom, rematchEncounter, rematchPrincess, rematchBoss, resetWorld, returnToCheckpoint, encounterSeal, wakeEncounterWave, tickEncounters, tickRespawns, applyOutlandBounds } from "./game/scene/encounter-flow.ts";
 import { recordVisitedSurfaceRoom, collectBead, checkBeadResonance, recordTrial, prismHint, activatePrism, notifyClosedGate, activePlatforms, stepWorldInteractions } from "./game/scene/world-interact.ts";
 import { punch, skillCostScaleNow, skillInput, resetAnimations, clearInput, down, pressed, step } from "./game/scene/hero-physics.ts";
-import { princessTrailPct, bossTrailPct, spawnFloatText, clearFloats, invalidateGuideCache, updateAttention, stepPreviewLotusPose, stepPreviewPrincessPose, draw, worldText } from "./game/scene/scene-draw.ts";
+import { princessTrailPct, bossTrailPct, spawnFloatText, clearFloats, invalidateGuideCache, updateAttention, stepPreviewLotusPose, stepPreviewPrincessPose, draw } from "./game/scene/scene-draw.ts";
 
 bindAppEvents();
 class Journey extends Phaser.Scene {
@@ -969,7 +969,13 @@ class Journey extends Phaser.Scene {
             }
             applyPreviewScene(preview, this, {
         difficulty: app.save.difficulty ?? app.selectedDifficulty,
-        startFresh: () => start(false),
+        startFresh: () => {
+          // Only recognized previews reach this callback. Their entire
+          // lifetime, including autosave and unload, uses in-memory progress.
+          app.preview = true;
+          app.stored = null;
+          start(false);
+        },
         clearToast: () => {
           app.toastUntil = 0;
         },
@@ -1601,9 +1607,6 @@ class Journey extends Phaser.Scene {
   }
   // Text is rendered through a tiny cached pool, so scene redraws do not allocate objects.
   texts = new Map<string, Phaser.GameObjects.Text>();
-  worldText(text: string, x: number, y: number, size: number, color: number) {
-    return worldText.call(this, text, x, y, size, color);
-  }
 }
 export const game = new Phaser.Game({
   type: Phaser.CANVAS,
